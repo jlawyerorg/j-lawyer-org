@@ -663,7 +663,6 @@
  */
 package com.jdimension.jlawyer.client.desktop;
 
-import com.formdev.flatlaf.FlatClientProperties;
 import com.jdimension.jlawyer.client.configuration.PopulateOptionsEditor;
 import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.editors.ThemeableEditor;
@@ -676,6 +675,7 @@ import com.jdimension.jlawyer.client.utils.FileUtils;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
+import com.jdimension.jlawyer.ui.folders.DocumentDisplayUtils;
 import com.jdimension.jlawyer.ui.tagging.TagUtils;
 import java.awt.Color;
 import java.awt.Component;
@@ -694,8 +694,6 @@ public class TaggedEntryPanelTransparent extends javax.swing.JPanel implements C
     private static final Logger log = Logger.getLogger(TaggedEntryPanelTransparent.class.getName());
     private TaggedEntry e = null;
     
-    private static final Color HIGHLIGHT_COLOR = new Color(DefaultColorTheme.COLOR_DARK_GREY.getRed(), DefaultColorTheme.COLOR_DARK_GREY.getGreen(), DefaultColorTheme.COLOR_DARK_GREY.getBlue(), 220).darker().darker();
-    private static final Color NORMAL_COLOR = new Color(DefaultColorTheme.COLOR_DARK_GREY.getRed(), DefaultColorTheme.COLOR_DARK_GREY.getGreen(), DefaultColorTheme.COLOR_DARK_GREY.getBlue(), 190).darker().darker();
 
     /**
      * Creates new form TaggedEntryPanelTransparent
@@ -703,19 +701,17 @@ public class TaggedEntryPanelTransparent extends javax.swing.JPanel implements C
     public TaggedEntryPanelTransparent() {
         initComponents();
         
-        this.jPanel1.setBackground(NORMAL_COLOR);
-        this.jPanel1.putClientProperty(FlatClientProperties.COMPONENT_ROUND_RECT, true);
         
         this.setOpaque(false);
         this.lblLawyer.setOpaque(false);
         this.lblAssistant.setOpaque(false);
         this.lblDescription.setOpaque(false);
         this.lblTags.setOpaque(false);
-        this.lblTags.setForeground(DefaultColorTheme.COLOR_LIGHT_GREY);
+        this.lblTags.setForeground(com.jdimension.jlawyer.client.ui.theme.UiColors.TEXT_ON_GLASS_SECONDARY);
         
         lblDocument.setForeground(DefaultColorTheme.COLOR_LOGO_GREEN);
-        this.lblLawyer.setForeground(DefaultColorTheme.COLOR_LIGHT_GREY);
-        this.lblAssistant.setForeground(DefaultColorTheme.COLOR_LIGHT_GREY);
+        this.lblLawyer.setForeground(com.jdimension.jlawyer.client.ui.theme.UiColors.TEXT_ON_GLASS_SECONDARY);
+        this.lblAssistant.setForeground(com.jdimension.jlawyer.client.ui.theme.UiColors.TEXT_ON_GLASS_SECONDARY);
         
         ClientSettings settings=ClientSettings.getInstance();
         String fontSizeOffset = settings.getConfiguration(ClientSettings.CONF_UI_FONTSIZEOFFSET, "0");
@@ -811,14 +807,19 @@ public class TaggedEntryPanelTransparent extends javax.swing.JPanel implements C
 
         if (e.getDocumentName() != null) {
 
-            String docName = e.getDocumentName();
+            // show the document title / description prominently if present, otherwise the file name
+            String docName = e.getDocumentDisplayTitle();
             if (docName.length() > 90) {
                 docName = docName.substring(0, 90) + "...";
             }
-            
-            this.lblDocument.setText("<html><b>" + docName + "</b></html>");
+
+            this.lblDocument.setText("<html><b>" + DocumentDisplayUtils.escapeHtml(docName) + "</b></html>");
             this.lblDocument.setIcon(FileUtils.getInstance().getFileTypeIcon(e.getDocumentName()));
-            this.lblDocument.setToolTipText(e.getDocumentName());
+            if (e.getDocumentDisplayTitle().equals(e.getDocumentName())) {
+                this.lblDocument.setToolTipText(e.getDocumentName());
+            } else {
+                this.lblDocument.setToolTipText("<html><b>" + DocumentDisplayUtils.escapeHtml(e.getDocumentDisplayTitle()) + "</b><br/>" + DocumentDisplayUtils.escapeHtml(e.getDocumentName()) + "</html>");
+            }
 
         } else {
             this.lblDocument.setText(null);
@@ -837,7 +838,7 @@ public class TaggedEntryPanelTransparent extends javax.swing.JPanel implements C
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
-        jPanel1 = new javax.swing.JPanel();
+        jPanel1 = new com.jdimension.jlawyer.client.ui.theme.GlassRowPanel();
         lblDescription = new javax.swing.JLabel();
         lblLawyer = new javax.swing.JLabel();
         lblTags = new javax.swing.JLabel();
@@ -1040,8 +1041,8 @@ public class TaggedEntryPanelTransparent extends javax.swing.JPanel implements C
                 return;
             }
 
-            if (this.lblDocument.getToolTipText() != null && !"".equals(this.lblDocument.getToolTipText())) {
-                ((ArchiveFilePanel) editor).setArchiveFileDTO(aFile, this.lblDocument.getToolTipText());
+            if (this.e.getDocumentName() != null && !"".equals(this.e.getDocumentName())) {
+                ((ArchiveFilePanel) editor).setArchiveFileDTO(aFile, this.e.getDocumentName());
             } else {
                 ((ArchiveFilePanel) editor).setArchiveFileDTO(aFile);
             }
@@ -1054,17 +1055,12 @@ public class TaggedEntryPanelTransparent extends javax.swing.JPanel implements C
     }//GEN-LAST:event_lblDescriptionMouseClicked
 
     private void highlight(boolean highlight) {
-        Color c=NORMAL_COLOR;
-        if(highlight) {
-            c=HIGHLIGHT_COLOR;
-        }
-        this.jPanel1.setBackground(c);
-        this.repaint();
+        this.jPanel1.setHovered(highlight);
     }
     
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JLabel jLabel1;
-    private javax.swing.JPanel jPanel1;
+    private com.jdimension.jlawyer.client.ui.theme.GlassRowPanel jPanel1;
     private javax.swing.JLabel lblAssistant;
     private javax.swing.JLabel lblDescription;
     private javax.swing.JLabel lblDocument;

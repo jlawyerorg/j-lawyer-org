@@ -696,6 +696,7 @@ import com.jdimension.jlawyer.client.events.DocumentAddedEvent;
 import com.jdimension.jlawyer.client.events.EventBroker;
 import com.jdimension.jlawyer.client.mail.EditorImplementation;
 import com.jdimension.jlawyer.client.utils.AudioUtils;
+import com.jdimension.jlawyer.client.utils.HtmlUtils;
 import com.jdimension.jlawyer.client.utils.SystemUtils;
 import com.jdimension.jlawyer.client.utils.ThreadUtils;
 import com.jdimension.jlawyer.email.CommonMailUtils;
@@ -740,6 +741,8 @@ public class AddNoteFrame extends javax.swing.JFrame implements AssistantFlowAda
         this.initializing = true;
         this.aFile = aFile;
         initComponents();
+        // design kit: navy header like the glass headers of the editors
+        com.jdimension.jlawyer.client.ui.theme.DialogStyle.styleHeader(this.jPanel2);
 
         this.htmlNoteEditor = new WebViewHtmlEditorPanel();
         this.htmlContainerPanel.add(this.htmlNoteEditor);
@@ -1603,7 +1606,7 @@ public class AddNoteFrame extends javax.swing.JFrame implements AssistantFlowAda
                         }
 
                         // Insert transcribed text at the caret position
-                        htmlNoteEditor.insert(resultText, -1);
+                        htmlNoteEditor.insert(HtmlUtils.plainTextToHtml(resultText), -1);
                     }
                 }
             };

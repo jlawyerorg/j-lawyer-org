@@ -663,6 +663,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 package com.jdimension.jlawyer.client.editors.files;
 
 import com.jdimension.jlawyer.client.components.MultiCalDialog;
+import com.jdimension.jlawyer.client.utils.DesktopDateEntry;
 import com.jdimension.jlawyer.persistence.DunningCaseStatus;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -693,6 +694,8 @@ public class DunningStatusDialog extends javax.swing.JDialog {
 
     private boolean confirmed = false;
 
+    private DunningCaseStatus current = null;
+
     /**
      * Creates the dialog.
      *
@@ -703,6 +706,8 @@ public class DunningStatusDialog extends javax.swing.JDialog {
     public DunningStatusDialog(java.awt.Frame parent, boolean modal, DunningCaseStatus current) {
         super(parent, modal);
         initComponents();
+        DesktopDateEntry.hint(this.txtEventDate);
+        this.current = current;
 
         for (DunningCaseStatus status : DunningCaseStatus.values()) {
             this.selectable.add(status);
@@ -936,6 +941,9 @@ public class DunningStatusDialog extends javax.swing.JDialog {
     }//GEN-LAST:event_cmdSelectEventDateActionPerformed
 
     private void cmdOkActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdOkActionPerformed
+        if (!DesktopDateEntry.check(this, this.txtEventDate, "Ereignisdatum", true)) {
+            return;
+        }
         if (getStatus() == null) {
             JOptionPane.showMessageDialog(this, "Bitte einen Status wählen.",
                     "Hinweis", JOptionPane.INFORMATION_MESSAGE);
@@ -948,6 +956,16 @@ public class DunningStatusDialog extends javax.swing.JDialog {
                     "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben.",
                     "Hinweis", JOptionPane.INFORMATION_MESSAGE);
             return;
+        }
+        // nichts wird verweigert - Korrekturen müssen möglich bleiben -, aber ein ungewöhnlicher
+        // Übergang wird bewusst bestätigt statt versehentlich den Stand zurückzusetzen
+        String warning = DunningStatusTransitionCheck.warningFor(this.current, getStatus());
+        if (warning != null) {
+            int answer = JOptionPane.showConfirmDialog(this, warning + "\n\nStatus trotzdem erfassen?",
+                    "Status prüfen", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (answer != JOptionPane.YES_OPTION) {
+                return;
+            }
         }
         this.confirmed = true;
         setVisible(false);

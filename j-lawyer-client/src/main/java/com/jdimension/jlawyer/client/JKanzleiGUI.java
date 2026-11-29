@@ -680,6 +680,7 @@ import com.jdimension.jlawyer.client.editors.files.TimesheetLogDialog;
 import com.jdimension.jlawyer.client.editors.finance.ImportBankStatementFrame;
 import com.jdimension.jlawyer.client.configuration.DunningStagesConfigurationDialog;
 import com.jdimension.jlawyer.client.configuration.EnforcementFormsConfigurationDialog;
+import com.jdimension.jlawyer.client.configuration.EnforcementMeasureTypesConfigurationDialog;
 import com.jdimension.jlawyer.client.editors.finance.ManagePaymentsFrame;
 import com.jdimension.jlawyer.client.events.BeaStatusEvent;
 import com.jdimension.jlawyer.client.events.EmailStatusEvent;
@@ -712,9 +713,12 @@ import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.server.modules.ModuleMetadata;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import java.awt.Color;
-import java.awt.Dimension;
+import java.awt.Desktop;
+import java.awt.Frame;
+import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
+import java.awt.Insets;
 import java.awt.Image;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
@@ -753,24 +757,27 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
 
     private static final List<JFrame> openFrames = new ArrayList<>();
 
-    private boolean initializing = false;
-    private long initialized = Long.MIN_VALUE;
+    private boolean windowStateRestored;
+    private boolean maximizedBeforeMinimizing;
+    private Rectangle normalWindowBounds;
 
     /**
      * Creates new form JKanzleiGUI
      */
     public JKanzleiGUI() {
-        this.initializing = true;
-
-        this.restoreWindowSize();
-
-        this.initialized = System.currentTimeMillis();
-        // for some reason, initComponents resets the bounds
         initComponents();
         this.initStatusChips();
         PrinterServiceRegistry.getInstance().refreshAsync(null);
 
-        this.initializing = false;
+        addWindowStateListener(event -> {
+            if ((event.getNewState() & Frame.ICONIFIED) != 0
+                    && (event.getOldState() & Frame.ICONIFIED) == 0) {
+                maximizedBeforeMinimizing = MainWindowPlacement.isMaximized(event.getOldState(), false);
+            }
+            if (event.getNewState() == Frame.NORMAL && getMaximizedBounds() != null) {
+                setMaximizedBounds(null);
+            }
+        });
 
         this.mnuWindow.addMenuListener(new MenuListener() {
             @Override
@@ -885,9 +892,14 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
             this.mnuCalculations.add(mi);
         }
 
-        if (SystemUtils.isMacOs()) {
-            // this is required because the macOS native menu integration provides a menu entry to quit the client
-            // using this button, no #formClosing event is sent, which is where the settings are stored.
+        if (SystemUtils.isMacOs() && Desktop.isDesktopSupported()
+                && Desktop.getDesktop().isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
+            Desktop.getDesktop().setQuitHandler((event, response) -> {
+                response.cancelQuit();
+                SwingUtilities.invokeLater(this::exitApplication);
+            });
+        } else if (SystemUtils.isMacOs()) {
+            // Keep saving settings on platforms without the native quit handler.
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 try {
                     ClientSettings settings1 = ClientSettings.getInstance();
@@ -911,124 +923,79 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     }
 
     public void restoreWindowSize() {
-//        ClientSettings cs=ClientSettings.getInstance();
-//        Rectangle lastBounds = null;
-//        String lastBoundsString = cs.getConfiguration(ClientSettings.CONF_FRAME_BOUNDS, null);
-//        log.info("restoring windows size (x,y,w,h) to " + lastBoundsString);
-//        if (lastBoundsString != null) {
-//            lastBounds = this.rectangleFromBoundsString(lastBoundsString);
-//        }
-//
-//        try {
-//            GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-//            GraphicsDevice[] gds = ge.getScreenDevices();
-//            if (gds != null && gds.length == 1) {
-//                // only one monitor connected - there MUST NOT be any negative coordinates, it could render the window in an invisible location
-//                if (lastBounds != null) {
-//                    if (lastBounds.x < 0 || lastBounds.y < 0) {
-//                        lastBounds = null;
-//                    }
-//                }
-//            }
-//        } catch (Throwable t) {
-//            log.error("Error determining monitor setup", t);
-//            lastBounds = null;
-//        }
-//        
-//        if (lastBounds != null) {
-//            Dimension screenSize=Toolkit.getDefaultToolkit().getScreenSize();
-//            if(lastBounds.x>screenSize.width)
-//                lastBounds.x=0;
-//            if(lastBounds.y>screenSize.height)
-//                lastBounds.y=0;
-//            if(lastBounds.width>screenSize.width)
-//                lastBounds.width=screenSize.width;
-//            if(lastBounds.height>screenSize.height)
-//                lastBounds.height=screenSize.height;
-//            this.setBounds(lastBounds);
-//            this.setSize(lastBounds.width, lastBounds.height);
-//        } else {
-//            // Otherwise, maximize window
-//            setExtendedState(java.awt.Frame.MAXIMIZED_BOTH);
-//        }
-
-        ClientSettings cs = ClientSettings.getInstance();
-        Rectangle lastBounds = null;
-        String lastBoundsString = cs.getConfiguration(ClientSettings.CONF_FRAME_BOUNDS, null);
-        log.info("restoring windows size (x,y,w,h) to " + lastBoundsString);
-        if (lastBoundsString != null) {
-            lastBounds = this.rectangleFromBoundsString(lastBoundsString);
+        ClientSettings settings = ClientSettings.getInstance();
+        Rectangle savedBounds = MainWindowPlacement.parseBounds(
+                settings.getConfiguration(ClientSettings.CONF_FRAME_BOUNDS, ""));
+        boolean maximized = Boolean.parseBoolean(
+                settings.getConfiguration(ClientSettings.CONF_FRAME_MAXIMIZED, "false"));
+        GraphicsEnvironment environment = GraphicsEnvironment.getLocalGraphicsEnvironment();
+        List<Rectangle> workAreas = new ArrayList<>();
+        for (GraphicsDevice device : environment.getScreenDevices()) {
+            workAreas.add(getWorkArea(device.getDefaultConfiguration()));
         }
 
-        try {
-            GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-            GraphicsDevice[] gds = ge.getScreenDevices();
+        // Read the decoration insets after the frame has been shown.
+        int titleBarHeight = getInsets().top;
+        if (titleBarHeight <= 0) {
+            titleBarHeight = 32;
+        }
+        Rectangle bounds = MainWindowPlacement.restoreBounds(savedBounds, workAreas, titleBarHeight, maximized);
+        if (bounds == null) {
+            Rectangle primary = getWorkArea(environment.getDefaultScreenDevice().getDefaultConfiguration());
+            bounds = new Rectangle(primary.x, primary.y,
+                    Math.min(getWidth(), primary.width), Math.min(getHeight(), primary.height));
+            maximized = true;
+        }
 
-            if (lastBounds != null) {
-                boolean isVisibleOnAnyScreen = false;
-
-                for (GraphicsDevice gd : gds) {
-                    // Get screen bounds for each monitor
-                    Rectangle screenBounds = gd.getDefaultConfiguration().getBounds();
-
-                    // Check if the window is at least partially visible on this screen
-                    if (lastBounds.intersects(screenBounds)) {
-                        isVisibleOnAnyScreen = true;
-                        break;
-                    }
-                }
-
-                if (!isVisibleOnAnyScreen) {
-                    // If the window is not visible on any screen, reset to default bounds
-                    lastBounds = null;
+        Rectangle zoomArea = null;
+        if (maximized && SystemUtils.isMacOs()) {
+            for (Rectangle area : workAreas) {
+                if (area.contains(bounds)) {
+                    zoomArea = area;
+                    bounds = MainWindowPlacement.normalBoundsForMacZoom(bounds, area);
+                    break;
                 }
             }
-        } catch (Throwable t) {
-            log.error("Error determining monitor setup", t);
-            lastBounds = null;
         }
 
-        if (lastBounds != null) {
-            Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
-
-            // Ensure that the width and height don't exceed the primary screen size
-            if (lastBounds.width > screenSize.width) {
-                lastBounds.width = screenSize.width;
+        // Place the normal window on the target display before asking the OS to maximize it.
+        setExtendedState(Frame.NORMAL);
+        setBounds(bounds);
+        normalWindowBounds = bounds;
+        if (maximized) {
+            if (zoomArea != null) {
+                setMaximizedBounds(zoomArea);
             }
-            if (lastBounds.height > screenSize.height) {
-                lastBounds.height = screenSize.height;
-            }
-
-            this.setBounds(lastBounds);
-            this.setSize(lastBounds.width, lastBounds.height);
-        } else {
-            // Maximize window if bounds are invalid or not visible on any screen
-            setExtendedState(java.awt.Frame.MAXIMIZED_BOTH);
+            setExtendedState(Frame.MAXIMIZED_BOTH);
         }
-
+        windowStateRestored = true;
     }
 
-    private void saveFrameBounds() {
-        ClientSettings cs = ClientSettings.getInstance();
-        Rectangle bounds = this.getBounds();
-        String boundsString = bounds.x + "," + bounds.y + "," + bounds.width + "," + bounds.height;
-        cs.setConfiguration(ClientSettings.CONF_FRAME_BOUNDS, boundsString);
+    private static Rectangle getWorkArea(GraphicsConfiguration configuration) {
+        Rectangle screen = configuration.getBounds();
+        Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(configuration);
+        return new Rectangle(screen.x + insets.left, screen.y + insets.top,
+                screen.width - insets.left - insets.right, screen.height - insets.top - insets.bottom);
     }
 
-    private Rectangle rectangleFromBoundsString(String boundsStr) {
-        try {
-            String[] boundsParts = boundsStr.split(",");
-            int x = Integer.parseInt(boundsParts[0]);
-            int y = Integer.parseInt(boundsParts[1]);
-            int width = Integer.parseInt(boundsParts[2]);
-            int height = Integer.parseInt(boundsParts[3]);
-            Rectangle bounds = new Rectangle();
-            bounds.setBounds(x, y, width, height);
-            return bounds;
-        } catch (Exception e) {
-            log.error("unable to get rectangle from string: " + boundsStr, e);
-            return null;
+    private void rememberNormalWindowBounds() {
+        if (windowStateRestored && getExtendedState() == Frame.NORMAL) {
+            normalWindowBounds = getBounds();
         }
+    }
+
+    private void saveWindowState(ClientSettings settings) {
+        if (!windowStateRestored) {
+            return;
+        }
+        rememberNormalWindowBounds();
+        if (normalWindowBounds != null) {
+            Rectangle bounds = normalWindowBounds;
+            settings.setConfiguration(ClientSettings.CONF_FRAME_BOUNDS,
+                    bounds.x + "," + bounds.y + "," + bounds.width + "," + bounds.height);
+        }
+        settings.setConfiguration(ClientSettings.CONF_FRAME_MAXIMIZED, Boolean.toString(
+                MainWindowPlacement.isMaximized(getExtendedState(), maximizedBeforeMinimizing)));
     }
 
     private void updateWindowMenu() {
@@ -1331,6 +1298,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
         mnuFinance = new javax.swing.JMenu();
         mnuDunningStages = new javax.swing.JMenuItem();
         mnuEnforcementForms = new javax.swing.JMenuItem();
+        mnuEnforcementMeasureTypes = new javax.swing.JMenuItem();
         mnuCourts = new javax.swing.JMenuItem();
         mnuDunningCourtRules = new javax.swing.JMenuItem();
         mnuInvoicePools = new javax.swing.JMenuItem();
@@ -2100,6 +2068,16 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
             }
         });
         mnuFinance.add(mnuEnforcementForms);
+
+        mnuEnforcementMeasureTypes.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_receipt_long_black_48dp.png"))); // NOI18N
+        mnuEnforcementMeasureTypes.setText("Maßnahmearten");
+        mnuEnforcementMeasureTypes.setToolTipText("Arten von Vollstreckungsmaßnahmen, ihre Wiedervorlagen und ob sie angeboten werden");
+        mnuEnforcementMeasureTypes.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                mnuEnforcementMeasureTypesActionPerformed(evt);
+            }
+        });
+        mnuFinance.add(mnuEnforcementMeasureTypes);
         mnuCourts.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/account_balance_20dp_0E72B5_FILL0_wght400_GRAD0_opsz20.png"))); // NOI18N
         mnuCourts.setText("Gerichte");
         mnuCourts.setToolTipText("zentrale Stammdaten der Gerichte");
@@ -2554,6 +2532,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
             ClientSettings settings = ClientSettings.getInstance();
             try {
                 log.debug("storing client configuration");
+                saveWindowState(settings);
                 settings.saveConfiguration();
             } catch (Exception ex) {
                 log.error("Error saving client configuration", ex);
@@ -2611,9 +2590,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     }//GEN-LAST:event_mnuAdminConsoleActionPerformed
 
     private void formComponentResized(java.awt.event.ComponentEvent evt) {//GEN-FIRST:event_formComponentResized
-        if (!this.initializing && ((System.currentTimeMillis() - this.initialized) > 2000l)) {
-            saveFrameBounds();
-        }
+        rememberNormalWindowBounds();
     }//GEN-LAST:event_formComponentResized
 
     private void mnuAboutActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuAboutActionPerformed
@@ -2903,9 +2880,72 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
         } else {
             settings.setSetting(UserSettings.CONF_DESKTOP_RANDOM_BACKGROUND, "0");
         }
-        JOptionPane.showMessageDialog(this, "Die Einstellung erfordert einen Neustart des j-lawyer.org Clients.", "Neustart erforderlich", JOptionPane.INFORMATION_MESSAGE);
+        this.applyDesktopBackground(this.mnuChkRandomBackground.isSelected());
 
     }//GEN-LAST:event_mnuChkRandomBackgroundActionPerformed
+
+    /**
+     * Switches the desktop background at runtime and cross fades to it. A random background shows
+     * the photo of this session's login dialog; a new random one is only picked if that is unknown.
+     *
+     * @param random true for a random photo, false for the default background
+     */
+    private void applyDesktopBackground(boolean random) {
+        ClientSettings clientSettings = ClientSettings.getInstance();
+        // same rule as on startup: demo systems always use the default background
+        boolean useRandom = random && !"1".equalsIgnoreCase(clientSettings.getConfiguration("runtime.isdemosystem", "0"));
+        String themeName = clientSettings.getConfiguration(ClientSettings.CONF_THEME, "default");
+
+        new javax.swing.SwingWorker<Image, Void>() {
+            private String randomFile = null;
+
+            @Override
+            protected Image doInBackground() throws Exception {
+                if (useRandom) {
+                    this.randomFile = com.jdimension.jlawyer.client.SplashThread.getLoginBackgroundFile();
+                    if (this.randomFile == null) {
+                        this.randomFile = com.jdimension.jlawyer.client.utils.RandomBackgrounds.pickRandom();
+                    }
+                    if (this.randomFile != null) {
+                        java.net.URL resource = getClass().getResource("/themes/" + themeName + "/backgroundsrandom/" + this.randomFile);
+                        if (resource != null) {
+                            return new ImageIcon(resource).getImage();
+                        }
+                        log.error("random background " + this.randomFile + " not found - falling back to default");
+                        this.randomFile = null;
+                    }
+                }
+                return com.jdimension.jlawyer.client.settings.ThemeBackgrounds.get("archivefiles.jpg");
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    Image image = get();
+                    if (image == null) {
+                        return;
+                    }
+                    ModuleMetadata rootModule = clientSettings.getRootModule();
+                    if (this.randomFile != null) {
+                        rootModule.setBackgroundImage(null);
+                        rootModule.setRandomBackgroundImage(this.randomFile);
+                    } else {
+                        rootModule.setBackgroundImage("archivefiles.jpg");
+                        rootModule.setRandomBackgroundImage(null);
+                    }
+                    com.jdimension.jlawyer.client.settings.ThemeSettings.getInstance().addBackground(rootModule, image);
+
+                    Object desktop = EditorsRegistry.getInstance().getEditor(com.jdimension.jlawyer.client.desktop.DesktopPanel.class.getName());
+                    if (desktop instanceof com.jdimension.jlawyer.client.desktop.DesktopPanel) {
+                        ((com.jdimension.jlawyer.client.desktop.DesktopPanel) desktop).fadeToBackgroundImage(image);
+                    }
+                } catch (Exception ex) {
+                    log.error("Could not switch desktop background", ex);
+                    JOptionPane.showMessageDialog(JKanzleiGUI.this, "Der Desktophintergrund konnte nicht gewechselt werden. Die Einstellung wird nach einem Neustart wirksam.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
 
     private void mnuAddressOptionsNationalityActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuAddressOptionsNationalityActionPerformed
         OptionGroupConfigurationDialog dlg = new OptionGroupConfigurationDialog(this, true);
@@ -3106,17 +3146,17 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     }//GEN-LAST:event_mnuInvoiceTypesActionPerformed
 
     private void mnuInvoiceCurrenciesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuInvoiceCurrenciesActionPerformed
-        OptionGroupConfigurationDialog dlg = new OptionGroupConfigurationDialog(this, true);
-        dlg.setTitle("Währungen");
-        dlg.setOptionGroup(OptionConstants.OPTIONGROUP_INVOICECURRENCIES);
-        FrameUtils.centerDialog(dlg, this);
-        dlg.setVisible(true);
+        if (checkAdmin()) {
+            OptionGroupConfigurationDialog dlg = new OptionGroupConfigurationDialog(this, true);
+            dlg.setTitle("Währungen");
+            dlg.setOptionGroup(OptionConstants.OPTIONGROUP_INVOICECURRENCIES);
+            FrameUtils.centerDialog(dlg, this);
+            dlg.setVisible(true);
+        }
     }//GEN-LAST:event_mnuInvoiceCurrenciesActionPerformed
 
     private void formComponentMoved(java.awt.event.ComponentEvent evt) {//GEN-FIRST:event_formComponentMoved
-        if (!this.initializing && ((System.currentTimeMillis() - this.initialized) > 2000l)) {
-            saveFrameBounds();
-        }
+        rememberNormalWindowBounds();
     }//GEN-LAST:event_formComponentMoved
 
     private void mnuInvoiceTaxRatesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuInvoiceTaxRatesActionPerformed
@@ -3325,7 +3365,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     }//GEN-LAST:event_mnuCourtsActionPerformed
 
     private void mnuDunningStagesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuDunningStagesActionPerformed
-        if (checkSysAdmin()) {
+        if (checkAdmin()) {
             DunningStagesConfigurationDialog dlg = new DunningStagesConfigurationDialog(this, true);
             FrameUtils.centerDialog(dlg, this);
             dlg.setVisible(true);
@@ -3333,12 +3373,20 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     }//GEN-LAST:event_mnuDunningStagesActionPerformed
 
     private void mnuEnforcementFormsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuEnforcementFormsActionPerformed
-        if (checkSysAdmin()) {
+        if (checkAdmin()) {
             EnforcementFormsConfigurationDialog dlg = new EnforcementFormsConfigurationDialog(this, true);
             FrameUtils.centerDialog(dlg, this);
             dlg.setVisible(true);
         }
     }//GEN-LAST:event_mnuEnforcementFormsActionPerformed
+
+    private void mnuEnforcementMeasureTypesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuEnforcementMeasureTypesActionPerformed
+        if (checkAdmin()) {
+            EnforcementMeasureTypesConfigurationDialog dlg = new EnforcementMeasureTypesConfigurationDialog(this, true);
+            FrameUtils.centerDialog(dlg, this);
+            dlg.setVisible(true);
+        }
+    }//GEN-LAST:event_mnuEnforcementMeasureTypesActionPerformed
 
     private void mnuPaymentsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuPaymentsActionPerformed
         ManagePaymentsFrame mpf = new ManagePaymentsFrame();
@@ -3473,6 +3521,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     private javax.swing.JMenuItem mnuDunningCourtRules;
     private javax.swing.JMenuItem mnuDunningStages;
     private javax.swing.JMenuItem mnuEnforcementForms;
+    private javax.swing.JMenuItem mnuEnforcementMeasureTypes;
     private javax.swing.JMenu mnuFinance;
     private javax.swing.JMenuItem mnuFontSize;
     private javax.swing.JMenuItem mnuFormsManager;

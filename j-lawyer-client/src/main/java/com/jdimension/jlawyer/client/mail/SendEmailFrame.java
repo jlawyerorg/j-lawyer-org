@@ -786,6 +786,10 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
     // Auto-save draft functionality
     private javax.swing.Timer autoSaveTimer = null;
     private String currentDraftDocumentId = null;
+    /**
+     * File name prefix of draft documents that are auto-saved to the case.
+     */
+    public static final String DRAFT_FILENAME_PREFIX = "ENTWURF - ";
     private static final int AUTO_SAVE_INITIAL_DELAY = 10000; // 10 seconds
     private static final int AUTO_SAVE_INTERVAL = 30000; // 30 seconds
     private volatile boolean autoSaveInProgress = false;
@@ -868,7 +872,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
         });
 
         this.txtTemplateSearch.putClientProperty("JTextField.showClearButton", true);
-        this.txtTemplateSearch.putClientProperty("JTextField.placeholderText", "Suche: ...");
+        this.txtTemplateSearch.putClientProperty("JTextField.placeholderText", "Suche...");
 
         AssistantAccess ingo = AssistantAccess.getInstance();
         try {
@@ -891,7 +895,16 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
 
         this.quickDateSelectionPanel.setTarget(this.txtReviewDateField);
 
-        ComponentUtils.decorateSplitPane(jSplitPane1);
+        // design kit: page background and cards (see DialogStyle), a transparent gap between the
+        // message and its options, the send action as primary button
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleSplitPane(jSplitPane1);
+        this.jToolBar1.setOpaque(false);
+        this.jToolBar1.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        com.jdimension.jlawyer.client.ui.theme.DialogStyle.stylePrimary(this.cmdSend, "Senden");
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.transparentInsideCards(this.getContentPane());
+        this.quickDateSelectionPanel.setOpaque(false);
+        this.pnlParties.setOpaque(false);
+        com.jdimension.jlawyer.client.ui.theme.DialogStyle.apply(this);
 
         this.pnlParties.initialize(new ArrayList<>());
         this.pnlParties.setListener(this);
@@ -1329,7 +1342,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
                     // Create new draft document with static filename
                     SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
                     String subjectPart = (subject != null && !subject.trim().isEmpty()) ? subject : "Kein Betreff";
-                    String draftName = "ENTWURF - " + sdf.format(new Date()) + " - " + subjectPart + ".eml";
+                    String draftName = DRAFT_FILENAME_PREFIX + sdf.format(new Date()) + " - " + subjectPart + ".eml";
                     draftName = FileUtils.sanitizeFileName(draftName);
 
                     ArchiveFileDocumentsBean draftDoc = afs.addDocument(
@@ -1411,6 +1424,19 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
             }
         }
         super.dispose();
+    }
+
+    /**
+     * Binds this frame to an existing auto-saved draft document in the case,
+     * e.g. when a previously saved draft is opened again for editing. Further
+     * auto-saves then update this document instead of creating a new one, it
+     * is removed after the message has been sent successfully, and the user is
+     * asked whether to keep it when the frame is closed without sending.
+     *
+     * @param draftDocumentId id of the draft document, or {@code null}
+     */
+    public void setDraftDocumentId(String draftDocumentId) {
+        this.currentDraftDocumentId = draftDocumentId;
     }
 
     public void setSubject(String s) {
@@ -1961,7 +1987,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
                         }
 
                         tp.insert(resultText, tp.getCaretPosition());
-                        hp.insert(resultText, hp.getCaretPosition());
+                        hp.insert(HtmlUtils.plainTextToHtml(resultText), hp.getCaretPosition());
 
                     }
                 }
@@ -2082,7 +2108,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
         mnuRemoveAttachment = new javax.swing.JMenuItem();
         popAssistant = new javax.swing.JPopupMenu();
         jSplitPane1 = new javax.swing.JSplitPane();
-        jPanel3 = new javax.swing.JPanel();
+        jPanel3 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel2 = new javax.swing.JLabel();
         cmdRecipientsCc = new javax.swing.JButton();
         jLabel1 = new javax.swing.JLabel();
@@ -2114,7 +2140,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
         cmbDevices = new javax.swing.JComboBox<>();
         cmbPriority = new javax.swing.JComboBox<>();
         jPanel6 = new javax.swing.JPanel();
-        jPanel2 = new javax.swing.JPanel();
+        jPanel2 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         text = new javax.swing.JRadioButton();
         html = new javax.swing.JRadioButton();
         chkReadReceipt = new javax.swing.JCheckBox();
@@ -2124,7 +2150,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
         chkDocumentTagging = new javax.swing.JCheckBox();
         cmbDocumentTag = new javax.swing.JComboBox<>();
         chkDeliveryReceipt = new javax.swing.JCheckBox();
-        jPanel4 = new javax.swing.JPanel();
+        jPanel4 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         cmbReviewReason = new javax.swing.JComboBox();
         jLabel12 = new javax.swing.JLabel();
         jLabel10 = new javax.swing.JLabel();
@@ -2136,7 +2162,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
         radioReviewTypeNone = new javax.swing.JRadioButton();
         quickDateSelectionPanel = new com.jdimension.jlawyer.client.components.QuickDateSelectionPanel();
         calendarSelectionButton1 = new com.jdimension.jlawyer.client.calendar.CalendarSelectionButton();
-        jPanel1 = new javax.swing.JPanel();
+        jPanel1 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel4 = new javax.swing.JLabel();
         cmbTemplates = new javax.swing.JComboBox();
         pnlParties = new com.jdimension.jlawyer.client.editors.files.PartiesPanel();
@@ -2376,6 +2402,8 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
         cmbPriority.setToolTipText("Sendungspriorität");
 
         javax.swing.GroupLayout jPanel3Layout = new javax.swing.GroupLayout(jPanel3);
+        jPanel3.setTitle("Nachricht");
+
         jPanel3.setLayout(jPanel3Layout);
         jPanel3Layout.setHorizontalGroup(
             jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -2464,7 +2492,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
 
         jSplitPane1.setLeftComponent(jPanel3);
 
-        jPanel2.setBorder(javax.swing.BorderFactory.createTitledBorder("Optionen"));
+        jPanel2.setTitle("Optionen");
 
         buttonGroupTextHtml.add(text);
         text.setSelected(true);
@@ -2569,7 +2597,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
                 .addContainerGap())
         );
 
-        jPanel4.setBorder(javax.swing.BorderFactory.createTitledBorder("Wiedervorlage / Frist"));
+        jPanel4.setTitle("Wiedervorlage / Frist");
 
         cmbReviewReason.setEditable(true);
         cmbReviewReason.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
@@ -2687,7 +2715,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
                 .addComponent(quickDateSelectionPanel, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
         );
 
-        jPanel1.setBorder(javax.swing.BorderFactory.createTitledBorder("Vorlagedaten"));
+        jPanel1.setTitle("Vorlagedaten");
 
         jLabel4.setText("Vorlage:");
 
@@ -2697,12 +2725,10 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
             }
         });
 
-        txtTemplateSearch.setForeground(new java.awt.Color(102, 102, 102));
-        txtTemplateSearch.setText("Suche...");
         txtTemplateSearch.setToolTipText("Vorlagen suchen");
         txtTemplateSearch.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                txtTemplateSearchMouseClicked(evt);
+            public void mousePressed(java.awt.event.MouseEvent evt) {
+                txtTemplateSearchMousePressed(evt);
             }
         });
         txtTemplateSearch.addKeyListener(new java.awt.event.KeyAdapter() {
@@ -3708,19 +3734,15 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
         }
     }//GEN-LAST:event_cmbTemplatesActionPerformed
 
-    private void txtTemplateSearchMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_txtTemplateSearchMouseClicked
+    private void txtTemplateSearchMousePressed(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_txtTemplateSearchMousePressed
         // ComboBox-Auswahl temporär zurücksetzen, um Suche zu ermöglichen
         ignoreTemplateSelectionEvent = true;
         cmbTemplates.setSelectedItem("");
         ignoreTemplateSelectionEvent = false;
 
-        // Focus und Textauswahl im Suchfeld
+        // der Hinweistext "Suche..." ist ein FlatLaf-Placeholder und muss nicht entfernt werden
         txtTemplateSearch.requestFocusInWindow();
-        if ("Suche...".equals(txtTemplateSearch.getText())) {
-            txtTemplateSearch.setText("");
-            txtTemplateSearch.setForeground(Color.BLACK);
-        }
-    }//GEN-LAST:event_txtTemplateSearchMouseClicked
+    }//GEN-LAST:event_txtTemplateSearchMousePressed
 
     private void txtTemplateSearchKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_txtTemplateSearchKeyPressed
         if (evt.getKeyCode() == java.awt.event.KeyEvent.VK_ENTER) {
@@ -3818,10 +3840,10 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
     private javax.swing.JLabel jLabel4;
     private javax.swing.JLabel jLabel8;
     private javax.swing.JLabel jLabel9;
-    private javax.swing.JPanel jPanel1;
-    private javax.swing.JPanel jPanel2;
-    private javax.swing.JPanel jPanel3;
-    private javax.swing.JPanel jPanel4;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel1;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel2;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel3;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel4;
     private javax.swing.JPanel jPanel5;
     private javax.swing.JPanel jPanel6;
     private javax.swing.JScrollPane jScrollPane2;

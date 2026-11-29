@@ -1,5 +1,4 @@
-/*
-                    GNU AFFERO GENERAL PUBLIC LICENSE
+/*                    GNU AFFERO GENERAL PUBLIC LICENSE
                        Version 3, 19 November 2007
 
  Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
@@ -661,27 +660,114 @@ if any, to sign a "copyright disclaimer" for the program, if necessary.
 For more information on this, and how to apply and follow the GNU AGPL, see
 <https://www.gnu.org/licenses/>.
  */
-package com.jdimension.jlawyer.client.editors.documents;
+package com.jdimension.jlawyer.client.editors.files;
 
+import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import java.util.ArrayList;
-import org.apache.pdfbox.multipdf.Splitter;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Set;
+import static org.junit.Assert.*;
+import org.junit.Test;
 
 /**
- *
- * @author jens
+ * Storing a document under a name that is taken (issue #2460): the user replaces the existing document or enters a
+ * new name, closing the question cancels.
  */
-public class PDFBlankPageSplitter extends Splitter {
-    
-    ArrayList<Integer> splitIndices=null;
-    
-    public PDFBlankPageSplitter(ArrayList<Integer> splitIndices) {
-        this.splitIndices = splitIndices;
+public class DocumentTargetNameTest {
+
+    /**
+     * Gives the answers in order and records the questions.
+     */
+    private static class User implements DocumentTargetName.Questions {
+
+        private final LinkedList<Object> answers;
+        private final List<String> asked = new ArrayList<>();
+
+        User(Object... answers) {
+            this.answers = new LinkedList<>(Arrays.asList(answers));
+        }
+
+        @Override
+        public Boolean replace(String name) {
+            this.asked.add("replace " + name);
+            return (Boolean) this.answers.removeFirst();
+        }
+
+        @Override
+        public String newName(String name) {
+            this.asked.add("new name for " + name);
+            return (String) this.answers.removeFirst();
+        }
     }
 
-    @Override
-    protected boolean splitAtPage(int pageNumber) {
-        // return the blank page and the next index, so we have a split document with just the empty page
-        return splitIndices.contains(pageNumber) || splitIndices.contains(pageNumber-1);
+    private static DocumentTargetName.NameCheck taken(String... names) {
+        Set<String> existing = new HashSet<>(Arrays.asList(names));
+        return existing::contains;
     }
-    
+
+    @Test
+    public void testFreeName() throws Exception {
+        User user = new User();
+        DocumentTargetName target = DocumentTargetName.resolve("Brief.pdf", taken("Antrag.pdf"), user);
+        assertEquals("Brief.pdf", target.getName());
+        assertFalse(target.isReplace());
+        assertTrue(user.asked.isEmpty());
+    }
+
+    @Test
+    public void testReplace() throws Exception {
+        User user = new User(true);
+        DocumentTargetName target = DocumentTargetName.resolve("Brief.pdf", taken("Brief.pdf"), user);
+        assertEquals("Brief.pdf", target.getName());
+        assertTrue(target.isReplace());
+        assertEquals(Collections.singletonList("replace Brief.pdf"), user.asked);
+    }
+
+    @Test
+    public void testNewNameUntilItIsFree() throws Exception {
+        User user = new User(false, "Brief_2.pdf", false, "Brief_3.pdf");
+        DocumentTargetName target = DocumentTargetName.resolve("Brief.pdf", taken("Brief.pdf", "Brief_2.pdf"), user);
+        assertEquals("Brief_3.pdf", target.getName());
+        assertFalse(target.isReplace());
+        assertEquals(Arrays.asList("replace Brief.pdf", "new name for Brief.pdf", "replace Brief_2.pdf", "new name for Brief_2.pdf"), user.asked);
+    }
+
+    @Test
+    public void testReplaceTheDocumentWithTheNewName() throws Exception {
+        DocumentTargetName target = DocumentTargetName.resolve("Brief.pdf", taken("Brief.pdf", "Brief_2.pdf"), new User(false, "Brief_2.pdf", true));
+        assertEquals("Brief_2.pdf", target.getName());
+        assertTrue(target.isReplace());
+    }
+
+    @Test
+    public void testCancel() throws Exception {
+        // closing the question
+        User closed = new User((Boolean) null);
+        assertNull(DocumentTargetName.resolve("Brief.pdf", taken("Brief.pdf"), closed));
+        assertEquals(Collections.singletonList("replace Brief.pdf"), closed.asked);
+        // no new name
+        assertNull(DocumentTargetName.resolve("Brief.pdf", taken("Brief.pdf"), new User(false, null)));
+        assertNull(DocumentTargetName.resolve("Brief.pdf", taken("Brief.pdf"), new User(false, "")));
+    }
+
+    private static ArchiveFileDocumentsBean document(String name) {
+        ArchiveFileDocumentsBean document = new ArchiveFileDocumentsBean();
+        document.setName(name);
+        return document;
+    }
+
+    @Test
+    public void testFindDocumentIgnoresCase() {
+        ArchiveFileDocumentsBean upper = document("Brief.PDF");
+        List<ArchiveFileDocumentsBean> documents = Arrays.asList(document("Antrag.pdf"), upper);
+        // the server finds Brief.PDF for Brief.pdf, so the document to replace must be found as well
+        assertSame(upper, DocumentTargetName.findDocument(documents, "Brief.pdf"));
+        assertSame(upper, DocumentTargetName.findDocument(documents, "Brief.PDF"));
+        assertNull(DocumentTargetName.findDocument(documents, "Brief.docx"));
+        assertNull(DocumentTargetName.findDocument(Collections.emptyList(), "Brief.pdf"));
+    }
 }

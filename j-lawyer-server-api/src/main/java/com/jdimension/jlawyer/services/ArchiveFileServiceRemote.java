@@ -1275,6 +1275,19 @@ public interface ArchiveFileServiceRemote {
     List<Timesheet> getOpenTimesheets(String caseId) throws Exception;
     List<Timesheet> getOpenTimesheets() throws Exception;
 
+    /**
+     * Returns the timesheet positions last used by the given user: every
+     * running position plus the most recently stopped position per timesheet.
+     * Only positions of timesheets in status "open" are returned, and only for
+     * cases the caller is allowed to access.
+     *
+     * @param caseId restricts the result to timesheets of this case; null
+     * returns positions across all accessible cases
+     * @param principal the user whose positions are returned; must be the
+     * caller
+     * @return list of positions, running positions first
+     * @throws Exception if the positions cannot be determined
+     */
     List<TimesheetPosition> getLastTimesheetPositions(String caseId, String principal) throws Exception;
 
     TimesheetPosition timesheetPositionStart(String timesheetId, TimesheetPosition position) throws Exception;
@@ -1335,6 +1348,18 @@ public interface ArchiveFileServiceRemote {
 
     Payment copyPayment(String paymentId, String toCaseId) throws Exception;
     
+    /**
+     * Performs OCR on a case document (PDF only) and replaces its content with the
+     * OCRed equivalent. The OCR itself runs without a surrounding transaction and
+     * may take several minutes for large documents; the result is stored in a
+     * separate, short transaction. Lock and case permissions are checked before
+     * OCR is started.
+     *
+     * @param docId document id
+     * @return true if OCR was performed and the result was stored successfully
+     * @throws Exception if the document is locked by another user, the caller lacks
+     * permissions for the case, or the result could not be stored
+     */
     boolean performOcr(String docId) throws Exception;
 
     List<ClaimLedger> getClaimLedgers(String caseId);

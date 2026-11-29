@@ -708,6 +708,8 @@ public class ManagePaymentsFrame extends javax.swing.JFrame {
      */
     public ManagePaymentsFrame() {
         initComponents();
+        // the entries have their own frame - the scroll pane around them does not need one
+        this.jScrollPane2.setBorder(javax.swing.BorderFactory.createEmptyBorder());
 
         BoxLayout boxLayout = new BoxLayout(this.pnlPayments, BoxLayout.Y_AXIS);
         this.pnlPayments.setLayout(boxLayout);
@@ -1022,6 +1024,10 @@ public class ManagePaymentsFrame extends javax.swing.JFrame {
                 }
                 if (recipientIban == null || !IbanUtil.isValid(recipientIban)) {
                     errors.add("Ungültige Empfänger-IBAN: " + recipientIban);
+                }
+                // banks reject transfers of 0,00 (issue #3802)
+                if (p.getTotal() == null || p.getTotal().signum() <= 0) {
+                    errors.add("Betrag muss größer als 0,00 sein");
                 }
 
                 // length limits apply to the sanitized values, because umlaut replacement makes them longer

@@ -717,7 +717,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 import javax.annotation.Resource;
 import javax.annotation.security.RolesAllowed;
 import javax.ejb.EJB;
@@ -725,6 +724,7 @@ import javax.ejb.EJBException;
 import javax.ejb.SessionContext;
 import javax.ejb.Stateless;
 import javax.ejb.TransactionAttribute;
+import static javax.ejb.TransactionAttributeType.NOT_SUPPORTED;
 import static javax.ejb.TransactionAttributeType.REQUIRES_NEW;
 import javax.enterprise.event.Event;
 import javax.inject.Inject;
@@ -732,7 +732,6 @@ import javax.jms.JMSConnectionFactory;
 import javax.jms.JMSContext;
 import javax.jms.ObjectMessage;
 import org.apache.log4j.Logger;
-import org.jboss.ejb3.annotation.TransactionTimeout;
 import org.jlawyer.data.tree.GenericNode;
 import org.jlawyer.data.tree.TreeNodeUtils;
 import org.jlawyer.databucket.DataBucketUtils;
@@ -2340,7 +2339,8 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (allRules != null) {
             // iterate over all rules
             for (DocumentTagRule rule : allRules) {
-                if (!ServerStringUtils.isEmpty(rule.getTagList()) && !rule.getRuleConditions().isEmpty() && !ServerStringUtils.isEmpty(doc.getName())) {
+                boolean hasActions = !ServerStringUtils.isEmpty(rule.getTagList()) || rule.isMarkFavorite();
+                if (hasActions && !rule.getRuleConditions().isEmpty() && !ServerStringUtils.isEmpty(doc.getName())) {
                     boolean match = false;
                     String docName = doc.getName().toLowerCase();
                     if (rule.getOperator() == DocumentTagRule.OPERATOR_OR) {
@@ -2386,7 +2386,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     }
 
                     if (match) {
-                        String tagList = rule.getTagList();
+                        String tagList = rule.getTagList() != null ? rule.getTagList() : "";
                         for (String tag : tagList.split(",")) {
                             tag = tag.trim();
                             if (ServerStringUtils.isEmpty(tag)) {
@@ -2416,12 +2416,22 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                             }
                         }
 
+                        if (rule.isMarkFavorite() && !doc.isFavorite()) {
+                            try {
+                                doc.setFavorite(true);
+                                doc.bumpVersion(false);
+                                this.archiveFileDocumentsFacade.edit(doc);
+                            } catch (Exception ex) {
+                                log.error("Could not mark document " + doc.getName() + "[" + doc.getId() + "] as favorite", ex);
+                            }
+                        }
+
                         if (rule.isCancelOnMatch()) {
                             break;
                         }
                     }
                 } else {
-                    log.warn("Auto-tagging rule " + rule.getName() + " has an empty tag list or empty conditions list");
+                    log.warn("Auto-tagging rule " + rule.getName() + " has no actions (tags / favorite) or an empty conditions list");
                 }
             }
         }
@@ -2688,7 +2698,10 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
     @Override
     @RolesAllowed({"writeArchiveFileRole"})
-    @TransactionTimeout(value = 15, unit = TimeUnit.MINUTES)
+    // OCR runs an external process (ocrmypdf / Stirling PDF) that may take far longer than the transaction
+    // timeout for large documents - no transaction must be open while it runs. Reads before and the save
+    // afterwards run in their own short transactions (facades / container proxy).
+    @TransactionAttribute(NOT_SUPPORTED)
     public boolean performOcr(String docId) throws Exception {
 
         ArchiveFileDocumentsBean doc = this.archiveFileDocumentsFacade.find(docId);
@@ -2703,6 +2716,17 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (!doc.getName().toLowerCase().endsWith(".pdf")) {
             return false;
         }
+
+        // check lock and permissions before starting a potentially long-running OCR, not only when saving
+        String principalId = context.getCallerPrincipal().getName();
+        if (doc.isLocked() && !principalId.equals(doc.getLockedBy())) {
+            throw new Exception(doc.getName() + " ist gesperrt für Nutzer '" + doc.getLockedBy() + "'");
+        }
+        String aId = doc.getArchiveFileKey().getId();
+        SecurityUtils.checkGroupsForCase(principalId, doc.getArchiveFileKey(), this.securityFacade, this.getAllowedGroups(aId));
+
+        // calls through the container proxy, so that each of them gets its own transaction
+        ArchiveFileServiceLocal self = this.context.getBusinessObject(ArchiveFileServiceLocal.class);
 
         ServerSettingsBean s = this.settingsFacade.find("jlawyer.server.observe.ocrcmd");
         String[] cmd = null;
@@ -2748,7 +2772,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     log.error("OCR failed for file " + srcFile.getAbsolutePath() + ", exit code is " + exitCode);
                     return false;
                 } else {
-                    return this.setDocumentContent(docId, ocrFile);
+                    return this.saveOcrResult(self, docId, doc.getName(), ocrFile, "ocrmypdf (exit code " + exitCode + ")");
                 }
             }
         } else {
@@ -2760,14 +2784,14 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                 log.info("performing OCR on document " + docId + " " + doc.getName() + " using Stirling PDF");
 
                 pdfApi = new StirlingPdfAPI(sb.getSettingValue(), 5000, 120000);
-                byte[] docContent = this.getDocumentContent(docId);
+                byte[] docContent = self.getDocumentContent(docId);
                 if (docContent == null) {
                     return false;
                 }
 
                 byte[] ocred = pdfApi.ocrPdf(doc.getName(), docContent);
                 if (ocred != null) {
-                    return this.setDocumentContent(docId, ocred);
+                    return this.saveOcrResult(self, docId, doc.getName(), ocred, "Stirling PDF");
                 }
             } else {
                 log.info("performing OCR on document " + docId + " " + doc.getName() + " failed because OCR tooling is not configured");
@@ -2778,6 +2802,15 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         log.info("performing OCR on document " + docId + " " + doc.getName() + " failed");
         return false;
 
+    }
+
+    private boolean saveOcrResult(ArchiveFileServiceLocal self, String docId, String docName, byte[] content, String tool) throws Exception {
+        try {
+            return self.setDocumentContent(docId, content);
+        } catch (Exception ex) {
+            log.error("OCR of document " + docId + " " + docName + " using " + tool + " succeeded, but saving the result failed", ex);
+            throw ex;
+        }
     }
 
     @Override
@@ -2901,6 +2934,11 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (!localBaseDir.endsWith(System.getProperty("file.separator"))) {
             localBaseDir = localBaseDir + System.getProperty("file.separator");
         }
+
+        // a document that is still stored under its name gets its file named by its id before the name changes,
+        // otherwise its content can not be found any more
+        String dst = localBaseDir + "archivefiles" + System.getProperty("file.separator") + aFile.getId() + System.getProperty("file.separator");
+        this.migrateDocument(dst, id, db.getName());
 
         String preview = "";
         PreviewGenerator pg = new PreviewGenerator(this.archiveFileDocumentsFacade, null);
@@ -5161,7 +5199,8 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         }
 
         // template folder and name come from the caller - they must not lead out of the template directory
-        String src = localBaseDir + "templates" + templateFolder + System.getProperty("file.separator") + ServerFileUtils.requireSimpleName(templateName);
+        // the folder path is built by the client, with the separators of its operating system
+        String src = localBaseDir + "templates" + ServerFileUtils.normalizeSeparators(templateFolder) + System.getProperty("file.separator") + ServerFileUtils.requireSimpleName(templateName);
         ServerFileUtils.requireWithin(localBaseDir + "templates", src);
         String dst = localBaseDir + "archivefiles" + System.getProperty("file.separator") + aFile.getId() + System.getProperty("file.separator");
 
@@ -7058,6 +7097,9 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (allowed) {
 
             this.enforcePaymentFieldLengths(payment);
+            if (!Payment.isTotalValidForStatus(payment.getStatus(), payment.getTotal())) {
+                throw new Exception(Payment.MSG_ZERO_TOTAL);
+            }
 
             Payment updatedPayment = this.paymentsFacade.find(payment.getId());
             updatedPayment.setContact(payment.getContact());
@@ -7719,6 +7761,15 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         //   latest closed position for timesheets that have no open position (provide access to last used log)
         //   project must be in status "open"
         //   position must have been logged by the given user
+        //   case must be accessible by the caller (and match caseId, if given)
+
+        Set<String> allowedCases = null;
+        try {
+            allowedCases = SecurityUtils.getAllowedCasesForUser(context.getCallerPrincipal().getName(), this.securityFacade);
+        } catch (Exception ex) {
+            log.error("Unable to determine allowed cases for user " + context.getCallerPrincipal().getName(), ex);
+            throw new EJBException("Akten für Nutzer " + context.getCallerPrincipal().getName() + "' konnten nicht ermittelt werden.", ex);
+        }
 
         JDBCUtils utils = new JDBCUtils();
         Connection con = null;
@@ -7733,6 +7784,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     + "JOIN timesheets t ON p.timesheet_id = t.id\n"
                     + "WHERE t.status = 10\n"
                     + "  AND p.principal = ?\n"
+                    + (caseId != null ? "  AND t.case_id = ?\n" : "")
                     + "  AND (\n"
                     + "       p.time_stopped IS NULL\n"
                     + "       OR p.time_stopped = (\n"
@@ -7744,13 +7796,20 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     + "  )\n"
                     + "ORDER BY p.time_stopped IS NOT NULL, p.time_stopped DESC, p.time_started DESC");
             st.setString(1, principal);
+            if (caseId != null) {
+                st.setString(2, caseId);
+            }
             rs = st.executeQuery();
 
             while (rs.next()) {
                 String id = rs.getString(1);
 
                 TimesheetPosition dto = this.timesheetPositionsFacade.find(id);
-                list.add(dto);
+                // skip positions of cases the caller may no longer access, e.g. after a change of group permissions
+                if (dto != null && dto.getTimesheet() != null && dto.getTimesheet().getArchiveFileKey() != null
+                        && allowedCases.contains(dto.getTimesheet().getArchiveFileKey().getId())) {
+                    list.add(dto);
+                }
 
             }
         } catch (SQLException sqle) {
@@ -8872,6 +8931,9 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             payment.setCreationDate(new Date());
             payment.setArchiveFileKey(aFile);
             this.enforcePaymentFieldLengths(payment);
+            if (!Payment.isTotalValidForStatus(payment.getStatus(), payment.getTotal())) {
+                throw new Exception(Payment.MSG_ZERO_TOTAL);
+            }
 
             // check for conflicting invoice numbers
             Payment conflictingPayment = this.paymentsFacade.findByPaymentNumber(payment.getPaymentNumber());
