@@ -668,6 +668,7 @@ import java.net.URLEncoder;
 import ezvcard.Ezvcard;
 import ezvcard.VCard;
 import ezvcard.VCardVersion;
+import ezvcard.parameter.AddressType;
 import ezvcard.parameter.EmailType;
 import ezvcard.parameter.TelephoneType;
 import ezvcard.property.Address;
@@ -916,8 +917,8 @@ public class NextcloudContactsConnector {
         VCard v = new VCard();
 
         StructuredName n = new StructuredName();
-        n.setFamily(c.getName());
-        n.setGiven(c.getFirstName());
+        n.setFamily(trimToNull(c.getName()));
+        n.setGiven(trimToNull(c.getFirstName()));
 //n.getPrefixes().add("Mr");
 
         if (this.synchronizeBirthdays && c.getBirthDate() != null && !("".equals(c.getBirthDate()))) {
@@ -959,56 +960,97 @@ public class NextcloudContactsConnector {
         }
 
         v.setUid(new ezvcard.property.Uid(c.getId()));
-        
-        Address home = new Address();
-        home.setPostalCode(c.getZipCode());
-        StringBuilder sb=new StringBuilder();
-        if(c.getStreet()!=null)
-            sb.append(c.getStreet());
-        if(c.getStreetNumber()!=null) {
-            sb.append(" ");
-            sb.append(c.getStreetNumber());
+
+        // street and street number are combined into one line, skipping empty parts
+        String street = trimToNull(c.getStreet());
+        String streetNumber = trimToNull(c.getStreetNumber());
+        String streetLine = null;
+        if (street != null && streetNumber != null) {
+            streetLine = street + " " + streetNumber;
+        } else if (street != null) {
+            streetLine = street;
+        } else if (streetNumber != null) {
+            streetLine = streetNumber;
         }
-        home.setStreetAddress(sb.toString());
-        home.setLocality(c.getCity());
-        home.setPoBox(c.getAdjunct());
-        home.setCountry(c.getCountry());
-        v.addAddress(home);
+        String zipCode = trimToNull(c.getZipCode());
+        String city = trimToNull(c.getCity());
+        String adjunct = trimToNull(c.getAdjunct());
+        String country = trimToNull(c.getCountry());
+        // only add an address if at least one of its parts is filled
+        if (streetLine != null || zipCode != null || city != null || adjunct != null || country != null) {
+            Address adr = new Address();
+            adr.setStreetAddress(streetLine);
+            adr.setPostalCode(zipCode);
+            adr.setLocality(city);
+            adr.setPoBox(adjunct);
+            adr.setCountry(country);
+            if (trimToNull(c.getCompany()) != null) {
+                adr.getTypes().add(AddressType.WORK);
+            } else {
+                adr.getTypes().add(AddressType.HOME);
+            }
+            v.addAddress(adr);
+        }
 
-        if(c.getPhone()!=null)
-            v.addTelephoneNumber(c.getPhone(), TelephoneType.HOME);
-        
-        if(c.getMobile()!=null)
-            v.addTelephoneNumber(c.getMobile(), TelephoneType.CELL);
-        
-        if(c.getFax()!=null)
-            v.addTelephoneNumber(c.getFax(), TelephoneType.FAX);
+        String phone = trimToNull(c.getPhone());
+        if (phone != null) {
+            v.addTelephoneNumber(phone, TelephoneType.HOME);
+        }
 
-        if(c.getEmail()!=null) {
-            Email pref = v.addEmail(c.getEmail(), EmailType.WORK);
+        String mobile = trimToNull(c.getMobile());
+        if (mobile != null) {
+            v.addTelephoneNumber(mobile, TelephoneType.CELL);
+        }
+
+        String fax = trimToNull(c.getFax());
+        if (fax != null) {
+            v.addTelephoneNumber(fax, TelephoneType.FAX);
+        }
+
+        String email = trimToNull(c.getEmail());
+        if (email != null) {
+            Email pref = v.addEmail(email, EmailType.WORK);
             pref.setPref(1);
         }
-        if(c.getEmailHome()!=null)
-            v.addEmail(c.getEmailHome(), EmailType.HOME);
-        if(c.getEmailMisc()!=null)
-            v.addEmail(c.getEmailMisc());
+        String emailHome = trimToNull(c.getEmailHome());
+        if (emailHome != null) {
+            v.addEmail(emailHome, EmailType.HOME);
+        }
+        String emailMisc = trimToNull(c.getEmailMisc());
+        if (emailMisc != null) {
+            v.addEmail(emailMisc);
+        }
 
         v.setStructuredName(n);
 
         v.setFormattedName(c.toDisplayName());
-        
-        if(c.getCompany()!=null) {
-            Organization o=new Organization();
-            o.getValues().add(c.getCompany());
-            o.getValues().add(c.getDepartment());
+
+        String company = trimToNull(c.getCompany());
+        if (company != null) {
+            Organization o = new Organization();
+            o.getValues().add(company);
+            String department = trimToNull(c.getDepartment());
+            if (department != null) {
+                o.getValues().add(department);
+            }
             v.setOrganization(o);
         }
-        
-        v.addUrl(c.getWebsite());
-        v.addNote(c.getNotice());
-        
-        v.addTitle(c.getTitle());
-        
+
+        String website = trimToNull(c.getWebsite());
+        if (website != null) {
+            v.addUrl(website);
+        }
+
+        String notice = trimToNull(c.getNotice());
+        if (notice != null) {
+            v.addNote(notice);
+        }
+
+        String title = trimToNull(c.getTitle());
+        if (title != null) {
+            v.addTitle(title);
+        }
+
 
 //        c.getDegreePrefix();
 //        c.getDegreeSuffix();
@@ -1019,6 +1061,21 @@ public class NextcloudContactsConnector {
 //        c.getProfession();
 
         return v;
+    }
+
+    /**
+     * Returns the trimmed value, or null if the value is null or blank. Used to
+     * avoid empty properties in the generated vCard.
+     *
+     * @param s value to normalize
+     * @return trimmed value or null
+     */
+    private static String trimToNull(String s) {
+        if (s == null) {
+            return null;
+        }
+        String t = s.trim();
+        return t.isEmpty() ? null : t;
     }
 
     // create or update
@@ -1045,6 +1102,9 @@ public class NextcloudContactsConnector {
 
             put.setRequestEntity(new StringRequestEntity(str, "text/vcard; version=4.0", "UTF-8"));
             int returnValue = client.executeMethod(put);
+            if (returnValue < 200 || returnValue >= 300) {
+                log.warn("Could not store contact " + uid + " in address book " + addressBookHref + ", http status is " + returnValue);
+            }
             return href;
         } catch (Exception ex) {
             log.error(ex);
