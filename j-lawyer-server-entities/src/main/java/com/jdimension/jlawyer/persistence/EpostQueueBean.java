@@ -683,7 +683,7 @@ import javax.xml.bind.annotation.XmlRootElement;
     @NamedQuery(name = "EpostQueueBean.findByLetterId", query = "SELECT f FROM EpostQueueBean f WHERE f.letterId = :letterId"),
     @NamedQuery(name = "EpostQueueBean.findByLastStatusId", query = "SELECT f FROM EpostQueueBean f WHERE f.lastStatusId = :lastStatusId")})
 public class EpostQueueBean implements Serializable {
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     private static HashMap<String, String> regLetterStatusValues = new HashMap<>();
     static {
@@ -794,20 +794,6 @@ public class EpostQueueBean implements Serializable {
     @Override
     public String toString() {
         return "com.jdimension.jlawyer.persistence.EpostQueueBean[ letterId=" + getLetterId() + " ]";
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

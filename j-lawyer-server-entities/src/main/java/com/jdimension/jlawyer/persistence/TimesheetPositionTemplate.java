@@ -682,7 +682,7 @@ import javax.xml.bind.annotation.XmlRootElement;
     @NamedQuery(name = "TimesheetPositionTemplate.findById", query = "SELECT a FROM TimesheetPositionTemplate a WHERE a.id = :id")})
 public class TimesheetPositionTemplate implements Serializable {
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     @Id
     @Basic(optional = false)
@@ -746,20 +746,6 @@ public class TimesheetPositionTemplate implements Serializable {
     @Override
     public String toString() {
         return this.getName() + " (pro Stunde / Einheit: " + new DecimalFormat("0.00").format(this.getUnitPrice()) + ")";
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

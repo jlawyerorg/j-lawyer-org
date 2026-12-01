@@ -672,7 +672,7 @@ import java.io.Serializable;
  */
 public class BeaMessageExport implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     private String fileName;
     private byte[] content;

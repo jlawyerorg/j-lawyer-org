@@ -673,7 +673,7 @@ import java.util.List;
  */
 public class ReportResultBarChart implements Serializable {
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     protected String chartName="";
     protected String xAxisTitle="";
@@ -692,20 +692,6 @@ public class ReportResultBarChart implements Serializable {
                 return true;
         }
         return false;
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

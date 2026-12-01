@@ -671,7 +671,7 @@ import java.io.Serializable;
  */
 public class Keyword implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     public static final int TYPE_UNDEFINED=-1;
     public static final int TYPE_PHONENR=1;

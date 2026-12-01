@@ -686,7 +686,7 @@ import javax.xml.bind.annotation.XmlRootElement;
     @NamedQuery(name = "CalendarSetup.findByHref", query = "SELECT p FROM CalendarSetup p WHERE p.href = :href")})
 public class CalendarSetup implements Serializable, EventTypes {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     @Id
     @Basic(optional = false)
@@ -829,20 +829,6 @@ public class CalendarSetup implements Serializable, EventTypes {
      */
     public void setBackground(int background) {
         this.background = background;
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

@@ -8,7 +8,7 @@ import java.io.Serializable;
 
 public class InputData implements Serializable {
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     public static final String TYPE_STRING="string";
     public static final String TYPE_FILE="file";

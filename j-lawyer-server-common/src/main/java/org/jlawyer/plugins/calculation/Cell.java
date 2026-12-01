@@ -672,7 +672,7 @@ import java.io.Serializable;
  */
 public class Cell implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     public static int ALIGNMENT_LEFT = 10;
     public static int ALIGNMENT_RIGHT = 20;

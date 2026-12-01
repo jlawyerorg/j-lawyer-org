@@ -679,7 +679,7 @@ import javax.xml.bind.annotation.XmlRootElement;
     @NamedQuery(name = "MappingTable.findAll", query = "SELECT m FROM MappingTable m"),
     @NamedQuery(name = "MappingTable.findByName", query = "SELECT m FROM MappingTable m WHERE m.tableName = :name")})
 public class MappingTable implements Serializable {
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
     @Column(name = "table_name")
@@ -696,20 +696,6 @@ public class MappingTable implements Serializable {
     protected List<MappingEntry> mappingEntries;
 
     public MappingTable() {
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     @Override

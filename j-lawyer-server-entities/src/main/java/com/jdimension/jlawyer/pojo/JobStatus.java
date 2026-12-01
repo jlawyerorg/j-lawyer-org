@@ -671,7 +671,7 @@ import java.util.Date;
  */
 public class JobStatus implements Serializable {
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     public static String STATUS_PENDING="PENDING";
     public static String STATUS_INPROGRESS="INPROGRESS";

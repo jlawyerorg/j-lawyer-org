@@ -674,7 +674,7 @@ import java.util.Hashtable;
  */
 public class StyledCalculationTable extends GenericCalculationTable implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     private ArrayList<ArrayList<Cell>> data = new ArrayList<>();
     private boolean lineBorder=false;

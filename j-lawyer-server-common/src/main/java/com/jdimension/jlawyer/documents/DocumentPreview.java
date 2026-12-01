@@ -673,7 +673,7 @@ import java.util.List;
  */
 public class DocumentPreview implements Serializable {
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     protected static final List<String> PDFPREVIEW_FILETYPES = Arrays.asList(".doc", ".docx", ".odt", ".rtf", ".sdw", ".eps", ".odd", ".xls", ".xlsx", ".ods", ".sdc", ".odp", ".ppt", ".pptx", ".sda", ".fodp", ".fodt");
     

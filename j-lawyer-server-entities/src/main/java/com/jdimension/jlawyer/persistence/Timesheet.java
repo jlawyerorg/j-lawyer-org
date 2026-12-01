@@ -685,7 +685,7 @@ import javax.xml.bind.annotation.XmlRootElement;
 public class Timesheet implements Serializable {
        
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     public static final int STATUS_OPEN=10;
     public static final int STATUS_CLOSED=20;
@@ -774,20 +774,6 @@ public class Timesheet implements Serializable {
     @Override
     public String toString() {
         return this.getName();
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

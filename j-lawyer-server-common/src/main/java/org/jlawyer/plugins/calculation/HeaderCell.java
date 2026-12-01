@@ -671,7 +671,7 @@ import java.io.Serializable;
  */
 public class HeaderCell extends Cell implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     public HeaderCell() {
         super();

@@ -680,7 +680,7 @@ public class FileMetadata implements Serializable {
     public static final int OCRSTATUS_PROCESSING=40;
     public static final int OCRSTATUS_OPEN=50;
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     private String fileName=null;
     private int ocrStatus=OCRSTATUS_NOTSUPPORTED;

@@ -680,7 +680,7 @@ import javax.xml.bind.annotation.XmlRootElement;
 @XmlAccessorType(XmlAccessType.FIELD)
 public class BeaAttachment implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     public static final int TYPE_ATTACHMENT = 10;
     public static final int TYPE_SCHRIFTSATZ = 20;

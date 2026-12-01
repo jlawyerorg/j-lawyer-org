@@ -14,7 +14,7 @@ import java.io.Serializable;
  */
 public class AnonymizationMapping implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     public static final String TYPE_PERSON = "PERSON";
     public static final String TYPE_ORGANIZATION = "ORGANIZATION";

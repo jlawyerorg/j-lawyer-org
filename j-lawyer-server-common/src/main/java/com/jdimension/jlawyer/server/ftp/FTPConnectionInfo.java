@@ -671,7 +671,7 @@ import java.io.Serializable;
  */
 public class FTPConnectionInfo implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     private String host="localhost";
     private int port=21;

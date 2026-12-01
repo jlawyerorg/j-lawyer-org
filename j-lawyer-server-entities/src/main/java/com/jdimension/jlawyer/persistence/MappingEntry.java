@@ -681,7 +681,7 @@ import javax.xml.bind.annotation.XmlRootElement;
     @NamedQuery(name = "MappingEntry.findBy2Keys", query = "SELECT m FROM MappingEntry m WHERE m.mappingTable = :mappingTable AND m.key1Value = :key1Value AND m.key2Value = :key2Value"),
     @NamedQuery(name = "MappingEntry.findBy3Keys", query = "SELECT m FROM MappingEntry m WHERE m.mappingTable = :mappingTable AND m.key1Value = :key1Value AND m.key2Value = :key2Value AND m.key3Value = :key3Value")})
 public class MappingEntry implements Serializable {
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     @Id
     @Basic(optional = false)
     @Column(name = "id")
@@ -699,20 +699,6 @@ public class MappingEntry implements Serializable {
     protected String mappingValue;
 
     public MappingEntry() {
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

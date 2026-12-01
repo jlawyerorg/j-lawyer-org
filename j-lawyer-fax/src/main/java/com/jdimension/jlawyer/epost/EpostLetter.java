@@ -671,7 +671,7 @@ import java.io.Serializable;
  */
 public class EpostLetter implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     public static long MAX_FILESIZE=20l * 1024l * 1024l;
     
@@ -741,20 +741,6 @@ public class EpostLetter implements Serializable {
         
         return sb.toString();
         
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

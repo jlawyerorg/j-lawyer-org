@@ -672,7 +672,7 @@ import java.util.Date;
  */
 public class AiRequestLog implements Serializable {
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     private Date timestamp=null;
     private int tokensUsed=0;
