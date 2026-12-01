@@ -685,7 +685,9 @@ import com.jdimension.jlawyer.client.utils.StringUtils;
 import com.jdimension.jlawyer.client.voip.SendFaxDialog;
 import com.jdimension.jlawyer.client.voip.SendSmsDialog;
 import com.jdimension.jlawyer.client.voip.VoipUtils;
+import com.jdimension.jlawyer.client.utils.FileUtils;
 import com.jdimension.jlawyer.persistence.AddressBean;
+import com.jdimension.jlawyer.persistence.AddressDocumentsBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.PartyTypeBean;
@@ -951,6 +953,7 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
         mnuSendFax = new javax.swing.JMenuItem();
         mnuRemoveParty = new javax.swing.JMenuItem();
         mnuAddRelatedParty = new javax.swing.JMenu();
+        mnuCopyDocumentToCase = new javax.swing.JMenu();
         mnuCopy = new javax.swing.JMenuItem();
         mnuFindAddress = new javax.swing.JMenu();
         mnuFindAddressOSM = new javax.swing.JMenuItem();
@@ -1038,6 +1041,11 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
         mnuAddRelatedParty.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/link_24dp_0E72B5_FILL0_wght400_GRAD0_opsz24.png"))); // NOI18N
         mnuAddRelatedParty.setText("verknüpften Kontakt als Beteiligten hinzufügen");
         partiesPopup.add(mnuAddRelatedParty);
+
+        mnuCopyDocumentToCase.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/editcopy.png"))); // NOI18N
+        mnuCopyDocumentToCase.setText("Dokument zur Akte kopieren");
+        mnuCopyDocumentToCase.setToolTipText("Dokument des Kontakts in diese Akte kopieren");
+        partiesPopup.add(mnuCopyDocumentToCase);
 
         mnuCopy.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/editpaste.png"))); // NOI18N
         mnuCopy.setText("kopieren");
@@ -1518,6 +1526,7 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
 
     private void cmdActionsMousePressed(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_cmdActionsMousePressed
         this.populateRelatedPartiesMenu();
+        this.populateCopyDocumentToCaseMenu();
         this.partiesPopup.show(evt.getComponent(), evt.getX(), evt.getY());
     }//GEN-LAST:event_cmdActionsMousePressed
 
@@ -1573,6 +1582,51 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
                 });
             }
             this.mnuAddRelatedParty.add(item);
+        }
+    }
+
+    /**
+     * Fills the submenu offering the documents of this party's contact for copying into the case - one entry per
+     * document. The documents are read each time the popup is opened, since they change more often than the
+     * relationships.
+     */
+    private void populateCopyDocumentToCaseMenu() {
+        this.mnuCopyDocumentToCase.removeAll();
+
+        if (this.a == null || this.a.getId() == null || this.caseDto == null || this.caseDto.getId() == null) {
+            this.mnuCopyDocumentToCase.setEnabled(false);
+            return;
+        }
+
+        List<AddressDocumentsBean> docs = new ArrayList<>();
+        try {
+            ClientSettings settings = ClientSettings.getInstance();
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+            docs.addAll(locator.lookupAddressDocumentServiceRemote().getAddressDocuments(this.a.getId()));
+        } catch (Exception ex) {
+            log.error("Error loading documents for contact " + this.a.getId(), ex);
+        }
+
+        if (docs.isEmpty()) {
+            this.mnuCopyDocumentToCase.setEnabled(false);
+            javax.swing.JMenuItem none = new javax.swing.JMenuItem("keine Dokumente am Kontakt");
+            none.setEnabled(false);
+            this.mnuCopyDocumentToCase.add(none);
+            return;
+        }
+
+        this.mnuCopyDocumentToCase.setEnabled(true);
+        docs.sort((d1, d2) -> String.CASE_INSENSITIVE_ORDER.compare(StringUtils.nonEmpty(d1.getName()), StringUtils.nonEmpty(d2.getName())));
+        FileUtils fu = FileUtils.getInstance();
+        for (final AddressDocumentsBean doc : docs) {
+            javax.swing.JMenuItem item = new javax.swing.JMenuItem(doc.getName());
+            item.setIcon(fu.getFileTypeIcon(doc.getName()));
+            item.addActionListener((java.awt.event.ActionEvent evt) -> {
+                ArrayList<AddressDocumentsBean> toCopy = new ArrayList<>();
+                toCopy.add(doc);
+                AddressDocumentToCaseCopier.copy(toCopy, this.caseDto.getId(), this.caseDto.getFileNumber(), this);
+            });
+            this.mnuCopyDocumentToCase.add(item);
         }
     }
 
@@ -1779,6 +1833,7 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
     private javax.swing.JMenuItem mnuFindRouteToAddressGoogle;
     private javax.swing.JMenuItem mnuFindRouteToAddressOSM;
     private javax.swing.JMenu mnuAddRelatedParty;
+    private javax.swing.JMenu mnuCopyDocumentToCase;
     private javax.swing.JMenuItem mnuRemoveParty;
     private javax.swing.JMenuItem mnuSendFax;
     private javax.swing.JMenuItem mnuSendSms;

@@ -82,6 +82,15 @@
             <Property name="text" type="java.lang.String" value="verkn&#xfc;pften Kontakt als Beteiligten hinzuf&#xfc;gen"/>
           </Properties>
         </Menu>
+        <Menu class="javax.swing.JMenu" name="mnuCopyDocumentToCase">
+          <Properties>
+            <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+              <Image iconType="3" name="/icons/editcopy.png"/>
+            </Property>
+            <Property name="text" type="java.lang.String" value="Dokument zur Akte kopieren"/>
+            <Property name="toolTipText" type="java.lang.String" value="Dokument des Kontakts in diese Akte kopieren"/>
+          </Properties>
+        </Menu>
         <MenuItem class="javax.swing.JMenuItem" name="mnuCopy">
           <Properties>
             <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">

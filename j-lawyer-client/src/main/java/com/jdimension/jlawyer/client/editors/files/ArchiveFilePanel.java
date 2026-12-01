@@ -6934,23 +6934,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
      * appending a numeric suffix before the extension if necessary.
      */
     private String uniqueAddressDocumentName(AddressDocumentServiceRemote ads, String addressId, String name) throws Exception {
-        if (!ads.doesDocumentExist(addressId, name)) {
-            return name;
-        }
-        String base = name;
-        String ext = "";
-        int dot = name.lastIndexOf('.');
-        if (dot > 0) {
-            base = name.substring(0, dot);
-            ext = name.substring(dot);
-        }
-        int counter = 1;
-        String candidate;
-        do {
-            candidate = base + " (" + counter + ")" + ext;
-            counter++;
-        } while (ads.doesDocumentExist(addressId, candidate));
-        return candidate;
+        return DocumentTargetName.uniqueName(name, n -> ads.doesDocumentExist(addressId, n));
     }
 
     public void addMessageToView(InstantMessage msg) {

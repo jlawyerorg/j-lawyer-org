@@ -675,6 +675,7 @@ import com.jdimension.jlawyer.client.configuration.PopulateOptionsEditor;
 import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.editors.SaveableEditor;
 import com.jdimension.jlawyer.client.editors.ThemeableEditor;
+import com.jdimension.jlawyer.client.editors.files.AddressDocumentToCaseCopier;
 import com.jdimension.jlawyer.client.editors.files.ArchiveFilePanel;
 import com.jdimension.jlawyer.client.editors.files.NewArchiveFilePanel;
 import com.jdimension.jlawyer.client.encryption.PasswordGenerator;
@@ -1623,6 +1624,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         mnuCopyExtIdToClipboard = new javax.swing.JMenuItem();
         popDocuments = new javax.swing.JPopupMenu();
         mnuDuplicateDocumentAsPdf = new javax.swing.JMenuItem();
+        mnuCopyDocumentToCase = new javax.swing.JMenu();
         mnuRenameDocument = new javax.swing.JMenuItem();
         mnuDeleteDocument = new javax.swing.JMenuItem();
         jTabbedPane1 = new javax.swing.JTabbedPane();
@@ -1869,6 +1871,16 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         });
         popHeader.add(mnuCopyExtIdToClipboard);
 
+        popDocuments.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent evt) {
+            }
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent evt) {
+            }
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent evt) {
+                popDocumentsPopupMenuWillBecomeVisible(evt);
+            }
+        });
+
         mnuDuplicateDocumentAsPdf.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/pdf.png"))); // NOI18N
         mnuDuplicateDocumentAsPdf.setText("als PDF zum Kontakt speichern");
         mnuDuplicateDocumentAsPdf.addActionListener(new java.awt.event.ActionListener() {
@@ -1877,6 +1889,11 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             }
         });
         popDocuments.add(mnuDuplicateDocumentAsPdf);
+
+        mnuCopyDocumentToCase.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/editcopy.png"))); // NOI18N
+        mnuCopyDocumentToCase.setText("zur Akte kopieren");
+        mnuCopyDocumentToCase.setToolTipText("ausgewählte Dokumente in eine Akte kopieren, an der der Kontakt beteiligt ist");
+        popDocuments.add(mnuCopyDocumentToCase);
 
         mnuRenameDocument.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/edit.png"))); // NOI18N
         mnuRenameDocument.setText("umbenennen");
@@ -4528,17 +4545,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
     }//GEN-LAST:event_mnuDeleteDocumentActionPerformed
 
     private void mnuDuplicateDocumentAsPdfActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuDuplicateDocumentAsPdfActionPerformed
-        int[] rows = this.tblContents.getSelectedRows();
-        if (rows.length == 0) {
-            return;
-        }
-        ArrayList<AddressDocumentsBean> selected = new ArrayList<>();
-        for (int row : rows) {
-            int modelRow = this.tblContents.convertRowIndexToModel(row);
-            if (modelRow >= 0 && modelRow < this.currentDocuments.size()) {
-                selected.add(this.currentDocuments.get(modelRow));
-            }
-        }
+        ArrayList<AddressDocumentsBean> selected = this.getSelectedDocuments();
         if (selected.isEmpty()) {
             return;
         }
@@ -4550,6 +4557,87 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             this.loadAddressDocuments();
         }
     }//GEN-LAST:event_mnuDuplicateDocumentAsPdfActionPerformed
+
+    private void popDocumentsPopupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent evt) {//GEN-FIRST:event_popDocumentsPopupMenuWillBecomeVisible
+        this.populateCopyDocumentToCaseMenu();
+    }//GEN-LAST:event_popDocumentsPopupMenuWillBecomeVisible
+
+    /**
+     * @return the documents selected in the table, in table order - empty if none is selected
+     */
+    private ArrayList<AddressDocumentsBean> getSelectedDocuments() {
+        ArrayList<AddressDocumentsBean> selected = new ArrayList<>();
+        for (int row : this.tblContents.getSelectedRows()) {
+            int modelRow = this.tblContents.convertRowIndexToModel(row);
+            if (modelRow >= 0 && modelRow < this.currentDocuments.size()) {
+                selected.add(this.currentDocuments.get(modelRow));
+            }
+        }
+        return selected;
+    }
+
+    /**
+     * Fills the submenu offering the active (not archived) cases this contact is a party of as targets for copying
+     * the selected documents - one entry per case, newest first. The cases are read each time the popup is opened.
+     */
+    private void populateCopyDocumentToCaseMenu() {
+        this.mnuCopyDocumentToCase.removeAll();
+
+        if (this.dto == null || this.dto.getId() == null) {
+            this.mnuCopyDocumentToCase.setEnabled(false);
+            return;
+        }
+
+        List<ArchiveFileBean> cases = new ArrayList<>();
+        try {
+            ClientSettings settings = ClientSettings.getInstance();
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+            Collection<ArchiveFileAddressesBean> involvements = locator.lookupArchiveFileServiceRemote().getArchiveFileAddressesForAddress(this.dto.getId());
+            java.util.HashSet<String> seen = new java.util.HashSet<>();
+            if (involvements != null) {
+                for (ArchiveFileAddressesBean involvement : involvements) {
+                    ArchiveFileBean c = involvement.getArchiveFileKey();
+                    if (c != null && c.getId() != null && !c.isArchived() && seen.add(c.getId())) {
+                        cases.add(c);
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.error("Error loading cases for contact " + this.dto.getId(), ex);
+        }
+
+        if (cases.isEmpty()) {
+            this.mnuCopyDocumentToCase.setEnabled(false);
+            javax.swing.JMenuItem none = new javax.swing.JMenuItem("keine aktiven Akten mit diesem Kontakt");
+            none.setEnabled(false);
+            this.mnuCopyDocumentToCase.add(none);
+            return;
+        }
+
+        this.mnuCopyDocumentToCase.setEnabled(true);
+        Collections.sort(cases, (ArchiveFileBean c1, ArchiveFileBean c2) -> {
+            Date d1 = c1.getDateCreated();
+            Date d2 = c2.getDateCreated();
+            if (d1 == null && d2 == null) {
+                return 0;
+            } else if (d1 == null) {
+                return 1;
+            } else if (d2 == null) {
+                return -1;
+            }
+            return d2.compareTo(d1);
+        });
+        for (final ArchiveFileBean c : cases) {
+            String label = StringUtils.nonEmpty(c.getFileNumber()) + " - " + StringUtils.nonEmpty(c.getName());
+            javax.swing.JMenuItem item = new javax.swing.JMenuItem(label);
+            item.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/folder.png")));
+            item.addActionListener((java.awt.event.ActionEvent e) -> {
+                // read the selection when the entry is chosen - a right click may change it after the popup was filled
+                AddressDocumentToCaseCopier.copy(this.getSelectedDocuments(), c.getId(), c.getFileNumber(), this);
+            });
+            this.mnuCopyDocumentToCase.add(item);
+        }
+    }
 
     private void mnuRenameDocumentActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuRenameDocumentActionPerformed
         AddressDocumentsBean doc = this.getSelectedDocument();
@@ -5321,6 +5409,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
     protected javax.swing.JLabel lblPanelTitle;
     private javax.swing.JMenuItem mnuCopyExtIdToClipboard;
     private javax.swing.JMenuItem mnuCopyIdToClipboard;
+    private javax.swing.JMenu mnuCopyDocumentToCase;
     private javax.swing.JMenuItem mnuDeleteDocument;
     private javax.swing.JMenuItem mnuDuplicateDocumentAsPdf;
     private javax.swing.JMenuItem mnuRenameDocument;

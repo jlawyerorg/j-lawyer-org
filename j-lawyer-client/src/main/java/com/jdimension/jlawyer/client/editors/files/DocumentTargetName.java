@@ -735,6 +735,35 @@ public class DocumentTargetName {
     }
 
     /**
+     * Returns a name that is not yet taken, without asking the user: if a document with the name exists, a numeric
+     * suffix is appended before the extension ("letter (1).pdf", "letter (2).pdf", ...).
+     *
+     * @param name the name the document should get
+     * @param exists checks whether a document with a name exists at the target
+     * @return the name itself if it is free, otherwise the first free name with a numeric suffix
+     * @throws Exception if the check on the server fails
+     */
+    public static String uniqueName(String name, NameCheck exists) throws Exception {
+        if (!exists.exists(name)) {
+            return name;
+        }
+        String base = name;
+        String ext = "";
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) {
+            base = name.substring(0, dot);
+            ext = name.substring(dot);
+        }
+        int counter = 1;
+        String candidate;
+        do {
+            candidate = base + " (" + counter + ")" + ext;
+            counter++;
+        } while (exists.exists(candidate));
+        return candidate;
+    }
+
+    /**
      * @param documents the documents to search
      * @param name the name of a document
      * @return the document with the name, ignoring upper and lower case as the server does, null if there is none

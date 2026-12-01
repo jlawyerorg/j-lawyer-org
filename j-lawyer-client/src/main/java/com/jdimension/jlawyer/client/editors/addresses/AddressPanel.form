@@ -35,6 +35,9 @@
       </SubComponents>
     </Container>
     <Container class="javax.swing.JPopupMenu" name="popDocuments">
+      <Events>
+        <EventHandler event="popupMenuWillBecomeVisible" listener="javax.swing.event.PopupMenuListener" parameters="javax.swing.event.PopupMenuEvent" handler="popDocumentsPopupMenuWillBecomeVisible"/>
+      </Events>
 
       <Layout class="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout">
         <Property name="useNullLayout" type="boolean" value="true"/>
@@ -51,6 +54,15 @@
             <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="mnuDuplicateDocumentAsPdfActionPerformed"/>
           </Events>
         </MenuItem>
+        <Menu class="javax.swing.JMenu" name="mnuCopyDocumentToCase">
+          <Properties>
+            <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+              <Image iconType="3" name="/icons/editcopy.png"/>
+            </Property>
+            <Property name="text" type="java.lang.String" value="zur Akte kopieren"/>
+            <Property name="toolTipText" type="java.lang.String" value="ausgew&#xe4;hlte Dokumente in eine Akte kopieren, an der der Kontakt beteiligt ist"/>
+          </Properties>
+        </Menu>
         <MenuItem class="javax.swing.JMenuItem" name="mnuRenameDocument">
           <Properties>
             <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
