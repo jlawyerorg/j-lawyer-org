@@ -708,6 +708,12 @@ public class RestoreExecutor {
 
     private long validationTempCounter = 0;
 
+    private boolean ignoreDatabaseErrors = false;
+    private DatabaseImport.ErrorHandler databaseErrorHandler = null;
+    private String databaseErrorMessage = null;
+    // set when a message of the database import points to the unpacked dump: it is kept for the user then
+    private boolean keepUnpackedDump = false;
+
     public RestoreExecutor(String dataDir, String backupDir, String encryptionPassword, String dbHost, String dbPort, String dbName, String dbUser, String dbPassword) {
 
         this.dbHost=dbHost;
@@ -756,6 +762,29 @@ public class RestoreExecutor {
 
     public String getFilenameEncoding() {
         return this.filenameEncoding;
+    }
+
+    /**
+     * @param ignore true to skip failing statements of the database dump without asking, for unattended restores
+     */
+    public void setIgnoreDatabaseErrors(boolean ignore) {
+        this.ignoreDatabaseErrors = ignore;
+    }
+
+    /**
+     * @param handler asks whether the restore goes on after an error in a statement of the database dump. Without a
+     * handler, such an error aborts the restore.
+     */
+    public void setDatabaseErrorHandler(DatabaseImport.ErrorHandler handler) {
+        this.databaseErrorHandler = handler;
+    }
+
+    /**
+     * @return the message listing the statements of the database dump that the last restore skipped, null if it
+     * skipped none
+     */
+    public String getDatabaseErrorMessage() {
+        return this.databaseErrorMessage;
     }
 
     private void validateDatabaseConnection(BackupProgressCallback progress) throws Exception {
@@ -1060,6 +1089,7 @@ public class RestoreExecutor {
 
     public void restore(BackupProgressCallback progress) throws Exception {
         fileFailures = 0;
+        this.keepUnpackedDump = false;
         // the database dump is unpacked into a new directory and prepared before anything is changed: if that fails
         // (e.g. the disk is full), the data directory and the database are both left as they were. A dump left over
         // from an earlier restore can not be taken for the one of this backup.
@@ -1070,9 +1100,12 @@ public class RestoreExecutor {
             this.restoreFiles(progress);
             this.restoreDatabase(this.dbPassword, dump, progress);
         } finally {
-            // the unpacked dump holds the whole database
-            this.deleteQuietly(staging);
-            if (staging.exists()) {
+            // the unpacked dump holds the whole database. It is kept only when a message of the database import
+            // refers to it (line numbers of failed statements), the message tells the user to delete it.
+            if (!this.keepUnpackedDump) {
+                this.deleteQuietly(staging);
+            }
+            if (!this.keepUnpackedDump && staging.exists()) {
                 String message = "Das Verzeichnis " + staging.getAbsolutePath() + " mit der ausgepackten Datenbanksicherung konnte nicht gelöscht werden.";
                 System.err.println(message);
                 if (progress != null) {
@@ -1292,11 +1325,10 @@ public class RestoreExecutor {
             progress.onProgress("Wiederherstellung der Datenbank...");
         }
 
-        String dumpPath = dump.getAbsolutePath();
         String osName = System.getProperty("os.name").toLowerCase();
         String path = "";
         if (osName.contains("win")) {
-            dumpPath = dumpPath.replace("\\", "/");
+
         } else if (osName.contains("linux")) {
 
         } else if (osName.startsWith("mac")) {
@@ -1315,38 +1347,28 @@ public class RestoreExecutor {
             "-p" + this.dbPassword,
             "-e",
             //"\"drop database if exists jlawyerdb;create database jlawyerdb;use jlawyerdb;source " + backup + "jlawyerdb-dump.sql;commit;\""
-            "drop database if exists " + this.dbName + ";create database " + this.dbName + ";use " + this.dbName + ";source " + dumpPath + ";commit;"
+            "drop database if exists " + this.dbName + ";create database " + this.dbName + ";"
         //"\"drop database if exists jlawyerdb;quit;\""    
         };
 
-        Runtime shell = Runtime.getRuntime();
-        Process process = null;
-
-        process = shell.exec(cmd);
-
-        //process.waitFor();
-        BufferedReader br = new BufferedReader(new InputStreamReader(process.getInputStream()));
-        String line = null;
-
-        while ((line = br.readLine()) != null) {
-            System.out.println(line);
-        }
-        br.close();
-
-        br = new BufferedReader(new InputStreamReader(process.getErrorStream()));
-        line = null;
-
-        while ((line = br.readLine()) != null) {
-            System.out.println(line);
-        }
-        br.close();
+        // the dump is the input of a second call: in batch mode, both the MySQL and the MariaDB client stop at the first
+        // failing statement. The files are restored at this point, after such an error the user may let the import go
+        // on to the end.
+        String[] importCmd = new String[]{path + "mysql", "-h", this.dbHost, "-P", this.dbPort, "-u", this.dbUser, "-p" + this.dbPassword, this.dbName};
+        final String[] prepareCmd = cmd;
+        this.databaseErrorMessage = null;
+        List<String> errors;
         try {
-            process.waitFor();
-        } catch (Throwable t) {
-            t.printStackTrace();
+            errors = DatabaseImport.importDump(force -> DatabaseImport.runImport(prepareCmd, importCmd, dump, force), this.ignoreDatabaseErrors, this.databaseErrorHandler, dump.getAbsolutePath(), progress);
+        } catch (Exception ex) {
+            if (ex.getMessage() != null && ex.getMessage().contains(dump.getAbsolutePath()) && dump.isFile()) {
+                this.keepUnpackedDump = true;
+            }
+            throw ex;
         }
-        if (process.exitValue() != 0) {
-            throw new Exception("Datenbankwiederherstellung fehlgeschlagen!");
+        if (!errors.isEmpty()) {
+            this.databaseErrorMessage = DatabaseImport.completedWithErrorsMessage(errors, dump.getAbsolutePath());
+            this.keepUnpackedDump = true;
         }
     }
 
