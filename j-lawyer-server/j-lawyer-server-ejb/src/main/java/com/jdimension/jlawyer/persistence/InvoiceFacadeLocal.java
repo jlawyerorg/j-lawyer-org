@@ -699,6 +699,13 @@ public interface InvoiceFacadeLocal {
     List<Invoice> searchByNumberOrName(String term, int maxResults);
 
     /**
+     * @param fromInclusive lower bound of the creation date (inclusive)
+     * @param toExclusive upper bound of the creation date (exclusive)
+     * @return invoices created within the given range, ordered by creation date and invoice number
+     */
+    List<Invoice> findByCreationDateRange(java.util.Date fromInclusive, java.util.Date toExclusive);
+
+    /**
      * @param groupIds only invoices of cases visible to members of these groups are counted
      * (same rules as SecurityUtils.getAllowedCasesForUser), null for all invoices
      * @param status the statuses to summarize

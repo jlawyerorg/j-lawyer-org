@@ -1096,6 +1096,35 @@ public class InvoiceService implements InvoiceServiceRemote, InvoiceServiceLocal
 
     @Override
     @RolesAllowed({"readArchiveFileRole"})
+    public List<Invoice> getInvoicesByCreationDate(java.util.Date fromInclusive, java.util.Date toExclusive) throws Exception {
+        if (fromInclusive == null || toExclusive == null) {
+            throw new Exception("Zeitraum muss vollständig angegeben werden.");
+        }
+        if (!fromInclusive.before(toExclusive)) {
+            throw new Exception("Ungültiger Zeitraum: Beginn muss vor dem Ende liegen.");
+        }
+
+        // only return invoices of cases the caller is allowed to see
+        Set<String> allowedCases;
+        try {
+            allowedCases = SecurityUtils.getAllowedCasesForUser(context.getCallerPrincipal().getName(), this.securityFacade);
+        } catch (Exception ex) {
+            log.error("Unable to determine allowed cases for user " + context.getCallerPrincipal().getName(), ex);
+            throw new Exception("Akten für Nutzer '" + context.getCallerPrincipal().getName() + "' konnten nicht ermittelt werden.", ex);
+        }
+
+        List<Invoice> result = new ArrayList<>();
+        for (Invoice inv : this.invoices.findByCreationDateRange(fromInclusive, toExclusive)) {
+            ArchiveFileBean c = inv.getArchiveFileKey();
+            if (c != null && allowedCases.contains(c.getId())) {
+                result.add(inv);
+            }
+        }
+        return result;
+    }
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
     public List<Invoice> searchInvoices(String query) throws Exception {
 
         if (query == null || query.trim().isEmpty()) {

@@ -721,6 +721,18 @@ public interface InvoiceServiceRemote {
     List<Invoice> searchInvoices(String query) throws Exception;
 
     /**
+     * Returns all invoices ("Belege") across all cases whose creation date lies within the given range.
+     * Only invoices belonging to cases the calling user is allowed to access are returned. Invoices of
+     * any status and any invoice type are included; further filtering is up to the caller.
+     *
+     * @param fromInclusive lower bound of the creation date (inclusive), must not be null
+     * @param toExclusive upper bound of the creation date (exclusive), must not be null
+     * @return matching invoices, ordered by creation date and invoice number
+     * @throws Exception if the date range is invalid or on server errors
+     */
+    List<Invoice> getInvoicesByCreationDate(java.util.Date fromInclusive, java.util.Date toExclusive) throws Exception;
+
+    /**
      * Returns aggregated invoice summaries (count and total gross) for each given status.
      * Only invoices with turnover-relevant invoice types are included.
      *

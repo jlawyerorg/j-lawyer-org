@@ -701,6 +701,8 @@ public interface InvoiceServiceLocal {
 
     List<Invoice> getInvoicesByStatus(int... status) throws Exception;
 
+    List<Invoice> getInvoicesByCreationDate(java.util.Date fromInclusive, java.util.Date toExclusive) throws Exception;
+
     List<InvoiceStatusSummary> getInvoicesSummaryByStatus(int... status) throws Exception;
 
     String nextInvoiceNumber(InvoicePool pool) throws Exception;

@@ -686,6 +686,7 @@ import javax.xml.bind.annotation.XmlRootElement;
     @NamedQuery(name = "Invoice.findByInvoiceDocument", query = "SELECT a FROM Invoice a WHERE a.invoiceDocument = :invoiceDocument"),
     @NamedQuery(name = "Invoice.findByInvoiceNumber", query = "SELECT a FROM Invoice a WHERE a.invoiceNumber = :invoiceNumber"),
     @NamedQuery(name = "Invoice.findByAddress", query = "SELECT a FROM Invoice a WHERE a.contact = :contact"),
+    @NamedQuery(name = "Invoice.findByCreationDateRange", query = "SELECT a FROM Invoice a WHERE a.creationDate >= :fromDate AND a.creationDate < :toDate order by a.creationDate asc, a.invoiceNumber asc"),
     @NamedQuery(name = "Invoice.searchByNumberOrName", query = "SELECT a FROM Invoice a WHERE upper(a.invoiceNumber) LIKE :term OR upper(a.name) LIKE :term order by a.creationDate desc")})
 public class Invoice implements Serializable {
     

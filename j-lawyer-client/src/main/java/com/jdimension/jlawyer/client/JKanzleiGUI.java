@@ -678,6 +678,7 @@ import com.jdimension.jlawyer.client.editors.addresses.EditAddressPanel;
 import com.jdimension.jlawyer.client.editors.files.EditArchiveFilePanel;
 import com.jdimension.jlawyer.client.editors.files.TimesheetLogDialog;
 import com.jdimension.jlawyer.client.editors.finance.ImportBankStatementFrame;
+import com.jdimension.jlawyer.client.editors.finance.InvoiceDocumentsExportDialog;
 import com.jdimension.jlawyer.client.configuration.DunningStagesConfigurationDialog;
 import com.jdimension.jlawyer.client.configuration.EnforcementFormsConfigurationDialog;
 import com.jdimension.jlawyer.client.configuration.EnforcementMeasureTypesConfigurationDialog;
@@ -1362,6 +1363,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
         mnuBookKeeping = new javax.swing.JMenu();
         mnuImportAccountStatement = new javax.swing.JMenuItem();
         mnuPayments = new javax.swing.JMenuItem();
+        mnuInvoiceDocumentsExport = new javax.swing.JMenuItem();
         mnuCalculations = new javax.swing.JMenu();
         mnuAdministration = new javax.swing.JMenu();
         mnuUsers = new javax.swing.JMenuItem();
@@ -2289,6 +2291,15 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
             }
         });
         mnuBookKeeping.add(mnuPayments);
+
+        mnuInvoiceDocumentsExport.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/file_download_20dp_0E72B5.png"))); // NOI18N
+        mnuInvoiceDocumentsExport.setText("Rechnungsdokumente exportieren...");
+        mnuInvoiceDocumentsExport.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                mnuInvoiceDocumentsExportActionPerformed(evt);
+            }
+        });
+        mnuBookKeeping.add(mnuInvoiceDocumentsExport);
 
         jMenuBar1.add(mnuBookKeeping);
 
@@ -3431,6 +3442,12 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
         mpf.setVisible(true);
     }//GEN-LAST:event_mnuPaymentsActionPerformed
 
+    private void mnuInvoiceDocumentsExportActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuInvoiceDocumentsExportActionPerformed
+        InvoiceDocumentsExportDialog dlg = new InvoiceDocumentsExportDialog(this, false);
+        FrameUtils.centerDialog(dlg, this);
+        dlg.setVisible(true);
+    }//GEN-LAST:event_mnuInvoiceDocumentsExportActionPerformed
+
     private void mnuAddressOptionsStatesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuAddressOptionsStatesActionPerformed
         OptionGroupConfigurationDialog dlg = new OptionGroupConfigurationDialog(this, true);
         dlg.setTitle("Bundesländer");
@@ -3581,6 +3598,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     private javax.swing.JMenuItem mnuParallelTimesheetLogs;
     private javax.swing.JMenuItem mnuPartyTypes;
     private javax.swing.JMenuItem mnuPayments;
+    private javax.swing.JMenuItem mnuInvoiceDocumentsExport;
     private javax.swing.JMenuItem mnuPdfStamps;
     private javax.swing.JMenuItem mnuProfileInfo;
     private javax.swing.JMenuItem mnuPrinterFavorites;

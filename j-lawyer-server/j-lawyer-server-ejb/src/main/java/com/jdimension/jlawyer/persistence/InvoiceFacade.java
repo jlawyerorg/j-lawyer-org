@@ -777,5 +777,10 @@ public class InvoiceFacade extends AbstractFacade<Invoice> implements InvoiceFac
     public List<Invoice> searchByNumberOrName(String term, int maxResults) {
         return em.createNamedQuery("Invoice.searchByNumberOrName").setParameter("term", term).setMaxResults(maxResults).getResultList();
     }
+
+    @Override
+    public List<Invoice> findByCreationDateRange(java.util.Date fromInclusive, java.util.Date toExclusive) {
+        return em.createNamedQuery("Invoice.findByCreationDateRange").setParameter("fromDate", fromInclusive).setParameter("toDate", toExclusive).getResultList();
+    }
     
 }
