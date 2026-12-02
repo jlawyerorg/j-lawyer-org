@@ -5195,9 +5195,13 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             return 1;
         });
 
-        GridLayout layout = new GridLayout(allCases.size(), 1);
-        this.pnlCasesForContact.setLayout(layout);
-        int i = 0;
+        // entries are stacked at the top: a GridLayout directly in the viewport would
+        // stretch few entries over the whole available height
+        GridLayout layout = new GridLayout(0, 1);
+        JPanel entriesPanel = new JPanel(layout);
+        entriesPanel.setOpaque(false);
+        this.pnlCasesForContact.setLayout(new BorderLayout());
+        this.pnlCasesForContact.add(entriesPanel, BorderLayout.NORTH);
         for (ArchiveFileAddressesBean aFile : allCasesList) {
 
             CaseForContactEntryPanel ep = new CaseForContactEntryPanel(this.getClass().getName());
@@ -5218,12 +5222,12 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
 
             ep.setEntry(lce);
 
-            this.pnlCasesForContact.add(ep);
-            i++;
+            entriesPanel.add(ep);
 
         }
 
-        layout.setRows(i);
+        this.pnlCasesForContact.revalidate();
+        this.pnlCasesForContact.repaint();
     }
 
     public static String getArchiveFilesAsHTML(Collection<ArchiveFileBean> partyFiles) {
