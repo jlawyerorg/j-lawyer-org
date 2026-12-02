@@ -967,9 +967,21 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
 
     @Override
     public BeaMessage getMessage(String safeId, String messageId, boolean includeAttachments) throws Exception {
+        return getMessage(safeId, messageId, includeAttachments, true);
+    }
+
+    @Override
+    public BeaMessage getMessage(String safeId, String messageId, boolean includeAttachments, boolean includeJournal) throws Exception {
         String path = "/api/v1/postboxes/" + encode(safeId) + "/messages/" + encode(messageId);
+        List<String> params = new ArrayList<>();
         if (!includeAttachments) {
-            path += "?includeAttachments=false";
+            params.add("includeAttachments=false");
+        }
+        if (!includeJournal) {
+            params.add("includeJournal=false");
+        }
+        if (!params.isEmpty()) {
+            path += "?" + String.join("&", params);
         }
         String responseBody = authenticatedGet(path, includeAttachments ? TIMEOUT_120S : TIMEOUT_30S);
         return parseMessage(parseJson(responseBody));

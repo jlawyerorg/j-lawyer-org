@@ -1233,6 +1233,17 @@ public class BeaAccess {
         return getService().getMessage(safeId, messageId, false);
     }
 
+    /**
+     * Loads a message without attachment content. With includeJournal=false the
+     * message journal is not loaded (it is a separate call against the beA
+     * backend) - the message then has an empty journal and an unknown sent
+     * status, the journal can be fetched later using getMessageJournal.
+     */
+    public BeaMessage getMessageWithoutAttachments(String messageId, String safeId, boolean includeJournal) throws Exception {
+        this.checkValidBeaClient();
+        return getService().getMessage(safeId, messageId, false, includeJournal);
+    }
+
     public BeaAttachment getAttachmentContent(String safeId, String messageId, String attachmentName) throws Exception {
         this.checkValidBeaClient();
         return getService().getAttachmentContent(safeId, messageId, attachmentName);

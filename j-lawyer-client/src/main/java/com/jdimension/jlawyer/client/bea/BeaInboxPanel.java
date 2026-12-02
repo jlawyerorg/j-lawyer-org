@@ -2546,6 +2546,20 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
         displayMessageTimer.start();
     }
 
+    private boolean isSentFolderSelected() {
+        if (this.treeFolders.getSelectionPath() == null) {
+            return false;
+        }
+        Object node = this.treeFolders.getSelectionPath().getLastPathComponent();
+        if (node instanceof DefaultMutableTreeNode) {
+            Object userObject = ((DefaultMutableTreeNode) node).getUserObject();
+            if (userObject instanceof BeaFolder) {
+                return BeaFolder.TYPE_SENT.equals(((BeaFolder) userObject).getType());
+            }
+        }
+        return false;
+    }
+
     private void displayMessageImpl() {
 
         final int splitLocationBefore = this.jSplitPane1.getDividerLocation();
@@ -2556,6 +2570,10 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
 
         final int selectionIndex = this.tblMails.getSelectedRow();
         final BeaMessageHeader msgh = (BeaMessageHeader) this.tblMails.getValueAt(selectionIndex, 1);
+        // Loading the journal is a separate call against the beA backend. It is only
+        // loaded with the message in the SENT folder, where the sent status (derived
+        // from the journal) matters - elsewhere it is loaded when the journal tab is opened.
+        final boolean loadJournal = this.isSentFolderSelected();
 
         new javax.swing.SwingWorker<BeaMessage, Void>() {
             private Exception error = null;
@@ -2576,7 +2594,7 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
             protected BeaMessage doInBackground() {
                 try {
                     BeaAccess bea = BeaAccess.getInstance();
-                    BeaMessage msg = bea.getMessageWithoutAttachments(msgh.getId(), bea.getLoggedInSafeId());
+                    BeaMessage msg = bea.getMessageWithoutAttachments(msgh.getId(), bea.getLoggedInSafeId(), loadJournal);
 
                     try {
                         bea.getProcessCards(bea.getLoggedInSafeId(), msg.getId());
@@ -2680,7 +2698,7 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
                     return;
                 }
 
-                beaMessageContentUI.setMessage(msg, null);
+                beaMessageContentUI.setMessage(msg, null, !loadJournal);
                 pnlActionsChild.removeAll();
 
                 ArrayList<Component> actionPanelEntries = new ArrayList<>();

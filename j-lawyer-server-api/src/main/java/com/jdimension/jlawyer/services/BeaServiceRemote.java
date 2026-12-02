@@ -870,6 +870,24 @@ public interface BeaServiceRemote {
     BeaMessage getMessage(String safeId, String messageId, boolean includeAttachments) throws Exception;
 
     /**
+     * Retrieves a message with optional attachment content and optional
+     * message journal. Loading the journal is a separate operation against the
+     * beA backend, so callers that do not display the journal right away
+     * should pass includeJournal=false and fetch it later via
+     * {@link #getMessageJournal(String, String)}. Without the journal, the
+     * returned message has an empty journal and an unknown sent status, since
+     * the sent status is derived from the journal.
+     *
+     * @param safeId the Safe-ID of the postbox
+     * @param messageId the message ID
+     * @param includeAttachments whether to include attachment content bytes
+     * @param includeJournal whether to include the message journal
+     * @return the message
+     * @throws Exception if the query fails
+     */
+    BeaMessage getMessage(String safeId, String messageId, boolean includeAttachments, boolean includeJournal) throws Exception;
+
+    /**
      * Retrieves the content of a single attachment by name.
      *
      * @param safeId the Safe-ID of the postbox

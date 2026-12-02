@@ -728,6 +728,9 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
     private static final String DATEFORMAT = "dd.MM.yyyy HH:mm";
     private BeaMessage msgContainer = null;
     private String documentId = null;
+    // true if the displayed message was loaded without its journal - the journal is
+    // then loaded from the postbox when the journal tab is opened
+    private boolean journalPending = false;
     private ArchiveFileBean caseContext=null;
 
     private static final Color COLOR_EEB_OPEN=new Color(255, 153, 0);
@@ -782,6 +785,12 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
         this.tblProcessCard.setModel(tm2);
         this.cmdShowProcessCard.setEnabled(false);
 
+        this.jTabbedPane1.addChangeListener((javax.swing.event.ChangeEvent e) -> {
+            if (this.isJournalTabSelected()) {
+                this.loadPendingJournal();
+            }
+        });
+
         jSplitPane1.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, (PropertyChangeEvent evt) -> {
             SwingUtilities.invokeLater(() -> {
                 try {
@@ -809,6 +818,7 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
 
     public void clear() {
         this.msgContainer = null;
+        this.journalPending = false;
 
         this.lblSentDate.setText(" ");
         this.lblSubject.setText(" ");
@@ -844,9 +854,22 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
     }
 
     public void setMessage(BeaMessage msg, String documentId) {
+        this.setMessage(msg, documentId, false);
+    }
+
+    /**
+     * Displays a message.
+     *
+     * @param msg the message
+     * @param documentId the ID of the case document the message is stored in, or null
+     * @param journalPending true if the message was loaded without its journal - the
+     * journal is then loaded from the postbox once the journal tab is opened
+     */
+    public void setMessage(BeaMessage msg, String documentId, boolean journalPending) {
 
         this.msgContainer = msg;
         this.documentId = documentId;
+        this.journalPending = journalPending;
         if (this.msgContainer.getProcessCard() != null && this.msgContainer.getProcessCard().getOsciMessage() != null) {
             this.cmdShowProcessCard.setEnabled(true);
         } else {
@@ -873,6 +896,87 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
         }
 
         this.updateEebRow();
+
+        if (this.journalPending && this.isJournalTabSelected()) {
+            this.loadPendingJournal();
+        }
+    }
+
+    private boolean isJournalTabSelected() {
+        return this.jTabbedPane1.getSelectedComponent() == this.jPanel4;
+    }
+
+    /**
+     * Loads the journal of the displayed message from the postbox. Used for
+     * messages that were loaded without their journal.
+     */
+    private List<BeaMessageJournalEntry> loadJournalFromPostbox(BeaMessage msg) throws Exception {
+        BeaAccess bea = BeaAccess.getInstance();
+        String safeId = bea.findOwnSafeId(bea.getInvolvedSafeIds(msg));
+        if (StringUtils.isEmpty(safeId)) {
+            safeId = bea.getLoggedInSafeId();
+        }
+        return new ArrayList<>(bea.getMessageJournal(safeId, msg.getId()));
+    }
+
+    /**
+     * Loads the journal of the displayed message in the background, if the
+     * message was loaded without it.
+     */
+    private void loadPendingJournal() {
+        if (!this.journalPending || this.msgContainer == null) {
+            return;
+        }
+        this.journalPending = false;
+        final BeaMessage msg = this.msgContainer;
+        new SwingWorker<List<BeaMessageJournalEntry>, Object>() {
+            @Override
+            protected List<BeaMessageJournalEntry> doInBackground() throws Exception {
+                return loadJournalFromPostbox(msg);
+            }
+
+            @Override
+            protected void done() {
+                if (BeaMessageContentUI.this.msgContainer != msg) {
+                    // another message has been selected in the meantime
+                    return;
+                }
+                try {
+                    msg.setJournal(get());
+                    fillJournalTable(tblJournal, msg.getJournal());
+                } catch (Exception ex) {
+                    log.error("Error loading journal of beA message " + msg.getId(), ex);
+                    // allow another attempt when the tab is opened again
+                    BeaMessageContentUI.this.journalPending = true;
+                }
+            }
+        }.execute();
+    }
+
+    /**
+     * Makes sure the journal of the displayed message is loaded, e.g. before it
+     * is rendered into a PDF.
+     */
+    private void ensureJournalLoaded() throws Exception {
+        if (this.journalPending && this.msgContainer != null) {
+            this.msgContainer.setJournal(loadJournalFromPostbox(this.msgContainer));
+            this.journalPending = false;
+            fillJournalTable(this.tblJournal, this.msgContainer.getJournal());
+        }
+    }
+
+    private static void fillJournalTable(JTable journalTable, List<BeaMessageJournalEntry> journal) {
+        DefaultTableModel tm = new DefaultTableModel(new String[]{"Benutzer (Ereignis)", "Benutzername (Ereignis)", "Dateiname des Anhangs", "Ereignis", "Zeitpunkt"}, 0);
+        journalTable.setModel(tm);
+        TableRowSorter<TableModel> sorter = new TableRowSorter<>(tm);
+        sorter.setComparator(4, new DescendingDateTimeStringComparator());
+        journalTable.setRowSorter(sorter);
+        SimpleDateFormat df2 = new SimpleDateFormat(DATEFORMAT);
+        if (journal != null) {
+            for (BeaMessageJournalEntry e : journal) {
+                tm.addRow(new Object[]{e.getFromSurnameFirstname(), e.getFromUsername(), e.getAttachmentReference(), BeaJournalEventTypes.getDisplayName(e.getEventType()), df2.format(e.getTimestamp())});
+            }
+        }
     }
 
     /**
@@ -998,18 +1102,7 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
 
         editBody.setText(msg.getBody());
 
-        DefaultTableModel tm = new DefaultTableModel(new String[]{"Benutzer (Ereignis)", "Benutzername (Ereignis)", "Dateiname des Anhangs", "Ereignis", "Zeitpunkt"}, 0);
-        journalTable.setModel(tm);
-        TableRowSorter<TableModel> sorter = new TableRowSorter<>(tm);
-        sorter.setComparator(4, new DescendingDateTimeStringComparator());
-        journalTable.setRowSorter(sorter);
-        SimpleDateFormat df2 = new SimpleDateFormat(DATEFORMAT);
-        if (msg.getJournal() != null) {
-            for (BeaMessageJournalEntry e : msg.getJournal()) {
-                ((DefaultTableModel) journalTable.getModel()).addRow(new Object[]{e.getFromSurnameFirstname(), e.getFromUsername(), e.getAttachmentReference(), BeaJournalEventTypes.getDisplayName(e.getEventType()), df2.format(e.getTimestamp())});
-
-            }
-        }
+        fillJournalTable(journalTable, msg.getJournal());
 
         DefaultTableModel tm2 = new DefaultTableModel(new String[]{"Code", "Text"}, 0);
         processCardTable.setModel(tm2);
@@ -1755,7 +1848,7 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
                     return;
                 }
             }
-            this.setMessage(this.msgContainer, this.documentId);
+            this.setMessage(this.msgContainer, this.documentId, this.journalPending);
 
         } catch (Throwable t) {
             ThreadUtils.showErrorDialog(this, "Fehler beim Laden des Journals: " + t.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
@@ -1772,6 +1865,8 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
     private void cmdToPdfActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdToPdfActionPerformed
         if (this.msgContainer != null) {
             try {
+                // the PDF contains the journal - load it if the message was displayed without
+                this.ensureJournalLoaded();
                 byte[] pdf = BeaAccess.messageToPdf(this.msgContainer, "j-lawyer.org " + VersionUtils.getFullClientVersion());
                 String fileName = "beA-Nachricht-" + this.msgContainer.getId() + ".pdf";
                 ReadOnlyDocumentStore store = new ReadOnlyDocumentStore("beacontentui-" + fileName, fileName);
