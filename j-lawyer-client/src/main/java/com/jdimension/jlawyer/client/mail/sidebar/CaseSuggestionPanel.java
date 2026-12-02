@@ -734,7 +734,8 @@ public abstract class CaseSuggestionPanel extends EntryRowPanel {
         }
         html.append("</html>");
         title.setText(html.toString());
-        title.setForeground(UiColors.TEXT_DARK);
+        // archived cases are shown in the muted grey, including the bold file number and name
+        title.setForeground(this.titleColor());
         if (entry.getId() != null) {
             title.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         }
@@ -767,8 +768,17 @@ public abstract class CaseSuggestionPanel extends EntryRowPanel {
      */
     protected void titleHover(boolean hover) {
         if (this.titleLabel != null && this.e != null && this.e.getId() != null) {
-            this.titleLabel.setForeground(hover ? ACCENT_OPEN : UiColors.TEXT_DARK);
+            this.titleLabel.setForeground(hover ? ACCENT_OPEN : this.titleColor());
         }
+    }
+
+    /**
+     * Default color of the title: muted for archived cases, dark otherwise.
+     *
+     * @return the title color
+     */
+    private Color titleColor() {
+        return (this.e != null && this.e.isArchived()) ? TEXT_MUTED : UiColors.TEXT_DARK;
     }
 
     /**
