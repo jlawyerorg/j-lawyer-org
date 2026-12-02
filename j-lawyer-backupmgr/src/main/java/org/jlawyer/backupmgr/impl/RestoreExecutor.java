@@ -711,6 +711,8 @@ public class RestoreExecutor {
     private boolean ignoreDatabaseErrors = false;
     private DatabaseImport.ErrorHandler databaseErrorHandler = null;
     private String databaseErrorMessage = null;
+    // set when a message of the database import points to the unpacked dump: it is kept for the user then
+    private boolean keepUnpackedDump = false;
 
     public RestoreExecutor(String dataDir, String backupDir, String encryptionPassword, String dbHost, String dbPort, String dbName, String dbUser, String dbPassword) {
 
@@ -1087,6 +1089,7 @@ public class RestoreExecutor {
 
     public void restore(BackupProgressCallback progress) throws Exception {
         fileFailures = 0;
+        this.keepUnpackedDump = false;
         // the database dump is unpacked into a new directory and prepared before anything is changed: if that fails
         // (e.g. the disk is full), the data directory and the database are both left as they were. A dump left over
         // from an earlier restore can not be taken for the one of this backup.
@@ -1097,9 +1100,12 @@ public class RestoreExecutor {
             this.restoreFiles(progress);
             this.restoreDatabase(this.dbPassword, dump, progress);
         } finally {
-            // the unpacked dump holds the whole database
-            this.deleteQuietly(staging);
-            if (staging.exists()) {
+            // the unpacked dump holds the whole database. It is kept only when a message of the database import
+            // refers to it (line numbers of failed statements), the message tells the user to delete it.
+            if (!this.keepUnpackedDump) {
+                this.deleteQuietly(staging);
+            }
+            if (!this.keepUnpackedDump && staging.exists()) {
                 String message = "Das Verzeichnis " + staging.getAbsolutePath() + " mit der ausgepackten Datenbanksicherung konnte nicht gelöscht werden.";
                 System.err.println(message);
                 if (progress != null) {
@@ -1351,9 +1357,18 @@ public class RestoreExecutor {
         String[] importCmd = new String[]{path + "mysql", "-h", this.dbHost, "-P", this.dbPort, "-u", this.dbUser, "-p" + this.dbPassword, this.dbName};
         final String[] prepareCmd = cmd;
         this.databaseErrorMessage = null;
-        List<String> errors = DatabaseImport.importDump(force -> DatabaseImport.runImport(prepareCmd, importCmd, dump, force), this.ignoreDatabaseErrors, this.databaseErrorHandler, dump.getAbsolutePath(), progress);
+        List<String> errors;
+        try {
+            errors = DatabaseImport.importDump(force -> DatabaseImport.runImport(prepareCmd, importCmd, dump, force), this.ignoreDatabaseErrors, this.databaseErrorHandler, dump.getAbsolutePath(), progress);
+        } catch (Exception ex) {
+            if (ex.getMessage() != null && ex.getMessage().contains(dump.getAbsolutePath()) && dump.isFile()) {
+                this.keepUnpackedDump = true;
+            }
+            throw ex;
+        }
         if (!errors.isEmpty()) {
             this.databaseErrorMessage = DatabaseImport.completedWithErrorsMessage(errors, dump.getAbsolutePath());
+            this.keepUnpackedDump = true;
         }
     }
 

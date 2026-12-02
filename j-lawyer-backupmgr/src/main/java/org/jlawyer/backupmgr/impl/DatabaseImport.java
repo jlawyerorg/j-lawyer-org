@@ -861,7 +861,7 @@ public class DatabaseImport {
     }
 
     private static String dumpFileHint(String dumpFile) {
-        return "\n\nDie ausgepackte Datenbanksicherung liegt in " + dumpFile + ", die Zeilennummern beziehen sich auf diese Datei. Sie kann dort korrigiert und ganz oder in Teilen erneut eingespielt werden.";
+        return "\n\nDie ausgepackte Datenbanksicherung liegt in " + dumpFile + ", die Zeilennummern beziehen sich auf diese Datei. Sie kann dort korrigiert und ganz oder in Teilen erneut eingespielt werden. Die Datei enthält die gesamte Datenbank unverschlüsselt und sollte anschließend gelöscht werden.";
     }
 
 }
