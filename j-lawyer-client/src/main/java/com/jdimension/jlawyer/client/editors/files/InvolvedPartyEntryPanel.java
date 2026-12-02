@@ -685,7 +685,9 @@ import com.jdimension.jlawyer.client.utils.StringUtils;
 import com.jdimension.jlawyer.client.voip.SendFaxDialog;
 import com.jdimension.jlawyer.client.voip.SendSmsDialog;
 import com.jdimension.jlawyer.client.voip.VoipUtils;
+import com.jdimension.jlawyer.client.utils.FileUtils;
 import com.jdimension.jlawyer.persistence.AddressBean;
+import com.jdimension.jlawyer.persistence.AddressDocumentsBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.PartyTypeBean;
@@ -709,7 +711,7 @@ import themes.colors.DefaultColorTheme;
 /**
  * @author jens
  */
-public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements EventConsumer {
+public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.theme.EntryRowPanel implements EventConsumer {
 
     private static final Logger log = Logger.getLogger(InvolvedPartyEntryPanel.class.getName());
     private AddressBean a = null;
@@ -745,7 +747,15 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
         this.casePanel = casePanel;
         this.caseDto = caseDto;
 
-        this.mnuSendBea.setEnabled(beaEnabled);
+        this.cmdSendBea.setEnabled(beaEnabled);
+
+        // design kit: the colour of the party type is the bar on the left edge of the entry
+        this.lblType.setVisible(false);
+        styleRowButtons(this.cmdToAddress, this.cmdSendBea, this.cmdSendEmail, this.cmdActions);
+        styleMuted(this.jLabel2, this.jLabel3, this.lblCustom1, this.lblCustom2, this.lblCustom3);
+        styleTaskPane(this.detailsContentTaskPane);
+        styleTaskPane(this.jXTaskPane1);
+        this.detailsContent.setBackground(java.awt.Color.WHITE);
 
         ServerSettings sset = ServerSettings.getInstance();
         this.lblCustom1.setText(sset.getSetting(ServerSettings.DATA_CUSTOMFIELD_ARCHIVEFILE_INVOLVED_PREFIX + "1", "Eigenes Feld 1"));
@@ -773,6 +783,22 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
         b.subscribeConsumer(this, Event.TYPE_CONTACTUPDATED);
 
         this.initializing = false;
+    }
+
+    /**
+     * The collapsible sections of an entry: a light header with dark text instead of the grey
+     * SwingX default. The task pane reads its colours when its UI is installed.
+     */
+    private static void styleTaskPane(org.jdesktop.swingx.JXTaskPane pane) {
+        javax.swing.UIManager.put("TaskPane.titleBackgroundGradientStart", new javax.swing.plaf.ColorUIResource(241, 245, 249));
+        javax.swing.UIManager.put("TaskPane.titleBackgroundGradientEnd", new javax.swing.plaf.ColorUIResource(241, 245, 249));
+        javax.swing.UIManager.put("TaskPane.titleForeground", new javax.swing.plaf.ColorUIResource(com.jdimension.jlawyer.client.ui.theme.UiColors.TEXT_DARK));
+        javax.swing.UIManager.put("TaskPane.titleOver", new javax.swing.plaf.ColorUIResource(14, 114, 181));
+        javax.swing.UIManager.put("TaskPane.borderColor", new javax.swing.plaf.ColorUIResource(com.jdimension.jlawyer.client.ui.theme.UiColors.SEPARATOR));
+        javax.swing.UIManager.put("TaskPane.background", new javax.swing.plaf.ColorUIResource(java.awt.Color.WHITE));
+        pane.updateUI();
+        pane.setForeground(com.jdimension.jlawyer.client.ui.theme.UiColors.TEXT_DARK);
+        pane.getContentPane().setBackground(java.awt.Color.WHITE);
     }
 
     public AddressBean getAdress() {
@@ -920,8 +946,6 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
     private void initComponents() {
 
         partiesPopup = new javax.swing.JPopupMenu();
-        mnuSendEmail = new javax.swing.JMenuItem();
-        mnuSendBea = new javax.swing.JMenuItem();
         mnuShowBeaIdentity = new javax.swing.JMenuItem();
         mnuSendSms = new javax.swing.JMenuItem();
         mnuCallMobile = new javax.swing.JMenuItem();
@@ -929,6 +953,7 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
         mnuSendFax = new javax.swing.JMenuItem();
         mnuRemoveParty = new javax.swing.JMenuItem();
         mnuAddRelatedParty = new javax.swing.JMenu();
+        mnuCopyDocumentToCase = new javax.swing.JMenu();
         mnuCopy = new javax.swing.JMenuItem();
         mnuFindAddress = new javax.swing.JMenu();
         mnuFindAddressOSM = new javax.swing.JMenuItem();
@@ -942,6 +967,8 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
         txtReference = new javax.swing.JTextField();
         cmdActions = new javax.swing.JButton();
         cmdToAddress = new javax.swing.JButton();
+        cmdSendBea = new javax.swing.JButton();
+        cmdSendEmail = new javax.swing.JButton();
         lblType = new javax.swing.JLabel();
         detailsContentTaskPane = new org.jdesktop.swingx.JXTaskPane();
         jScrollPane1 = new javax.swing.JScrollPane();
@@ -956,24 +983,6 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
         txtCustom2 = new javax.swing.JTextField();
         txtCustom3 = new javax.swing.JTextField();
         lblUnderage = new javax.swing.JLabel();
-
-        mnuSendEmail.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/mail_send_2.png"))); // NOI18N
-        mnuSendEmail.setText("E-Mail verfassen");
-        mnuSendEmail.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                mnuSendEmailActionPerformed(evt);
-            }
-        });
-        partiesPopup.add(mnuSendEmail);
-
-        mnuSendBea.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/bea16.png"))); // NOI18N
-        mnuSendBea.setText("Nachricht verfassen");
-        mnuSendBea.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                mnuSendBeaActionPerformed(evt);
-            }
-        });
-        partiesPopup.add(mnuSendBea);
 
         mnuShowBeaIdentity.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/bea16.png"))); // NOI18N
         mnuShowBeaIdentity.setText("Identität anzeigen");
@@ -1032,6 +1041,11 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
         mnuAddRelatedParty.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/link_24dp_0E72B5_FILL0_wght400_GRAD0_opsz24.png"))); // NOI18N
         mnuAddRelatedParty.setText("verknüpften Kontakt als Beteiligten hinzufügen");
         partiesPopup.add(mnuAddRelatedParty);
+
+        mnuCopyDocumentToCase.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/editcopy.png"))); // NOI18N
+        mnuCopyDocumentToCase.setText("Dokument zur Akte kopieren");
+        mnuCopyDocumentToCase.setToolTipText("Dokument des Kontakts in diese Akte kopieren");
+        partiesPopup.add(mnuCopyDocumentToCase);
 
         mnuCopy.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/editpaste.png"))); // NOI18N
         mnuCopy.setText("kopieren");
@@ -1120,6 +1134,8 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
         jLabel3.setText("Zeichen:");
 
         cmdActions.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/14_layer_lowerlayer.png"))); // NOI18N
+        cmdActions.setText("Aktionen");
+        cmdActions.setToolTipText("Kommunikation, Karte und weitere Aktionen zu diesem Beteiligten");
         cmdActions.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mousePressed(java.awt.event.MouseEvent evt) {
                 cmdActionsMousePressed(evt);
@@ -1127,9 +1143,29 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
         });
 
         cmdToAddress.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/vcard.png"))); // NOI18N
+        cmdToAddress.setText("Kontakt");
+        cmdToAddress.setToolTipText("Kontakt in der Adressansicht öffnen");
         cmdToAddress.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 cmdToAddressActionPerformed(evt);
+            }
+        });
+
+        cmdSendBea.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/bea16.png"))); // NOI18N
+        cmdSendBea.setText("beA");
+        cmdSendBea.setToolTipText("beA-Nachricht an diesen Beteiligten verfassen");
+        cmdSendBea.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdSendBeaActionPerformed(evt);
+            }
+        });
+
+        cmdSendEmail.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/mail_send_2.png"))); // NOI18N
+        cmdSendEmail.setText("E-Mail");
+        cmdSendEmail.setToolTipText("E-Mail an diesen Beteiligten verfassen");
+        cmdSendEmail.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdSendEmailActionPerformed(evt);
             }
         });
 
@@ -1232,6 +1268,10 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                         .addComponent(cmdToAddress)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(cmdSendBea)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(cmdSendEmail)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(cmdActions)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(lblAddress)
@@ -1253,6 +1293,8 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                     .addComponent(cmbRefType)
                     .addComponent(cmdToAddress, javax.swing.GroupLayout.Alignment.TRAILING)
+                    .addComponent(cmdSendBea, javax.swing.GroupLayout.Alignment.TRAILING)
+                    .addComponent(cmdSendEmail, javax.swing.GroupLayout.Alignment.TRAILING)
                     .addComponent(cmdActions, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                         .addComponent(lblAddress)
@@ -1285,6 +1327,7 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
 
         Color c = new Color(ptb.getColor());
         this.lblType.setBackground(c);
+        this.setAccent(c);
 
         if (!this.initializing) {
             ConflictOfInterestUtils.checkForConflicts(a, ptb, this.caseDto.getId(), EditorsRegistry.getInstance().getMainWindow());
@@ -1314,7 +1357,7 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
     }//GEN-LAST:event_mnuRemovePartyActionPerformed
 
 
-    private void mnuSendEmailActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuSendEmailActionPerformed
+    private void cmdSendEmailActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSendEmailActionPerformed
 
         if (this.a.getAllEmails().isEmpty()) {
             JOptionPane.showMessageDialog(this, "Zu diesem Kontakt ist keine E-Mail-Adresse erfasst.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
@@ -1339,9 +1382,9 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
             dlg.setVisible(true);
         }
 
-    }//GEN-LAST:event_mnuSendEmailActionPerformed
+    }//GEN-LAST:event_cmdSendEmailActionPerformed
 
-    private void mnuSendBeaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuSendBeaActionPerformed
+    private void cmdSendBeaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSendBeaActionPerformed
 
         try {
             if (!BeaAccess.getInstance().ensureLoggedIn()) return;
@@ -1383,7 +1426,7 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
             dlg.setVisible(true);
         }
 
-    }//GEN-LAST:event_mnuSendBeaActionPerformed
+    }//GEN-LAST:event_cmdSendBeaActionPerformed
 
     private void mnuShowBeaIdentityActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuShowBeaIdentityActionPerformed
 
@@ -1483,6 +1526,7 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
 
     private void cmdActionsMousePressed(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_cmdActionsMousePressed
         this.populateRelatedPartiesMenu();
+        this.populateCopyDocumentToCaseMenu();
         this.partiesPopup.show(evt.getComponent(), evt.getX(), evt.getY());
     }//GEN-LAST:event_cmdActionsMousePressed
 
@@ -1538,6 +1582,51 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
                 });
             }
             this.mnuAddRelatedParty.add(item);
+        }
+    }
+
+    /**
+     * Fills the submenu offering the documents of this party's contact for copying into the case - one entry per
+     * document. The documents are read each time the popup is opened, since they change more often than the
+     * relationships.
+     */
+    private void populateCopyDocumentToCaseMenu() {
+        this.mnuCopyDocumentToCase.removeAll();
+
+        if (this.a == null || this.a.getId() == null || this.caseDto == null || this.caseDto.getId() == null) {
+            this.mnuCopyDocumentToCase.setEnabled(false);
+            return;
+        }
+
+        List<AddressDocumentsBean> docs = new ArrayList<>();
+        try {
+            ClientSettings settings = ClientSettings.getInstance();
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+            docs.addAll(locator.lookupAddressDocumentServiceRemote().getAddressDocuments(this.a.getId()));
+        } catch (Exception ex) {
+            log.error("Error loading documents for contact " + this.a.getId(), ex);
+        }
+
+        if (docs.isEmpty()) {
+            this.mnuCopyDocumentToCase.setEnabled(false);
+            javax.swing.JMenuItem none = new javax.swing.JMenuItem("keine Dokumente am Kontakt");
+            none.setEnabled(false);
+            this.mnuCopyDocumentToCase.add(none);
+            return;
+        }
+
+        this.mnuCopyDocumentToCase.setEnabled(true);
+        docs.sort((d1, d2) -> String.CASE_INSENSITIVE_ORDER.compare(StringUtils.nonEmpty(d1.getName()), StringUtils.nonEmpty(d2.getName())));
+        FileUtils fu = FileUtils.getInstance();
+        for (final AddressDocumentsBean doc : docs) {
+            javax.swing.JMenuItem item = new javax.swing.JMenuItem(doc.getName());
+            item.setIcon(fu.getFileTypeIcon(doc.getName()));
+            item.addActionListener((java.awt.event.ActionEvent evt) -> {
+                ArrayList<AddressDocumentsBean> toCopy = new ArrayList<>();
+                toCopy.add(doc);
+                AddressDocumentToCaseCopier.copy(toCopy, this.caseDto.getId(), this.caseDto.getFileNumber(), this);
+            });
+            this.mnuCopyDocumentToCase.add(item);
         }
     }
 
@@ -1719,6 +1808,8 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JComboBox<String> cmbRefType;
     private javax.swing.JButton cmdActions;
+    private javax.swing.JButton cmdSendBea;
+    private javax.swing.JButton cmdSendEmail;
     private javax.swing.JButton cmdToAddress;
     private javax.swing.JTextPane detailsContent;
     private org.jdesktop.swingx.JXTaskPane detailsContentTaskPane;
@@ -1742,9 +1833,8 @@ public class InvolvedPartyEntryPanel extends javax.swing.JPanel implements Event
     private javax.swing.JMenuItem mnuFindRouteToAddressGoogle;
     private javax.swing.JMenuItem mnuFindRouteToAddressOSM;
     private javax.swing.JMenu mnuAddRelatedParty;
+    private javax.swing.JMenu mnuCopyDocumentToCase;
     private javax.swing.JMenuItem mnuRemoveParty;
-    private javax.swing.JMenuItem mnuSendBea;
-    private javax.swing.JMenuItem mnuSendEmail;
     private javax.swing.JMenuItem mnuSendFax;
     private javax.swing.JMenuItem mnuSendSms;
     private javax.swing.JMenuItem mnuShowBeaIdentity;

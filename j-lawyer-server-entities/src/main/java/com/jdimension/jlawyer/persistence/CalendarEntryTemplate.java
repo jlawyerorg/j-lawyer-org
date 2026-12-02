@@ -684,7 +684,7 @@ import javax.xml.bind.annotation.XmlRootElement;
     @NamedQuery(name = "CalendarEntryTemplate.findById", query = "SELECT p FROM CalendarEntryTemplate p WHERE p.id = :id")})
 public class CalendarEntryTemplate implements Serializable, EventTypes {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     @Id
     @Basic(optional = false)

@@ -687,7 +687,7 @@ import themes.colors.DefaultColorTheme;
  *
  * @author jens
  */
-public class InvoiceEntryPanel extends javax.swing.JPanel {
+public class InvoiceEntryPanel extends com.jdimension.jlawyer.client.ui.theme.EntryRowPanel {
 
     private static final Logger log = Logger.getLogger(InvoiceEntryPanel.class.getName());
     private final SimpleDateFormat df = new SimpleDateFormat("dd.MM.yyyy");
@@ -708,10 +708,23 @@ public class InvoiceEntryPanel extends javax.swing.JPanel {
     public InvoiceEntryPanel(ArchiveFilePanel caseView) {
         initComponents();
         this.caseView = caseView;
+        styleRowButtons(this.cmdOpen, this.cmdDelete, this.cmdDuplicate, this.cmdCopy, this.cmdMarkAsPayed, this.cmdCreditNote, this.cmdPaymentFromInvoice);
+        styleMuted(this.jLabel1, this.jLabel2, this.jLabel3, this.jLabel4, this.lblInvoiceType, this.lblRecipient);
+    }
+
+    /**
+     * Re-applies the sort order and filter of the invoice list in the case
+     * view, e.g. after status or due date of this invoice changed.
+     */
+    private void refreshCaseViewSortAndFilter() {
+        if (this.caseView != null) {
+            this.caseView.applyInvoiceSortAndFilter();
+        }
     }
 
     public void setPaidTotal(BigDecimal totalGross, BigDecimal paid, String currency) {
-        if (paid != BigDecimal.valueOf(Float.MIN_VALUE)) {
+        // BigDecimal.valueOf(Float.MIN_VALUE) means "keep the current value" - compare by value, the instances always differ
+        if (paid.compareTo(BigDecimal.valueOf(Float.MIN_VALUE)) != 0) {
             this.paid = paid;
         }
         this.lblPaidTotal.setText(totalFormat.format(this.paid) + " " + currency);
@@ -724,13 +737,17 @@ public class InvoiceEntryPanel extends javax.swing.JPanel {
         this.addresses = addresses;
         this.lblInvoiceNumber.setText(invoice.getInvoiceNumber());
         this.lblDueDate.setText(df.format(invoice.getDueDate()));
+        // the bar on the left shows the state: done, overdue or open
         if (invoice.getStatus() == Invoice.STATUS_CANCELLED || invoice.getStatus() == Invoice.STATUS_PAID) {
             this.lblDueDate.setForeground(DefaultColorTheme.COLOR_LOGO_GREEN);
+            this.setAccent(ACCENT_DONE);
         } else {
             if (invoice.getDueDate().getTime() < new Date().getTime()) {
                 this.lblDueDate.setForeground(DefaultColorTheme.COLOR_LOGO_RED);
+                this.setAccent(ACCENT_OVERDUE);
             } else {
-                this.lblDueDate.setForeground(Color.black);
+                this.lblDueDate.setForeground(com.jdimension.jlawyer.client.ui.theme.UiColors.TEXT_DARK);
+                this.setAccent(ACCENT_OPEN);
             }
         }
         this.lblName.setText(invoice.getName());
@@ -1016,6 +1033,7 @@ public class InvoiceEntryPanel extends javax.swing.JPanel {
                 this.setPaidTotal(dlg.getEntry().getTotalGross(), BigDecimal.valueOf(Float.MIN_VALUE), dlg.getEntry().getCurrency());
             else
                 this.setPaidTotal(dlg.getEntry().getTotal(), BigDecimal.valueOf(Float.MIN_VALUE), dlg.getEntry().getCurrency());
+            this.refreshCaseViewSortAndFilter();
         }
     }//GEN-LAST:event_cmdOpenActionPerformed
 
@@ -1030,6 +1048,7 @@ public class InvoiceEntryPanel extends javax.swing.JPanel {
                 parent.remove(this);
                 parent.invalidate();
                 parent.repaint();
+                this.refreshCaseViewSortAndFilter();
             } catch (Exception ex) {
                 log.error("Error deleting invoice", ex);
                 JOptionPane.showMessageDialog(this, "Fehler beim Löschen der Rechnung: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
@@ -1053,15 +1072,17 @@ public class InvoiceEntryPanel extends javax.swing.JPanel {
         BigDecimal currentPaid = BigDecimal.ZERO;
         try {
             JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            locator.lookupArchiveFileServiceRemote().updateInvoice(this.caseDto.getId(), this.invoice);
+            // continue with the stored invoice - the server recalculates the totals, e.g. the gross total of invoices without VAT
+            this.invoice = locator.lookupArchiveFileServiceRemote().updateInvoice(this.caseDto.getId(), this.invoice);
 
             List<CaseAccountEntry> payments = locator.lookupArchiveFileServiceRemote().getAccountEntriesForInvoice(invoice.getId());
 
             for (CaseAccountEntry ce : payments) {
-                currentPaid = currentPaid.add(ce.getEarnings()).subtract(ce.getSpendings());
+                currentPaid = currentPaid.add(ce.calculateInvoicePaymentTotal());
             }
 
             this.setEntry(caseDto, this.invoice, addresses);
+            this.refreshCaseViewSortAndFilter();
 
             if(this.invoice.getTotalGross().subtract(currentPaid).compareTo(BigDecimal.ZERO) > 0) {
                 CaseAccountEntry entry = new CaseAccountEntry();
@@ -1080,10 +1101,15 @@ public class InvoiceEntryPanel extends javax.swing.JPanel {
                 boolean confirmed = this.caseView.addAccountEntry(entry);
 
                 if (confirmed) {
+                    // the amount may have been changed to a partial payment in the booking dialog - show what has actually been booked
+                    BigDecimal paidAfterBooking = BigDecimal.ZERO;
+                    for (CaseAccountEntry ce : locator.lookupArchiveFileServiceRemote().getAccountEntriesForInvoice(invoice.getId())) {
+                        paidAfterBooking = paidAfterBooking.add(ce.calculateInvoicePaymentTotal());
+                    }
                     if(invoice.isSmallBusiness())
-                        this.setPaidTotal(invoice.getTotalGross(), invoice.getTotalGross(), invoice.getCurrency());
+                        this.setPaidTotal(invoice.getTotalGross(), paidAfterBooking, invoice.getCurrency());
                     else
-                        this.setPaidTotal(invoice.getTotal(), invoice.getTotal(), invoice.getCurrency());
+                        this.setPaidTotal(invoice.getTotal(), paidAfterBooking, invoice.getCurrency());
                 }
             }
             

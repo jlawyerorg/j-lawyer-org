@@ -670,7 +670,7 @@ import java.io.Serializable;
  */
 public class ImportLogEntry implements Serializable {
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     public static final int TYPE_CREATED=10;
     public static final int TYPE_UPDATED=11;

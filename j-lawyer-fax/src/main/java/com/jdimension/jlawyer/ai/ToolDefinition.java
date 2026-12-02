@@ -10,7 +10,7 @@ import java.util.List;
  */
 public class ToolDefinition implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     public static final String RISK_LOW = "niedrig";
     public static final String RISK_MEDIUM = "mittel";

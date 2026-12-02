@@ -663,8 +663,10 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.services;
 
+import com.jdimension.jlawyer.server.services.settings.ServerSettingsKeys;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jdimension.jlawyer.email.CommonMailUtils;
+import com.jdimension.jlawyer.email.MailReportInfo;
 import com.jdimension.jlawyer.persistence.MailboxAccessFacadeLocal;
 import com.jdimension.jlawyer.persistence.MailboxSetup;
 import com.jdimension.jlawyer.persistence.MailboxSetupFacadeLocal;
@@ -705,6 +707,7 @@ import javax.mail.BodyPart;
 import javax.mail.Flags;
 import javax.mail.Folder;
 import javax.mail.Message;
+import javax.mail.MessagingException;
 import javax.mail.Multipart;
 import javax.mail.Part;
 import javax.mail.PasswordAuthentication;
@@ -865,10 +868,33 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @EJB
     private MailboxAccessFacadeLocal mailboxAccessFacade;
 
+    // ==================== Access Control ====================
+    /**
+     * Whether the caller may use the given mailbox: administrators may use every configured
+     * mailbox, all other users only the mailboxes assigned to them.
+     */
+    private boolean hasMailboxAccess(String mailboxId) {
+        if (mailboxId == null) {
+            return false;
+        }
+        if (this.context.isCallerInRole("adminRole")) {
+            return true;
+        }
+        return this.mailboxAccessFacade.findByUserAndMailbox(this.context.getCallerPrincipal().getName(), mailboxId) != null;
+    }
+
+    private void checkMailboxAccess(String mailboxId) throws Exception {
+        if (!this.hasMailboxAccess(mailboxId)) {
+            log.warn("user " + this.context.getCallerPrincipal().getName() + " tried to access mailbox " + mailboxId + " without permission");
+            throw new Exception("Kein Zugriff auf Postfach " + mailboxId);
+        }
+    }
+
     // ==================== Token Management ====================
     @Override
-    @PermitAll
+    @RolesAllowed({"loginRole"})
     public String getAuthToken(String mailboxId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         MailboxSetup ms = this.mailboxSetupFacade.find(mailboxId);
         if (ms != null) {
             return ms.getAuthToken();
@@ -898,6 +924,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public boolean updateAuthToken(String mailboxId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         MailboxSetup ms = this.mailboxSetupFacade.find(mailboxId);
         if (ms != null) {
             return this.updateAuthTokenForMailbox(ms);
@@ -971,6 +998,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public List<MailFolderDTO> listFolders(String mailboxId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         return doListFolders(mailboxId);
     }
 
@@ -986,6 +1014,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public List<MailFolderDTO> listFolders(String mailboxId, boolean includeHidden, boolean includeCounts) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         List<MailFolderDTO> folders = doListFolders(mailboxId, includeCounts);
         if (!includeHidden) {
             folders = filterHiddenFolders(mailboxId, folders);
@@ -1006,6 +1035,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public List<MailFolderDTO> getHiddenFolders(String mailboxId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         List<MailFolderDTO> folders = doListFolders(mailboxId, false);
         Map<String, MailFolderDTO> byId = new HashMap<>();
         for (MailFolderDTO f : folders) {
@@ -1025,6 +1055,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public void setFolderHidden(String mailboxId, String folderId, boolean hidden) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         List<MailFolderDTO> folders = doListFolders(mailboxId, false);
         Map<String, MailFolderDTO> byId = new HashMap<>();
         MailFolderDTO target = null;
@@ -1056,6 +1087,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public int[] getFolderCounts(String mailboxId, String folderId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         MailboxSetup ms = getMailboxOrThrow(mailboxId);
         if (ms.isMsExchange()) {
             for (MailFolderDTO f : graphListFolders(ms)) {
@@ -1067,12 +1099,31 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         }
         Store store = imapConnect(ms);
         Folder folder = store.getFolder(folderId);
-        folder.open(Folder.READ_ONLY);
-        try {
-            return new int[]{folder.getUnreadMessageCount(), folder.getMessageCount()};
-        } finally {
-            folder.close(false);
+        int[] counts = imapFolderCounts(folder);
+        return new int[]{counts[1], counts[0]};
+    }
+
+    /**
+     * Total and unread message count of a closed IMAP folder, as {total, unread}. On a closed folder
+     * JavaMail reads both from the IMAP STATUS command (normally one command, the second count comes
+     * from its status cache) instead of opening (SELECT/EXAMINE), searching and closing the folder.
+     * Servers without STATUS support make JavaMail report -1 for the unread count; then the folder is
+     * opened and counted as before. The unread count is read first because without STATUS support
+     * getMessageCount() would itself open and close the folder before the fallback opens it again.
+     */
+    private static int[] imapFolderCounts(Folder folder) throws javax.mail.MessagingException {
+        int unread = folder.getUnreadMessageCount();
+        int total = (unread < 0) ? -1 : folder.getMessageCount();
+        if (total < 0 || unread < 0) {
+            folder.open(Folder.READ_ONLY);
+            try {
+                total = folder.getMessageCount();
+                unread = folder.getUnreadMessageCount();
+            } finally {
+                folder.close(false);
+            }
         }
+        return new int[]{total, unread};
     }
 
     /** Removes the hidden folders (and their descendants) from a folder list, by matching stored paths. */
@@ -1195,12 +1246,14 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public List<MailMessageDTO> listMessages(String mailboxId, String folderId, int top, int offset) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         return listMessages(mailboxId, folderId, top, offset, null, false);
     }
 
     @Override
     @RolesAllowed({"loginRole"})
     public List<MailMessageDTO> listMessages(String mailboxId, String folderId, int top, int offset, Date sinceDate, boolean unreadOnly) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         return listMessages(mailboxId, folderId, top, offset, sinceDate, unreadOnly, null);
     }
 
@@ -1252,6 +1305,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public List<MailMessageDTO> listMessages(String mailboxId, String folderId, int top, int offset, Date sinceDate, boolean unreadOnly, String searchTerm) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         return doListMessages(mailboxId, folderId, top, offset, sinceDate, unreadOnly, searchTerm);
     }
 
@@ -1273,6 +1327,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public MailMessageDTO getMessage(String mailboxId, String messageRef) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         return doGetMessage(mailboxId, messageRef);
     }
 
@@ -1285,6 +1340,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public MailMessageDTO getMessage(String mailboxId, String messageRef, boolean includeAttachmentMetadata) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         MailMessageDTO prefetched = prefetchCache.remove(messageRef);
         if (prefetched != null) {
             return prefetched;
@@ -1330,6 +1386,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public MailAttachmentDTO getAttachmentContent(String mailboxId, String messageRef, String attachmentId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         MailboxSetup ms = getMailboxOrThrow(mailboxId);
         return ms.isMsExchange()
                 ? graphGetSingleAttachment(ms, messageRef, attachmentId)
@@ -1344,6 +1401,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public List<MailAttachmentDTO> getAttachments(String mailboxId, String messageRef) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         return doGetAttachments(mailboxId, messageRef);
     }
 
@@ -1356,6 +1414,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public void sendMail(String mailboxId, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments, String priority, boolean readReceipt, boolean deliveryReceipt, String inReplyTo, String references) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         MailboxSetup ms = getMailboxOrThrow(mailboxId);
         if (ms.isMsExchange()) {
             graphSendMail(ms, to, cc, bcc, subject, body, contentType, attachments, priority, readReceipt, deliveryReceipt, inReplyTo, references);
@@ -1364,6 +1423,43 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         }
         // Invalidate sent folder cache
         invalidateAllFolderCaches(mailboxId);
+    }
+
+    @Override
+    @RolesAllowed({"loginRole"})
+    public byte[] sendMailReturningEml(String mailboxId, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments, String priority, boolean readReceipt, boolean deliveryReceipt, String inReplyTo, String references) throws Exception {
+        this.checkMailboxAccess(mailboxId);
+        MailboxSetup ms = getMailboxOrThrow(mailboxId);
+        MimeMessage sent;
+        if (ms.isMsExchange()) {
+            graphSendMail(ms, to, cc, bcc, subject, body, contentType, attachments, priority, readReceipt, deliveryReceipt, inReplyTo, references);
+            // Graph does not return the sent message - rebuild it from the same parts. Message-ID
+            // and date differ from what Exchange put on the wire, the content does not.
+            sent = buildOutgoingMessage(Session.getInstance(new Properties()), ms, to, cc, bcc, subject, body, contentType, attachments, priority, readReceipt, inReplyTo, references);
+            sent.saveChanges();
+        } else {
+            sent = smtpSendMail(ms, to, cc, bcc, subject, body, contentType, attachments, priority, readReceipt, deliveryReceipt, inReplyTo, references);
+        }
+        invalidateAllFolderCaches(mailboxId);
+
+        // writeTo keeps the Bcc header: the copy documents who received the message
+        java.io.ByteArrayOutputStream eml = new java.io.ByteArrayOutputStream();
+        sent.writeTo(eml);
+        return eml.toByteArray();
+    }
+
+    @Override
+    @RolesAllowed({"loginRole"})
+    public byte[] buildMailAsEml(String mailboxId, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments) throws Exception {
+        this.checkMailboxAccess(mailboxId);
+        MailboxSetup ms = getMailboxOrThrow(mailboxId);
+        MimeMessage draft = buildOutgoingMessage(Session.getInstance(new Properties()), ms, to, cc, bcc, subject, body, contentType, attachments, "normal", false, null, null);
+        // mail clients (Outlook, Thunderbird) open a message with this header as an editable draft
+        draft.setHeader("X-Unsent", "1");
+        draft.saveChanges();
+        java.io.ByteArrayOutputStream eml = new java.io.ByteArrayOutputStream();
+        draft.writeTo(eml);
+        return eml.toByteArray();
     }
 
     private void doMoveMessage(String mailboxId, String messageRef, String targetFolderId) throws Exception {
@@ -1391,6 +1487,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public void moveMessage(String mailboxId, String messageRef, String targetFolderId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         doMoveMessage(mailboxId, messageRef, targetFolderId);
     }
 
@@ -1403,6 +1500,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public void deleteMessage(String mailboxId, String messageRef) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         List<String> single = new ArrayList<>();
         single.add(messageRef);
         List<String> failed = deleteMessages(mailboxId, single);
@@ -1414,6 +1512,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public List<String> deleteMessages(String mailboxId, List<String> messageRefs) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         List<String> failed = new ArrayList<>();
         if (messageRefs == null || messageRefs.isEmpty()) {
             return failed;
@@ -1525,6 +1624,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public void markAsRead(String mailboxId, String messageRef, boolean read) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         MailboxSetup ms = getMailboxOrThrow(mailboxId);
         if (ms.isMsExchange()) {
             graphMarkAsRead(ms, messageRef, read);
@@ -1555,6 +1655,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public boolean hasNewMessages(String mailboxId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         getMailboxOrThrow(mailboxId);
         Boolean flag = newMessageFlags.get(mailboxId);
         return flag != null && flag;
@@ -1568,7 +1669,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
             return result;
         }
         for (String id : mailboxIds) {
-            if (id == null) continue;
+            if (id == null || !this.hasMailboxAccess(id)) continue;
             Integer cached = inboxUnreadCounts.get(id);
             result.put(id, cached != null ? cached : 0);
         }
@@ -1578,6 +1679,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public String testConnection(String mailboxId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         MailboxSetup ms = getMailboxOrThrow(mailboxId);
         // Force fresh connection — cached connections may use stale credentials
         imapInvalidateCache(mailboxId);
@@ -1627,6 +1729,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
             props.put("mail.smtp.port", port);
             props.put("mail.smtps.port", port);
         }
+        CommonMailUtils.setSmtpTimeouts(props);
         ms.applyCustomProperties(ms.customConfigurationsSendProperties(), props);
         Session session = Session.getInstance(props, new Authenticator() {
             @Override
@@ -1654,6 +1757,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public MailFolderDTO createFolder(String mailboxId, String parentFolderId, String folderName) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         return doCreateFolder(mailboxId, parentFolderId, folderName);
     }
 
@@ -1666,6 +1770,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public void deleteFolder(String mailboxId, String folderId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         MailboxSetup ms = getMailboxOrThrow(mailboxId);
         if (ms.isMsExchange()) {
             graphDeleteFolder(ms, folderId);
@@ -1677,6 +1782,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public void emptyTrash(String mailboxId, String trashFolderId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         MailboxSetup ms = getMailboxOrThrow(mailboxId);
         if (ms.isMsExchange()) {
             graphEmptyTrash(ms, trashFolderId);
@@ -1689,6 +1795,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public void invalidateCaches(String mailboxId) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         getMailboxOrThrow(mailboxId);
         invalidateAllFolderCaches(mailboxId);
         imapInvalidateCache(mailboxId);
@@ -1697,6 +1804,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public void appendToFolder(String mailboxId, String folderId, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments, boolean markAsRead) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         MailboxSetup ms = getMailboxOrThrow(mailboxId);
         if (ms.isMsExchange()) {
             graphAppendToFolder(ms, folderId, to, cc, bcc, subject, body, contentType, attachments, markAsRead);
@@ -1864,7 +1972,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         try {
             InitialContext ic = new InitialContext();
             ServerSettingsBeanFacadeLocal settings = (ServerSettingsBeanFacadeLocal) ic.lookup("java:global/j-lawyer-server/j-lawyer-server-ejb/ServerSettingsBeanFacade!com.jdimension.jlawyer.persistence.ServerSettingsBeanFacadeLocal");
-            ServerSettingsBean trustedServers = settings.find("mail.imaps.ssl.trust");
+            ServerSettingsBean trustedServers = settings.find(ServerSettingsKeys.SERVERCONF_MAIL_IMAPS_SSLTRUST);
             if (trustedServers != null) {
                 props.put("mail.imaps.ssl.trust", trustedServers.getSettingValue());
             }
@@ -1942,10 +2050,9 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                     dto.setFolderId(fullName);
                     dto.setDisplayName(f.getName());
                     if (includeCounts) {
-                        f.open(Folder.READ_ONLY);
-                        dto.setTotalCount(f.getMessageCount());
-                        dto.setUnreadCount(f.getUnreadMessageCount());
-                        f.close(false);
+                        int[] counts = imapFolderCounts(f);
+                        dto.setTotalCount(counts[0]);
+                        dto.setUnreadCount(counts[1]);
                     } else {
                         dto.setTotalCount(COUNT_UNKNOWN);
                         dto.setUnreadCount(COUNT_UNKNOWN);
@@ -1986,7 +2093,8 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                     // Use IMAP search for server-side filtering
                     javax.mail.search.SearchTerm term = null;
                     if (sinceDate != null) {
-                        term = new javax.mail.search.SentDateTerm(javax.mail.search.ComparisonTerm.GT, sinceDate);
+                        // filter by IMAP INTERNALDATE: SENTSINCE relies on the Date header, which some senders (e.g. scanners) omit
+                        term = new javax.mail.search.ReceivedDateTerm(javax.mail.search.ComparisonTerm.GE, sinceDate);
                     }
                     if (unreadOnly) {
                         javax.mail.search.SearchTerm unreadTerm = new javax.mail.search.FlagTerm(new Flags(Flags.Flag.SEEN), false);
@@ -2051,7 +2159,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                     long uid = uidFolder.getUID(msg);
                     dto.setMessageRef(buildImapRef(folderId, uid, uidValidity));
                     dto.setSubject(msg.getSubject());
-                    dto.setDate(msg.getSentDate());
+                    dto.setDate(getMessageDate(msg));
                     dto.setRead(msg.isSet(Flags.Flag.SEEN));
                     // Skip hasAttachments check in list view - too expensive (requires body parsing)
                     String[] msgIdHeader = msg.getHeader("Message-ID");
@@ -2075,6 +2183,16 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         }
     }
 
+    /**
+     * Returns the sent date of a message (Date header), falling back to the
+     * received date (IMAP INTERNALDATE) when the Date header is missing or
+     * unparseable - e.g. for mails sent by scanners / multifunction printers.
+     */
+    private static Date getMessageDate(Message msg) throws MessagingException {
+        Date d = msg.getSentDate();
+        return d != null ? d : msg.getReceivedDate();
+    }
+
     private MailMessageDTO imapGetMessage(MailboxSetup ms, String messageRef) throws Exception {
         String folderName = parseImapRefFolder(messageRef);
         long[] parsed = parseImapRef(messageRef);
@@ -2094,7 +2212,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                 MailMessageDTO dto = new MailMessageDTO();
                 dto.setMessageRef(messageRef);
                 dto.setSubject(msg.getSubject());
-                dto.setDate(msg.getSentDate());
+                dto.setDate(getMessageDate(msg));
                 dto.setRead(msg.isSet(Flags.Flag.SEEN));
                 dto.setHasAttachments(hasAttachments(msg));
                 String[] h = msg.getHeader("Message-ID");
@@ -2119,6 +2237,14 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                 dto.setTo(addressesToStrings(msg.getRecipients(Message.RecipientType.TO)));
                 dto.setCc(addressesToStrings(msg.getRecipients(Message.RecipientType.CC)));
                 String[] bodyResult = extractBody(msg);
+                if (msg.isMimeType("multipart/*")) {
+                    // read receipts / delivery reports: the subject of the original mail is only in the
+                    // machine-readable report parts, which extractBody skips - append them to the body
+                    MailReportInfo reportInfo = MailReportInfo.extract(msg.getContent());
+                    if (reportInfo != null) {
+                        bodyResult = reportInfo.appendTo(bodyResult[0], bodyResult[1]);
+                    }
+                }
                 dto.setBody(bodyResult[0]);
                 dto.setBodyContentType(bodyResult[1]);
                 return dto;
@@ -2460,7 +2586,8 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         return attachmentPart;
     }
 
-    private void smtpSendMail(MailboxSetup ms, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments, String priority, boolean readReceipt, boolean deliveryReceipt, String inReplyTo, String references) throws Exception {
+    /** Sends via SMTP and returns the transported message. */
+    private MimeMessage smtpSendMail(MailboxSetup ms, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments, String priority, boolean readReceipt, boolean deliveryReceipt, String inReplyTo, String references) throws Exception {
         Properties props = new Properties();
         String server = ms.getEmailOutServer();
         final String user = ms.getEmailOutUser();
@@ -2489,6 +2616,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
             props.put("mail.smtps.dsn.notify", "SUCCESS,FAILURE,DELAY");
             props.put("mail.smtps.dsn.ret", "HDRS");
         }
+        CommonMailUtils.setSmtpTimeouts(props);
         ms.applyCustomProperties(ms.customConfigurationsSendProperties(), props);
         Session session = Session.getInstance(props, new Authenticator() {
             @Override
@@ -2496,6 +2624,44 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                 return new PasswordAuthentication(user, pwd);
             }
         });
+        MimeMessage msg = buildOutgoingMessage(session, ms, to, cc, bcc, subject, body, contentType, attachments, priority, readReceipt, inReplyTo, references);
+        msg.saveChanges();
+        Transport.send(msg);
+
+        // Copy sent message to IMAP "Sent" folder
+        try {
+            Store store = imapConnect(ms);
+            List<MailFolderDTO> folders = imapListFolders(ms);
+            String sentFolderId = null;
+            for (MailFolderDTO f : folders) {
+                if (f.isSent()) {
+                    sentFolderId = f.getFolderId();
+                    break;
+                }
+            }
+            if (sentFolderId != null) {
+                Folder sentFolder = store.getFolder(sentFolderId);
+                sentFolder.open(Folder.READ_WRITE);
+                try {
+                    msg.setFlag(Flags.Flag.SEEN, true);
+                    sentFolder.appendMessages(new Message[]{msg});
+                } finally {
+                    sentFolder.close(false);
+                }
+            } else {
+                log.warn("Unable to determine 'Sent' folder for mailbox " + ms.getEmailAddress());
+            }
+        } catch (Exception ex) {
+            log.error("Error copying sent message to 'Sent' folder for mailbox " + ms.getEmailAddress(), ex);
+        }
+        return msg;
+    }
+
+    /**
+     * The outgoing message as SMTP sends it: sender, recipients, subject, date, priority, threading
+     * and receipt headers, body and attachments. Also used to rebuild what a Graph mailbox sent.
+     */
+    private MimeMessage buildOutgoingMessage(Session session, MailboxSetup ms, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments, String priority, boolean readReceipt, String inReplyTo, String references) throws Exception {
         MimeMessage msg = new MimeMessage(session);
         String senderName = ms.getEmailSenderName();
         if (senderName != null && !senderName.isEmpty()) {
@@ -2539,35 +2705,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
             msg.setHeader("Return-Receipt-To", ms.getEmailAddress());
         }
         msg.setContent(buildMimeMultipart(body, contentType, attachments));
-        msg.saveChanges();
-        Transport.send(msg);
-
-        // Copy sent message to IMAP "Sent" folder
-        try {
-            Store store = imapConnect(ms);
-            List<MailFolderDTO> folders = imapListFolders(ms);
-            String sentFolderId = null;
-            for (MailFolderDTO f : folders) {
-                if (f.isSent()) {
-                    sentFolderId = f.getFolderId();
-                    break;
-                }
-            }
-            if (sentFolderId != null) {
-                Folder sentFolder = store.getFolder(sentFolderId);
-                sentFolder.open(Folder.READ_WRITE);
-                try {
-                    msg.setFlag(Flags.Flag.SEEN, true);
-                    sentFolder.appendMessages(new Message[]{msg});
-                } finally {
-                    sentFolder.close(false);
-                }
-            } else {
-                log.warn("Unable to determine 'Sent' folder for mailbox " + ms.getEmailAddress());
-            }
-        } catch (Exception ex) {
-            log.error("Error copying sent message to 'Sent' folder for mailbox " + ms.getEmailAddress(), ex);
-        }
+        return msg;
     }
 
     private void imapMoveMessage(MailboxSetup ms, String messageRef, String targetFolderId) throws Exception {
@@ -3269,6 +3407,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     @Override
     @RolesAllowed({"loginRole"})
     public byte[] getMessageAsEml(String mailboxId, String messageRef) throws Exception {
+        this.checkMailboxAccess(mailboxId);
         return doGetMessageAsEml(mailboxId, messageRef);
     }
 

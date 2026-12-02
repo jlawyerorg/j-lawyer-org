@@ -671,7 +671,7 @@ import java.io.Serializable;
  */
 public class ServerInformation implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     private long totalMemory=0;
     private long maxMemory=0;

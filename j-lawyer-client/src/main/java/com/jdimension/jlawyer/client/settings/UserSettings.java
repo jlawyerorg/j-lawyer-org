@@ -810,6 +810,25 @@ public class UserSettings extends UserSettingsKeys {
         return ary;
     }
 
+    /**
+     * Returns a stored array setting without null or blank entries. Storing an
+     * empty array persists an empty string, which getSettingArray would read
+     * back as a single empty element; this method returns an empty array then.
+     *
+     * @param key the setting key
+     * @return the non-blank entries, or an empty array if none are stored
+     */
+    public String[] getNonEmptySettingArray(String key) {
+        String[] ary = this.getSettingArray(key, new String[0]);
+        ArrayList<String> result = new ArrayList<>();
+        for (String s : ary) {
+            if (s != null && !s.isBlank()) {
+                result.add(s);
+            }
+        }
+        return result.toArray(new String[0]);
+    }
+
     public void migrateFrom(ClientSettings cs, String key) {
         this.loadCache();
         if (!(this.settingCache.containsKey(key))) {

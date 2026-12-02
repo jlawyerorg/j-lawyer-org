@@ -750,6 +750,7 @@ import com.jdimension.jlawyer.client.voip.EpostPdfConversionStep;
 import com.jdimension.jlawyer.client.voip.EpostPdfMergeStep;
 import com.jdimension.jlawyer.client.voip.EpostPdfOrderingStep;
 import com.jdimension.jlawyer.client.utils.pdf.PdfPageReorderDialog;
+import com.jdimension.jlawyer.client.utils.pdf.PdfSplitUtils;
 import com.jdimension.jlawyer.client.voip.EpostWizardDialog;
 import com.jdimension.jlawyer.client.voip.SendFaxDialog;
 import com.jdimension.jlawyer.client.wizard.WizardDataContainer;
@@ -892,6 +893,13 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     // Remember last document shown in preview to improve multi-select behavior
     private String lastPreviewDocId = null;
+    // the last search, applied again when the documents are reloaded
+    private String lastSearchText = "";
+    private String[] lastSearchTags = new String[0];
+    private int searchCount = 0;
+    // counts the openings of a case in this panel, a reload of the documents started before is obsolete
+    private volatile int caseLoadCount = 0;
+    private static final int RELOAD_DOCUMENTS_ATTEMPTS = 3;
     // the tag editor of the selected documents, hosted by the details tab
     private javax.swing.JPanel documentTagPanel = null;
     // divider position between document list and preview in the list view
@@ -917,6 +925,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.dto = null;
         this.initializing = true;
         initComponents();
+
+        this.initInvoiceSortAndFilter();
 
         this.txtFilterParties.putClientProperty("JTextField.placeholderText", "Beteiligte filtern...");
         this.txtFilterParties.putClientProperty("JTextField.showClearButton", true);
@@ -1012,15 +1022,24 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 }
             });
 
+        // F5 loads the documents and folders again while the focus is in the documents tab
+        this.jPanel7.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+            .put(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "reloadDocuments");
+        this.jPanel7.getActionMap()
+            .put("reloadDocuments", new AbstractAction() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    reloadDocuments();
+                }
+            });
+
         if (this instanceof NewArchiveFilePanel) {
             jLabel2.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/Icons2-12.png")));
         } else {
             jLabel2.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/folder_big.png")));
         }
 
-        ComponentUtils.decorateSplitPane(this.splitMessages);
-        ComponentUtils.decorateSplitPane(this.splitDocumentsMain);
-        ComponentUtils.decorateSplitPane(this.splitNotes);
+        this.applyModernLook();
 
         this.messageSendPanel1.setMessageConsumer(this);
         this.messageSendPanel1.setUsers(UserSettings.getInstance().getMessagingEnabledUsers());
@@ -1199,7 +1218,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 }
                 if (!isSelected) {
                     if (row % 2 == 0) {
-                        c.setBackground(new Color(204, 204, 204));
+                        c.setBackground(com.jdimension.jlawyer.client.ui.theme.UiColors.TABLE_STRIPE);
                     } else {
                         c.setBackground(Color.WHITE);
                     }
@@ -1217,9 +1236,19 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     ((JLabel) c).setText(accountEntryFormat.format((Float) value));
                     ((JLabel) c).setHorizontalAlignment(RIGHT);
                 }
+                // total of the entry (calculated, not persisted): bold, negative values in red
+                boolean totalColumn = table.convertColumnIndexToModel(column) == ACCOUNT_COLUMN_TOTAL;
+                c.setFont(totalColumn ? c.getFont().deriveFont(java.awt.Font.BOLD) : table.getFont());
+                if (!isSelected) {
+                    if (totalColumn && value instanceof Float && (Float) value < 0f) {
+                        c.setForeground(TOTALS_CAPTION_OUT);
+                    } else {
+                        c.setForeground(table.getForeground());
+                    }
+                }
                 if (!isSelected) {
                     if (row % 2 == 0) {
-                        c.setBackground(new Color(204, 204, 204));
+                        c.setBackground(com.jdimension.jlawyer.client.ui.theme.UiColors.TABLE_STRIPE);
                     } else {
                         c.setBackground(Color.WHITE);
                     }
@@ -1252,6 +1281,201 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     public long getLastPopupClosed() {
         return this.lastPopupClosed;
+    }
+
+    // indexes of cmbInvoiceStatusFilter
+    private static final int INVOICE_FILTER_ALL = 0;
+    private static final int INVOICE_FILTER_OPEN = 1;
+    private static final int INVOICE_FILTER_OVERDUE = 2;
+    private static final int INVOICE_FILTER_NEW = 3;
+    private static final int INVOICE_FILTER_PAID = 4;
+    private static final int INVOICE_FILTER_CANCELLED = 5;
+
+    // indexes of cmbInvoiceSort
+    private static final int INVOICE_SORT_CREATED_DESC = 0;
+    private static final int INVOICE_SORT_CREATED_ASC = 1;
+    private static final int INVOICE_SORT_DUE_DESC = 2;
+    private static final int INVOICE_SORT_DUE_ASC = 3;
+    private static final int INVOICE_SORT_STATUS = 4;
+    private static final int INVOICE_SORT_NUMBER = 5;
+    private static final int INVOICE_SORT_AMOUNT_DESC = 6;
+
+    private boolean invoiceFilterInitializing = false;
+
+    private void initInvoiceSortAndFilter() {
+        this.invoiceFilterInitializing = true;
+        try {
+            this.txtFilterInvoices.putClientProperty("JTextField.placeholderText", "Belege filtern...");
+            this.txtFilterInvoices.putClientProperty("JTextField.showClearButton", true);
+            this.txtFilterInvoices.getDocument().addDocumentListener(new DocumentListener() {
+                @Override
+                public void insertUpdate(DocumentEvent e) {
+                    applyInvoiceSortAndFilter();
+                }
+
+                @Override
+                public void removeUpdate(DocumentEvent e) {
+                    applyInvoiceSortAndFilter();
+                }
+
+                @Override
+                public void changedUpdate(DocumentEvent e) {
+                    // Not called for plain text components
+                }
+            });
+
+            UserSettings us = UserSettings.getInstance();
+            this.cmbInvoiceSort.setSelectedIndex(parseComboIndex(us.getSetting(UserSettings.CONF_CASE_INVOICES_SORT, "" + INVOICE_SORT_CREATED_DESC), this.cmbInvoiceSort.getItemCount()));
+            this.cmbInvoiceStatusFilter.setSelectedIndex(parseComboIndex(us.getSetting(UserSettings.CONF_CASE_INVOICES_STATUSFILTER, "" + INVOICE_FILTER_ALL), this.cmbInvoiceStatusFilter.getItemCount()));
+        } catch (Throwable t) {
+            log.error("Could not restore invoice sort / filter settings", t);
+        } finally {
+            this.invoiceFilterInitializing = false;
+        }
+    }
+
+    private static int parseComboIndex(String value, int itemCount) {
+        try {
+            int i = Integer.parseInt(value);
+            if (i >= 0 && i < itemCount) {
+                return i;
+            }
+        } catch (Exception ex) {
+            // fall through to default
+        }
+        return 0;
+    }
+
+    /**
+     * Sorts the invoice entries in the "Belege" tab according to the selected
+     * sort order and hides all entries not matching the status / text filter.
+     * Entries are never removed from the panel, because other functions iterate
+     * over all invoices of the case using the panels components.
+     */
+    public void applyInvoiceSortAndFilter() {
+        if (this.invoiceFilterInitializing) {
+            return;
+        }
+
+        ArrayList<InvoiceEntryPanel> entries = new ArrayList<>();
+        for (Component c : this.pnlInvoices.getComponents()) {
+            if (c instanceof InvoiceEntryPanel && ((InvoiceEntryPanel) c).getInvoice() != null) {
+                entries.add((InvoiceEntryPanel) c);
+            }
+        }
+        // only touch the panel if it exclusively contains invoice entries
+        boolean reorder = entries.size() == this.pnlInvoices.getComponentCount();
+
+        if (reorder) {
+            Comparator<InvoiceEntryPanel> comp = getInvoiceComparator(this.cmbInvoiceSort.getSelectedIndex());
+            entries.sort(comp);
+            this.pnlInvoices.removeAll();
+            for (InvoiceEntryPanel ie : entries) {
+                this.pnlInvoices.add(ie);
+            }
+        }
+
+        int statusFilter = this.cmbInvoiceStatusFilter.getSelectedIndex();
+        String search = this.txtFilterInvoices.getText();
+        search = (search == null) ? "" : search.trim().toLowerCase();
+        Date now = new Date();
+        int visible = 0;
+        for (InvoiceEntryPanel ie : entries) {
+            Invoice inv = ie.getInvoice();
+            boolean match = matchesInvoiceStatusFilter(inv, statusFilter, now) && matchesInvoiceTextFilter(inv, search);
+            ie.setVisible(match);
+            if (match) {
+                visible++;
+            }
+        }
+
+        int total = entries.size();
+        if (visible == total) {
+            this.lblInvoiceCount.setText(total + (total == 1 ? " Beleg" : " Belege"));
+        } else {
+            this.lblInvoiceCount.setText(visible + " von " + total + (total == 1 ? " Beleg" : " Belegen"));
+        }
+
+        this.pnlInvoices.revalidate();
+        this.pnlInvoices.repaint();
+    }
+
+    private static boolean isInvoiceOverdue(Invoice inv, Date now) {
+        return inv.getStatus() != Invoice.STATUS_PAID && inv.getStatus() != Invoice.STATUS_CANCELLED
+                && inv.getDueDate() != null && inv.getDueDate().before(now);
+    }
+
+    private static boolean matchesInvoiceStatusFilter(Invoice inv, int filter, Date now) {
+        switch (filter) {
+            case INVOICE_FILTER_OPEN:
+                return inv.getStatus() >= Invoice.STATUS_OPEN && inv.getStatus() <= Invoice.STATUS_OPEN_NONENFORCEABLE;
+            case INVOICE_FILTER_OVERDUE:
+                return isInvoiceOverdue(inv, now);
+            case INVOICE_FILTER_NEW:
+                return inv.getStatus() == Invoice.STATUS_NEW;
+            case INVOICE_FILTER_PAID:
+                return inv.getStatus() == Invoice.STATUS_PAID;
+            case INVOICE_FILTER_CANCELLED:
+                return inv.getStatus() == Invoice.STATUS_CANCELLED;
+            case INVOICE_FILTER_ALL:
+            default:
+                return true;
+        }
+    }
+
+    private static boolean matchesInvoiceTextFilter(Invoice inv, String search) {
+        if (search.isEmpty()) {
+            return true;
+        }
+        if (inv.getInvoiceNumber() != null && inv.getInvoiceNumber().toLowerCase().contains(search)) {
+            return true;
+        }
+        if (inv.getName() != null && inv.getName().toLowerCase().contains(search)) {
+            return true;
+        }
+        if (inv.getContact() != null) {
+            String contact = inv.getContact().toDisplayName();
+            if (contact != null && contact.toLowerCase().contains(search)) {
+                return true;
+            }
+        }
+        if (inv.getInvoiceType() != null && inv.getInvoiceType().getDisplayName() != null && inv.getInvoiceType().getDisplayName().toLowerCase().contains(search)) {
+            return true;
+        }
+        return false;
+    }
+
+    private static BigDecimal getInvoiceDisplayAmount(Invoice inv) {
+        // same logic as in InvoiceEntryPanel
+        BigDecimal amount = inv.isSmallBusiness() ? inv.getTotalGross() : inv.getTotal();
+        return amount == null ? BigDecimal.ZERO : amount;
+    }
+
+    private static Comparator<InvoiceEntryPanel> getInvoiceComparator(int sortMode) {
+        Comparator<Date> dateAsc = Comparator.nullsLast(Comparator.naturalOrder());
+        Comparator<Date> dateDesc = Comparator.nullsLast(Comparator.<Date>reverseOrder());
+        Comparator<InvoiceEntryPanel> createdDesc = Comparator.comparing(ie -> ie.getInvoice().getCreationDate(), dateDesc);
+        switch (sortMode) {
+            case INVOICE_SORT_CREATED_ASC:
+                return Comparator.comparing(ie -> ie.getInvoice().getCreationDate(), dateAsc);
+            case INVOICE_SORT_DUE_DESC:
+                return Comparator.<InvoiceEntryPanel, Date>comparing(ie -> ie.getInvoice().getDueDate(), dateDesc).thenComparing(createdDesc);
+            case INVOICE_SORT_DUE_ASC:
+                return Comparator.<InvoiceEntryPanel, Date>comparing(ie -> ie.getInvoice().getDueDate(), dateAsc).thenComparing(createdDesc);
+            case INVOICE_SORT_STATUS:
+                return Comparator.<InvoiceEntryPanel>comparingInt(ie -> ie.getInvoice().getStatus())
+                        .thenComparing(ie -> ie.getInvoice().getDueDate(), dateAsc)
+                        .thenComparing(createdDesc);
+            case INVOICE_SORT_NUMBER:
+                return Comparator.<InvoiceEntryPanel, String>comparing(ie -> ie.getInvoice().getInvoiceNumber(), Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                        .thenComparing(createdDesc);
+            case INVOICE_SORT_AMOUNT_DESC:
+                return Comparator.<InvoiceEntryPanel, BigDecimal>comparing(ie -> getInvoiceDisplayAmount(ie.getInvoice()), Comparator.reverseOrder())
+                        .thenComparing(createdDesc);
+            case INVOICE_SORT_CREATED_DESC:
+            default:
+                return createdDesc;
+        }
     }
 
     public void duplicateInvoice(String caseId, String invoiceId, boolean asCredit) {
@@ -1305,7 +1529,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     ip.setPaidTotal(invoiceCopy.getTotal(), BigDecimal.ZERO, invoiceCopy.getCurrency());
                 }
                 this.pnlInvoices.add(ip);
-                this.pnlInvoices.revalidate();
+                this.applyInvoiceSortAndFilter();
             }
         } catch (Exception ex) {
             log.error("Error determining invoice pools", ex);
@@ -1436,27 +1660,12 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
                 // collect multi-value tag names
                 HashMap<String, AppOptionGroupBean[]> mvTagDefs = settings.getDocumentMvTagDefs();
-                ArrayList<String> mvTagNames = new ArrayList<>();
-                if (mvTagDefs != null) {
-                    for (String groupName : mvTagDefs.keySet()) {
-                        mvTagNames.add(groupName.substring(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX.length()));
-                    }
-                }
+                ArrayList<String> mvTagNames = getDocumentMvTagNames(mvTagDefs);
 
                 // add multi-value document tags first
                 if (mvTagDefs != null) {
-                    ArrayList<String> mvTagNamesSorted = new ArrayList<>(mvTagNames);
-                    StringUtils.sortIgnoreCase(mvTagNamesSorted);
-                    for (String mvTagName : mvTagNamesSorted) {
-                        AppOptionGroupBean[] values = mvTagDefs.get(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX + mvTagName);
-                        String[] valueStrings = new String[values != null ? values.length : 0];
-                        if (values != null) {
-                            for (int i = 0; i < values.length; i++) {
-                                valueStrings[i] = values[i].getValue();
-                            }
-                            java.util.Arrays.sort(valueStrings, String.CASE_INSENSITIVE_ORDER);
-                        }
-                        MultiValueTag mvTag = new MultiValueTag(mvTagName, valueStrings);
+                    for (String mvTagName : mvTagNames) {
+                        MultiValueTag mvTag = new MultiValueTag(mvTagName, getDocumentMvTagValues(mvTagDefs, mvTagName));
                         if (activeTagValues.containsKey(mvTagName)) {
                             mvTag.setSelectedValue(activeTagValues.get(mvTagName));
                         }
@@ -1525,6 +1734,15 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     }
                 }
 
+                // Listen-Etiketten: werden als Auswahlliste dargestellt, nicht als Umschalter
+                HashMap<String, AppOptionGroupBean[]> mvTagDefs = settings.getDocumentMvTagDefs();
+                ArrayList<String> mvTagNames = getDocumentMvTagNames(mvTagDefs);
+                allTags.removeAll(mvTagNames);
+                // Listen-Etikett -> Dokument-ID -> Wert
+                Map<String, Map<String, String>> mvValuesByTag = new java.util.HashMap<>();
+                // Listen-Etikett -> Wert -> Dokumentnamen (für Tooltip)
+                Map<String, Map<String, ArrayList<String>>> mvDocNamesByTag = new java.util.HashMap<>();
+
                 // Bestehende Tags der Auswahl sammeln (für Darstellung gemischt/alle/keine)
                 Map<String, Integer> tagUsageCount = new java.util.HashMap<>();
                 Map<String, ArrayList<String>> tagToDocNames = new java.util.HashMap<>();
@@ -1539,6 +1757,19 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                             continue;
                         }
                         for (String tagName : t) {
+                            // Listen-Etiketten kommen als "Name: Wert" - nicht als einfaches Etikett behandeln
+                            String mvTagName = getMvTagNameForEntry(tagName, mvTagNames);
+                            if (mvTagName != null) {
+                                String mvValue = tagName.length() > mvTagName.length() + 2 ? tagName.substring(mvTagName.length() + 2) : "";
+                                mvValuesByTag.computeIfAbsent(mvTagName, k -> new java.util.HashMap<>()).put(docId, mvValue);
+                                mvDocNamesByTag.computeIfAbsent(mvTagName, k -> new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER))
+                                        .computeIfAbsent(mvValue, k -> new ArrayList<>()).add(docName);
+                                continue;
+                            }
+                            if (mvTagNames.contains(tagName)) {
+                                // Listen-Etikett ohne Wert - kein einfaches Etikett
+                                continue;
+                            }
                             // zur Gesamtliste hinzufügen, falls noch nicht enthalten
                             if (!allTags.contains(tagName)) {
                                 allTags.add(tagName);
@@ -1561,6 +1792,44 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 StringUtils.sortIgnoreCase(allTags);
 
                 int selectionSize = selectedDocs.size();
+
+                // Listen-Etiketten zuerst, wie bei der Einzelauswahl
+                if (mvTagDefs != null) {
+                    for (String mvTagName : mvTagNames) {
+                        MultiValueTag mvTag = new MultiValueTag(mvTagName, getDocumentMvTagValues(mvTagDefs, mvTagName));
+                        Map<String, String> docValues = mvValuesByTag.getOrDefault(mvTagName, new java.util.HashMap<>());
+                        java.util.HashSet<String> distinctValues = new java.util.HashSet<>(docValues.values());
+                        if (docValues.size() == selectionSize && distinctValues.size() == 1) {
+                            // alle haben denselben Wert
+                            mvTag.setSelectedValue(distinctValues.iterator().next());
+                            mvTag.setToolTipText("gleicher Wert in allen ausgewählten Dokumenten");
+                        } else if (docValues.isEmpty()) {
+                            mvTag.setSelectedValue(null);
+                            mvTag.setToolTipText("nicht vergeben in der Auswahl");
+                        } else {
+                            mvTag.setMixedState(buildMixedMvTagTooltip(mvDocNamesByTag.get(mvTagName), docValues.size(), selectionSize));
+                        }
+                        mvTag.setEnabled(!this.readOnly);
+                        mvTag.addValueChangeListener(e -> {
+                            if (mvTag.isMixedSelected()) {
+                                return;
+                            }
+                            String selectedValue = mvTag.getSelectedValue();
+                            DocumentTagsBean tagBean = new DocumentTagsBean();
+                            tagBean.setTagName(mvTag.getTagName());
+                            tagBean.setTagValue(selectedValue);
+                            try {
+                                remote.setDocumentTags(selectedDocIds, tagBean, selectedValue != null);
+                                this.updateDocumentTagsOverview();
+                            } catch (Throwable ex) {
+                                log.error("Error setting multi-value tag '" + mvTag.getTagName() + "' for multiple documents", ex);
+                                JOptionPane.showMessageDialog(this, "Fehler beim Setzen des Dokumentetiketts: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+                            }
+                        });
+                        target.add(mvTag);
+                    }
+                }
+
                 for (String tagString : allTags) {
                     TagToggleButton tb = new TagToggleButton(tagString, null);
                     Integer usedIn = tagUsageCount.getOrDefault(tagString, 0);
@@ -1631,19 +1900,336 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     }
 
+    /**
+     * @param mvTagDefs the multi-value document tag definitions, may be null
+     * @return the names of the multi-value document tags, sorted ignoring case
+     */
+    private static ArrayList<String> getDocumentMvTagNames(HashMap<String, AppOptionGroupBean[]> mvTagDefs) {
+        ArrayList<String> mvTagNames = new ArrayList<>();
+        if (mvTagDefs != null) {
+            for (String groupName : mvTagDefs.keySet()) {
+                mvTagNames.add(groupName.substring(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX.length()));
+            }
+        }
+        StringUtils.sortIgnoreCase(mvTagNames);
+        return mvTagNames;
+    }
+
+    /**
+     * @param mvTagDefs the multi-value document tag definitions
+     * @param mvTagName name of the multi-value tag
+     * @return the allowed values of the tag, sorted ignoring case
+     */
+    private static String[] getDocumentMvTagValues(HashMap<String, AppOptionGroupBean[]> mvTagDefs, String mvTagName) {
+        AppOptionGroupBean[] values = mvTagDefs.get(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX + mvTagName);
+        String[] valueStrings = new String[values != null ? values.length : 0];
+        if (values != null) {
+            for (int i = 0; i < values.length; i++) {
+                valueStrings[i] = values[i].getValue();
+            }
+            java.util.Arrays.sort(valueStrings, String.CASE_INSENSITIVE_ORDER);
+        }
+        return valueStrings;
+    }
+
+    /**
+     * Maps an entry of {@code getDocumentTagsForCase} to its multi-value tag. Multi-value tags
+     * are returned as "name: value", boolean tags just as "name".
+     *
+     * @param entry the tag entry
+     * @param mvTagNames names of all multi-value tags
+     * @return the multi-value tag name, or null if the entry is a boolean tag
+     */
+    private static String getMvTagNameForEntry(String entry, List<String> mvTagNames) {
+        if (entry == null) {
+            return null;
+        }
+        String match = null;
+        for (String mvTagName : mvTagNames) {
+            // prefer the longest name in case one tag name is a prefix of another
+            if (entry.startsWith(mvTagName + ": ") && (match == null || mvTagName.length() > match.length())) {
+                match = mvTagName;
+            }
+        }
+        return match;
+    }
+
+    /**
+     * Builds the tooltip of a multi-value tag whose value differs within a selection.
+     *
+     * @param docNamesByValue value -> names of the documents carrying it
+     * @param usedIn number of selected documents carrying the tag
+     * @param selectionSize number of selected documents
+     * @return HTML tooltip
+     */
+    private static String buildMixedMvTagTooltip(Map<String, ArrayList<String>> docNamesByValue, int usedIn, int selectionSize) {
+        int maxDocs = 15;
+        StringBuilder tooltip = new StringBuilder("<html><b>verschieden (");
+        tooltip.append(usedIn).append("/").append(selectionSize).append(" vergeben)</b>");
+        int shown = 0;
+        int hidden = 0;
+        if (docNamesByValue != null) {
+            for (Map.Entry<String, ArrayList<String>> e : docNamesByValue.entrySet()) {
+                StringBuilder line = new StringBuilder();
+                for (String docName : e.getValue()) {
+                    if (shown >= maxDocs) {
+                        hidden++;
+                        continue;
+                    }
+                    if (line.length() > 0) {
+                        line.append(", ");
+                    }
+                    line.append(docName);
+                    shown++;
+                }
+                if (line.length() > 0) {
+                    tooltip.append("<br/>").append(e.getKey()).append(": ").append(line);
+                }
+            }
+        }
+        if (hidden > 0) {
+            tooltip.append("<br/>... und ").append(hidden).append(" weitere");
+        }
+        tooltip.append("</html>");
+        return tooltip.toString();
+    }
+
     public void updateDocumentTagsOverview() {
         try {
             ClientSettings settings = ClientSettings.getInstance();
             JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
             ArchiveFileServiceRemote remote = locator.lookupArchiveFileServiceRemote();
             Hashtable<String, ArrayList<String>> docTags = remote.getDocumentTagsForCase(this.dto.getId());
-            String docTagsHtml = TagUtils.getDocumentTagsOverviewAsHtml(docTags);
-            this.cmdDocumentTagFilter.setToolTipText(docTagsHtml);
-            // the active tags are shown with each document
-            this.caseFolderPanel1.setAllDocumentTags(docTags);
+            this.showDocumentTags(docTags);
         } catch (Throwable t) {
             log.error("Could not update document tags", t);
         }
+    }
+
+    private void showDocumentTags(Hashtable<String, ArrayList<String>> docTags) {
+        String docTagsHtml = TagUtils.getDocumentTagsOverviewAsHtml(docTags);
+        this.cmdDocumentTagFilter.setToolTipText(docTagsHtml);
+        // the active tags are shown with each document
+        this.caseFolderPanel1.setAllDocumentTags(docTags);
+    }
+
+    /**
+     * Loads the documents and folders of the case again, e.g. after colleagues or external
+     * systems have added documents. Keeps the selected documents and folders, the sort order,
+     * the collapsed folders and attachments, the search filter and unsaved input in the document
+     * details.
+     */
+    private void reloadDocuments() {
+        if (this.dto == null || this.dto.getId() == null || !this.cmdReloadDocuments.isEnabled()) {
+            return;
+        }
+        // keep an edit in the table view instead of losing it when the table is rebuilt
+        this.caseFolderPanel1.stopDocumentEditing();
+        this.cmdReloadDocuments.setEnabled(false);
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        EditorsRegistry.getInstance().updateStatus("Lade Dokumente neu...");
+        this.loadDocumentsAgain(this.dto.getId(), this.caseLoadCount, RELOAD_DOCUMENTS_ATTEMPTS);
+    }
+
+    private void finishDocumentsReload() {
+        this.setCursor(java.awt.Cursor.getDefaultCursor());
+        EditorsRegistry.getInstance().clearStatus();
+        this.cmdReloadDocuments.setEnabled(true);
+    }
+
+    // a running or pending search may apply its filter after the documents have been replaced
+    private boolean isSearchRunning() {
+        return (this.searchInputTimer != null && this.searchInputTimer.isRunning()) || (this.searchWorker != null && !this.searchWorker.isDone());
+    }
+
+    private void loadDocumentsAgain(String caseId, int caseLoadAtStart, int attemptsLeft) {
+        final int changeCountAtStart = this.caseFolderPanel1.getChangeCount();
+        final int searchCountAtStart = this.searchCount;
+        final boolean filterActive = this.cmdClearSearch.isEnabled();
+        final String searchText = this.lastSearchText;
+        final String[] searchTags = this.lastSearchTags;
+        final boolean fulltextSearch = filterActive && this.togFulltextSearch.isSelected() && !searchText.trim().isEmpty();
+
+        new javax.swing.SwingWorker<Void, Void>() {
+            private CaseFolder rootFolder = null;
+            private HashMap<String, CaseFolderSettings> folderSettings = null;
+            private Collection<ArchiveFileDocumentsBean> documents = null;
+            private List<Invoice> invoices = null;
+            private Hashtable<String, ArrayList<String>> documentTags = null;
+            private List<SearchHit> fulltextHits = new ArrayList<>();
+            private Throwable fulltextError = null;
+
+            @Override
+            protected Void doInBackground() throws Exception {
+                ClientSettings settings = ClientSettings.getInstance();
+                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+                ArchiveFileServiceRemote remote = locator.lookupArchiveFileServiceRemote();
+                // the case is only loaded for its folders, the other case data is left as it is
+                ArchiveFileBean freshCase = remote.getArchiveFile(caseId);
+                if (freshCase == null) {
+                    throw new Exception("Die Akte existiert nicht mehr.");
+                }
+                this.rootFolder = freshCase.getRootFolder();
+                this.folderSettings = remote.getCaseFolderSettings(this.rootFolder.getAllFolderIds());
+                this.documents = remote.getDocuments(caseId);
+                this.invoices = remote.getInvoices(caseId);
+                this.documentTags = remote.getDocumentTagsForCase(caseId);
+                if (fulltextSearch) {
+                    // like the search itself: fall back to the file names if this does not work
+                    try {
+                        this.fulltextHits = locator.lookupSearchServiceRemote().search(searchText, 5000, caseId);
+                    } catch (Throwable t) {
+                        log.error("full-text search failed", t);
+                        this.fulltextError = t;
+                    }
+                }
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                if (this.isObsolete()) {
+                    finishDocumentsReload();
+                    return;
+                }
+                try {
+                    this.get();
+                } catch (Exception ex) {
+                    finishDocumentsReload();
+                    Throwable cause = (ex instanceof java.util.concurrent.ExecutionException && ex.getCause() != null) ? ex.getCause() : ex;
+                    log.error("Could not reload the documents of case " + caseId, cause);
+                    JOptionPane.showMessageDialog(ArchiveFilePanel.this, "Fehler beim Neuladen der Dokumente: " + cause.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+
+                this.applyWhenNoDialogIsOpen();
+            }
+
+            // the case has been opened again or another case has been opened, which loads the
+            // documents anyway, or the case view has been closed, e.g. by switching to another module
+            private boolean isObsolete() {
+                return caseLoadCount != caseLoadAtStart || dto == null || !caseId.equals(dto.getId()) || !ArchiveFilePanel.this.isDisplayable();
+            }
+
+            // a modal dialog, e.g. for a folder, a highlight or an upload, may still change the
+            // documents or folders it has been opened for - the result is applied after it is closed
+            private void applyWhenNoDialogIsOpen() {
+                if (this.isObsolete()) {
+                    finishDocumentsReload();
+                    return;
+                }
+                if (isModalDialogShowing()) {
+                    javax.swing.Timer waitTimer = new javax.swing.Timer(300, e -> this.applyWhenNoDialogIsOpen());
+                    waitTimer.setRepeats(false);
+                    waitTimer.start();
+                    return;
+                }
+
+                caseFolderPanel1.stopDocumentEditing();
+                if (caseFolderPanel1.getChangeCount() != changeCountAtStart || searchCount != searchCountAtStart || isSearchRunning()) {
+                    // documents, folders or the search changed in this client while loading - the
+                    // loaded state might not contain these changes, so load again
+                    if (attemptsLeft > 1) {
+                        loadDocumentsAgain(caseId, caseLoadAtStart, attemptsLeft - 1);
+                    } else {
+                        finishDocumentsReload();
+                        JOptionPane.showMessageDialog(ArchiveFilePanel.this, "Die Dokumente wurden während des Neuladens geändert oder durchsucht. Bitte erneut neu laden.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_HINT, JOptionPane.INFORMATION_MESSAGE);
+                    }
+                    return;
+                }
+                finishDocumentsReload();
+
+                HashMap<String, Invoice> docToInvoice = new HashMap<>();
+                for (Invoice inv : this.invoices) {
+                    if (inv.getInvoiceDocument() != null) {
+                        docToInvoice.put(inv.getInvoiceDocument().getId(), inv);
+                    }
+                }
+                ArchiveFileDocumentsBean previewedBefore = findDocument(caseFolderPanel1.getDocuments(), getShownPreviewDocumentId());
+                HashSet<String> selectedBefore = documentIds(caseFolderPanel1.getSelectedDocuments());
+
+                dto.setRootFolder(this.rootFolder);
+                caseFolderPanel1.replaceRootFolder(this.rootFolder, this.folderSettings);
+                showDocumentTags(this.documentTags);
+                caseFolderPanel1.replaceDocuments(new ArrayList<>(this.documents), docToInvoice);
+                if (filterActive) {
+                    int matches = caseFolderPanel1.toggleSearchFilter(false, searchText, searchTags, this.documentTags, this.fulltextHits);
+                    lblDocumentHits.setText(matches + " Treffer");
+                }
+                updateFavoriteDocuments();
+
+                // the details of the selected documents are left as they are, so that unsaved input
+                // is kept - unless the selection has changed, e.g. because a selected document is gone
+                if (!documentIds(caseFolderPanel1.getSelectedDocuments()).equals(selectedBefore)) {
+                    documentSelectionChanged();
+                }
+                if (previewedBefore != null && hasNewContent(previewedBefore, findDocument(caseFolderPanel1.getDocuments(), previewedBefore.getId()))) {
+                    if (caseFolderPanel1.isTableMode()) {
+                        // the table view shows no preview - drop the outdated one, so that it is
+                        // loaded when the preview is shown again
+                        pnlPreview.removeAll();
+                        pnlPreview.revalidate();
+                        pnlPreview.repaint();
+                    } else if (previewedBefore.getId().equals(lastPreviewDocId)) {
+                        updateDocumentPreview(true);
+                    }
+                }
+
+                if (this.fulltextError != null) {
+                    JOptionPane.showMessageDialog(ArchiveFilePanel.this, "Volltextsuche fehlgeschlagen: " + this.fulltextError.getMessage() + " - suche anhand Dateinamen", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
+    }
+
+    /**
+     * @param shown a document as shown before the documents have been reloaded
+     * @param reloaded the same document as reloaded, null if it is gone
+     * @return true if the reloaded document has new content, so that its preview is outdated
+     */
+    static boolean hasNewContent(ArchiveFileDocumentsBean shown, ArchiveFileDocumentsBean reloaded) {
+        if (reloaded == null) {
+            return false;
+        }
+        return shown.getVersion() != reloaded.getVersion() || shown.getSize() != reloaded.getSize()
+                || !java.util.Objects.equals(shown.getChangeDate(), reloaded.getChangeDate());
+    }
+
+    // the document whose preview is shown - in the table view it may differ from the selection
+    private String getShownPreviewDocumentId() {
+        if (this.pnlPreview.getComponentCount() > 0 && this.pnlPreview.getComponent(0) instanceof com.jdimension.jlawyer.client.editors.documents.viewer.PreviewPanel) {
+            return ((com.jdimension.jlawyer.client.editors.documents.viewer.PreviewPanel) this.pnlPreview.getComponent(0)).getDocumentId();
+        }
+        return null;
+    }
+
+    private static boolean isModalDialogShowing() {
+        for (java.awt.Window w : java.awt.Window.getWindows()) {
+            if (w instanceof java.awt.Dialog && ((java.awt.Dialog) w).isModal() && w.isShowing()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static HashSet<String> documentIds(Collection<ArchiveFileDocumentsBean> documents) {
+        HashSet<String> ids = new HashSet<>();
+        for (ArchiveFileDocumentsBean d : documents) {
+            ids.add(d.getId());
+        }
+        return ids;
+    }
+
+    private static ArchiveFileDocumentsBean findDocument(Collection<ArchiveFileDocumentsBean> documents, String id) {
+        if (id == null) {
+            return null;
+        }
+        for (ArchiveFileDocumentsBean d : documents) {
+            if (id.equals(d.getId())) {
+                return d;
+            }
+        }
+        return null;
     }
 
     /**
@@ -2314,6 +2900,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     public void setArchiveFileDTO(ArchiveFileBean inDto, String selectDocumentWithFileName) {
         log.info("[AKTE-LOAD] setArchiveFileDTO START: " + (inDto != null ? inDto.getFileNumber() : "null"));
+        this.caseLoadCount++;
         this.dto = inDto;
         this.lastPreviewDocId=null;
         log.info("[AKTE-LOAD] setArchiveFileDTO: DTO zugewiesen");
@@ -2328,6 +2915,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.aiChatHistoryPanel.setCaseContext(this.dto, this);
 
         this.txtFilterParties.setText("");
+        this.txtFilterInvoices.setText("");
 
         this.groupPrivilegesChanged = false;
         this.tabPrivileges.setSelectedIndex(0);
@@ -2353,7 +2941,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
         this.clearDocumentPreview("");
 
-        this.lblHeaderInfo.setText(this.dto.getFileNumber() + " " + StringUtils.nonEmpty(this.dto.getName()) + " " + StringUtils.nonEmpty(this.dto.getReason()));
+        this.setHeaderInfo(this.dto.getFileNumber());
         log.info("[AKTE-LOAD] setArchiveFileDTO: Header-Info gesetzt");
 
         this.txtClaimNumber.setText(dto.getClaimNumber());
@@ -2557,6 +3145,21 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     }
 
+    /**
+     * Like waitForOpenDocument, for several documents one after the other. The callback is not invoked if
+     * the user cancels waiting for one of them.
+     */
+    private void waitForOpenDocuments(List<ArchiveFileDocumentsBean> docs, ProgressableActionCallback callback) {
+        for (int i = 0; i < docs.size(); i++) {
+            if (this.isOpenForWrite(docs.get(i).getId())) {
+                List<ArchiveFileDocumentsBean> remaining = docs.subList(i + 1, docs.size());
+                this.waitForOpenDocument(docs.get(i), () -> this.waitForOpenDocuments(remaining, callback));
+                return;
+            }
+        }
+        callback.actionFinished();
+    }
+
     public void clearInputs() {
         this.dto = null;
         this.cmdIngoChat.setEnabled(false);
@@ -2707,7 +3310,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         // reset tab colors, currently used for indicating timesheets that have exceeded their limit
         int tabIndex = tabPaneArchiveFile.indexOfTab("Zeiten");
         if (tabIndex > -1) {
-            tabPaneArchiveFile.setForegroundAt(tabIndex, Color.BLACK);
+            tabPaneArchiveFile.setForegroundAt(tabIndex, com.jdimension.jlawyer.client.ui.theme.UiColors.TEXT_ON_GLASS);
         } else {
             log.warn("Tab with name Zeiterfassung cannot be found");
         }
@@ -2913,7 +3516,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         popAssistantNoContext = new javax.swing.JPopupMenu();
         tabPaneArchiveFile = new javax.swing.JTabbedPane();
         tabGeneralData = new javax.swing.JPanel();
-        jPanel1 = new javax.swing.JPanel();
+        jPanel1 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel1 = new javax.swing.JLabel();
         txtFileNumber = new javax.swing.JTextField();
         jLabel3 = new javax.swing.JLabel();
@@ -2945,24 +3548,24 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         pnlLinkedCases = new javax.swing.JPanel();
         splitMessages = new javax.swing.JSplitPane();
         splitNotes = new javax.swing.JSplitPane();
-        jPanel2 = new javax.swing.JPanel();
+        jPanel2 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jScrollPane1 = new javax.swing.JScrollPane();
         tagPanel = new javax.swing.JPanel();
-        jPanel3 = new javax.swing.JPanel();
+        jPanel3 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         txtNoticePane = new javax.swing.JScrollPane();
         txtNotice = new javax.swing.JTextArea();
-        pnlMessagesView = new javax.swing.JPanel();
+        pnlMessagesView = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jScrollPane9 = new javax.swing.JScrollPane();
-        pnlMessages = new javax.swing.JPanel();
+        pnlMessages = new com.jdimension.jlawyer.client.ui.theme.WidthTrackingPanel();
         messageSendPanel1 = new com.jdimension.jlawyer.client.messenger.MessageSendPanel();
-        tabParties = new javax.swing.JPanel();
+        tabParties = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         cmdSearchClient = new javax.swing.JButton();
         cmdCaseNetwork = new javax.swing.JButton();
         jScrollPane8 = new javax.swing.JScrollPane();
         pnlInvolvedParties = new com.jdimension.jlawyer.client.editors.files.InvolvedPartiesPanel();
         txtFilterParties = new javax.swing.JTextField();
         tabDocuments = new javax.swing.JPanel();
-        jPanel7 = new javax.swing.JPanel();
+        jPanel7 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         cmdNewDocument = new javax.swing.JButton();
         cmdUploadDocument = new javax.swing.JButton();
         txtSearchDocumentNames = new javax.swing.JTextField();
@@ -2980,7 +3583,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         cmdAddVoiceMemo = new javax.swing.JButton();
         cmdAssistantGenerate = new javax.swing.JButton();
         togFulltextSearch = new javax.swing.JToggleButton();
-        tabFinance = new javax.swing.JPanel();
+        cmdReloadDocuments = new javax.swing.JButton();
+        tabFinance = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         subTabsFinance = new javax.swing.JTabbedPane();
         jPanel8 = new javax.swing.JPanel();
         jLabel7 = new javax.swing.JLabel();
@@ -2988,6 +3592,10 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         jScrollPane5 = new javax.swing.JScrollPane();
         pnlInvoices = new javax.swing.JPanel();
         jLabel32 = new javax.swing.JLabel();
+        lblInvoiceCount = new javax.swing.JLabel();
+        txtFilterInvoices = new javax.swing.JTextField();
+        cmbInvoiceStatusFilter = new javax.swing.JComboBox();
+        cmbInvoiceSort = new javax.swing.JComboBox();
         jPanel15 = new javax.swing.JPanel();
         cmdAddAccountEntry = new javax.swing.JButton();
         jScrollPane10 = new javax.swing.JScrollPane();
@@ -3035,16 +3643,16 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         txtClaimNumber = new javax.swing.JTextField();
         cmdNewRvg = new javax.swing.JButton();
         tabReviews = new javax.swing.JPanel();
-        jPanel9 = new javax.swing.JPanel();
+        jPanel9 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         tblReviewReasonsPane = new javax.swing.JScrollPane();
         tblReviewReasons = new javax.swing.JTable();
         newEventPanel = new com.jdimension.jlawyer.client.editors.files.NewEventPanel();
-        tabTimesheets = new javax.swing.JPanel();
+        tabTimesheets = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel22 = new javax.swing.JLabel();
         cmdNewTimesheet = new javax.swing.JButton();
         jScrollPane11 = new javax.swing.JScrollPane();
         pnlTimesheets = new javax.swing.JPanel();
-        jPanel11 = new javax.swing.JPanel();
+        jPanel11 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         lblCustom1 = new javax.swing.JLabel();
         txtCustom1 = new javax.swing.JTextField();
         lblCustom2 = new javax.swing.JLabel();
@@ -3052,7 +3660,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         lblCustom3 = new javax.swing.JLabel();
         jScrollPane6 = new javax.swing.JScrollPane();
         taCustom3 = new javax.swing.JTextArea();
-        jPanel5 = new javax.swing.JPanel();
+        jPanel5 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         tabPaneForms = new javax.swing.JTabbedPane();
         pnlAddForms = new javax.swing.JPanel();
         cmdAddForm = new javax.swing.JButton();
@@ -3064,10 +3672,10 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         jLabel19 = new javax.swing.JLabel();
         txtFormDescription = new javax.swing.JTextField();
         cmdFormsManager = new javax.swing.JButton();
-        tabAiChats = new javax.swing.JPanel();
+        tabAiChats = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         aiChatHistoryPanel = new com.jdimension.jlawyer.client.assistant.AiChatHistoryPanel();
         tabHistory = new javax.swing.JPanel();
-        jPanel10 = new javax.swing.JPanel();
+        jPanel10 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jScrollPane4 = new javax.swing.JScrollPane();
         tblHistory = new javax.swing.JTable();
         jLabel13 = new javax.swing.JLabel();
@@ -3083,12 +3691,13 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         lblPanelTitle = new javax.swing.JLabel();
         jLabel2 = new javax.swing.JLabel();
         lblHeaderInfo = new javax.swing.JLabel();
-        jPanel13 = new javax.swing.JPanel();
+        jPanel13 = new com.jdimension.jlawyer.client.ui.theme.GlassCardPanel();
         cmdToEditMode = new javax.swing.JButton();
         cmdPrint = new javax.swing.JButton();
         cmdBackToSearch = new javax.swing.JButton();
         cmdExportHtml = new javax.swing.JButton();
         cmdSave = new javax.swing.JButton();
+        pnlHeaderRight = new com.jdimension.jlawyer.client.ui.theme.GlassCardPanel();
         cmdHeaderAddNote = new javax.swing.JButton();
         cmdFavoriteDocuments = new javax.swing.JButton();
         togCaseSync = new javax.swing.JToggleButton();
@@ -3557,7 +4166,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         });
 
-        jPanel1.setBorder(javax.swing.BorderFactory.createTitledBorder("Aktenkopf"));
+        jPanel1.setTitle("Aktenkopf");
 
         jLabel1.setText("Aktenzeichen:");
 
@@ -3832,7 +4441,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         splitNotes.setDividerLocation(170);
         splitNotes.setOrientation(javax.swing.JSplitPane.VERTICAL_SPLIT);
 
-        jPanel2.setBorder(javax.swing.BorderFactory.createTitledBorder("Akten-Etiketten"));
+        jPanel2.setTitle("Akten-Etiketten");
         jPanel2.setLayout(new java.awt.BorderLayout());
 
         jScrollPane1.setBorder(null);
@@ -3854,7 +4463,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
         splitNotes.setLeftComponent(jPanel2);
 
-        jPanel3.setBorder(javax.swing.BorderFactory.createTitledBorder("Notizen"));
+        jPanel3.setTitle("Notizen");
 
         txtNoticePane.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 
@@ -3898,6 +4507,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         );
 
         jScrollPane9.setViewportView(pnlMessages);
+
+        pnlMessagesView.setTitle("Nachrichten");
 
         org.jdesktop.layout.GroupLayout pnlMessagesViewLayout = new org.jdesktop.layout.GroupLayout(pnlMessagesView);
         pnlMessagesView.setLayout(pnlMessagesViewLayout);
@@ -4002,7 +4613,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
         tabPaneArchiveFile.addTab("Beteiligte", new javax.swing.ImageIcon(getClass().getResource("/icons/vcard.png")), tabParties); // NOI18N
 
-        jPanel7.setBorder(javax.swing.BorderFactory.createTitledBorder("Dokumente"));
+        jPanel7.setTitle("Dokumente");
 
         cmdNewDocument.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/folder_documents.png"))); // NOI18N
         cmdNewDocument.setText("Erstellen");
@@ -4097,6 +4708,14 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         });
 
+        cmdReloadDocuments.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/reload.png"))); // NOI18N
+        cmdReloadDocuments.setToolTipText("Dokumente und Ordner neu laden (F5)");
+        cmdReloadDocuments.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdReloadDocumentsActionPerformed(evt);
+            }
+        });
+
         org.jdesktop.layout.GroupLayout jPanel7Layout = new org.jdesktop.layout.GroupLayout(jPanel7);
         jPanel7.setLayout(jPanel7Layout);
         jPanel7Layout.setHorizontalGroup(
@@ -4105,6 +4724,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 .addContainerGap()
                 .add(jPanel7Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
                     .add(jPanel7Layout.createSequentialGroup()
+                        .add(cmdReloadDocuments)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(togFulltextSearch)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(txtSearchDocumentNames, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 135, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
@@ -4140,7 +4761,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                         .add(cmdClearSearch)
                         .add(cmdAddNote)
                         .add(cmdAddVoiceMemo)
-                        .add(cmdAssistantGenerate))
+                        .add(cmdAssistantGenerate)
+                        .add(cmdReloadDocuments))
                     .add(cmdDocumentTagFilter))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.UNRELATED)
                 .add(splitDocumentsMain, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, 768, Short.MAX_VALUE)
@@ -4196,6 +4818,26 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
         jLabel32.setText("erstellte Rechnungen und Belege");
 
+        lblInvoiceCount.setText("0 Belege");
+
+        txtFilterInvoices.setToolTipText("Belegnummer, Bezeichnung, Empfänger oder Belegart");
+
+        cmbInvoiceStatusFilter.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "alle", "offen (inkl. Mahnstufen)", "überfällig", "neu", "bezahlt", "storniert" }));
+        cmbInvoiceStatusFilter.setToolTipText("Belege nach Status filtern");
+        cmbInvoiceStatusFilter.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmbInvoiceStatusFilterActionPerformed(evt);
+            }
+        });
+
+        cmbInvoiceSort.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "Erstellt ↓", "Erstellt ↑", "Fällig ↓", "Fällig ↑", "Status", "Belegnummer", "Betrag ↓" }));
+        cmbInvoiceSort.setToolTipText("Belege sortieren");
+        cmbInvoiceSort.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmbInvoiceSortActionPerformed(evt);
+            }
+        });
+
         org.jdesktop.layout.GroupLayout jPanel8Layout = new org.jdesktop.layout.GroupLayout(jPanel8);
         jPanel8.setLayout(jPanel8Layout);
         jPanel8Layout.setHorizontalGroup(
@@ -4209,7 +4851,14 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                         .add(cmdNewInvoice)
                         .add(18, 18, 18)
                         .add(jLabel32)
-                        .add(0, 571, Short.MAX_VALUE))
+                        .add(0, 18, Short.MAX_VALUE)
+                        .add(lblInvoiceCount)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(txtFilterInvoices, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 180, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(cmbInvoiceStatusFilter, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(cmbInvoiceSort, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                     .add(jScrollPane5))
                 .addContainerGap())
         );
@@ -4220,7 +4869,11 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 .add(jPanel8Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.TRAILING, false)
                     .add(org.jdesktop.layout.GroupLayout.LEADING, jLabel7, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .add(org.jdesktop.layout.GroupLayout.LEADING, cmdNewInvoice, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .add(jLabel32, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                    .add(jLabel32, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .add(lblInvoiceCount, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .add(txtFilterInvoices, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .add(cmbInvoiceStatusFilter, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .add(cmbInvoiceSort, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(jScrollPane5)
                 .addContainerGap())
@@ -4242,14 +4895,14 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
             },
             new String [] {
-                "Datum", "von/an", "Einnahmen", "Ausgaben", "Fremdgeld ein", "Fremdgeld aus", "Auslagen ein", "Auslagen aus", "Beleg", "Kommentar"
+                "Datum", "von/an", "Einnahmen", "Ausgaben", "Fremdgeld ein", "Fremdgeld aus", "Auslagen ein", "Auslagen aus", "Gesamt", "Beleg", "Kommentar"
             }
         ) {
             Class[] types = new Class [] {
-                java.lang.Object.class, java.lang.Object.class, java.lang.Float.class, java.lang.Float.class, java.lang.Float.class, java.lang.Float.class, java.lang.Float.class, java.lang.Float.class, java.lang.Object.class, java.lang.String.class
+                java.lang.Object.class, java.lang.Object.class, java.lang.Float.class, java.lang.Float.class, java.lang.Float.class, java.lang.Float.class, java.lang.Float.class, java.lang.Float.class, java.lang.Float.class, java.lang.Object.class, java.lang.String.class
             };
             boolean[] canEdit = new boolean [] {
-                false, false, false, false, false, false, false, false, false, false
+                false, false, false, false, false, false, false, false, false, false, false
             };
 
             public Class getColumnClass(int columnIndex) {
@@ -4666,7 +5319,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
         tabPaneArchiveFile.addTab("Finanzen", new javax.swing.ImageIcon(getClass().getResource("/icons/money.png")), tabFinance); // NOI18N
 
-        jPanel9.setBorder(javax.swing.BorderFactory.createTitledBorder("Wiedervorlagen, Fristen und Termine"));
+        jPanel9.setTitle("Wiedervorlagen, Fristen und Termine");
 
         tblReviewReasons.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
@@ -4952,7 +5605,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
         tabPaneArchiveFile.addTab("AI", new javax.swing.ImageIcon(getClass().getResource("/icons16/material/j-lawyer-ai.png")), tabAiChats); // NOI18N
 
-        jPanel10.setBorder(javax.swing.BorderFactory.createTitledBorder("Aktenhistorie"));
+        jPanel10.setTitle("Aktenhistorie");
 
         tblHistory.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
@@ -5119,7 +5772,6 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         });
 
-        jPanel13.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(255, 255, 255), 2, true));
         jPanel13.setOpaque(false);
 
         cmdToEditMode.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/edit.png"))); // NOI18N
@@ -5247,6 +5899,41 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         });
 
+        pnlHeaderRight.setOpaque(false);
+
+        org.jdesktop.layout.GroupLayout pnlHeaderRightLayout = new org.jdesktop.layout.GroupLayout(pnlHeaderRight);
+        pnlHeaderRight.setLayout(pnlHeaderRightLayout);
+        pnlHeaderRightLayout.setHorizontalGroup(
+            pnlHeaderRightLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
+            .add(pnlHeaderRightLayout.createSequentialGroup()
+                .addContainerGap()
+                .add(cmdIngoChat)
+                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                .add(cmdTimesheetLog)
+                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                .add(togCaseSync)
+                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                .add(cmdFavoriteDocuments)
+                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                .add(cmdHeaderAddNote)
+                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                .add(cmdSendInstantMessage)
+                .addContainerGap())
+        );
+        pnlHeaderRightLayout.setVerticalGroup(
+            pnlHeaderRightLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
+            .add(pnlHeaderRightLayout.createSequentialGroup()
+                .addContainerGap()
+                .add(pnlHeaderRightLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.CENTER)
+                    .add(cmdIngoChat)
+                    .add(cmdTimesheetLog)
+                    .add(togCaseSync)
+                    .add(cmdFavoriteDocuments)
+                    .add(cmdHeaderAddNote)
+                    .add(cmdSendInstantMessage))
+                .addContainerGap())
+        );
+
         org.jdesktop.layout.GroupLayout layout = new org.jdesktop.layout.GroupLayout(this);
         this.setLayout(layout);
         layout.setHorizontalGroup(
@@ -5255,9 +5942,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 .addContainerGap()
                 .add(layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
                     .add(tabPaneArchiveFile)
-                    .add(layout.createSequentialGroup()
-                        .add(lblHeaderInfo)
-                        .add(0, 0, Short.MAX_VALUE))
+                    .add(lblHeaderInfo, 0, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .add(layout.createSequentialGroup()
                         .add(jPanel13, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
@@ -5265,35 +5950,19 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(lblPanelTitle, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(cmdIngoChat)
-                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(cmdTimesheetLog)
-                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(togCaseSync)
-                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(cmdFavoriteDocuments)
-                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(cmdHeaderAddNote)
-                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(cmdSendInstantMessage)))
+                        .add(pnlHeaderRight, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)))
                 .addContainerGap())
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
             .add(org.jdesktop.layout.GroupLayout.TRAILING, layout.createSequentialGroup()
                 .addContainerGap()
-                .add(layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
+                .add(layout.createParallelGroup(org.jdesktop.layout.GroupLayout.CENTER)
                     .add(jPanel13, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
-                    .add(cmdHeaderAddNote)
                     .add(layout.createParallelGroup(org.jdesktop.layout.GroupLayout.TRAILING, false)
                         .add(org.jdesktop.layout.GroupLayout.LEADING, lblPanelTitle, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .add(org.jdesktop.layout.GroupLayout.LEADING, jLabel2, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                    .add(layout.createParallelGroup(org.jdesktop.layout.GroupLayout.TRAILING, false)
-                        .add(org.jdesktop.layout.GroupLayout.LEADING, togCaseSync, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                        .add(org.jdesktop.layout.GroupLayout.LEADING, cmdFavoriteDocuments, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                    .add(cmdTimesheetLog)
-                    .add(cmdSendInstantMessage)
-                    .add(cmdIngoChat))
+                    .add(pnlHeaderRight, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(lblHeaderInfo)
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
@@ -6265,23 +6934,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
      * appending a numeric suffix before the extension if necessary.
      */
     private String uniqueAddressDocumentName(AddressDocumentServiceRemote ads, String addressId, String name) throws Exception {
-        if (!ads.doesDocumentExist(addressId, name)) {
-            return name;
-        }
-        String base = name;
-        String ext = "";
-        int dot = name.lastIndexOf('.');
-        if (dot > 0) {
-            base = name.substring(0, dot);
-            ext = name.substring(dot);
-        }
-        int counter = 1;
-        String candidate;
-        do {
-            candidate = base + " (" + counter + ")" + ext;
-            counter++;
-        } while (ads.doesDocumentExist(addressId, candidate));
-        return candidate;
+        return DocumentTargetName.uniqueName(name, n -> ads.doesDocumentExist(addressId, n));
     }
 
     public void addMessageToView(InstantMessage msg) {
@@ -6300,6 +6953,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         mp1.setContextForeground(DefaultColorTheme.COLOR_DARK_GREY);
         mp1.setShowCaseContext(false);
         mp1.setMaxDocumentChars(40);
+        // the case's messages read more like a log than a chat - wider bubbles, less empty space
+        mp1.setBubbleWidthRatio(0.9f);
         pnlMessages.add(mp1);
         pnlMessages.repaint();
 
@@ -6583,37 +7238,13 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             ClientSettings settings = ClientSettings.getInstance();
             JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
             ArchiveFileServiceRemote fileService = locator.lookupArchiveFileServiceRemote();
-            HashMap<String, BigDecimal> invoiceTotals = new HashMap<>();
             List<CaseAccountEntry> accountEntries = fileService.getAccountEntries(this.dto.getId());
             for (CaseAccountEntry cae : accountEntries) {
                 this.addAccountEntryRow(cae);
-                if (cae.getInvoice() != null) {
-                    if (!invoiceTotals.containsKey(cae.getInvoice().getId())) {
-                        invoiceTotals.put(cae.getInvoice().getId(), BigDecimal.ZERO);
-                    }
-                    invoiceTotals.put(cae.getInvoice().getId(), invoiceTotals.get(cae.getInvoice().getId()).add(cae.calculateEarningsTotal()));
-                }
             }
             ComponentUtils.autoSizeColumns(tblAccountEntries);
             this.updateAccountTotals();
-
-            for (int i = 0; i < this.pnlInvoices.getComponentCount(); i++) {
-                InvoiceEntryPanel ie = (InvoiceEntryPanel) this.pnlInvoices.getComponent(i);
-                Invoice inv = ie.getInvoice();
-                if (invoiceTotals.containsKey(inv.getId())) {
-                    if (inv.isSmallBusiness()) {
-                        ie.setPaidTotal(inv.getTotalGross(), invoiceTotals.get(inv.getId()), inv.getCurrency());
-                    } else {
-                        ie.setPaidTotal(inv.getTotal(), invoiceTotals.get(inv.getId()), inv.getCurrency());
-                    }
-                } else {
-                    if (inv.isSmallBusiness()) {
-                        ie.setPaidTotal(inv.getTotalGross(), BigDecimal.ZERO, inv.getCurrency());
-                    } else {
-                        ie.setPaidTotal(inv.getTotal(), BigDecimal.ZERO, inv.getCurrency());
-                    }
-                }
-            }
+            this.updateInvoicePaidTotals();
 
         } catch (Exception ex) {
             log.error("Error loading account entries", ex);
@@ -7330,6 +7961,11 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         }
 
+        // wait for open documents with the same logic as "Ablegen als PDF" (convertDocumentToPdf)
+        this.waitForOpenDocuments(selectedDocs, () -> this.sendDocumentsAsPdfByEmail(selectedDocs));
+    }//GEN-LAST:event_mnuSendDocumentPDFActionPerformed
+
+    private void sendDocumentsAsPdfByEmail(ArrayList<ArchiveFileDocumentsBean> selectedDocs) {
         // save form data so changes are available immediately for mail templates
         if (!this.readOnly) {
             this.saveFormData();
@@ -7363,7 +7999,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
         a.start();
 
-    }//GEN-LAST:event_mnuSendDocumentPDFActionPerformed
+    }
 
     private void mnuOpenInExternalMailerActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuOpenInExternalMailerActionPerformed
         try {
@@ -7676,6 +8312,64 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     }
 
+    /**
+     * Clarifies the name under which a document is stored in this case: if a document with the name exists, asks
+     * whether it is replaced, otherwise for a new name. Closing the question cancels.
+     *
+     * @param remote the case service
+     * @param name the name the document should get
+     * @param newNameTitle the title of the dialog for a new name
+     * @return the name and whether the existing document is to be replaced, null if the user cancelled
+     * @throws Exception if the check on the server fails
+     */
+    private DocumentTargetName resolveDocumentName(ArchiveFileServiceRemote remote, String name, String newNameTitle) throws Exception {
+        return DocumentTargetName.resolve(name, n -> remote.doesDocumentExist(this.dto.getId(), n), new DocumentTargetName.Questions() {
+            @Override
+            public Boolean replace(String taken) {
+                int response = JOptionPane.showOptionDialog(EditorsRegistry.getInstance().getMainWindow(), "Eine Datei mit dem Namen '" + taken + "' existiert bereits, soll diese ersetzt werden?", "Datei ersetzen?", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, new String[]{"Ja", "Nein"}, "Nein");
+                if (response == JOptionPane.CLOSED_OPTION) {
+                    return null;
+                }
+                return response == JOptionPane.YES_OPTION;
+            }
+
+            @Override
+            public String newName(String taken) {
+                return FileUtils.getNewFileName(dto, taken, new Date(), false, EditorsRegistry.getInstance().getMainWindow(), newNameTitle);
+            }
+        });
+    }
+
+    /**
+     * Removes the document of this case that has the name for good, so that a new document can be stored under it:
+     * from the documents of the case, otherwise from the bin.
+     *
+     * @param remote the case service
+     * @param name the name of the document to replace
+     * @throws Exception if removing fails
+     */
+    private void removeDocumentToReplace(ArchiveFileServiceRemote remote, String name) throws Exception {
+        ArchiveFileDocumentsBean document = DocumentTargetName.findDocument(this.caseFolderPanel1.getDocuments(), name);
+        if (document != null) {
+            // document with that name is part of the "active" documents in the case: move it to the bin, then remove it from there
+            remote.removeDocument(document.getId());
+            remote.removeDocumentFromBin(document.getId());
+            this.caseFolderPanel1.removeDocument(document);
+        } else {
+            // document with that name is not present in UI but exists in the trash bin
+            List<ArchiveFileDocumentsBean> bin = new ArrayList<>();
+            for (ArchiveFileDocumentsBean binDoc : remote.getDocumentsBin()) {
+                if (this.dto.getId().equals(binDoc.getArchiveFileKey().getId())) {
+                    bin.add(binDoc);
+                }
+            }
+            document = DocumentTargetName.findDocument(bin, name);
+            if (document != null) {
+                remote.removeDocumentFromBin(document.getId());
+            }
+        }
+    }
+
     public void convertDocumentToPdf(ArchiveFileDocumentsBean doc) throws Exception {
         ClientSettings settings = ClientSettings.getInstance();
         JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
@@ -7715,49 +8409,14 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     return;
                 }
 
-                boolean documentExists = remote.doesDocumentExist(dto.getId(), newName);
-                boolean replaceDocument = false;
-                while (documentExists && !replaceDocument) {
-                    int repResp = JOptionPane.showOptionDialog(
-                            EditorsRegistry.getInstance().getMainWindow(),
-                            "Eine Datei mit dem Namen '" + newName + "' existiert bereits, soll diese ersetzt werden?",
-                            "Datei ersetzen?",
-                            JOptionPane.YES_NO_OPTION,
-                            JOptionPane.WARNING_MESSAGE,
-                            null,
-                            new String[]{"Ja", "Nein"},
-                            "Nein");
-                    replaceDocument = repResp == JOptionPane.YES_OPTION;
-                    if (!replaceDocument) {
-                        newName = FileUtils.getNewFileName(dto, newName, new Date(), false, EditorsRegistry.getInstance().getMainWindow(), "Neuer Name für PDF-Dokument");
-                        if (newName == null || "".equals(newName)) {
-                            this.lastPopupClosed = System.currentTimeMillis();
-                            return;
-                        }
-                    }
-                    documentExists = remote.doesDocumentExist(dto.getId(), newName);
+                DocumentTargetName target = this.resolveDocumentName(remote, newName, "Neuer Name für PDF-Dokument");
+                if (target == null) {
+                    this.lastPopupClosed = System.currentTimeMillis();
+                    return;
                 }
-
-                if (replaceDocument) {
-                    final String searchName = newName;
-                    ArchiveFileDocumentsBean document = this.caseFolderPanel1.getDocuments().stream()
-                            .filter(iterDoc -> searchName.equals(iterDoc.getName()))
-                            .findAny()
-                            .orElse(null);
-                    if (document != null) {
-                        remote.removeDocument(document.getId());
-                        remote.removeDocumentFromBin(document.getId());
-                        caseFolderPanel1.removeDocument(document);
-                    } else {
-                        document = remote.getDocumentsBin().stream()
-                                .filter(iterDoc -> dto.getId().equals(iterDoc.getArchiveFileKey().getId()))
-                                .filter(iterDoc -> searchName.equals(iterDoc.getName()))
-                                .findAny()
-                                .orElse(null);
-                        if (document != null) {
-                            remote.removeDocumentFromBin(document.getId());
-                        }
-                    }
+                newName = target.getName();
+                if (target.isReplace()) {
+                    this.removeDocumentToReplace(remote, newName);
                 }
 
                 ArchiveFileDocumentsBean newDoc = remote.addDocument(dto.getId(), newName, content, doc.getDictateSign(), null, metadata);
@@ -7798,20 +8457,12 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     return;
                 }
 
-                boolean documentExists = remote.doesDocumentExist(dto.getId(), newName);
-                boolean replaceDocument = false;
-                while (documentExists && !replaceDocument) {
-                    int response = JOptionPane.showOptionDialog(EditorsRegistry.getInstance().getMainWindow(), "Eine Datei mit dem Namen '" + newName + "' existiert bereits, soll diese ersetzt werden?", "Datei ersetzen?", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, new String[]{"Ja", "Nein"}, "Nein");
-                    replaceDocument = response == JOptionPane.YES_OPTION;
-                    if (!replaceDocument) {
-                        newName = FileUtils.getNewFileName(dto, newName, new Date(), false, EditorsRegistry.getInstance().getMainWindow(), "Neuer Name für PDF-Dokument");
-                        if (newName == null || "".equals(newName)) {
-                            this.lastPopupClosed = System.currentTimeMillis();
-                            return;
-                        }
-                    }
-                    documentExists = remote.doesDocumentExist(dto.getId(), newName);
+                DocumentTargetName target = this.resolveDocumentName(remote, newName, "Neuer Name für PDF-Dokument");
+                if (target == null) {
+                    this.lastPopupClosed = System.currentTimeMillis();
+                    return;
                 }
+                newName = target.getName();
 
                 FileConverter conv = FileConverter.getInstance();
                 String tempPath = FileUtils.createTempFile(doc.getName(), content);
@@ -7821,33 +8472,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 FileUtils.cleanupTempFile(tempPdfPath);
 
                 // To replace document, old one gets removed first, then the new is uploaded
-                if (replaceDocument) {
-                    final String searchName = newName;
-                    // Check documents to find Bean for name
-                    ArchiveFileDocumentsBean document = this.caseFolderPanel1.getDocuments().stream()
-                            .filter(iterDoc -> searchName.equals(iterDoc.getName()))
-                            .findAny()
-                            .orElse(null);
-                    // Check if the document was found
-                    if (document != null) {
-                        // document with that name is part of the "active" documents in the case
-                        // First move document to bin
-                        remote.removeDocument(document.getId());
-                        // Then remove from bin
-                        remote.removeDocumentFromBin(document.getId());
-                        // Then remove from view
-                        caseFolderPanel1.removeDocument(document);
-                    } else {
-                        // document with that name is not present in UI but exists in the trash bin
-                        document = remote.getDocumentsBin().stream()
-                                .filter(iterDoc -> dto.getId().equals(iterDoc.getArchiveFileKey().getId()))
-                                .filter(iterDoc -> searchName.equals(iterDoc.getName()))
-                                .findAny()
-                                .orElse(null);
-                        if (document != null) {
-                            remote.removeDocumentFromBin(document.getId());
-                        }
-                    }
+                if (target.isReplace()) {
+                    this.removeDocumentToReplace(remote, newName);
                 }
 
                 ArchiveFileDocumentsBean newDoc = remote.addDocument(dto.getId(), newName, pdfContent, doc.getDictateSign(), null);
@@ -8070,6 +8696,11 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         }
 
+        // wait for open documents with the same logic as "Ablegen als PDF" (convertDocumentToPdf)
+        this.waitForOpenDocuments(selectedDocs, () -> this.sendDocumentsAsPdfByBea(selectedDocs));
+    }//GEN-LAST:event_mnuSendBeaDocumentPDFActionPerformed
+
+    private void sendDocumentsAsPdfByBea(ArrayList<ArchiveFileDocumentsBean> selectedDocs) {
         try {
             if (!BeaAccess.getInstance().ensureLoggedIn()) return;
         } catch (Exception ex) {
@@ -8097,7 +8728,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         SendPDFAction a = new SendPDFAction(pi, this.caseFolderPanel1, dlg, dlg);
 
         a.start();
-    }//GEN-LAST:event_mnuSendBeaDocumentPDFActionPerformed
+    }
 
     private CaseFolder resolveOutgoingDocumentFolder(List<ArchiveFileDocumentsBean> documents) {
         if (documents == null || documents.isEmpty()) {
@@ -8329,6 +8960,9 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private void searchInputChangedImpl(boolean clearOnly) {
         final String[] selectedTags = ComponentUtils.getSelectedMenuItems(this.popDocumentTagFilter);
         final String searchText = this.txtSearchDocumentNames.getText();
+        this.lastSearchText = searchText;
+        this.lastSearchTags = selectedTags;
+        this.searchCount++;
 
         // Update button state immediately for responsive UI
         if (searchText.length() > 0 || selectedTags.length > 0) {
@@ -8370,7 +9004,10 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     if (!isCancelled()) {
                         ArchiveFileServiceRemote remote = locator.lookupArchiveFileServiceRemote();
                         allTags = remote.getDocumentTagsForCase(dto.getId());
-                        matches = caseFolderPanel1.toggleSearchFilter(clearOnly, searchText, selectedTags, allTags, fullTextMatches);
+                        // a newer search replaces this one
+                        if (!isCancelled()) {
+                            matches = caseFolderPanel1.toggleSearchFilter(clearOnly, searchText, selectedTags, allTags, fullTextMatches);
+                        }
                     }
                 } catch (Exception ioe) {
                     log.error("Error loading document tags", ioe);
@@ -8498,6 +9135,13 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                             return;
                         }
 
+                        DocumentTargetName target = this.resolveDocumentName(remote, newName, "Neuer Name für Dokument");
+                        if (target == null) {
+                            this.lastPopupClosed = System.currentTimeMillis();
+                            return;
+                        }
+                        newName = target.getName();
+
                         FileConverter conv = FileConverter.getInstance();
                         String tempPath = FileUtils.createTempFile(doc.getName(), content);
                         String tempTargetPath = conv.convertTo(tempPath, targetFormat);
@@ -8505,13 +9149,23 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                         FileUtils.cleanupTempFile(tempPath);
                         FileUtils.cleanupTempFile(tempTargetPath);
 
+                        // To replace document, old one gets removed first, then the new is uploaded
+                        if (target.isReplace()) {
+                            this.removeDocumentToReplace(remote, newName);
+                        }
                         ArchiveFileDocumentsBean newDoc = remote.addDocument(dto.getId(), newName, targetContent, doc.getDictateSign(), null);
 
                         if (doc.getFolder() != null) {
-                            newDoc.setFolder(doc.getFolder());
                             ArrayList<String> documentIds = new ArrayList<>();
                             documentIds.add(newDoc.getId());
-                            remote.moveDocumentsToFolder(documentIds, doc.getFolder().getId());
+                            try {
+                                remote.moveDocumentsToFolder(documentIds, doc.getFolder().getId());
+                                newDoc.setFolder(doc.getFolder());
+                            } catch (Exception moveFailed) {
+                                // the document is stored, e.g. the folder was deleted in the meantime - it is still shown in the list
+                                log.error("Unable to move " + newDoc.getName() + " to the folder of " + doc.getName(), moveFailed);
+                                JOptionPane.showMessageDialog(EditorsRegistry.getInstance().getMainWindow(), "'" + newDoc.getName() + "' wurde abgelegt, konnte aber nicht in den Ordner von '" + doc.getName() + "' verschoben werden: " + moveFailed.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_WARNING, JOptionPane.WARNING_MESSAGE);
+                            }
                         } else {
                             log.warn("document folder of source document is null when duplicating as " + targetFormat);
                         }
@@ -8542,6 +9196,10 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private void cmdDocumentTagFilterActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdDocumentTagFilterActionPerformed
         // TODO add your handling code here:
     }//GEN-LAST:event_cmdDocumentTagFilterActionPerformed
+
+    private void cmdReloadDocumentsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdReloadDocumentsActionPerformed
+        this.reloadDocuments();
+    }//GEN-LAST:event_cmdReloadDocumentsActionPerformed
 
     private void cmdAddFormActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdAddFormActionPerformed
         FormTypeBean ftb = (FormTypeBean) this.cmbFormType.getSelectedItem();
@@ -8769,6 +9427,22 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         }
     }//GEN-LAST:event_togCaseSyncActionPerformed
 
+    private void cmbInvoiceStatusFilterActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmbInvoiceStatusFilterActionPerformed
+        if (this.invoiceFilterInitializing) {
+            return;
+        }
+        UserSettings.getInstance().setSetting(UserSettings.CONF_CASE_INVOICES_STATUSFILTER, "" + this.cmbInvoiceStatusFilter.getSelectedIndex());
+        this.applyInvoiceSortAndFilter();
+    }//GEN-LAST:event_cmbInvoiceStatusFilterActionPerformed
+
+    private void cmbInvoiceSortActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmbInvoiceSortActionPerformed
+        if (this.invoiceFilterInitializing) {
+            return;
+        }
+        UserSettings.getInstance().setSetting(UserSettings.CONF_CASE_INVOICES_SORT, "" + this.cmbInvoiceSort.getSelectedIndex());
+        this.applyInvoiceSortAndFilter();
+    }//GEN-LAST:event_cmbInvoiceSortActionPerformed
+
     private void cmdNewInvoiceActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdNewInvoiceActionPerformed
         InvoiceDialog dlg = new InvoiceDialog(this, this.dto, EditorsRegistry.getInstance().getMainWindow(), true, this.pnlInvolvedParties.getInvolvedPartiesAddress());
         FrameUtils.centerDialog(dlg, EditorsRegistry.getInstance().getMainWindow());
@@ -8777,7 +9451,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         InvoiceEntryPanel ip = new InvoiceEntryPanel(this);
         ip.setEntry(this.dto, dlg.getEntry(), this.pnlInvolvedParties.getInvolvedPartiesAddress());
         this.pnlInvoices.add(ip, 0);
-        this.pnlInvoices.revalidate();
+        this.applyInvoiceSortAndFilter();
 
     }//GEN-LAST:event_cmdNewInvoiceActionPerformed
 
@@ -9114,6 +9788,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             TimesheetEntryPanel tp = new TimesheetEntryPanel(this);
             tp.setEntry(this.dto, dlg.getEntry());
             this.pnlTimesheets.add(tp);
+            // setEntry checked the limits before the new entry was added
+            this.checkTimesheetLimits();
         }
 
     }//GEN-LAST:event_cmdNewTimesheetActionPerformed
@@ -9208,7 +9884,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     }//GEN-LAST:event_mnuSendEpostLetterActionPerformed
 
     private void addAccountEntryRow(CaseAccountEntry e) {
-        ((DefaultTableModel) this.tblAccountEntries.getModel()).addRow(new Object[]{new AccountEntryRowIdentifier(e), e.getContact(), e.getEarnings().floatValue(), e.getSpendings().floatValue(), e.getEscrowIn().floatValue(), e.getEscrowOut().floatValue(), e.getExpendituresIn().floatValue(), e.getExpendituresOut().floatValue(), e.getInvoice(), e.getDescription()});
+        ((DefaultTableModel) this.tblAccountEntries.getModel()).addRow(new Object[]{new AccountEntryRowIdentifier(e), e.getContact(), e.getEarnings().floatValue(), e.getSpendings().floatValue(), e.getEscrowIn().floatValue(), e.getEscrowOut().floatValue(), e.getExpendituresIn().floatValue(), e.getExpendituresOut().floatValue(), e.calculateTotal().floatValue(), e.getInvoice(), e.getDescription()});
         this.updateAccountTotals();
     }
 
@@ -9242,10 +9918,34 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.lblEscrowOut.setText(accountEntryFormat.format(tEscrowOut));
         this.lblExpendituresIn.setText(accountEntryFormat.format(tExpIn));
         this.lblExpendituresOut.setText(accountEntryFormat.format(tExpOut));
-        this.lblEarningsTotal.setText(accountEntryFormat.format(tEarningsSpendings));
-        this.lblEscrowTotal.setText(accountEntryFormat.format(tEscrow));
-        this.lblExpendituresTotal.setText(accountEntryFormat.format(tExp));
+        this.showBalance(this.lblEarningsTotal, tEarningsSpendings);
+        this.showBalance(this.lblEscrowTotal, tEscrow);
+        this.showBalance(this.lblExpendituresTotal, tExp);
 
+    }
+
+    /**
+     * Recalculates paid / open of all invoices from the account entries currently shown in the case account table.
+     */
+    private void updateInvoicePaidTotals() {
+        HashMap<String, BigDecimal> invoiceTotals = new HashMap<>();
+        for (int r = 0; r < this.tblAccountEntries.getRowCount(); r++) {
+            CaseAccountEntry cae = ((AccountEntryRowIdentifier) this.tblAccountEntries.getValueAt(r, 0)).getAccountEntry();
+            if (cae.getInvoice() != null) {
+                invoiceTotals.merge(cae.getInvoice().getId(), cae.calculateInvoicePaymentTotal(), BigDecimal::add);
+            }
+        }
+
+        for (int i = 0; i < this.pnlInvoices.getComponentCount(); i++) {
+            InvoiceEntryPanel ie = (InvoiceEntryPanel) this.pnlInvoices.getComponent(i);
+            Invoice inv = ie.getInvoice();
+            BigDecimal paid = invoiceTotals.getOrDefault(inv.getId(), BigDecimal.ZERO);
+            if (inv.isSmallBusiness()) {
+                ie.setPaidTotal(inv.getTotalGross(), paid, inv.getCurrency());
+            } else {
+                ie.setPaidTotal(inv.getTotal(), paid, inv.getCurrency());
+            }
+        }
     }
 
     public boolean addAccountEntry(CaseAccountEntry entry) {
@@ -9268,6 +9968,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 e = caseService.addAccountEntry(this.dto.getId(), e);
                 this.addAccountEntryRow(e);
                 this.updateAccountTotals();
+                this.updateInvoicePaidTotals();
             } catch (Throwable ex) {
                 log.error("Error saving account entry", ex);
                 JOptionPane.showMessageDialog(this, "Buchungseintrag konnte nicht erstellt werden: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
@@ -9305,6 +10006,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         }
 
         this.updateAccountTotals();
+        this.updateInvoicePaidTotals();
 
 
     }//GEN-LAST:event_cmdRemoveAccountEntryActionPerformed
@@ -9326,7 +10028,23 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             invoices.add(inv);
         }
 
-        CaseAccountEntryDialog dlg = new CaseAccountEntryDialog(EditorsRegistry.getInstance().getMainWindow(), true, this.dto, ae.getAccountEntry(), this.pnlInvolvedParties.getInvolvedPartiesAddress(), invoices);
+        // the dialog writes its input into the entry it gets - edit a copy, the table keeps the stored values if saving fails
+        CaseAccountEntry original = ae.getAccountEntry();
+        CaseAccountEntry editedEntry = new CaseAccountEntry();
+        editedEntry.setId(original.getId());
+        editedEntry.setArchiveFileKey(original.getArchiveFileKey());
+        editedEntry.setEntryDate(original.getEntryDate());
+        editedEntry.setContact(original.getContact());
+        editedEntry.setInvoice(original.getInvoice());
+        editedEntry.setDescription(original.getDescription());
+        editedEntry.setEarnings(original.getEarnings());
+        editedEntry.setSpendings(original.getSpendings());
+        editedEntry.setEscrowIn(original.getEscrowIn());
+        editedEntry.setEscrowOut(original.getEscrowOut());
+        editedEntry.setExpendituresIn(original.getExpendituresIn());
+        editedEntry.setExpendituresOut(original.getExpendituresOut());
+
+        CaseAccountEntryDialog dlg = new CaseAccountEntryDialog(EditorsRegistry.getInstance().getMainWindow(), true, this.dto, editedEntry, this.pnlInvolvedParties.getInvolvedPartiesAddress(), invoices);
         FrameUtils.centerDialog(dlg, EditorsRegistry.getInstance().getMainWindow());
         dlg.setVisible(true);
         if (dlg.getEntry() != null) {
@@ -9339,6 +10057,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 this.addAccountEntryRow(e);
 
                 this.updateAccountTotals();
+                this.updateInvoicePaidTotals();
             } catch (Throwable ex) {
                 log.error("Error saving account entry", ex);
                 JOptionPane.showMessageDialog(this, "Buchungseintrag konnte nicht aktualisiert werden: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
@@ -9379,7 +10098,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     boolean success = locator.lookupArchiveFileServiceRemote().udpateFileNumber(this.dto.getFileNumberMain(), newFileNumber.toString());
                     if (success) {
                         this.dto.setFileNumberMain(newFileNumber.toString());
-                        this.lblHeaderInfo.setText(this.dto.getFileNumber() + " " + StringUtils.nonEmpty(this.dto.getName()) + " " + StringUtils.nonEmpty(this.dto.getReason()));
+                        this.setHeaderInfo(this.dto.getFileNumber());
                         this.txtFileNumber.setText(dto.getFileNumber());
                     } else {
                         JOptionPane.showMessageDialog(this, "Fehler beim Anpassen des Aktenzeichens - neues Zeichen ungültig?", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
@@ -9504,6 +10223,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 this.addAccountEntryRow(e);
 
                 this.updateAccountTotals();
+                this.updateInvoicePaidTotals();
             } catch (Throwable ex) {
                 log.error("Error saving account entry", ex);
                 JOptionPane.showMessageDialog(this, "Buchungseintrag konnte nicht aktualisiert werden: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
@@ -9693,36 +10413,20 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                         }
                     }
 
-                    List<Integer> allSplitPoints = new ArrayList<>();
-                    allSplitPoints.add(0);
-                    allSplitPoints.addAll(splitPages);
-                    allSplitPoints.add(pageCount);
+                    // doppelte Seitenzahlen ergeben keinen leeren Teil
+                    List<int[]> partRanges = PdfSplitUtils.toPartRanges(splitPages, pageCount);
+                    // jeder Teil nur mit seinen eigenen Seiten, ohne Verweise auf Seiten außerhalb des Teils
+                    List<byte[]> parts = PdfSplitUtils.split(content, partRanges);
 
                     ClientSettings settings = ClientSettings.getInstance();
                     JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
                     ArchiveFileServiceRemote remote = locator.lookupArchiveFileServiceRemote();
 
                     // Erstelle für jeden Abschnitt ein neues temporäres Dokument
-                    for (int i = 0; i < allSplitPoints.size() - 1; i++) {
-                        int startPage = allSplitPoints.get(i);
-                        int endPage = allSplitPoints.get(i + 1);
-
+                    for (int i = 0; i < partRanges.size(); i++) {
                         // Erstelle eine neue temporäre Datei für diesen Teil
-                        String partTempPath = FileUtils.createTempFile("part_" + (i + 1) + "_" + doc.getName(), new byte[0]);
+                        String partTempPath = FileUtils.createTempFile("part_" + (i + 1) + "_" + doc.getName(), parts.get(i));
                         tempFiles.add(partTempPath);
-
-                        PDDocument sourceDoc = PDDocument.load(new File(tempPath));
-                        PDDocument newDoc = new PDDocument();
-
-                        // Kopiere die relevanten Seiten
-                        for (int pageNum = startPage; pageNum < endPage; pageNum++) {
-                            newDoc.importPage(sourceDoc.getPage(pageNum));
-                        }
-
-                        // Speichere den Teil
-                        newDoc.save(new File(partTempPath));
-                        newDoc.close();
-                        sourceDoc.close();
 
                         // Generiere Namen für das neue Dokument
                         String baseName = doc.getName();
@@ -10182,7 +10886,9 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 return;
             }
 
-            AssistantInputAdapter contextAdapter = new AssistantInputAdapter() {
+            // inputs only carry the case reference (no document texts), results are
+            // taken over by this panel - stored as a markdown document in the case
+            AssistantFlowAdapter contextAdapter = new AssistantFlowAdapter() {
                 @Override
                 public List<InputData> getInputs(AiCapability c) {
                     List<InputData> inputs = new ArrayList<>();
@@ -10196,6 +10902,16 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 public List<Message> getMessages(AiCapability c) { return Collections.emptyList(); }
                 @Override
                 public boolean isCaseView() { return true; }
+                @Override
+                public String getPrompt(AiCapability c) { return null; }
+                @Override
+                public List<ParameterData> getParameters(AiCapability c) { return new ArrayList<>(); }
+                @Override
+                public void processOutput(AiCapability c, AiRequestStatus status) { ArchiveFilePanel.this.processOutput(c, status); }
+                @Override
+                public void processOutput(Map<String, String> output) { ArchiveFilePanel.this.processOutput(output); }
+                @Override
+                public void processError(AiCapability c, AiRequestStatus status) { ArchiveFilePanel.this.processError(c, status); }
             };
 
             JPopupMenu popup = new JPopupMenu();
@@ -10989,6 +11705,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JComboBox<Object> cmbFormType;
     protected javax.swing.JComboBox<String> cmbGroup;
     private javax.swing.JComboBox cmbHistoryTime;
+    private javax.swing.JComboBox cmbInvoiceSort;
+    private javax.swing.JComboBox cmbInvoiceStatusFilter;
     protected javax.swing.JComboBox cmbLawyer;
     protected javax.swing.JComboBox cmbSubjectField;
     private javax.swing.JButton cmdAddAccountEntry;
@@ -11021,6 +11739,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JButton cmdNewTimesheet;
     private javax.swing.JButton cmdPaymentFromAccountEntry;
     private javax.swing.JButton cmdPrint;
+    private javax.swing.JButton cmdReloadDocuments;
     private javax.swing.JButton cmdRemoveAccountEntry;
     private javax.swing.JButton cmdSave;
     private javax.swing.JButton cmdSaveHistoryDocument;
@@ -11065,24 +11784,24 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JLabel jLabel7;
     private javax.swing.JLabel jLabel8;
     private javax.swing.JLabel jLabel9;
-    private javax.swing.JPanel jPanel1;
-    private javax.swing.JPanel jPanel10;
-    private javax.swing.JPanel jPanel11;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel1;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel10;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel11;
     private javax.swing.JPanel jPanel12;
-    private javax.swing.JPanel jPanel13;
+    private com.jdimension.jlawyer.client.ui.theme.GlassCardPanel jPanel13;
     private javax.swing.JPanel jPanel15;
     private javax.swing.JPanel jPanel16;
     private javax.swing.JPanel jPanel17;
     private javax.swing.JPanel jPanel18;
     private javax.swing.JPanel jPanel19;
-    private javax.swing.JPanel jPanel2;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel2;
     private javax.swing.JPanel jPanel20;
-    private javax.swing.JPanel jPanel3;
-    private javax.swing.JPanel jPanel5;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel3;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel5;
     private javax.swing.JPanel jPanel6;
-    private javax.swing.JPanel jPanel7;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel7;
     private javax.swing.JPanel jPanel8;
-    private javax.swing.JPanel jPanel9;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel9;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JScrollPane jScrollPane10;
     private javax.swing.JScrollPane jScrollPane11;
@@ -11120,6 +11839,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JLabel lblExpendituresOut;
     private javax.swing.JLabel lblExpendituresTotal;
     private javax.swing.JLabel lblHeaderInfo;
+    private javax.swing.JLabel lblInvoiceCount;
     protected javax.swing.JLabel lblPanelTitle;
     private javax.swing.JLabel lblSpendings;
     private com.jdimension.jlawyer.client.messenger.MessageSendPanel messageSendPanel1;
@@ -11178,11 +11898,12 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private com.jdimension.jlawyer.client.editors.files.NewEventPanel newEventPanel;
     private javax.swing.JPanel pnlAddForms;
     private javax.swing.JPanel pnlClaimLedgers;
+    private com.jdimension.jlawyer.client.ui.theme.GlassCardPanel pnlHeaderRight;
     private javax.swing.JPanel pnlInvoices;
     protected com.jdimension.jlawyer.client.editors.files.InvolvedPartiesPanel pnlInvolvedParties;
     protected javax.swing.JPanel pnlLinkedCases;
-    private javax.swing.JPanel pnlMessages;
-    private javax.swing.JPanel pnlMessagesView;
+    private com.jdimension.jlawyer.client.ui.theme.WidthTrackingPanel pnlMessages;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel pnlMessagesView;
     private javax.swing.JPanel pnlPayments;
     private com.jdimension.jlawyer.client.editors.files.DocumentDetailsPanel pnlDocumentDetails;
     private com.jdimension.jlawyer.client.editors.files.DocumentMessagesPanel pnlDocumentMessages;
@@ -11200,17 +11921,17 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JSplitPane splitNotes;
     private javax.swing.JTabbedPane subTabsFinance;
     protected javax.swing.JTextArea taCustom3;
-    private javax.swing.JPanel tabAiChats;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel tabAiChats;
     private javax.swing.JPanel tabDocuments;
-    private javax.swing.JPanel tabFinance;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel tabFinance;
     private javax.swing.JPanel tabGeneralData;
     private javax.swing.JPanel tabHistory;
     private javax.swing.JTabbedPane tabPaneArchiveFile;
     private javax.swing.JTabbedPane tabPaneForms;
-    private javax.swing.JPanel tabParties;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel tabParties;
     private javax.swing.JTabbedPane tabPrivileges;
     private javax.swing.JPanel tabReviews;
-    private javax.swing.JPanel tabTimesheets;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel tabTimesheets;
     private javax.swing.JPanel tagPanel;
     private javax.swing.JTable tblAccountEntries;
     private javax.swing.JTable tblGroups;
@@ -11224,6 +11945,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     protected javax.swing.JTextField txtCustom1;
     protected javax.swing.JTextField txtCustom2;
     protected javax.swing.JTextField txtFileNumber;
+    private javax.swing.JTextField txtFilterInvoices;
     private javax.swing.JTextField txtFilterParties;
     private javax.swing.JTextField txtFormDescription;
     private javax.swing.JTextField txtFormPrefix;
@@ -11466,7 +12188,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
             String fileNumber = fileService.getFileNumber(caseId);
 
-            this.lblHeaderInfo.setText(fileNumber + " " + StringUtils.nonEmpty(this.dto.getName()) + " " + StringUtils.nonEmpty(this.dto.getReason()));
+            this.setHeaderInfo(fileNumber);
             this.txtFileNumber.setText(fileNumber);
 
             // we need to update the search tables because they pass their cached DTOs to the editors
@@ -11504,19 +12226,146 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         return this.backgroundImage;
     }
 
+    /**
+     * Shows file number, name and reason of the case prominently in the header.
+     *
+     * @param fileNumber the file number to show
+     */
+    private void setHeaderInfo(String fileNumber) {
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.setContextTitle(this.lblHeaderInfo, fileNumber,
+                StringUtils.nonEmpty(this.dto.getName()), StringUtils.nonEmpty(this.dto.getReason()));
+    }
+
+    /**
+     * Applies the editor design kit: header and tabs on dark glass, working areas on light cards.
+     */
+    private void applyModernLook() {
+        // file number and name are the most important information of the whole view
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleContextTitle(this.lblPanelTitle, this.lblHeaderInfo);
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleHeaderButtons(this.cmdBackToSearch, this.cmdPrint, this.cmdExportHtml,
+                this.cmdToEditMode, this.cmdSave, this.cmdIngoChat, this.cmdTimesheetLog, this.togCaseSync,
+                this.cmdFavoriteDocuments, this.cmdHeaderAddNote, this.cmdSendInstantMessage);
+
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleMainTabs(this.tabPaneArchiveFile);
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleInnerTabs(this.tabPrivileges);
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleInnerTabs(this.tabsDocumentSide);
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleInnerTabs(this.subTabsFinance);
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleInnerTabs(this.tabPaneForms);
+
+        // tabs whose content are cards: the background shows between the cards
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.transparent(this.tabGeneralData, this.tabDocuments, this.tabReviews, this.tabHistory);
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleSplitPane(this.splitMessages);
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleSplitPane(this.splitNotes);
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleSplitPane(this.splitDocumentsMain);
+
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleTable(this.tblHistory, this.jScrollPane4);
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleTable(this.tblReviewReasons, this.tblReviewReasonsPane);
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleTable(this.tblAccountEntries, this.jScrollPane10);
+        this.styleAccountTotals();
+
+        // lists of entries (parties, invoices, payments, timesheets): every entry has its own frame,
+        // the scroll pane around them does not need one
+        for (javax.swing.JScrollPane sp : new javax.swing.JScrollPane[]{this.jScrollPane8, this.jScrollPane5, this.jScrollPane12, this.jScrollPane11}) {
+            // an empty border instead of null - a null border is replaced by the look and feel's
+            // default border when the UI is updated (e.g. on a theme change)
+            sp.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        }
+    }
+
+    // model index of the calculated "Gesamt" column of the case account table
+    private static final int ACCOUNT_COLUMN_TOTAL = 8;
+
+    private static final Color TOTALS_CAPTION_IN = new Color(77, 124, 15);
+    private static final Color TOTALS_CAPTION_OUT = new Color(185, 28, 28);
+    private static final Color TOTALS_SUM_BACKGROUND = new Color(232, 240, 248);
+
+    /**
+     * The totals of the case account as a compact summary table: header row, in / out per category
+     * and a highlighted row of balances; thin separator lines between the cells.
+     */
+    private void styleAccountTotals() {
+        Color line = com.jdimension.jlawyer.client.ui.theme.UiColors.SEPARATOR;
+        Color dark = com.jdimension.jlawyer.client.ui.theme.UiColors.TEXT_DARK;
+        Color navy = com.jdimension.jlawyer.client.ui.theme.UiColors.CARD_TITLE;
+
+        // the 1px gaps of the grids show the panel background as separator lines
+        for (javax.swing.JPanel p : new javax.swing.JPanel[]{this.jPanel17, this.jPanel16, this.jPanel18}) {
+            if (p.getLayout() instanceof java.awt.GridLayout) {
+                ((java.awt.GridLayout) p.getLayout()).setHgap(1);
+                ((java.awt.GridLayout) p.getLayout()).setVgap(1);
+            }
+            p.setOpaque(true);
+            p.setBackground(line);
+        }
+        this.jPanel17.setBorder(javax.swing.BorderFactory.createMatteBorder(1, 1, 1, 1, line));
+        this.jPanel16.setBorder(javax.swing.BorderFactory.createMatteBorder(0, 1, 1, 1, line));
+        this.jPanel18.setBorder(javax.swing.BorderFactory.createMatteBorder(0, 1, 1, 1, line));
+
+        // header: category names
+        for (javax.swing.JLabel l : new javax.swing.JLabel[]{this.jLabel35, this.jLabel36, this.jLabel37}) {
+            styleTotalsCell(l, com.jdimension.jlawyer.client.ui.theme.UiColors.TABLE_HEADER, navy, java.awt.Font.BOLD, 0f, 7);
+        }
+        // captions "ein" / "aus"
+        for (javax.swing.JLabel l : new javax.swing.JLabel[]{this.jLabel23, this.jLabel25, this.jLabel27}) {
+            styleTotalsCell(l, Color.WHITE, TOTALS_CAPTION_IN, java.awt.Font.BOLD, -1f, 4);
+        }
+        for (javax.swing.JLabel l : new javax.swing.JLabel[]{this.jLabel24, this.jLabel26, this.jLabel28}) {
+            styleTotalsCell(l, Color.WHITE, TOTALS_CAPTION_OUT, java.awt.Font.BOLD, -1f, 4);
+        }
+        // amounts
+        for (javax.swing.JLabel l : new javax.swing.JLabel[]{this.lblEarnings, this.lblSpendings, this.lblEscrowIn, this.lblEscrowOut, this.lblExpendituresIn, this.lblExpendituresOut}) {
+            styleTotalsCell(l, Color.WHITE, dark, java.awt.Font.PLAIN, 0f, 5);
+        }
+        // balances
+        for (javax.swing.JLabel l : new javax.swing.JLabel[]{this.lblEarningsTotal, this.lblEscrowTotal, this.lblExpendituresTotal}) {
+            styleTotalsCell(l, TOTALS_SUM_BACKGROUND, navy, java.awt.Font.BOLD, 1f, 8);
+        }
+    }
+
+    private static void styleTotalsCell(javax.swing.JLabel l, Color background, Color foreground, int style, float sizeDelta, int vPad) {
+        l.setOpaque(true);
+        l.setBackground(background);
+        l.setForeground(foreground);
+        java.awt.Font f = l.getFont();
+        l.setFont(f.deriveFont(style, f.getSize2D() + sizeDelta));
+        l.setBorder(javax.swing.BorderFactory.createEmptyBorder(vPad, 8, vPad, 8));
+    }
+
+    /**
+     * Shows a balance of the case account; negative balances are red.
+     */
+    private void showBalance(javax.swing.JLabel label, BigDecimal value) {
+        label.setText(accountEntryFormat.format(value));
+        label.setForeground(value.signum() < 0 ? TOTALS_CAPTION_OUT : com.jdimension.jlawyer.client.ui.theme.UiColors.CARD_TITLE);
+    }
+
     public void checkTimesheetLimits() {
-        // cases without timesheet: black tab caption
-        Color tabForeGround = Color.BLACK;
-        for (int i = 0; i < this.pnlTimesheets.getComponentCount(); i++) {
-            Component c = this.pnlTimesheets.getComponent(i);
+        // also called by the background thread that loads a case (ArchiveFileDetailLoadAction,
+        // TimesheetEntryPanel.setEntry). setForegroundAt computes the tab bounds and therefore
+        // validates the whole case tab pane: off the event dispatch thread this holds the AWT tree
+        // lock while waiting for the document lock of a text area, and deadlocks with the event
+        // dispatch thread updating that text area (it holds the document lock and waits for the
+        // tree lock), e.g. the document preview
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::checkTimesheetLimits);
+            return;
+        }
+        // snapshot - the loading thread may still be adding timesheet entries, and getComponents()
+        // leaves the synchronization to the caller
+        Component[] timesheetEntries;
+        synchronized (this.pnlTimesheets.getTreeLock()) {
+            timesheetEntries = this.pnlTimesheets.getComponents();
+        }
+        // cases without timesheet: regular (white) tab caption
+        Color tabForeGround = com.jdimension.jlawyer.client.ui.theme.UiColors.TEXT_ON_GLASS;
+        for (Component c : timesheetEntries) {
             if (c instanceof TimesheetEntryPanel) {
                 // cases with at least one timesheet: green tab caption
                 tabForeGround=DefaultColorTheme.COLOR_LOGO_GREEN;
                 break;
             }
         }
-        for (int i = 0; i < this.pnlTimesheets.getComponentCount(); i++) {
-            Component c = this.pnlTimesheets.getComponent(i);
+        for (Component c : timesheetEntries) {
             if (c instanceof TimesheetEntryPanel) {
                 Timesheet t = ((TimesheetEntryPanel) c).getTimesheet();
                 if (t.isLimited() && t.getStatus() == Timesheet.STATUS_OPEN && t.getPercentageDone() > 100f) {

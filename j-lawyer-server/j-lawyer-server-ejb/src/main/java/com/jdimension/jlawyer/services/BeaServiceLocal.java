@@ -713,6 +713,8 @@ public interface BeaServiceLocal {
 
     BeaMessage getMessage(String safeId, String messageId, boolean includeAttachments) throws Exception;
 
+    BeaMessage getMessage(String safeId, String messageId, boolean includeAttachments, boolean includeJournal) throws Exception;
+
     BeaAttachment getAttachmentContent(String safeId, String messageId, String attachmentName) throws Exception;
 
     BeaMessage sendMessage(String safeId, BeaSendMessageRequest request) throws Exception;

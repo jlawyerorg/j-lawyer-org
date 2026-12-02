@@ -672,7 +672,7 @@ import java.io.Serializable;
  */
 public class BeaFolder implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     public static final String TYPE_INBOX = "INBOX";
     public static final String TYPE_SENT = "SENT";

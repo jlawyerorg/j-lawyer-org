@@ -685,7 +685,7 @@ import javax.xml.bind.annotation.XmlRootElement;
     @NamedQuery(name = "InstantMessageMention.findByMessage", query = "SELECT a FROM InstantMessageMention a WHERE a.message = :message")})
 public class InstantMessageMention implements Serializable {
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     @Id
     @Basic(optional = false)
@@ -745,20 +745,6 @@ public class InstantMessageMention implements Serializable {
     @Override
     public String toString() {
         return "com.jdimension.jlawyer.persistence.InvoicePosition[ id=" + getId() + " ]";
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

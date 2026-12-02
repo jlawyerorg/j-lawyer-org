@@ -694,7 +694,7 @@ public class MailboxSetup implements Serializable, EventTypes {
     
     private static final Logger log = Logger.getLogger(MailboxSetup.class.getName());
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     private static final String ARRAY_DELIMITER = "#####";
     
     @Id
@@ -817,20 +817,6 @@ public class MailboxSetup implements Serializable, EventTypes {
     @Override
     public String toString() {
         return this.getDisplayName();
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     

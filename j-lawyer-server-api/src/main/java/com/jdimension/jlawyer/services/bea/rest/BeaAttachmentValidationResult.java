@@ -672,7 +672,7 @@ import java.io.Serializable;
  */
 public class BeaAttachmentValidationResult implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     public static final String INDICATION_SUCCESS = "SUCCESS";
     public static final String INDICATION_PARTIAL = "PARTIAL";

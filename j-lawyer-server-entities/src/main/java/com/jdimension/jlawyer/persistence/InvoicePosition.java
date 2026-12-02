@@ -681,7 +681,7 @@ import javax.xml.bind.annotation.XmlRootElement;
     @NamedQuery(name = "InvoicePosition.findByInvoice", query = "SELECT a FROM InvoicePosition a WHERE a.invoice = :invoice order by a.position ASC")})
 public class InvoicePosition implements Serializable {
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     @Id
     @Basic(optional = false)
@@ -758,20 +758,6 @@ public class InvoicePosition implements Serializable {
     @Override
     public String toString() {
         return "com.jdimension.jlawyer.persistence.InvoicePosition[ id=" + getId() + " ]";
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

@@ -692,7 +692,7 @@ import javax.xml.bind.annotation.XmlRootElement;
 })
 public class BaseInterest implements Serializable {
 
-    private static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     @Id
     @Basic(optional = false)
@@ -752,14 +752,6 @@ public class BaseInterest implements Serializable {
 
     public void setSource(String source) {
         this.source = source;
-    }
-
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     @Override

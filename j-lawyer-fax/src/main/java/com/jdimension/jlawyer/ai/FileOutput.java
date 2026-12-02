@@ -7,6 +7,6 @@ package com.jdimension.jlawyer.ai;
 import java.io.Serializable;
 
 public class FileOutput extends Output implements Serializable {
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     // Implement if needed
 }

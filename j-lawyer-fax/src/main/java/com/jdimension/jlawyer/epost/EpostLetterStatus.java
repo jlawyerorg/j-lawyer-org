@@ -672,7 +672,7 @@ import java.util.Date;
  */
 public class EpostLetterStatus {
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     protected int letterId = -1;
     protected String fileName = null;

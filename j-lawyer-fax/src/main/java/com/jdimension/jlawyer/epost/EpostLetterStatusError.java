@@ -790,7 +790,7 @@ import java.util.Date;
  */
 public class EpostLetterStatusError {
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     protected String level = null;
     protected String code = null;

@@ -672,7 +672,7 @@ import java.util.ArrayList;
  */
 public class CalculationTable extends GenericCalculationTable implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     public static final int ALIGNMENT_LEFT = 10;
     public static final int ALIGNMENT_RIGHT = 20;

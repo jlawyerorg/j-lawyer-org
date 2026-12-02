@@ -118,6 +118,8 @@ public class ToolRegistry {
     private static final String WEB_USER_AGENT = "Mozilla/5.0 (compatible; j-lawyer.org Legal Assistant)";
 
     private static final int MAX_MAIL_RESULTS = 50;
+    /** Document tag of e-mail drafts filed into a case, same as the send dialog's auto-save. */
+    private static final String DRAFT_TAG = "Entwurf";
     private static final int MAX_SEARCH_FOLDERS = 15;
     private static final int MAX_MAIL_PAGES = 10;
     private static final int MAX_MAIL_BODY_CHARS = 30000;
@@ -612,12 +614,45 @@ public class ToolRegistry {
 
         // Web tools (read-only, RISK_LOW)
         TOOLS.add(new ToolDefinition("web_search",
-                "Führt eine Websuche durch und gibt eine Liste von Ergebnissen zurück (Titel, URL, Textausschnitt). Nützlich für aktuelle Informationen, Rechtsprechung, oder Fakten die nicht in den Akten enthalten sind.",
+                "Führt eine Websuche durch und gibt eine Liste von Ergebnissen zurück (Titel, URL, Textausschnitt). Nützlich für aktuelle Informationen oder Fakten, die nicht in den Akten enthalten sind. Für Gesetzestexte und Rechtsprechung zuerst get_law_norm, search_case_law und search_legislation verwenden; weitere Instanzrechtsprechung findet sich z. B. mit dem Zusatz site:openjur.de.",
                 Arrays.asList(new ToolParameter("query", "string", "Suchbegriff für die Websuche", true))));
 
         TOOLS.add(new ToolDefinition("fetch_url",
                 "Lädt den Textinhalt einer Webseite herunter. Gibt den extrahierten Text ohne HTML-Tags zurück. Nützlich um Details einer Webseite zu lesen, die z.B. aus einer Websuche stammt.",
                 Arrays.asList(new ToolParameter("url", "string", "Die URL der Webseite", true))));
+
+        // Legal research tools (read-only, RISK_LOW) - public legal information sources
+        TOOLS.add(new ToolDefinition("get_law_norm",
+                "Liefert den aktuellen amtlichen Wortlaut einer Vorschrift des Bundesrechts von gesetze-im-internet.de, mit Überschrift, Fußnoten und Quell-URL. Schnellster Weg, wenn die Norm bekannt ist (keine Suche nötig). Nicht für Landesrecht oder EU-Recht.",
+                Arrays.asList(
+                        new ToolParameter("citation", "string", "Normangabe, z. B. \"§ 573c BGB\", \"Art. 3 GG\", \"§ 5 SGB V\" oder \"Art. 229 § 6 EGBGB\"", false),
+                        new ToolParameter("law", "string", "Alternativ zu citation: Gesetzesabkürzung (z. B. BGB) oder Kennung auf gesetze-im-internet.de (z. B. ao_1977)", false),
+                        new ToolParameter("section", "string", "Alternativ zu citation: Paragraph bzw. Artikel (z. B. 573c oder Art. 3)", false))));
+
+        TOOLS.add(new ToolDefinition("search_case_law",
+                "Sucht Gerichtsentscheidungen in öffentlichen Quellen: Bundesgerichte über das Rechtsinformationsportal des Bundes (rechtsinformationen.bund.de) sowie Entscheidungen aller Instanzen über Open Legal Data. Liefert je Treffer Zitierangabe, Gericht, Datum, Aktenzeichen (soweit verfügbar), Fundstellen-Ausschnitte, source, id und URL. Den Text liest man danach gezielt mit get_court_decision. Mit einem Aktenzeichen oder einer ECLI als query wird gezielt danach gesucht. Keine Mandantennamen oder personenbezogenen Daten in die Suche übernehmen. Zitiere nur Entscheidungen, die ein Tool tatsächlich geliefert hat.",
+                Arrays.asList(
+                        new ToolParameter("query", "string", "Suchbegriffe (z. B. \"Mietminderung Schimmel\"), Aktenzeichen (z. B. \"VIII ZR 198/15\") oder ECLI", true),
+                        new ToolParameter("court", "string", "Gerichtskürzel als Filter, z. B. BGH, BAG, BVerfG, BSG, BFH, BVerwG (optional)", false),
+                        new ToolParameter("fromDate", "string", "Entscheidungsdatum ab, yyyy-MM-dd (optional)", false),
+                        new ToolParameter("toDate", "string", "Entscheidungsdatum bis, yyyy-MM-dd (optional)", false),
+                        new ToolParameter("source", "string", "all (Standard), federal (nur Bundesgerichte) oder oldp (nur Open Legal Data, inkl. AG/LG/OLG)", false),
+                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1, 10 Treffer je Quelle)", false))));
+
+        TOOLS.add(new ToolDefinition("get_court_decision",
+                "Lädt eine Gerichtsentscheidung aus search_case_law (source + id) oder direkt per Aktenzeichen. Ohne section kommt eine Übersicht: Titel, Normen, Vorinstanzen, Leitsatz und Tenor sowie die verfügbaren Abschnitte. Mit section wird der Abschnitt mit Randnummern geliefert (max. 12000 Zeichen je Aufruf, mit nextOffset weiterblättern).",
+                Arrays.asList(
+                        new ToolParameter("source", "string", "neuris oder oldp (aus search_case_law)", false),
+                        new ToolParameter("id", "string", "ID der Entscheidung (aus search_case_law)", false),
+                        new ToolParameter("fileNumber", "string", "Alternativ: Aktenzeichen, z. B. \"VIII ZR 198/15\"", false),
+                        new ToolParameter("section", "string", "Abschnitt: leitsatz, tenor, tatbestand, gruende oder all (optional)", false),
+                        new ToolParameter("offset", "integer", "Zeichenposition zum Weiterlesen (nextOffset des vorherigen Aufrufs, optional)", false))));
+
+        TOOLS.add(new ToolDefinition("search_legislation",
+                "Sucht Bundesgesetze und -verordnungen im Rechtsinformationsportal des Bundes nach Stichworten. Liefert Name, Abkürzung, Inkraft-Status, Fundstelle und die Vorschriften, in denen die Suchbegriffe vorkommen. Nützlich, um die einschlägige Norm oder die richtige Gesetzesabkürzung für get_law_norm zu finden.",
+                Arrays.asList(
+                        new ToolParameter("query", "string", "Suchbegriffe, z. B. \"Entziehung Wohnungseigentum\"", true),
+                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1)", false))));
 
         TOOLS.add(new ToolDefinition("search_instant_messages",
                 "Sucht Sofortnachrichten/Verfügungen. Mindestens caseId, documentId oder fromDate muss angegeben werden. Nachrichten mit Dokumentbezug enthalten documentId und documentName. Ergebnisse auf 100 begrenzt.",
@@ -660,11 +695,16 @@ public class ToolRegistry {
                         new ToolParameter("maxResults", "integer", "Maximale Trefferzahl. Standard und Obergrenze: 50", false))));
 
         TOOLS.add(new ToolDefinition("get_email",
-                "Lädt eine einzelne E-Mail mit Nachrichtentext und Liste der Anhänge. mailboxId und messageRef stammen aus search_emails oder aus den Kopfdaten einer im Kontext übergebenen E-Mail.",
+                "Lädt eine einzelne E-Mail mit Nachrichtentext und Liste der Anhänge. mailboxId und messageRef stammen aus search_emails oder aus den Kopfdaten einer im Kontext übergebenen E-Mail. "
+                + "Mit includeAttachments=true wird zusätzlich der Text der Anhänge ausgegeben (PDF, Text, HTML, Kalender, Office-Dokumente, weitergeleitete E-Mails; Bilder, Archive und Signaturen werden übersprungen, keine Texterkennung für Scans). "
+                + "Pro Anhang zeigt textStatus das Ergebnis: ok, truncated (gekürzt), noText (kein Text, z. B. gescanntes PDF), encrypted, skipped, budgetExceeded (Gesamtlimit von " + MailAttachmentTextSupport.TOTAL_BUDGET_CHARS + " Zeichen bzw. " + MailAttachmentTextSupport.MAX_EXTRACTED_ATTACHMENTS + " Anhängen erreicht) oder error. "
+                + "Wird der vollständige Text eines gekürzten oder nicht ausgewerteten Anhangs benötigt, die E-Mail mit save_email_to_case (saveAttachments=true) ablegen und get_document_text verwenden.",
                 Arrays.asList(
                         new ToolParameter("mailboxId", "string", "ID des Postfachs", true),
                         new ToolParameter("messageRef", "string", "Referenz der Nachricht aus search_emails oder aus dem Kontext (messageRef)", true),
-                        new ToolParameter("maxChars", "integer", "Optional: maximale Zeichenzahl des Nachrichtentexts. Standard und Obergrenze: 30000", false))));
+                        new ToolParameter("maxChars", "integer", "Optional: maximale Zeichenzahl des Nachrichtentexts. Standard und Obergrenze: 30000", false),
+                        new ToolParameter("includeAttachments", "string", "true, um zusätzlich den Text der Anhänge auszugeben (Standard: false). Langsamer; nur verwenden, wenn der Inhalt der Anhänge benötigt wird.", false),
+                        new ToolParameter("attachmentMaxChars", "integer", "Optional, nur mit includeAttachments=true: maximale Zeichenzahl je Anhang. Standard: " + MailAttachmentTextSupport.DEFAULT_CHARS_PER_ATTACHMENT + ", Obergrenze: " + MailAttachmentTextSupport.MAX_CHARS_PER_ATTACHMENT, false))));
 
         TOOLS.add(new ToolDefinition("save_email_to_case",
                 "Speichert eine E-Mail als .eml-Datei in einer Akte. mailboxId und messageRef stammen aus search_emails oder aus den Kopfdaten einer im Kontext übergebenen E-Mail, die caseId aus search_cases. Der Dateiname wird aus dem Betreff nach der konfigurierten Dateinamensvorschrift der Kanzlei gebildet; existiert der Name bereits, wird automatisch eine Nummer angehängt. Wie beim Speichern im Client erhält das Dokument den Betreff als Bezeichnung, das Datum der E-Mail als Eingang und Absender bzw. Empfänger als Von/An (einem Kontakt zugeordnet, soweit vorhanden). Anhänge bleiben in der .eml enthalten; mit saveAttachments=true werden sie zusätzlich als Anlagen der E-Mail abgelegt.",
@@ -677,6 +717,25 @@ public class ToolRegistry {
                         new ToolParameter("tags", "string", "Kommagetrennte Dokument-Etiketten für die E-Mail (optional, aus list_document_tags). Nur einfache Etiketten ohne Wert; Mehrwert-Etiketten über set_document_tag setzen.", false),
                         new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte für die E-Mail (optional)", false),
                         new ToolParameter("saveAttachments", "string", "true, um die Anhänge (ohne eingebettete Bilder) zusätzlich als eigene Dokumente abzulegen, die der E-Mail als Anlagen zugeordnet sind (Standard: false)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        TOOLS.add(new ToolDefinition("send_email",
+                "Sendet eine neue E-Mail aus einem Postfach des Benutzers (keine Antwort auf eine vorhandene Nachricht). mailboxId stammt aus list_mailboxes. Die Signatur des Postfachs wird standardmäßig angehängt. Dokumente einer Akte können als Anhang mitgeschickt werden (attachmentDocumentIds). Mit caseId wird die versandte E-Mail als .eml-Datei in der Akte abgelegt - Bezeichnung = Betreff, Eingang = Sendezeitpunkt, An = erster Empfänger - und im Aktenverlauf vermerkt. Alle Angaben werden vor dem Versand geprüft; höchstens 20 Empfänger, Anhänge zusammen höchstens 20 MB. Eine versandte E-Mail kann nicht zurückgeholt werden: Bei sent=true und savedToCase=false wurde die E-Mail verschickt, aber nicht abgelegt - dann NICHT erneut senden, sondern den Benutzer informieren. Mit saveDraftOnly=true wird die E-Mail NICHT gesendet, sondern nur als Entwurf (.eml mit dem Etikett 'Entwurf') in der Akte abgelegt; caseId ist dann Pflicht. Ergebnis: sent=false, draft=true.",
+                Arrays.asList(
+                        new ToolParameter("mailboxId", "string", "ID des Postfachs, aus dem gesendet wird (aus list_mailboxes)", true),
+                        new ToolParameter("to", "string", "Empfänger, kommagetrennt, z. B. 'Max Muster <max@example.de>, info@example.org'", true),
+                        new ToolParameter("cc", "string", "Kopie-Empfänger, kommagetrennt (optional)", false),
+                        new ToolParameter("bcc", "string", "Blindkopie-Empfänger, kommagetrennt (optional)", false),
+                        new ToolParameter("subject", "string", "Betreff", true),
+                        new ToolParameter("body", "string", "Nachrichtentext, ohne Signatur", true),
+                        new ToolParameter("html", "string", "true, wenn body HTML ist (Standard: false, Klartext)", false),
+                        new ToolParameter("useSignature", "string", "false, um die Signatur des Postfachs nicht anzuhängen (Standard: true)", false),
+                        new ToolParameter("attachmentDocumentIds", "string", "Kommagetrennte IDs von Dokumenten aus Akten, die als Anhang mitgeschickt werden (optional)", false),
+                        new ToolParameter("caseId", "string", "Interne ID der Akte, in der die versandte E-Mail abgelegt wird (optional, aus search_cases; Pflicht bei saveDraftOnly=true). Ohne Angabe wird nichts abgelegt.", false),
+                        new ToolParameter("folderId", "string", "ID des Zielordners in der Akte (optional, nur mit caseId, aus list_case_folders)", false),
+                        new ToolParameter("tags", "string", "Kommagetrennte Dokument-Etiketten für die abgelegte E-Mail (optional, nur mit caseId, aus list_document_tags)", false),
+                        new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte für die abgelegte E-Mail (optional, nur mit caseId)", false),
+                        new ToolParameter("saveDraftOnly", "string", "true, um die E-Mail NICHT zu senden, sondern nur als Entwurf in der Akte abzulegen (Etikett 'Entwurf'); caseId ist dann Pflicht (Standard: false)", false)),
                 ToolDefinition.RISK_MEDIUM));
     }
 
@@ -852,6 +911,14 @@ public class ToolRegistry {
                     return executeWebSearch(args);
                 case "fetch_url":
                     return executeFetchUrl(args);
+                case "get_law_norm":
+                    return LegalResearchToolSupport.executeGetLawNorm(args);
+                case "search_case_law":
+                    return LegalResearchToolSupport.executeSearchCaseLaw(args);
+                case "get_court_decision":
+                    return LegalResearchToolSupport.executeGetCourtDecision(args);
+                case "search_legislation":
+                    return LegalResearchToolSupport.executeSearchLegislation(args);
                 case "search_instant_messages":
                     return executeSearchInstantMessages(args);
                 case "list_form_types":
@@ -866,6 +933,8 @@ public class ToolRegistry {
                     return executeGetEmail(args);
                 case "save_email_to_case":
                     return executeSaveEmailToCase(args);
+                case "send_email":
+                    return executeSendEmail(args);
                 default:
                     return ToolJsonUtils.error("Unbekanntes Werkzeug: " + toolId);
             }
@@ -1090,6 +1159,15 @@ public class ToolRegistry {
                     return "Websuche: '" + args.getOrDefault("query", "") + "'";
                 case "fetch_url":
                     return "Webseite laden: " + args.getOrDefault("url", "");
+                case "get_law_norm":
+                    return "Normtext laden: " + (args.containsKey("citation") ? args.get("citation") : args.getOrDefault("section", "") + " " + args.getOrDefault("law", ""));
+                case "search_case_law":
+                    return "Rechtsprechung suchen: '" + args.getOrDefault("query", "") + "'" + (args.containsKey("court") ? " (" + args.get("court") + ")" : "");
+                case "get_court_decision":
+                    return "Entscheidung laden: " + (args.containsKey("fileNumber") ? args.get("fileNumber") : args.getOrDefault("id", ""))
+                            + (args.containsKey("section") ? " (" + args.get("section") + ")" : "");
+                case "search_legislation":
+                    return "Gesetze suchen: '" + args.getOrDefault("query", "") + "'";
                 case "search_instant_messages":
                     return "Sofortnachrichten suchen" + (args.containsKey("caseId") ? " (Akte: " + args.get("caseId") + ")" : "") + (args.containsKey("sender") ? " (Absender: " + args.get("sender") + ")" : "");
                 case "list_form_types":
@@ -1106,9 +1184,14 @@ public class ToolRegistry {
                             + (args.containsKey("folder") ? " (Ordner: " + args.get("folder") + ")" : "")
                             + ("all".equalsIgnoreCase(String.valueOf(args.getOrDefault("scope", ""))) ? " (alle Ordner)" : "");
                 case "get_email":
-                    return "E-Mail lesen";
+                    return "true".equalsIgnoreCase(String.valueOf(args.get("includeAttachments")).trim()) ? "E-Mail lesen (mit Anlagen)" : "E-Mail lesen";
                 case "save_email_to_case":
                     return "E-Mail in Akte speichern: " + args.getOrDefault("caseId", "");
+                case "send_email":
+                    if ("true".equalsIgnoreCase(String.valueOf(args.get("saveDraftOnly")).trim())) {
+                        return "E-Mail-Entwurf in Akte speichern: " + args.getOrDefault("subject", "");
+                    }
+                    return "E-Mail senden an " + args.getOrDefault("to", "") + ": " + args.getOrDefault("subject", "");
                 default:
                     return tc.getToolName() + ": " + tc.getArguments();
             }
@@ -5833,6 +5916,16 @@ public class ToolRegistry {
             effectiveMax = Math.min(maxChars, MAX_MAIL_BODY_CHARS);
         }
 
+        boolean includeAttachments = "true".equalsIgnoreCase(String.valueOf(args.get("includeAttachments")).trim());
+        int attachmentMax = MailAttachmentTextSupport.DEFAULT_CHARS_PER_ATTACHMENT;
+        Integer attachmentMaxChars = ToolJsonUtils.toInteger(args.get("attachmentMaxChars"));
+        if (attachmentMaxChars != null) {
+            if (attachmentMaxChars <= 0) {
+                return ToolJsonUtils.error("attachmentMaxChars muss größer als 0 sein, angegeben: " + attachmentMaxChars);
+            }
+            attachmentMax = Math.min(attachmentMaxChars, MailAttachmentTextSupport.MAX_CHARS_PER_ATTACHMENT);
+        }
+
         JLawyerServiceLocator locator = ToolJsonUtils.getLocator();
         EmailServiceRemote svc = locator.lookupEmailServiceRemote();
         MailMessageDTO m = svc.getMessage(mailbox.getId(), messageRef.trim(), true);
@@ -5871,6 +5964,9 @@ public class ToolRegistry {
         sb.append(", \"attachments\": [");
         List<MailAttachmentDTO> attachments = m.getAttachments();
         if (attachments != null) {
+            MailAttachmentTextSupport.Budget budget = new MailAttachmentTextSupport.Budget(
+                    MailAttachmentTextSupport.TOTAL_BUDGET_CHARS, MailAttachmentTextSupport.MAX_EXTRACTED_ATTACHMENTS);
+            MailAttachmentTextSupport.ServerExtractor serverExtractor = (data, name, max) -> locator.lookupIntegrationServiceRemote().extractText(data, name, max);
             for (int i = 0; i < attachments.size(); i++) {
                 if (i > 0) {
                     sb.append(", ");
@@ -5880,11 +5976,71 @@ public class ToolRegistry {
                 sb.append(", \"name\": \"").append(ToolJsonUtils.escapeJson(a.getName())).append("\"");
                 sb.append(", \"contentType\": \"").append(ToolJsonUtils.escapeJson(a.getContentType())).append("\"");
                 sb.append(", \"size\": ").append(a.getSize());
+                if (includeAttachments) {
+                    appendAttachmentTextJson(sb, extractAttachmentText(svc, mailbox.getId(), m.getMessageRef(), a, attachmentMax, budget, serverExtractor));
+                }
                 sb.append("}");
             }
         }
         sb.append("]}");
         return sb.toString();
+    }
+
+    /**
+     * Extracts the text of one e-mail attachment for get_email with includeAttachments=true. The
+     * attachment content is only downloaded if the format is supported and the size and the
+     * overall budget allow it.
+     */
+    private MailAttachmentTextSupport.Result extractAttachmentText(EmailServiceRemote svc, String mailboxId, String messageRef, MailAttachmentDTO a,
+            int attachmentMax, MailAttachmentTextSupport.Budget budget, MailAttachmentTextSupport.ServerExtractor serverExtractor) {
+        if (a.isInline()) {
+            return MailAttachmentTextSupport.notExtracted(MailAttachmentTextSupport.STATUS_SKIPPED, "In den Nachrichtentext eingebettet");
+        }
+        MailAttachmentTextSupport.Classification c = MailAttachmentTextSupport.classify(a.getName(), a.getContentType());
+        if (c.getKind() == MailAttachmentTextSupport.Kind.SKIP) {
+            return MailAttachmentTextSupport.notExtracted(MailAttachmentTextSupport.STATUS_SKIPPED, c.getReason());
+        }
+        if (a.getSize() > MailAttachmentTextSupport.MAX_ATTACHMENT_BYTES) {
+            return MailAttachmentTextSupport.notExtracted(MailAttachmentTextSupport.STATUS_SKIPPED,
+                    "Anhang ist größer als " + (MailAttachmentTextSupport.MAX_ATTACHMENT_BYTES / (1024L * 1024L)) + " MB");
+        }
+        if (!budget.hasRoom()) {
+            return MailAttachmentTextSupport.notExtracted(MailAttachmentTextSupport.STATUS_BUDGET_EXCEEDED,
+                    "Gesamtlimit für Anhangstexte erreicht");
+        }
+        try {
+            byte[] data = a.getContent();
+            if (data == null) {
+                MailAttachmentDTO loaded = svc.getAttachmentContent(mailboxId, messageRef, a.getAttachmentId());
+                data = loaded == null ? null : loaded.getContent();
+            }
+            if (data != null && data.length > MailAttachmentTextSupport.MAX_ATTACHMENT_BYTES) {
+                return MailAttachmentTextSupport.notExtracted(MailAttachmentTextSupport.STATUS_SKIPPED,
+                        "Anhang ist größer als " + (MailAttachmentTextSupport.MAX_ATTACHMENT_BYTES / (1024L * 1024L)) + " MB");
+            }
+            MailAttachmentTextSupport.Result r = MailAttachmentTextSupport.extract(c.getKind(), a.getName(), data, budget.allowance(attachmentMax), serverExtractor);
+            budget.consume(r.getText() == null ? 0 : r.getText().length());
+            return r;
+        } catch (Exception ex) {
+            log.warn("Unable to load attachment " + a.getName() + " of message " + messageRef, ex);
+            return MailAttachmentTextSupport.notExtracted(MailAttachmentTextSupport.STATUS_ERROR, "Anhang konnte nicht geladen werden: " + ex.getMessage());
+        }
+    }
+
+    private static void appendAttachmentTextJson(StringBuilder sb, MailAttachmentTextSupport.Result r) {
+        sb.append(", \"textStatus\": \"").append(r.getStatus()).append("\"");
+        if (r.getText() != null) {
+            sb.append(", \"text\": \"").append(ToolJsonUtils.escapeJson(r.getText())).append("\"");
+        }
+        if (r.isTruncated()) {
+            sb.append(", \"truncated\": true");
+            if (r.getTotalChars() > 0) {
+                sb.append(", \"totalChars\": ").append(r.getTotalChars());
+            }
+        }
+        if (r.getNote() != null) {
+            sb.append(", \"textNote\": \"").append(ToolJsonUtils.escapeJson(r.getNote())).append("\"");
+        }
     }
 
     private String executeSaveEmailToCase(JsonObject args) throws Exception {
@@ -6091,6 +6247,342 @@ public class ToolRegistry {
         }
         sb.append("}");
         return sb.toString();
+    }
+
+    private static final int MAX_SEND_RECIPIENTS = 20;
+    private static final long MAX_SEND_ATTACHMENT_BYTES = 20L * 1024L * 1024L;
+
+    /**
+     * Sends a new e-mail and optionally files the sent message into a case. Everything that can
+     * fail is checked before sending, because a sent mail cannot be taken back; once it is out, a
+     * failure to file it is reported as a partial success so that the model does not send again.
+     */
+    private String executeSendEmail(JsonObject args) throws Exception {
+        String mailboxId = trimmedArg(args, "mailboxId");
+        if (mailboxId == null) {
+            return ToolJsonUtils.error("Postfach-ID fehlt");
+        }
+        String to = trimmedArg(args, "to");
+        if (to == null) {
+            return ToolJsonUtils.error("Empfänger (to) fehlt");
+        }
+        String cc = trimmedArg(args, "cc");
+        String bcc = trimmedArg(args, "bcc");
+        String subject = trimmedArg(args, "subject");
+        if (subject == null) {
+            return ToolJsonUtils.error("Betreff (subject) fehlt");
+        }
+        Object bodyArg = args.get("body");
+        String body = bodyArg == null ? "" : bodyArg.toString();
+        if (body.trim().isEmpty()) {
+            return ToolJsonUtils.error("Nachrichtentext (body) fehlt");
+        }
+        boolean html = "true".equalsIgnoreCase(String.valueOf(args.get("html")).trim());
+        boolean useSignature = !"false".equalsIgnoreCase(String.valueOf(args.get("useSignature")).trim());
+        boolean saveDraftOnly = "true".equalsIgnoreCase(String.valueOf(args.get("saveDraftOnly")).trim());
+        if (saveDraftOnly && trimmedArg(args, "caseId") == null) {
+            return ToolJsonUtils.error("Bei saveDraftOnly=true muss caseId angegeben werden - der Entwurf wird in der Akte abgelegt");
+        }
+
+        MailboxSetup mailbox = findAccessibleMailbox(mailboxId);
+        if (mailbox == null) {
+            return ToolJsonUtils.error("Postfach nicht gefunden oder kein Zugriff: " + mailboxId);
+        }
+
+        // addresses: strict parsing, so that a typo is refused instead of sent to half the list
+        int recipients = 0;
+        for (String[] field : new String[][]{{"to", to}, {"cc", cc}, {"bcc", bcc}}) {
+            if (field[1] == null) {
+                continue;
+            }
+            try {
+                recipients += javax.mail.internet.InternetAddress.parse(field[1], true).length;
+            } catch (javax.mail.internet.AddressException ex) {
+                return ToolJsonUtils.error("Ungültige Adresse in " + field[0] + ": " + ex.getMessage());
+            }
+        }
+        if (recipients == 0) {
+            return ToolJsonUtils.error("Keine gültige Empfängeradresse angegeben");
+        }
+        if (recipients > MAX_SEND_RECIPIENTS) {
+            return ToolJsonUtils.error("Zu viele Empfänger: " + recipients + ", erlaubt sind höchstens " + MAX_SEND_RECIPIENTS);
+        }
+
+        JLawyerServiceLocator locator = ToolJsonUtils.getLocator();
+        ArchiveFileServiceRemote archiveSvc = locator.lookupArchiveFileServiceRemote();
+
+        // attachments from case documents, read before sending
+        List<MailAttachmentDTO> attachments = new ArrayList<>();
+        List<String> attachmentDocumentIds = new ArrayList<>();
+        String attachmentArg = trimmedArg(args, "attachmentDocumentIds");
+        if (attachmentArg != null) {
+            long total = 0;
+            for (String documentId : attachmentArg.split(",")) {
+                documentId = documentId.trim();
+                if (documentId.isEmpty() || attachmentDocumentIds.contains(documentId)) {
+                    continue;
+                }
+                ArchiveFileDocumentsBean attachmentDoc = archiveSvc.getDocument(documentId);
+                if (attachmentDoc == null) {
+                    return ToolJsonUtils.error("Dokument für den Anhang nicht gefunden: " + documentId);
+                }
+                byte[] content = archiveSvc.getDocumentContent(documentId);
+                if (content == null) {
+                    return ToolJsonUtils.error("Inhalt des Dokuments " + attachmentDoc.getName() + " ist nicht lesbar");
+                }
+                total += content.length;
+                if (total > MAX_SEND_ATTACHMENT_BYTES) {
+                    return ToolJsonUtils.error("Die Anhänge sind zusammen größer als 20 MB");
+                }
+                MailAttachmentDTO attachment = new MailAttachmentDTO();
+                attachment.setName(attachmentDoc.getName());
+                String contentType = java.net.URLConnection.guessContentTypeFromName(attachmentDoc.getName());
+                attachment.setContentType(contentType != null ? contentType : "application/octet-stream");
+                attachment.setContent(content);
+                attachment.setSize(content.length);
+                attachments.add(attachment);
+                attachmentDocumentIds.add(documentId);
+            }
+        }
+
+        // the case and everything needed to file into it, checked before sending
+        String caseId = trimmedArg(args, "caseId");
+        ArchiveFileBean caseBean = null;
+        List<String> tagNames = new ArrayList<>();
+        String folderId = null;
+        if (caseId != null) {
+            caseBean = archiveSvc.getArchiveFile(caseId);
+            if (caseBean == null) {
+                return ToolJsonUtils.error("Akte nicht gefunden: " + caseId);
+            }
+            if (caseBean.isArchived()) {
+                return ToolJsonUtils.error("Akte ist archiviert (abgelegt). Bitte die Akte zuerst reaktivieren.");
+            }
+            folderId = trimmedArg(args, "folderId");
+            if (folderId != null && !containsFolder(caseBean.getRootFolder(), folderId)) {
+                return ToolJsonUtils.error("Ordner nicht gefunden in der Akte: " + folderId);
+            }
+            String tagsArg = trimmedArg(args, "tags");
+            if (tagsArg != null) {
+                SystemManagementRemote sys = locator.lookupSystemManagementRemote();
+                AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
+                HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+                for (String tagName : tagsArg.split(",")) {
+                    tagName = tagName.trim();
+                    if (tagName.isEmpty()) {
+                        continue;
+                    }
+                    String validationError = validateTag(tagName, null, boolTags, mvGroups, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+                    if (validationError != null) {
+                        return validationError;
+                    }
+                    tagNames.add(tagName);
+                }
+            }
+        } else if (trimmedArg(args, "folderId") != null || trimmedArg(args, "tags") != null || trimmedArg(args, "keywords") != null) {
+            return ToolJsonUtils.error("folderId, tags und keywords gelten nur zusammen mit caseId");
+        }
+
+        // body with the mailbox signature
+        String contentType = html ? "text/html" : "text/plain";
+        String text = body;
+        if (useSignature) {
+            if (html) {
+                String signature = mailbox.getEmailSignature();
+                if (signature != null && !signature.trim().isEmpty()) {
+                    text = body + "<br><br>" + com.jdimension.jlawyer.client.utils.HtmlUtils.stripHeadAndBodyTags(signature);
+                }
+            } else {
+                String signature = mailbox.getEmailSignatureTxt();
+                if (signature != null && !signature.trim().isEmpty()) {
+                    text = body + "\n\n" + signature;
+                }
+            }
+        }
+
+        EmailServiceRemote emailSvc = locator.lookupEmailServiceRemote();
+        if (saveDraftOnly) {
+            // nothing goes out: build the message as it would be sent and file it as a draft
+            byte[] draftEml;
+            ArchiveFileDocumentsBean stored;
+            try {
+                draftEml = emailSvc.buildMailAsEml(mailboxId, to, cc, bcc, subject, text, contentType, attachments);
+                stored = fileDraftEmail(archiveSvc, caseBean, subject, to, draftEml, folderId, tagNames, trimmedArg(args, "keywords"));
+            } catch (Exception ex) {
+                log.warn("Unable to save email draft into case " + caseId, ex);
+                return ToolJsonUtils.error("Der E-Mail-Entwurf konnte nicht in der Akte abgelegt werden: " + ex.getMessage());
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append("{\"success\": true, \"sent\": false, \"draft\": true");
+            sb.append(", \"mailboxId\": \"").append(ToolJsonUtils.escapeJson(mailboxId)).append("\"");
+            sb.append(", \"to\": \"").append(ToolJsonUtils.escapeJson(to)).append("\"");
+            sb.append(", \"subject\": \"").append(ToolJsonUtils.escapeJson(subject)).append("\"");
+            sb.append(", \"attachmentCount\": ").append(attachments.size());
+            sb.append(", \"caseId\": \"").append(ToolJsonUtils.escapeJson(caseId)).append("\"");
+            sb.append(", \"caseFileNumber\": \"").append(ToolJsonUtils.escapeJson(caseBean.getFileNumber())).append("\"");
+            sb.append(", \"savedToCase\": true");
+            sb.append(", \"documentId\": \"").append(ToolJsonUtils.escapeJson(stored.getId())).append("\"");
+            // "name" next to "documentId" makes the chat panel offer the "open document" button
+            sb.append(", \"name\": \"").append(ToolJsonUtils.escapeJson(stored.getName())).append("\"");
+            sb.append("}");
+            return sb.toString();
+        }
+
+        byte[] eml;
+        try {
+            eml = emailSvc.sendMailReturningEml(mailboxId, to, cc, bcc, subject, text, contentType, attachments,
+                    "normal", false, false, null, null);
+        } catch (Exception ex) {
+            log.warn("Unable to send email from mailbox " + mailboxId, ex);
+            return ToolJsonUtils.error("Die E-Mail konnte nicht gesendet werden: " + ex.getMessage());
+        }
+
+        // from here on the mail is out: nothing below may turn into an error result
+        MailDocumentOrigins.markDocumentsSent(attachmentDocumentIds, to);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"success\": true, \"sent\": true");
+        sb.append(", \"mailboxId\": \"").append(ToolJsonUtils.escapeJson(mailboxId)).append("\"");
+        sb.append(", \"to\": \"").append(ToolJsonUtils.escapeJson(to)).append("\"");
+        sb.append(", \"subject\": \"").append(ToolJsonUtils.escapeJson(subject)).append("\"");
+        sb.append(", \"attachmentCount\": ").append(attachments.size());
+        if (caseBean != null) {
+            sb.append(", \"caseId\": \"").append(ToolJsonUtils.escapeJson(caseId)).append("\"");
+            sb.append(", \"caseFileNumber\": \"").append(ToolJsonUtils.escapeJson(caseBean.getFileNumber())).append("\"");
+            try {
+                ArchiveFileDocumentsBean stored = fileSentEmail(archiveSvc, caseBean, subject, to, eml, folderId, tagNames, trimmedArg(args, "keywords"));
+                sb.append(", \"savedToCase\": true");
+                sb.append(", \"documentId\": \"").append(ToolJsonUtils.escapeJson(stored.getId())).append("\"");
+                // "name" next to "documentId" makes the chat panel offer the "open document" button
+                sb.append(", \"name\": \"").append(ToolJsonUtils.escapeJson(stored.getName())).append("\"");
+            } catch (Exception ex) {
+                log.warn("Email was sent but could not be filed into case " + caseId, ex);
+                sb.append(", \"savedToCase\": false");
+                sb.append(", \"saveError\": \"").append(ToolJsonUtils.escapeJson(
+                        "Die E-Mail wurde gesendet, konnte aber nicht in der Akte abgelegt werden: " + ex.getMessage()
+                        + ". Bitte NICHT erneut senden - die E-Mail liegt im Ordner Gesendet und kann von dort mit save_email_to_case abgelegt werden.")).append("\"");
+            }
+        }
+        sb.append("}");
+        return sb.toString();
+    }
+
+    /** Files a sent message: template name, outgoing metadata, folder, tags, case history. */
+    private ArchiveFileDocumentsBean fileSentEmail(ArchiveFileServiceRemote archiveSvc, ArchiveFileBean caseBean, String subject, String to,
+            byte[] eml, String folderId, List<String> tagNames, String keywords) throws Exception {
+        String caseId = caseBean.getId();
+        String docName = buildEmlDocumentName(caseBean, subject, new Date());
+        String uniqueName = docName;
+        int index = 2;
+        while (archiveSvc.doesDocumentExist(caseId, uniqueName) && index <= MAX_NAME_CLASH_RETRIES) {
+            uniqueName = appendNameIndex(docName, index);
+            index++;
+        }
+        if (archiveSvc.doesDocumentExist(caseId, uniqueName)) {
+            throw new Exception("es existiert bereits ein Dokument mit dem Namen " + docName);
+        }
+
+        DocumentMetadata metadata = MailDocumentOrigins.outgoing(subject, to).toMetadata(archiveSvc, caseId, DocumentOrigin.newCache());
+        if (keywords != null) {
+            metadata.setKeywords(keywords);
+        }
+        ArchiveFileDocumentsBean doc = archiveSvc.addDocument(caseId, uniqueName, eml, "", null, metadata);
+        if (folderId != null) {
+            archiveSvc.moveDocumentsToFolder(Arrays.asList(doc.getId()), folderId);
+        }
+        for (String tagName : tagNames) {
+            DocumentTagsBean tag = new DocumentTagsBean();
+            tag.setTagName(tagName);
+            archiveSvc.setDocumentTag(doc.getId(), tag, true);
+        }
+
+        ArchiveFileHistoryBean history = new ArchiveFileHistoryBean();
+        history.setChangeDate(new Date());
+        history.setChangeDescription("E-Mail gesendet an " + to + ": " + subject);
+        archiveSvc.addHistory(caseId, history);
+
+        ArchiveFileDocumentsBean stored = archiveSvc.getDocument(doc.getId());
+        EventBroker.getInstance().publishEvent(new DocumentAddedEvent(stored != null ? stored : doc));
+        return stored != null ? stored : doc;
+    }
+
+    /**
+     * Files an unsent draft the way the send dialog auto-saves drafts: name with the
+     * SendEmailFrame.DRAFT_FILENAME_PREFIX (so "edit draft" continues on this document), tag
+     * "Entwurf" plus the requested tags, folder, keywords, case history.
+     */
+    private ArchiveFileDocumentsBean fileDraftEmail(ArchiveFileServiceRemote archiveSvc, ArchiveFileBean caseBean, String subject, String to,
+            byte[] eml, String folderId, List<String> tagNames, String keywords) throws Exception {
+        String caseId = caseBean.getId();
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        String docName = FileUtils.sanitizeFileName(com.jdimension.jlawyer.client.mail.SendEmailFrame.DRAFT_FILENAME_PREFIX
+                + sdf.format(new Date()) + " - " + subject.trim() + ".eml");
+        docName = limitDocumentNameLength(docName);
+        String uniqueName = docName;
+        int index = 2;
+        while (archiveSvc.doesDocumentExist(caseId, uniqueName) && index <= MAX_NAME_CLASH_RETRIES) {
+            uniqueName = appendNameIndex(docName, index);
+            index++;
+        }
+        if (archiveSvc.doesDocumentExist(caseId, uniqueName)) {
+            throw new Exception("es existiert bereits ein Dokument mit dem Namen " + docName);
+        }
+
+        DocumentMetadata metadata = MailDocumentOrigins.outgoing(subject, to).toMetadata(archiveSvc, caseId, DocumentOrigin.newCache());
+        if (keywords != null) {
+            metadata.setKeywords(keywords);
+        }
+        ArchiveFileDocumentsBean doc = archiveSvc.addDocument(caseId, uniqueName, eml, "", null, metadata);
+        if (folderId != null) {
+            archiveSvc.moveDocumentsToFolder(Arrays.asList(doc.getId()), folderId);
+        }
+        List<String> allTags = new ArrayList<>();
+        allTags.add(DRAFT_TAG);
+        for (String tagName : tagNames) {
+            if (!allTags.contains(tagName)) {
+                allTags.add(tagName);
+            }
+        }
+        for (String tagName : allTags) {
+            DocumentTagsBean tag = new DocumentTagsBean();
+            tag.setTagName(tagName);
+            archiveSvc.setDocumentTag(doc.getId(), tag, true);
+        }
+
+        ArchiveFileHistoryBean history = new ArchiveFileHistoryBean();
+        history.setChangeDate(new Date());
+        history.setChangeDescription("E-Mail-Entwurf gespeichert an " + to + ": " + subject);
+        archiveSvc.addHistory(caseId, history);
+
+        ArchiveFileDocumentsBean stored = archiveSvc.getDocument(doc.getId());
+        EventBroker.getInstance().publishEvent(new DocumentAddedEvent(stored != null ? stored : doc));
+        return stored != null ? stored : doc;
+    }
+
+    private static String trimmedArg(JsonObject args, String name) {
+        Object value = args.get(name);
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.toString().trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private static boolean containsFolder(CaseFolder folder, String folderId) {
+        if (folder == null) {
+            return false;
+        }
+        if (folderId.equals(folder.getId())) {
+            return true;
+        }
+        if (folder.getChildren() != null) {
+            for (CaseFolder child : folder.getChildren()) {
+                if (containsFolder(child, folderId)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

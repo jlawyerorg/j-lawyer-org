@@ -722,7 +722,7 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
 
     private static final Logger log = Logger.getLogger(ClaimLedgerDialog.class.getName());
     private final SimpleDateFormat df = new SimpleDateFormat("dd.MM.yyyy");
-    private final DecimalFormat cf = new DecimalFormat(ServerSettings.getInstance().getSetting("plugins.global.tableproperties.numberFormat", "#,##0.00"));
+    private final DecimalFormat cf = new DecimalFormat(ServerSettings.getInstance().getSetting(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "numberFormat", "#,##0.00"));
     private final DecimalFormat percentageFormat = new DecimalFormat("0.0");
 
     private ClaimLedger currentEntry = null;
@@ -750,9 +750,14 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
         ComponentUtils.restoreDialogSize(this);
         this.jScrollPane1.getVerticalScrollBar().setUnitIncrement(16);
 
-        this.lblHeader.setBackground(DefaultColorTheme.COLOR_DARK_GREY);
+        // design kit: navy header like the glass headers of the editors
+        com.jdimension.jlawyer.client.ui.theme.DialogStyle.styleHeader(this.lblHeader);
 
         this.dateTo = new Date();
+
+        // Bucht der Reiter "Mahnverfahren" Gebühren, sollen Positionen und Buchungen hier sofort
+        // erscheinen und nicht erst nach erneutem Öffnen des Kontos
+        this.pnlCourtDunning.setLedgerChangedCallback(this::reloadComponentsAndEntries);
         this.txtDateTo.setText(df.format(this.dateTo));
 
         this.jTabbedPane1.addChangeListener((javax.swing.event.ChangeEvent e) -> {
@@ -1048,6 +1053,44 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
 
         }
 
+    }
+
+    /**
+     * Reloads positions, bookings and totals of the current ledger, e.g. after another tab booked
+     * onto it. Name, description and the other tabs are left as they are.
+     */
+    private void reloadComponentsAndEntries() {
+        if (this.currentEntry == null || this.currentEntry.getId() == null) {
+            return;
+        }
+        try {
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+            List<ClaimComponent> components = locator.lookupArchiveFileServiceRemote().getClaimComponents(this.currentEntry.getId());
+            List<ClaimLedgerEntry> entries = locator.lookupArchiveFileServiceRemote().getClaimLedgerEntries(this.currentEntry.getId());
+
+            this.tblComponents.setModel(new ComponentTableModel(components));
+            this.tblLedger.setModel(new LedgerTableModel(entries));
+            SummaryTableModel summaryModel = new SummaryTableModel(entries);
+            this.tblSummary.setModel(summaryModel);
+
+            this.tblComponents.getColumnModel().getColumn(0).setCellRenderer(new CurrencyRenderer());
+            this.tblLedger.getColumnModel().getColumn(2).setCellRenderer(new CurrencyRenderer());
+            for (int col = 2; col <= 6; col++) {
+                this.tblSummary.getColumnModel().getColumn(col).setCellRenderer(new CurrencyRenderer());
+            }
+
+            ClaimLedgerTotals totals = locator.lookupArchiveFileServiceRemote().calculateClaimLedgerTotals(this.currentEntry.getId(), this.dateTo);
+            summaryModel.setDynamicTotals(totals, this.dateTo);
+
+            ComponentUtils.autoSizeColumns(this.tblComponents);
+            ComponentUtils.autoSizeColumns(this.tblLedger);
+            ComponentUtils.autoSizeColumns(this.tblSummary);
+        } catch (Exception ex) {
+            log.error("Unable to reload the claim ledger " + this.currentEntry.getId(), ex);
+            JOptionPane.showMessageDialog(this, "Das Forderungskonto konnte nicht neu geladen werden: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+        }
+        this.updateTotals();
+        updateTimeline(this.currentEntry);
     }
 
     private void loadBaseInterestRates() {
@@ -1849,20 +1892,11 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
                 ((ComponentTableModel) this.tblComponents.getModel()).addComponent(cmp);
 
                 // 1. ComponentType → LedgerEntryType mappen
-                LedgerEntryType entryType = null;
-                switch (cmp.getType()) {
-                    case MAIN_CLAIM:
-                        entryType = LedgerEntryType.MAIN_CLAIM;
-                        break;
-                    case COST_INTEREST_BEARING:
-                        entryType = LedgerEntryType.COST;
-                        break;
-                    case COST_NON_INTEREST_BEARING:
-                        entryType = LedgerEntryType.COST;
-                        break;
-                    default:
-                        throw new IllegalArgumentException("Unbekannter ComponentType: " + cmp.getType());
-                }
+                // Hauptforderungen (auch laufende) als MAIN_CLAIM, alle übrigen Positionen als
+                // Kosten - auch ein Zinsrückstand: er ist ein fester Betrag, eine INTEREST-Buchung
+                // würde serverseitig eine Zinsberechnung über die Position auslösen.
+                LedgerEntryType entryType = (cmp.getType() != null && cmp.getType().isMainClaim())
+                        ? LedgerEntryType.MAIN_CLAIM : LedgerEntryType.COST;
 
                 // 2. Initiales Buchungsdatum festlegen
                 Date initialDate = null;
@@ -1882,7 +1916,7 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
                     if (interestRule.getInterestType().equals(InterestType.FIXED)) {
                         initialEntry.setComment(initialEntry.getComment() + ", fest verzinst mit " + percentageFormat.format(interestRule.getFixedRate()) + "% Zinsen");
                     } else {
-                        initialEntry.setComment(initialEntry.getComment() + ", verzinst mit " + percentageFormat.format(interestRule.getBaseMargin()) + "% Zinsen über dem Basizinssatz");
+                        initialEntry.setComment(initialEntry.getComment() + ", verzinst mit " + percentageFormat.format(interestRule.getBaseMargin()) + "% Zinsen über dem Basiszinssatz");
                     }
                 }
                 initialEntry.setComponent(cmp);                       // Referenz auf Komponente
@@ -1898,7 +1932,7 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
 
             } catch (Exception ex) {
                 log.error("error saving claim component", ex);
-                JOptionPane.showMessageDialog(this, "Fehler beim Speichern des Forderungsposition: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Fehler beim Speichern der Forderungsposition: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
             }
 
             ComponentUtils.autoSizeColumns(this.tblComponents);
@@ -1969,7 +2003,7 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
                 ((LedgerTableModel) this.tblLedger.getModel()).removeEntriesByComponentId(cmp.getId());
             } catch (Exception ex) {
                 log.error("error deleting claim component", ex);
-                JOptionPane.showMessageDialog(this, "Fehler beim Löchen der Forderungsposition: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Fehler beim Löschen der Forderungsposition: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
             }
 
             ComponentUtils.autoSizeColumns(this.tblComponents);
@@ -2237,11 +2271,11 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
         ct.addRow("", "offen", lblSumOpen.getText(), "", "");
         
 
-        int rgb = ServerSettings.getInstance().getSettingAsInt("plugins.global.tableproperties.header.fore.color", Color.BLACK.getRGB());
+        int rgb = ServerSettings.getInstance().getSettingAsInt(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "header.fore.color", Color.BLACK.getRGB());
         ct.setRowForeGround(0, new Color(rgb));
-        rgb = ServerSettings.getInstance().getSettingAsInt("plugins.global.tableproperties.header.back.color", Color.LIGHT_GRAY.getRGB());
+        rgb = ServerSettings.getInstance().getSettingAsInt(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "header.back.color", Color.LIGHT_GRAY.getRGB());
         ct.setRowBackGround(0, new Color(rgb));
-        if (ServerSettings.getInstance().getSettingAsBoolean("plugins.global.tableproperties.header.Bold", true)) {
+        if (ServerSettings.getInstance().getSettingAsBoolean(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "header.Bold", true)) {
             ct.setRowBold(0, true);
         } else {
             ct.setRowBold(0, false);
@@ -2254,15 +2288,15 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
         ct.setColumnWidth(0, 25);
         ct.setColumnWidth(1, 120);
         ct.setColumnWidth(2, 35);
-        ct.setFontFamily(ServerSettings.getInstance().getSetting("plugins.global.tableproperties.table.fontfamily", "Arial"));
-        if (ServerSettings.getInstance().getSettingAsBoolean("plugins.global.tableproperties.table.lines", true)) {
+        ct.setFontFamily(ServerSettings.getInstance().getSetting(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "table.fontfamily", "Arial"));
+        if (ServerSettings.getInstance().getSettingAsBoolean(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "table.lines", true)) {
             ct.setLineBorder(true);
         } else {
             ct.setLineBorder(false);
         }
-        rgb = ServerSettings.getInstance().getSettingAsInt("plugins.global.tableproperties.table.lines.color", Color.BLACK.getRGB());
+        rgb = ServerSettings.getInstance().getSettingAsInt(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "table.lines.color", Color.BLACK.getRGB());
         ct.setBorderColor(new Color(rgb));
-        ct.setFontSize(ServerSettings.getInstance().getSettingAsInt("plugins.global.tableproperties.table.fontsize", 12));
+        ct.setFontSize(ServerSettings.getInstance().getSettingAsInt(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "table.fontsize", 12));
 
         FormPluginCallback.HtmlSelection stsel = new FormPluginCallback.HtmlSelection(ct.toHtml());
         Clipboard system = Toolkit.getDefaultToolkit().getSystemClipboard();
@@ -2294,11 +2328,11 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
             ct.addRow(datum, bezeichnung, zahlung, unverzKosten, verzKosten, zinsen, forderung);
         }
 
-        int rgb = ServerSettings.getInstance().getSettingAsInt("plugins.global.tableproperties.header.fore.color", Color.BLACK.getRGB());
+        int rgb = ServerSettings.getInstance().getSettingAsInt(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "header.fore.color", Color.BLACK.getRGB());
         ct.setRowForeGround(0, new Color(rgb));
-        rgb = ServerSettings.getInstance().getSettingAsInt("plugins.global.tableproperties.header.back.color", Color.LIGHT_GRAY.getRGB());
+        rgb = ServerSettings.getInstance().getSettingAsInt(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "header.back.color", Color.LIGHT_GRAY.getRGB());
         ct.setRowBackGround(0, new Color(rgb));
-        if (ServerSettings.getInstance().getSettingAsBoolean("plugins.global.tableproperties.header.Bold", true)) {
+        if (ServerSettings.getInstance().getSettingAsBoolean(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "header.Bold", true)) {
             ct.setRowBold(0, true);
         } else {
             ct.setRowBold(0, false);
@@ -2317,15 +2351,15 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
         ct.setRowFontSize(0, 12);
         ct.setColumnWidth(0, 25);
         ct.setColumnWidth(1, 120);
-        ct.setFontFamily(ServerSettings.getInstance().getSetting("plugins.global.tableproperties.table.fontfamily", "Arial"));
-        if (ServerSettings.getInstance().getSettingAsBoolean("plugins.global.tableproperties.table.lines", true)) {
+        ct.setFontFamily(ServerSettings.getInstance().getSetting(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "table.fontfamily", "Arial"));
+        if (ServerSettings.getInstance().getSettingAsBoolean(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "table.lines", true)) {
             ct.setLineBorder(true);
         } else {
             ct.setLineBorder(false);
         }
-        rgb = ServerSettings.getInstance().getSettingAsInt("plugins.global.tableproperties.table.lines.color", Color.BLACK.getRGB());
+        rgb = ServerSettings.getInstance().getSettingAsInt(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "table.lines.color", Color.BLACK.getRGB());
         ct.setBorderColor(new Color(rgb));
-        ct.setFontSize(ServerSettings.getInstance().getSettingAsInt("plugins.global.tableproperties.table.fontsize", 12));
+        ct.setFontSize(ServerSettings.getInstance().getSettingAsInt(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "table.fontsize", 12));
 
         FormPluginCallback.HtmlSelection stsel = new FormPluginCallback.HtmlSelection(ct.toHtml());
         Clipboard system = Toolkit.getDefaultToolkit().getSystemClipboard();

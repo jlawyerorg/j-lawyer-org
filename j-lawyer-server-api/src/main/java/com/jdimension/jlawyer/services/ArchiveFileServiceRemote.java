@@ -1061,6 +1061,22 @@ public interface ArchiveFileServiceRemote {
 
     List<ArchiveFileHistoryBean> getHistoryByPrincipalAndDateInterval(String principal, Date fromDate, Date toDate, int limit);
 
+    /**
+     * Searches case history entries across all cases the caller is allowed to see, newest first.
+     * The permission check is part of the query, so the limit always refers to permitted entries.
+     * Only filters that are set are applied.
+     *
+     * @param fromDate lower bound of the change date (inclusive), or null for no lower bound
+     * @param toDate upper bound of the change date (inclusive), or null for no upper bound
+     * @param principals ids of the users whose entries are returned; null or empty means all users
+     * @param caseQuery substring matched against the case file number or the case name, or null
+     * @param textQuery substring matched against the change description, or null
+     * @param limit maximum number of entries to return; 0 or less means unlimited
+     * @return matching history entries, sorted by change date descending
+     * @throws Exception if the search fails or the caller's groups can not be determined
+     */
+    List<ArchiveFileHistoryBean> searchHistory(Date fromDate, Date toDate, List<String> principals, String caseQuery, String textQuery, int limit) throws Exception;
+
     List<ArchiveFileBean> getLastChanged(int limit);
 
     String[] previewCaseNumbering(String pattern, int startFrom, int increment, boolean extension, String dividerMain, String dividerExt, boolean bPrefix, String prefix, boolean bSuffix, String suffix, boolean userAbbr, boolean groupAbbr) throws Exception;
@@ -1259,6 +1275,19 @@ public interface ArchiveFileServiceRemote {
     List<Timesheet> getOpenTimesheets(String caseId) throws Exception;
     List<Timesheet> getOpenTimesheets() throws Exception;
 
+    /**
+     * Returns the timesheet positions last used by the given user: every
+     * running position plus the most recently stopped position per timesheet.
+     * Only positions of timesheets in status "open" are returned, and only for
+     * cases the caller is allowed to access.
+     *
+     * @param caseId restricts the result to timesheets of this case; null
+     * returns positions across all accessible cases
+     * @param principal the user whose positions are returned; must be the
+     * caller
+     * @return list of positions, running positions first
+     * @throws Exception if the positions cannot be determined
+     */
     List<TimesheetPosition> getLastTimesheetPositions(String caseId, String principal) throws Exception;
 
     TimesheetPosition timesheetPositionStart(String timesheetId, TimesheetPosition position) throws Exception;
@@ -1319,6 +1348,18 @@ public interface ArchiveFileServiceRemote {
 
     Payment copyPayment(String paymentId, String toCaseId) throws Exception;
     
+    /**
+     * Performs OCR on a case document (PDF only) and replaces its content with the
+     * OCRed equivalent. The OCR itself runs without a surrounding transaction and
+     * may take several minutes for large documents; the result is stored in a
+     * separate, short transaction. Lock and case permissions are checked before
+     * OCR is started.
+     *
+     * @param docId document id
+     * @return true if OCR was performed and the result was stored successfully
+     * @throws Exception if the document is locked by another user, the caller lacks
+     * permissions for the case, or the result could not be stored
+     */
     boolean performOcr(String docId) throws Exception;
 
     List<ClaimLedger> getClaimLedgers(String caseId);

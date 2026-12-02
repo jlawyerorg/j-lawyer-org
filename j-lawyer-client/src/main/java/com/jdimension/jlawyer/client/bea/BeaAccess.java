@@ -1140,6 +1140,17 @@ public class BeaAccess {
         return this.identityCache.get(safeId);
     }
 
+    /**
+     * Returns the identity cached for a Safe-ID by {@link #getIdentity(String)},
+     * without calling the server.
+     *
+     * @param safeId the Safe-ID
+     * @return the cached identity, or null if none is currently cached for this Safe-ID
+     */
+    public BeaIdentity getCachedIdentity(String safeId) {
+        return this.identityCache.get(safeId);
+    }
+
     public BeaIdentity getIdentity(String safeId, String zipCode) throws Exception {
         this.checkValidBeaClient();
         if (!this.identityCache.containsKey(safeId + zipCode)) {
@@ -1220,6 +1231,17 @@ public class BeaAccess {
     public BeaMessage getMessageWithoutAttachments(String messageId, String safeId) throws Exception {
         this.checkValidBeaClient();
         return getService().getMessage(safeId, messageId, false);
+    }
+
+    /**
+     * Loads a message without attachment content. With includeJournal=false the
+     * message journal is not loaded (it is a separate call against the beA
+     * backend) - the message then has an empty journal and an unknown sent
+     * status, the journal can be fetched later using getMessageJournal.
+     */
+    public BeaMessage getMessageWithoutAttachments(String messageId, String safeId, boolean includeJournal) throws Exception {
+        this.checkValidBeaClient();
+        return getService().getMessage(safeId, messageId, false, includeJournal);
     }
 
     public BeaAttachment getAttachmentContent(String safeId, String messageId, String attachmentName) throws Exception {

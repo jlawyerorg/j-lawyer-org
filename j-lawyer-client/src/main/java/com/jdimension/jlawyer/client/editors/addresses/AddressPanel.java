@@ -675,6 +675,7 @@ import com.jdimension.jlawyer.client.configuration.PopulateOptionsEditor;
 import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.editors.SaveableEditor;
 import com.jdimension.jlawyer.client.editors.ThemeableEditor;
+import com.jdimension.jlawyer.client.editors.files.AddressDocumentToCaseCopier;
 import com.jdimension.jlawyer.client.editors.files.ArchiveFilePanel;
 import com.jdimension.jlawyer.client.editors.files.NewArchiveFilePanel;
 import com.jdimension.jlawyer.client.encryption.PasswordGenerator;
@@ -686,11 +687,13 @@ import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.settings.ServerSettings;
 import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.utils.ComponentUtils;
+import com.jdimension.jlawyer.client.utils.DesktopDateEntry;
 import com.jdimension.jlawyer.client.utils.DesktopUtils;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.client.utils.JTextFieldLimit;
 import com.jdimension.jlawyer.client.utils.IbanUtils;
 import com.jdimension.jlawyer.client.utils.StringUtils;
+import com.jdimension.jlawyer.client.utils.SystemUtils;
 import com.jdimension.jlawyer.client.utils.ThreadUtils;
 import com.jdimension.jlawyer.client.utils.FileUtils;
 import com.jdimension.jlawyer.client.utils.FileConverter;
@@ -804,7 +807,11 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         this.dto = null;
         this.invoicesPerCase = new HashMap<>();
         initComponents();
+        this.applyModernLook();
         this.lblAge.setText("");
+        DesktopDateEntry.hint(this.txtBirthDate);
+        DesktopDateEntry.hint(this.txtDeathDate);
+        DesktopDateEntry.hint(this.txtSepaSince);
 
         if (this instanceof NewAddressPanel) {
             jLabel18.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/Icons2-19.png")));
@@ -855,6 +862,27 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             @Override
             public void changedUpdate(DocumentEvent e) {
                 // only fired for styled documents
+            }
+        });
+        this.txtBankAccount.addFocusListener(new java.awt.event.FocusAdapter() {
+            private String textOnFocusGained = null;
+
+            @Override
+            public void focusGained(java.awt.event.FocusEvent e) {
+                textOnFocusGained = txtBankAccount.getText();
+            }
+
+            @Override
+            public void focusLost(java.awt.event.FocusEvent e) {
+                // only reformat if the user changed the value - merely tabbing through must not modify legacy values
+                String text = txtBankAccount.getText();
+                if (!txtBankAccount.isEditable() || !txtBankAccount.isEnabled() || StringUtils.equals(text, textOnFocusGained)) {
+                    return;
+                }
+                String formatted = IbanUtils.format(text);
+                if (!StringUtils.equals(text, formatted)) {
+                    txtBankAccount.setText(formatted);
+                }
             }
         });
 
@@ -1042,7 +1070,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             this.cmdNewSmsWithEncryptionPassword.setEnabled(false);
             this.chkEncryption.setSelected(false);
         }
-        this.lblHeaderInfo.setText(dto.toDisplayName());
+        this.setHeaderInfo();
         this.txtBankAccount.setText(dto.getBankAccount());
         this.txtBankAccountOwner.setText(dto.getBankAccountOwner());
         this.txtBankCode.setText(dto.getBankCode());
@@ -1344,6 +1372,9 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
     public boolean confirmSave(String question, String tagToActivate) {
         int response = JOptionPane.showConfirmDialog(this, question, "Adresse speichern", JOptionPane.YES_NO_OPTION);
         if (response == JOptionPane.YES_OPTION) {
+            if (!checkContactDates()) {
+                return false;
+            }
             ClientSettings settings = ClientSettings.getInstance();
             EditorsRegistry.getInstance().updateStatus("Adresse wird gespeichert...");
             try {
@@ -1593,18 +1624,19 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         mnuCopyExtIdToClipboard = new javax.swing.JMenuItem();
         popDocuments = new javax.swing.JPopupMenu();
         mnuDuplicateDocumentAsPdf = new javax.swing.JMenuItem();
+        mnuCopyDocumentToCase = new javax.swing.JMenu();
         mnuRenameDocument = new javax.swing.JMenuItem();
         mnuDeleteDocument = new javax.swing.JMenuItem();
         jTabbedPane1 = new javax.swing.JTabbedPane();
         jPanel13 = new javax.swing.JPanel();
         jPanel22 = new javax.swing.JPanel();
-        jPanel14 = new javax.swing.JPanel();
+        jPanel14 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jScrollPane3 = new javax.swing.JScrollPane();
         tagPanel = new javax.swing.JPanel();
-        jPanel19 = new javax.swing.JPanel();
+        jPanel19 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         txtNoticePane = new javax.swing.JScrollPane();
         txtNotice = new javax.swing.JTextArea();
-        jPanel27 = new javax.swing.JPanel();
+        jPanel27 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jPanel28 = new javax.swing.JPanel();
         jLabel48 = new javax.swing.JLabel();
         lblOverviewOrg = new javax.swing.JLabel();
@@ -1619,7 +1651,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         cmdAttributesFromClipboard = new javax.swing.JButton();
         cmdNewCase = new javax.swing.JButton();
         pnlInvoicesChart = new javax.swing.JPanel();
-        jPanel7 = new javax.swing.JPanel();
+        jPanel7 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         rdGenderFemale = new javax.swing.JRadioButton();
         rdGenderMale = new javax.swing.JRadioButton();
         rdGenderDivers = new javax.swing.JRadioButton();
@@ -1661,7 +1693,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         lblAge = new javax.swing.JLabel();
         txtFirstName2 = new javax.swing.JTextField();
         jPanel26 = new javax.swing.JPanel();
-        jPanel20 = new javax.swing.JPanel();
+        jPanel20 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel3 = new javax.swing.JLabel();
         txtCompany = new javax.swing.JTextField();
         txtDepartment = new javax.swing.JTextField();
@@ -1672,12 +1704,12 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         txtRegCourt = new javax.swing.JTextField();
         jLabel37 = new javax.swing.JLabel();
         jLabel38 = new javax.swing.JLabel();
-        jPanel25 = new javax.swing.JPanel();
+        jPanel25 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel53 = new javax.swing.JLabel();
         txtLeitwegId = new javax.swing.JTextField();
         jLabel54 = new javax.swing.JLabel();
         jPanel18 = new javax.swing.JPanel();
-        jPanel2 = new javax.swing.JPanel();
+        jPanel2 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel4 = new javax.swing.JLabel();
         jLabel5 = new javax.swing.JLabel();
         jLabel6 = new javax.swing.JLabel();
@@ -1696,7 +1728,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         cmdCopyAddressToClipboard = new javax.swing.JButton();
         cmbState = new javax.swing.JComboBox<>();
         jLabel55 = new javax.swing.JLabel();
-        jPanel3 = new javax.swing.JPanel();
+        jPanel3 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel8 = new javax.swing.JLabel();
         jLabel9 = new javax.swing.JLabel();
         jLabel10 = new javax.swing.JLabel();
@@ -1719,22 +1751,25 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         jLabel61 = new javax.swing.JLabel();
         cmdSendEmailHome = new javax.swing.JButton();
         cmdSendEmailMisc = new javax.swing.JButton();
-        jPanel17 = new javax.swing.JPanel();
+        jPanel17 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         txtBeaSafeId = new javax.swing.JTextField();
         jLabel26 = new javax.swing.JLabel();
         cmdGetDataFromBea = new javax.swing.JButton();
         cmdShowBeaIdentity = new javax.swing.JButton();
         cmdSendBea = new javax.swing.JButton();
         jPanel8 = new javax.swing.JPanel();
-        jPanel5 = new javax.swing.JPanel();
+        jPanel5 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel15 = new javax.swing.JLabel();
         txtInsuranceNumber = new javax.swing.JTextField();
         chkLegalProtection = new javax.swing.JCheckBox();
-        cmbInsurance = new javax.swing.JComboBox();
+        pnlInsurance = new javax.swing.JPanel();
+        pnlInsuranceCompany = new javax.swing.JPanel();
         jLabel20 = new javax.swing.JLabel();
-        txtInsurant = new javax.swing.JTextField();
+        cmbInsurance = new javax.swing.JComboBox();
+        pnlInsurant = new javax.swing.JPanel();
         jLabel57 = new javax.swing.JLabel();
-        jPanel4 = new javax.swing.JPanel();
+        txtInsurant = new javax.swing.JTextField();
+        jPanel4 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel12 = new javax.swing.JLabel();
         jLabel13 = new javax.swing.JLabel();
         jLabel14 = new javax.swing.JLabel();
@@ -1750,40 +1785,46 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         jLabel56 = new javax.swing.JLabel();
         txtBankAccountOwner = new javax.swing.JTextField();
         cmdPopuplateAccountOwner = new javax.swing.JButton();
-        jPanel11 = new javax.swing.JPanel();
+        jPanel11 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel21 = new javax.swing.JLabel();
         txtTrafficInsuranceNumber = new javax.swing.JTextField();
         chkTrafficLegalProtection = new javax.swing.JCheckBox();
+        pnlTrafficInsurance = new javax.swing.JPanel();
+        pnlTrafficInsuranceCompany = new javax.swing.JPanel();
         jLabel22 = new javax.swing.JLabel();
         txtTrafficInsurance = new javax.swing.JTextField();
-        txtTrafficInsurant = new javax.swing.JTextField();
+        pnlTrafficInsurant = new javax.swing.JPanel();
         jLabel58 = new javax.swing.JLabel();
-        jPanel12 = new javax.swing.JPanel();
+        txtTrafficInsurant = new javax.swing.JTextField();
+        jPanel12 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel23 = new javax.swing.JLabel();
         txtMotorInsuranceNumber = new javax.swing.JTextField();
-        cmbMotorInsurance = new javax.swing.JComboBox();
-        jLabel24 = new javax.swing.JLabel();
         chkMotorLegalProtection = new javax.swing.JCheckBox();
-        txtMotorInsurant = new javax.swing.JTextField();
+        pnlMotorInsurance = new javax.swing.JPanel();
+        pnlMotorInsuranceCompany = new javax.swing.JPanel();
+        jLabel24 = new javax.swing.JLabel();
+        cmbMotorInsurance = new javax.swing.JComboBox();
+        pnlMotorInsurant = new javax.swing.JPanel();
         jLabel59 = new javax.swing.JLabel();
-        jPanel21 = new javax.swing.JPanel();
+        txtMotorInsurant = new javax.swing.JTextField();
+        jPanel21 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel34 = new javax.swing.JLabel();
         txtVatId = new javax.swing.JTextField();
         jLabel35 = new javax.swing.JLabel();
         txtTin = new javax.swing.JTextField();
         chkTaxDeduction = new javax.swing.JCheckBox();
-        pnlDocuments = new javax.swing.JPanel();
+        pnlDocuments = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         cmdAdd = new javax.swing.JButton();
         cmdAddFromTemplate = new javax.swing.JButton();
         jScrollPane4 = new javax.swing.JScrollPane();
         tblContents = new javax.swing.JTable();
         jPanel9 = new javax.swing.JPanel();
-        jPanel6 = new javax.swing.JPanel();
+        jPanel6 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel16 = new javax.swing.JLabel();
         jLabel17 = new javax.swing.JLabel();
         cmbSalutation = new javax.swing.JComboBox();
         cmbComplimentaryClose = new javax.swing.JComboBox();
-        jPanel15 = new javax.swing.JPanel();
+        jPanel15 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         lblCustom1 = new javax.swing.JLabel();
         txtCustom1 = new javax.swing.JTextField();
         lblCustom2 = new javax.swing.JLabel();
@@ -1791,20 +1832,21 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         lblCustom3 = new javax.swing.JLabel();
         jScrollPane1 = new javax.swing.JScrollPane();
         taCustom3 = new javax.swing.JTextArea();
-        jPanel10 = new javax.swing.JPanel();
+        jPanel10 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jScrollPane2 = new javax.swing.JScrollPane();
         pnlCasesForContact = new javax.swing.JPanel();
-        pnlRelationsTab = new javax.swing.JPanel();
+        pnlRelationsTab = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jScrollPane11 = new javax.swing.JScrollPane();
         pnlRelationsForContact = new javax.swing.JPanel();
         cmdAddRelation = new javax.swing.JButton();
         cmdShowRelationGraph = new javax.swing.JButton();
         lblHeaderInfo = new javax.swing.JLabel();
         jPanel23 = new javax.swing.JPanel();
+        pnlHeaderRight = new com.jdimension.jlawyer.client.ui.theme.GlassCardPanel();
         jLabel18 = new javax.swing.JLabel();
         lblPanelTitle = new javax.swing.JLabel();
         chkEncryption = new javax.swing.JToggleButton();
-        jPanel16 = new javax.swing.JPanel();
+        jPanel16 = new com.jdimension.jlawyer.client.ui.theme.GlassCardPanel();
         cmdToEditMode = new javax.swing.JButton();
         cmdSave = new javax.swing.JButton();
         cmdBackToSearch = new javax.swing.JButton();
@@ -1829,6 +1871,16 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         });
         popHeader.add(mnuCopyExtIdToClipboard);
 
+        popDocuments.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent evt) {
+            }
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent evt) {
+            }
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent evt) {
+                popDocumentsPopupMenuWillBecomeVisible(evt);
+            }
+        });
+
         mnuDuplicateDocumentAsPdf.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/pdf.png"))); // NOI18N
         mnuDuplicateDocumentAsPdf.setText("als PDF zum Kontakt speichern");
         mnuDuplicateDocumentAsPdf.addActionListener(new java.awt.event.ActionListener() {
@@ -1837,6 +1889,11 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             }
         });
         popDocuments.add(mnuDuplicateDocumentAsPdf);
+
+        mnuCopyDocumentToCase.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/editcopy.png"))); // NOI18N
+        mnuCopyDocumentToCase.setText("zur Akte kopieren");
+        mnuCopyDocumentToCase.setToolTipText("ausgewählte Dokumente in eine Akte kopieren, an der der Kontakt beteiligt ist");
+        popDocuments.add(mnuCopyDocumentToCase);
 
         mnuRenameDocument.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/edit.png"))); // NOI18N
         mnuRenameDocument.setText("umbenennen");
@@ -1864,7 +1921,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
 
         jPanel22.setLayout(new java.awt.GridLayout(1, 2));
 
-        jPanel14.setBorder(javax.swing.BorderFactory.createTitledBorder("Etiketten"));
+        jPanel14.setTitle("Etiketten");
 
         jScrollPane3.setBorder(null);
 
@@ -1884,7 +1941,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
 
         jPanel22.add(jPanel14);
 
-        jPanel19.setBorder(javax.swing.BorderFactory.createTitledBorder("Notizen"));
+        jPanel19.setTitle("Notizen");
 
         txtNoticePane.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 
@@ -2066,7 +2123,6 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
 
         jPanel24.setLayout(new java.awt.GridLayout(1, 2));
 
-        jPanel1.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createTitledBorder("Natürliche Person")));
 
         jLabel1.setText("Name:");
 
@@ -2290,6 +2346,8 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
 
         jPanel24.add(jPanel1);
 
+        jPanel7.setTitle("Natürliche Person");
+
         org.jdesktop.layout.GroupLayout jPanel7Layout = new org.jdesktop.layout.GroupLayout(jPanel7);
         jPanel7.setLayout(jPanel7Layout);
         jPanel7Layout.setHorizontalGroup(
@@ -2328,7 +2386,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
 
         jTabbedPane1.addTab("Person", new javax.swing.ImageIcon(getClass().getResource("/icons16/identity.png")), jPanel7); // NOI18N
 
-        jPanel20.setBorder(javax.swing.BorderFactory.createTitledBorder("Juristische Person"));
+        jPanel20.setTitle("Juristische Person");
 
         jLabel3.setText("Unternehmen:");
 
@@ -2389,7 +2447,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                 .addContainerGap())
         );
 
-        jPanel25.setBorder(javax.swing.BorderFactory.createTitledBorder("elektronische Rechnung"));
+        jPanel25.setTitle("elektronische Rechnung");
 
         jLabel53.setText("Leitweg-ID:");
 
@@ -2443,7 +2501,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
 
         jTabbedPane1.addTab("Organisation", new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_business_black_48dp.png")), jPanel26); // NOI18N
 
-        jPanel2.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createTitledBorder("Adresse")));
+        jPanel2.setTitle("Adresse");
 
         jLabel4.setText("Straße:");
 
@@ -2554,7 +2612,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                 .addContainerGap(org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
 
-        jPanel3.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createTitledBorder("Kontaktdaten")));
+        jPanel3.setTitle("Kontaktdaten");
 
         jLabel8.setText("Telefon:");
 
@@ -2742,7 +2800,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                 .addContainerGap(org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
 
-        jPanel17.setBorder(javax.swing.BorderFactory.createTitledBorder("beA / EGVP / beBPo / eBO / beN / beSt / MJP"));
+        jPanel17.setTitle("beA / EGVP / beBPo / eBO / beN / beSt / MJP");
 
         jLabel26.setText("Safe ID:");
 
@@ -2822,7 +2880,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
 
         jTabbedPane1.addTab("Kontakt", new javax.swing.ImageIcon(getClass().getResource("/icons16/baseline_home_black_48dp.png")), jPanel18); // NOI18N
 
-        jPanel5.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createTitledBorder("allgemeiner Rechtsschutz")));
+        jPanel5.setTitle("allgemeiner Rechtsschutz");
 
         jLabel15.setText("Versicherungsschein:");
 
@@ -2830,11 +2888,26 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         chkLegalProtection.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
         chkLegalProtection.setMargin(new java.awt.Insets(0, 0, 0, 0));
 
-        cmbInsurance.setEditable(true);
+        pnlInsurance.setLayout(new java.awt.GridLayout(1, 2, 12, 0));
+
+        pnlInsuranceCompany.setLayout(new java.awt.BorderLayout(6, 0));
 
         jLabel20.setText("Versicherungsunternehmen:");
+        pnlInsuranceCompany.add(jLabel20, java.awt.BorderLayout.WEST);
+
+        cmbInsurance.setEditable(true);
+        pnlInsuranceCompany.add(cmbInsurance, java.awt.BorderLayout.CENTER);
+
+        pnlInsurance.add(pnlInsuranceCompany);
+
+        pnlInsurant.setLayout(new java.awt.BorderLayout(6, 0));
 
         jLabel57.setText("Versicherungsnehmer:");
+        pnlInsurant.add(jLabel57, java.awt.BorderLayout.WEST);
+
+        pnlInsurant.add(txtInsurant, java.awt.BorderLayout.CENTER);
+
+        pnlInsurance.add(pnlInsurant);
 
         org.jdesktop.layout.GroupLayout jPanel5Layout = new org.jdesktop.layout.GroupLayout(jPanel5);
         jPanel5.setLayout(jPanel5Layout);
@@ -2842,18 +2915,13 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             jPanel5Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
             .add(jPanel5Layout.createSequentialGroup()
                 .add(jPanel5Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(jLabel20)
-                    .add(jLabel57))
-                .add(19, 19, 19)
-                .add(jPanel5Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(cmbInsurance, 0, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .add(jPanel5Layout.createSequentialGroup()
                         .add(chkLegalProtection)
                         .add(18, 18, 18)
                         .add(jLabel15, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 176, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(txtInsuranceNumber))
-                    .add(txtInsurant))
+                    .add(pnlInsurance, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
         jPanel5Layout.setVerticalGroup(
@@ -2864,17 +2932,11 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                     .add(jLabel15, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 15, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                     .add(txtInsuranceNumber, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                .add(jPanel5Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
-                    .add(cmbInsurance, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
-                    .add(jLabel20))
-                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .add(jPanel5Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
-                    .add(txtInsurant, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
-                    .add(jLabel57))
+                .add(pnlInsurance, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap())
         );
 
-        jPanel4.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createTitledBorder("Bankverbindung")));
+        jPanel4.setTitle("Bankverbindung");
 
         jLabel12.setText("Bank:");
 
@@ -2980,7 +3042,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                 .addContainerGap())
         );
 
-        jPanel11.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createTitledBorder("Verkehrsrechtsschutz")));
+        jPanel11.setTitle("Verkehrsrechtsschutz");
 
         jLabel21.setText("Versicherungsschein:");
 
@@ -2988,9 +3050,25 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         chkTrafficLegalProtection.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
         chkTrafficLegalProtection.setMargin(new java.awt.Insets(0, 0, 0, 0));
 
+        pnlTrafficInsurance.setLayout(new java.awt.GridLayout(1, 2, 12, 0));
+
+        pnlTrafficInsuranceCompany.setLayout(new java.awt.BorderLayout(6, 0));
+
         jLabel22.setText("Versicherungsunternehmen:");
+        pnlTrafficInsuranceCompany.add(jLabel22, java.awt.BorderLayout.WEST);
+
+        pnlTrafficInsuranceCompany.add(txtTrafficInsurance, java.awt.BorderLayout.CENTER);
+
+        pnlTrafficInsurance.add(pnlTrafficInsuranceCompany);
+
+        pnlTrafficInsurant.setLayout(new java.awt.BorderLayout(6, 0));
 
         jLabel58.setText("Versicherungsnehmer:");
+        pnlTrafficInsurant.add(jLabel58, java.awt.BorderLayout.WEST);
+
+        pnlTrafficInsurant.add(txtTrafficInsurant, java.awt.BorderLayout.CENTER);
+
+        pnlTrafficInsurance.add(pnlTrafficInsurant);
 
         org.jdesktop.layout.GroupLayout jPanel11Layout = new org.jdesktop.layout.GroupLayout(jPanel11);
         jPanel11.setLayout(jPanel11Layout);
@@ -2998,18 +3076,13 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             jPanel11Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
             .add(jPanel11Layout.createSequentialGroup()
                 .add(jPanel11Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(jLabel22)
-                    .add(jLabel58))
-                .add(19, 19, 19)
-                .add(jPanel11Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(txtTrafficInsurance)
                     .add(jPanel11Layout.createSequentialGroup()
                         .add(chkTrafficLegalProtection)
                         .add(18, 18, 18)
                         .add(jLabel21, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 176, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(txtTrafficInsuranceNumber))
-                    .add(txtTrafficInsurant))
+                    .add(pnlTrafficInsurance, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
         jPanel11Layout.setVerticalGroup(
@@ -3020,27 +3093,36 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                     .add(jLabel21, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 15, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                     .add(txtTrafficInsuranceNumber, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                .add(jPanel11Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
-                    .add(jLabel22)
-                    .add(txtTrafficInsurance, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
-                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                .add(jPanel11Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
-                    .add(txtTrafficInsurant, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
-                    .add(jLabel58))
-                .addContainerGap(7, Short.MAX_VALUE))
+                .add(pnlTrafficInsurance, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                .addContainerGap())
         );
 
-        jPanel12.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createTitledBorder("Kraftfahrtversicherung")));
+        jPanel12.setTitle("Kraftfahrtversicherung");
 
         jLabel23.setText("Versicherungsschein:");
 
-        cmbMotorInsurance.setEditable(true);
-
-        jLabel24.setText("Versicherungsunternehmen:");
-
         chkMotorLegalProtection.setText("vorhanden");
 
+        pnlMotorInsurance.setLayout(new java.awt.GridLayout(1, 2, 12, 0));
+
+        pnlMotorInsuranceCompany.setLayout(new java.awt.BorderLayout(6, 0));
+
+        jLabel24.setText("Versicherungsunternehmen:");
+        pnlMotorInsuranceCompany.add(jLabel24, java.awt.BorderLayout.WEST);
+
+        cmbMotorInsurance.setEditable(true);
+        pnlMotorInsuranceCompany.add(cmbMotorInsurance, java.awt.BorderLayout.CENTER);
+
+        pnlMotorInsurance.add(pnlMotorInsuranceCompany);
+
+        pnlMotorInsurant.setLayout(new java.awt.BorderLayout(6, 0));
+
         jLabel59.setText("Versicherungsnehmer:");
+        pnlMotorInsurant.add(jLabel59, java.awt.BorderLayout.WEST);
+
+        pnlMotorInsurant.add(txtMotorInsurant, java.awt.BorderLayout.CENTER);
+
+        pnlMotorInsurance.add(pnlMotorInsurant);
 
         org.jdesktop.layout.GroupLayout jPanel12Layout = new org.jdesktop.layout.GroupLayout(jPanel12);
         jPanel12.setLayout(jPanel12Layout);
@@ -3048,39 +3130,28 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             jPanel12Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
             .add(jPanel12Layout.createSequentialGroup()
                 .add(jPanel12Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(jLabel24)
-                    .add(jLabel59))
-                .add(19, 19, 19)
-                .add(jPanel12Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(cmbMotorInsurance, 0, 975, Short.MAX_VALUE)
                     .add(jPanel12Layout.createSequentialGroup()
                         .add(chkMotorLegalProtection)
                         .add(18, 18, 18)
                         .add(jLabel23, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 176, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(txtMotorInsuranceNumber))
-                    .add(txtMotorInsurant))
+                    .add(pnlMotorInsurance, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
         jPanel12Layout.setVerticalGroup(
             jPanel12Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-            .add(org.jdesktop.layout.GroupLayout.TRAILING, jPanel12Layout.createSequentialGroup()
+            .add(jPanel12Layout.createSequentialGroup()
                 .add(jPanel12Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
                     .add(chkMotorLegalProtection)
                     .add(jLabel23, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 15, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                     .add(txtMotorInsuranceNumber, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
-                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED, 7, Short.MAX_VALUE)
-                .add(jPanel12Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
-                    .add(cmbMotorInsurance, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
-                    .add(jLabel24))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                .add(jPanel12Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
-                    .add(txtMotorInsurant, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
-                    .add(jLabel59))
+                .add(pnlMotorInsurance, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap())
         );
 
-        jPanel21.setBorder(javax.swing.BorderFactory.createTitledBorder("Steuern"));
+        jPanel21.setTitle("Steuern");
 
         jLabel34.setText("USt-ID:");
 
@@ -3207,7 +3278,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
 
         jTabbedPane1.addTab("Dokumente", new javax.swing.ImageIcon(getClass().getResource("/icons/folder_documents.png")), pnlDocuments); // NOI18N
 
-        jPanel6.setBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createTitledBorder("Dokumente")));
+        jPanel6.setTitle("Dokumente");
 
         jLabel16.setText("Begrüßung:");
 
@@ -3443,7 +3514,6 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             }
         });
 
-        jPanel16.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(255, 255, 255), 2, true));
         jPanel16.setOpaque(false);
 
         cmdToEditMode.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/edit.png"))); // NOI18N
@@ -3508,6 +3578,34 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         lblEncryption.setForeground(new java.awt.Color(255, 255, 255));
         lblEncryption.setText("unverschlüsselt");
 
+        pnlHeaderRight.setOpaque(false);
+
+        org.jdesktop.layout.GroupLayout pnlHeaderRightLayout = new org.jdesktop.layout.GroupLayout(pnlHeaderRight);
+        pnlHeaderRight.setLayout(pnlHeaderRightLayout);
+        pnlHeaderRightLayout.setHorizontalGroup(
+            pnlHeaderRightLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
+            .add(pnlHeaderRightLayout.createSequentialGroup()
+                .addContainerGap()
+                .add(pnlHeaderRightLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.TRAILING)
+                    .add(pnlHeaderRightLayout.createSequentialGroup()
+                        .add(chkEncryption)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(cmdNewSmsWithEncryptionPassword))
+                    .add(lblEncryption))
+                .addContainerGap())
+        );
+        pnlHeaderRightLayout.setVerticalGroup(
+            pnlHeaderRightLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
+            .add(pnlHeaderRightLayout.createSequentialGroup()
+                .addContainerGap()
+                .add(pnlHeaderRightLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.CENTER)
+                    .add(chkEncryption)
+                    .add(cmdNewSmsWithEncryptionPassword))
+                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                .add(lblEncryption)
+                .addContainerGap())
+        );
+
         org.jdesktop.layout.GroupLayout jPanel23Layout = new org.jdesktop.layout.GroupLayout(jPanel23);
         jPanel23.setLayout(jPanel23Layout);
         jPanel23Layout.setHorizontalGroup(
@@ -3518,29 +3616,15 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                 .add(jLabel18)
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(lblPanelTitle, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .add(162, 162, 162)
-                .add(jPanel23Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(org.jdesktop.layout.GroupLayout.TRAILING, jPanel23Layout.createSequentialGroup()
-                        .add(chkEncryption)
-                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(cmdNewSmsWithEncryptionPassword))
-                    .add(org.jdesktop.layout.GroupLayout.TRAILING, lblEncryption)))
+                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                .add(pnlHeaderRight, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
         );
         jPanel23Layout.setVerticalGroup(
-            jPanel23Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-            .add(jPanel23Layout.createSequentialGroup()
-                .add(jPanel23Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.TRAILING, false)
-                    .add(lblPanelTitle, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .add(org.jdesktop.layout.GroupLayout.LEADING, jPanel16, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .add(org.jdesktop.layout.GroupLayout.LEADING, jLabel18, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                .add(0, 0, Short.MAX_VALUE))
-            .add(jPanel23Layout.createSequentialGroup()
-                .add(jPanel23Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(cmdNewSmsWithEncryptionPassword)
-                    .add(chkEncryption))
-                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                .add(lblEncryption)
-                .addContainerGap(org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+            jPanel23Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.CENTER)
+            .add(jPanel16, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+            .add(jLabel18)
+            .add(lblPanelTitle)
+            .add(pnlHeaderRight, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
         );
 
         org.jdesktop.layout.GroupLayout layout = new org.jdesktop.layout.GroupLayout(this);
@@ -3550,9 +3634,10 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             .add(layout.createSequentialGroup()
                 .addContainerGap()
                 .add(layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(lblHeaderInfo, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .add(lblHeaderInfo, 0, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .add(jTabbedPane1)
-                    .add(jPanel23, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
+                    .add(jPanel23, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                .addContainerGap())
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
@@ -3566,6 +3651,33 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                 .addContainerGap())
         );
     }// </editor-fold>//GEN-END:initComponents
+
+    /**
+     * Shows the name of the contact prominently in the header, with zip code and city as detail.
+     */
+    private void setHeaderInfo() {
+        String place = (StringUtils.nonEmpty(this.dto.getZipCode()) + " " + StringUtils.nonEmpty(this.dto.getCity())).trim();
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.setContextTitle(this.lblHeaderInfo, null, this.dto.toDisplayName(), place);
+    }
+
+    /**
+     * Applies the editor design kit: header and tabs on dark glass, working areas on light cards.
+     */
+    private void applyModernLook() {
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleContextTitle(this.lblPanelTitle, this.lblHeaderInfo);
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleHeaderButtons(this.cmdBackToSearch, this.cmdToEditMode, this.cmdSave,
+                this.cmdNewSmsWithEncryptionPassword);
+        this.chkEncryption.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleMainTabs(this.jTabbedPane1);
+        // tabs whose content are cards: the background shows between the cards
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.transparent(this.jPanel13, this.jPanel22, this.jPanel26, this.jPanel18,
+                this.jPanel8, this.jPanel9);
+        // wrapper panels inside the cards, e.g. in the person tab
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.transparentInsideCards(this);
+
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleTable(this.tblContents, this.jScrollPane4);
+    }
 
     private void cmdChooseCityActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdChooseCityActionPerformed
         CitySearchDialog dlg = new CitySearchDialog(EditorsRegistry.getInstance().getMainWindow(), true, this.txtZipCode, this.txtCity);
@@ -4433,17 +4545,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
     }//GEN-LAST:event_mnuDeleteDocumentActionPerformed
 
     private void mnuDuplicateDocumentAsPdfActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuDuplicateDocumentAsPdfActionPerformed
-        int[] rows = this.tblContents.getSelectedRows();
-        if (rows.length == 0) {
-            return;
-        }
-        ArrayList<AddressDocumentsBean> selected = new ArrayList<>();
-        for (int row : rows) {
-            int modelRow = this.tblContents.convertRowIndexToModel(row);
-            if (modelRow >= 0 && modelRow < this.currentDocuments.size()) {
-                selected.add(this.currentDocuments.get(modelRow));
-            }
-        }
+        ArrayList<AddressDocumentsBean> selected = this.getSelectedDocuments();
         if (selected.isEmpty()) {
             return;
         }
@@ -4455,6 +4557,87 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             this.loadAddressDocuments();
         }
     }//GEN-LAST:event_mnuDuplicateDocumentAsPdfActionPerformed
+
+    private void popDocumentsPopupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent evt) {//GEN-FIRST:event_popDocumentsPopupMenuWillBecomeVisible
+        this.populateCopyDocumentToCaseMenu();
+    }//GEN-LAST:event_popDocumentsPopupMenuWillBecomeVisible
+
+    /**
+     * @return the documents selected in the table, in table order - empty if none is selected
+     */
+    private ArrayList<AddressDocumentsBean> getSelectedDocuments() {
+        ArrayList<AddressDocumentsBean> selected = new ArrayList<>();
+        for (int row : this.tblContents.getSelectedRows()) {
+            int modelRow = this.tblContents.convertRowIndexToModel(row);
+            if (modelRow >= 0 && modelRow < this.currentDocuments.size()) {
+                selected.add(this.currentDocuments.get(modelRow));
+            }
+        }
+        return selected;
+    }
+
+    /**
+     * Fills the submenu offering the active (not archived) cases this contact is a party of as targets for copying
+     * the selected documents - one entry per case, newest first. The cases are read each time the popup is opened.
+     */
+    private void populateCopyDocumentToCaseMenu() {
+        this.mnuCopyDocumentToCase.removeAll();
+
+        if (this.dto == null || this.dto.getId() == null) {
+            this.mnuCopyDocumentToCase.setEnabled(false);
+            return;
+        }
+
+        List<ArchiveFileBean> cases = new ArrayList<>();
+        try {
+            ClientSettings settings = ClientSettings.getInstance();
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+            Collection<ArchiveFileAddressesBean> involvements = locator.lookupArchiveFileServiceRemote().getArchiveFileAddressesForAddress(this.dto.getId());
+            java.util.HashSet<String> seen = new java.util.HashSet<>();
+            if (involvements != null) {
+                for (ArchiveFileAddressesBean involvement : involvements) {
+                    ArchiveFileBean c = involvement.getArchiveFileKey();
+                    if (c != null && c.getId() != null && !c.isArchived() && seen.add(c.getId())) {
+                        cases.add(c);
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.error("Error loading cases for contact " + this.dto.getId(), ex);
+        }
+
+        if (cases.isEmpty()) {
+            this.mnuCopyDocumentToCase.setEnabled(false);
+            javax.swing.JMenuItem none = new javax.swing.JMenuItem("keine aktiven Akten mit diesem Kontakt");
+            none.setEnabled(false);
+            this.mnuCopyDocumentToCase.add(none);
+            return;
+        }
+
+        this.mnuCopyDocumentToCase.setEnabled(true);
+        Collections.sort(cases, (ArchiveFileBean c1, ArchiveFileBean c2) -> {
+            Date d1 = c1.getDateCreated();
+            Date d2 = c2.getDateCreated();
+            if (d1 == null && d2 == null) {
+                return 0;
+            } else if (d1 == null) {
+                return 1;
+            } else if (d2 == null) {
+                return -1;
+            }
+            return d2.compareTo(d1);
+        });
+        for (final ArchiveFileBean c : cases) {
+            String label = StringUtils.nonEmpty(c.getFileNumber()) + " - " + StringUtils.nonEmpty(c.getName());
+            javax.swing.JMenuItem item = new javax.swing.JMenuItem(label);
+            item.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/folder.png")));
+            item.addActionListener((java.awt.event.ActionEvent e) -> {
+                // read the selection when the entry is chosen - a right click may change it after the popup was filled
+                AddressDocumentToCaseCopier.copy(this.getSelectedDocuments(), c.getId(), c.getFileNumber(), this);
+            });
+            this.mnuCopyDocumentToCase.add(item);
+        }
+    }
 
     private void mnuRenameDocumentActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuRenameDocumentActionPerformed
         AddressDocumentsBean doc = this.getSelectedDocument();
@@ -4579,7 +4762,8 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         this.tblContents.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && javax.swing.SwingUtilities.isLeftMouseButton(e)) {
+                // on macOS, Control+click opens the context menu - it must not open the document
+                if (e.getClickCount() == 2 && javax.swing.SwingUtilities.isLeftMouseButton(e) && !(SystemUtils.isMacOs() && e.isControlDown())) {
                     openSelectedDocument();
                 }
             }
@@ -4873,14 +5057,48 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         dlg.setVisible(true);
     }
 
+    /** Validate edited dates only, so unrelated changes never rewrite old contact dates. */
+    private boolean checkContactDates() {
+        boolean birthChanged = this.dto == null || !StringUtils.equals(
+                this.dto.getBirthDate(), this.txtBirthDate.getText());
+        boolean deathChanged = this.dto == null || !StringUtils.equals(
+                this.dto.getDateOfDeath(), this.txtDeathDate.getText());
+        boolean sepaChanged = this.dto == null || !StringUtils.equals(
+                this.dto.getSepaSince(), this.txtSepaSince.getText());
+        if (birthChanged && !DesktopDateEntry.check(
+                this, this.txtBirthDate, "Geburtsdatum", false)) {
+            return false;
+        }
+        if (deathChanged && !DesktopDateEntry.check(
+                this, this.txtDeathDate, "Sterbedatum", false)) {
+            return false;
+        }
+        if (sepaChanged && !DesktopDateEntry.check(
+                this, this.txtSepaSince, "SEPA-Mandat seit", false)) {
+            return false;
+        }
+
+        try {
+            com.jdimension.jlawyer.client.utils.DateUtils.validatePersonalDays(
+                    this.txtBirthDate.getText(), this.txtDeathDate.getText(),
+                    birthChanged, deathChanged, LocalDate.now());
+        } catch (com.jdimension.jlawyer.client.utils.DateUtils.PersonalDateException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Ungültiges Datum", JOptionPane.WARNING_MESSAGE);
+            (ex.getField() == com.jdimension.jlawyer.client.utils.DateUtils.PersonalDateField.BIRTH
+                    ? this.txtBirthDate : this.txtDeathDate).requestFocusInWindow();
+            return false;
+        }
+        updateAge();
+        return true;
+    }
+
     private void updateAge() {
         Date birth = null;
         Date death = null;
-        SimpleDateFormat df = new SimpleDateFormat("dd.MM.yyyy");
         boolean dead = false;
         if (this.txtDeathDate.getText() != null && !("".equalsIgnoreCase(this.txtDeathDate.getText().trim()))) {
             try {
-                death = df.parse(this.txtDeathDate.getText());
+                death = com.jdimension.jlawyer.client.utils.DateUtils.parseDesktopDay(this.txtDeathDate.getText());
                 if (death.before(new Date())) {
                     dead = true;
                 }
@@ -4891,7 +5109,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
 
         if (this.txtBirthDate.getText() != null && !("".equalsIgnoreCase(this.txtBirthDate.getText().trim()))) {
             try {
-                birth = df.parse(this.txtBirthDate.getText());
+                birth = com.jdimension.jlawyer.client.utils.DateUtils.parseDesktopDay(this.txtBirthDate.getText());
             } catch (Throwable t) {
 
             }
@@ -4977,15 +5195,16 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             return 1;
         });
 
-        GridLayout layout = new GridLayout(allCases.size(), 1);
-        this.pnlCasesForContact.setLayout(layout);
-        int i = 0;
+        // entries are stacked at the top: a GridLayout directly in the viewport would
+        // stretch few entries over the whole available height
+        GridLayout layout = new GridLayout(0, 1);
+        JPanel entriesPanel = new JPanel(layout);
+        entriesPanel.setOpaque(false);
+        this.pnlCasesForContact.setLayout(new BorderLayout());
+        this.pnlCasesForContact.add(entriesPanel, BorderLayout.NORTH);
         for (ArchiveFileAddressesBean aFile : allCasesList) {
 
             CaseForContactEntryPanel ep = new CaseForContactEntryPanel(this.getClass().getName());
-            if (i % 2 == 0) {
-                ep.setBackground(ep.getBackground().brighter());
-            }
             CaseForContactEntry lce = new CaseForContactEntry();
             lce.setRoleForeground(new Color(partyTypes.get(aFile.getReferenceType().getName()).getColor()));
             lce.setFileNumber(aFile.getArchiveFileKey().getFileNumber());
@@ -5003,12 +5222,12 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
 
             ep.setEntry(lce);
 
-            this.pnlCasesForContact.add(ep);
-            i++;
+            entriesPanel.add(ep);
 
         }
 
-        layout.setRows(i);
+        this.pnlCasesForContact.revalidate();
+        this.pnlCasesForContact.repaint();
     }
 
     public static String getArchiveFilesAsHTML(Collection<ArchiveFileBean> partyFiles) {
@@ -5144,31 +5363,32 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
     private javax.swing.JLabel jLabel8;
     private javax.swing.JLabel jLabel9;
     private javax.swing.JPanel jPanel1;
-    private javax.swing.JPanel jPanel10;
-    private javax.swing.JPanel jPanel11;
-    private javax.swing.JPanel jPanel12;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel10;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel11;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel12;
     private javax.swing.JPanel jPanel13;
-    private javax.swing.JPanel jPanel14;
-    private javax.swing.JPanel jPanel15;
-    private javax.swing.JPanel jPanel16;
-    private javax.swing.JPanel jPanel17;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel14;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel15;
+    private com.jdimension.jlawyer.client.ui.theme.GlassCardPanel jPanel16;
+    private com.jdimension.jlawyer.client.ui.theme.GlassCardPanel pnlHeaderRight;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel17;
     private javax.swing.JPanel jPanel18;
-    private javax.swing.JPanel jPanel19;
-    private javax.swing.JPanel jPanel2;
-    private javax.swing.JPanel jPanel20;
-    private javax.swing.JPanel jPanel21;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel19;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel2;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel20;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel21;
     private javax.swing.JPanel jPanel22;
     private javax.swing.JPanel jPanel23;
     private javax.swing.JPanel jPanel24;
-    private javax.swing.JPanel jPanel25;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel25;
     private javax.swing.JPanel jPanel26;
-    private javax.swing.JPanel jPanel27;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel27;
     private javax.swing.JPanel jPanel28;
-    private javax.swing.JPanel jPanel3;
-    private javax.swing.JPanel jPanel4;
-    private javax.swing.JPanel jPanel5;
-    private javax.swing.JPanel jPanel6;
-    private javax.swing.JPanel jPanel7;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel3;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel4;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel5;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel6;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel7;
     private javax.swing.JPanel jPanel8;
     private javax.swing.JPanel jPanel9;
     private javax.swing.JScrollPane jScrollPane1;
@@ -5193,14 +5413,24 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
     protected javax.swing.JLabel lblPanelTitle;
     private javax.swing.JMenuItem mnuCopyExtIdToClipboard;
     private javax.swing.JMenuItem mnuCopyIdToClipboard;
+    private javax.swing.JMenu mnuCopyDocumentToCase;
     private javax.swing.JMenuItem mnuDeleteDocument;
     private javax.swing.JMenuItem mnuDuplicateDocumentAsPdf;
     private javax.swing.JMenuItem mnuRenameDocument;
     private javax.swing.JPanel pnlCasesForContact;
     private javax.swing.JPanel pnlRelationsForContact;
-    private javax.swing.JPanel pnlRelationsTab;
-    private javax.swing.JPanel pnlDocuments;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel pnlRelationsTab;
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel pnlDocuments;
     private javax.swing.JPanel pnlInvoicesChart;
+    private javax.swing.JPanel pnlInsurance;
+    private javax.swing.JPanel pnlInsuranceCompany;
+    private javax.swing.JPanel pnlInsurant;
+    private javax.swing.JPanel pnlMotorInsurance;
+    private javax.swing.JPanel pnlMotorInsuranceCompany;
+    private javax.swing.JPanel pnlMotorInsurant;
+    private javax.swing.JPanel pnlTrafficInsurance;
+    private javax.swing.JPanel pnlTrafficInsuranceCompany;
+    private javax.swing.JPanel pnlTrafficInsurant;
     private javax.swing.JPopupMenu popDocuments;
     private javax.swing.JPopupMenu popHeader;
     private javax.swing.JRadioButton rdGenderDivers;
@@ -5636,6 +5866,10 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             return false;
         }
 
+        if (!checkContactDates()) {
+            return false;
+        }
+
         ClientSettings settings = ClientSettings.getInstance();
         EditorsRegistry.getInstance().updateStatus("Adresse wird gespeichert...");
         try {
@@ -5706,7 +5940,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                 EventBroker eb = EventBroker.getInstance();
                 eb.publishEvent(new ContactUpdatedEvent(this.dto));
             }
-            this.lblHeaderInfo.setText(this.dto.toDisplayName());
+            this.setHeaderInfo();
 
             // we need to update the search tables because they pass their cached DTOs to the editors
             // without updating, they would still have the old invalid data

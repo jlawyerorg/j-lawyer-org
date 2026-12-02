@@ -831,8 +831,8 @@ public class UserAdministrationDialog extends javax.swing.JDialog {
     }
 
     private void updateEpostStatus() {
-        String encryptedVendorId = ServerSettings.getInstance().getSetting(ServerSettings.SERVERCONF_EPOSTVENDORID_ENCRYPTED, "");
-        if ("".equalsIgnoreCase(encryptedVendorId)) {
+        // the code itself is never returned by the server, only whether it is stored
+        if (!ServerSettings.getInstance().hasSetting(ServerSettings.SERVERCONF_EPOSTVENDORID_ENCRYPTED)) {
             this.lblEpostRegistered.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/warning.png")));
             this.lblEpostRegistered.setText("inaktiv");
         } else {
@@ -1183,7 +1183,7 @@ public class UserAdministrationDialog extends javax.swing.JDialog {
                     .add(jLabel41))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.UNRELATED)
                 .add(jPanel14Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING, false)
-                    .add(txtTaxNr)
+                    .add(txtTaxNr, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, 300, Short.MAX_VALUE)
                     .add(txtUstId)
                     .add(txtIban)
                     .add(txtBic)

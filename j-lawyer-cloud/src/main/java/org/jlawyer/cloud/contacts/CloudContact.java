@@ -868,23 +868,27 @@ public class CloudContact implements Serializable {
 
     
     public String toDisplayName() {
-        String returnValue = "";
-        
-            if (getCompany() != null && !("".equals(getCompany()))) {
-                returnValue = getCompany();
-                String nametest = getName();
-                if (getFirstName() != null && !("".equals(getFirstName()))) {
-                    nametest = nametest + ", " + getFirstName();
-                }
-                if(nametest!=null && !("".equals(nametest)))
-                    returnValue=returnValue + " (" + nametest + ")";
-            } else {
-                returnValue = getName();
-                if (getFirstName() != null && !("".equals(getFirstName()))) {
-                    returnValue = returnValue + ", " + getFirstName();
-                }
+        String company = trimToEmpty(getCompany());
+        String name = trimToEmpty(getName());
+        String firstName = trimToEmpty(getFirstName());
+
+        // "Name, Vorname", skipping empty parts
+        String person = name;
+        if (!firstName.isEmpty()) {
+            person = person.isEmpty() ? firstName : person + ", " + firstName;
+        }
+
+        if (!company.isEmpty()) {
+            if (!person.isEmpty()) {
+                return company + " (" + person + ")";
             }
-            return returnValue;
+            return company;
+        }
+        return person;
+    }
+
+    private static String trimToEmpty(String s) {
+        return s == null ? "" : s.trim();
     }
 
 

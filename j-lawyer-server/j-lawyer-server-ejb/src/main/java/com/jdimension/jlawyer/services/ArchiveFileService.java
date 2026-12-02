@@ -717,7 +717,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 import javax.annotation.Resource;
 import javax.annotation.security.RolesAllowed;
 import javax.ejb.EJB;
@@ -725,6 +724,7 @@ import javax.ejb.EJBException;
 import javax.ejb.SessionContext;
 import javax.ejb.Stateless;
 import javax.ejb.TransactionAttribute;
+import static javax.ejb.TransactionAttributeType.NOT_SUPPORTED;
 import static javax.ejb.TransactionAttributeType.REQUIRES_NEW;
 import javax.enterprise.event.Event;
 import javax.inject.Inject;
@@ -732,7 +732,6 @@ import javax.jms.JMSConnectionFactory;
 import javax.jms.JMSContext;
 import javax.jms.ObjectMessage;
 import org.apache.log4j.Logger;
-import org.jboss.ejb3.annotation.TransactionTimeout;
 import org.jlawyer.data.tree.GenericNode;
 import org.jlawyer.data.tree.TreeNodeUtils;
 import org.jlawyer.databucket.DataBucketUtils;
@@ -2340,7 +2339,8 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (allRules != null) {
             // iterate over all rules
             for (DocumentTagRule rule : allRules) {
-                if (!ServerStringUtils.isEmpty(rule.getTagList()) && !rule.getRuleConditions().isEmpty() && !ServerStringUtils.isEmpty(doc.getName())) {
+                boolean hasActions = !ServerStringUtils.isEmpty(rule.getTagList()) || rule.isMarkFavorite();
+                if (hasActions && !rule.getRuleConditions().isEmpty() && !ServerStringUtils.isEmpty(doc.getName())) {
                     boolean match = false;
                     String docName = doc.getName().toLowerCase();
                     if (rule.getOperator() == DocumentTagRule.OPERATOR_OR) {
@@ -2386,7 +2386,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     }
 
                     if (match) {
-                        String tagList = rule.getTagList();
+                        String tagList = rule.getTagList() != null ? rule.getTagList() : "";
                         for (String tag : tagList.split(",")) {
                             tag = tag.trim();
                             if (ServerStringUtils.isEmpty(tag)) {
@@ -2416,12 +2416,22 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                             }
                         }
 
+                        if (rule.isMarkFavorite() && !doc.isFavorite()) {
+                            try {
+                                doc.setFavorite(true);
+                                doc.bumpVersion(false);
+                                this.archiveFileDocumentsFacade.edit(doc);
+                            } catch (Exception ex) {
+                                log.error("Could not mark document " + doc.getName() + "[" + doc.getId() + "] as favorite", ex);
+                            }
+                        }
+
                         if (rule.isCancelOnMatch()) {
                             break;
                         }
                     }
                 } else {
-                    log.warn("Auto-tagging rule " + rule.getName() + " has an empty tag list or empty conditions list");
+                    log.warn("Auto-tagging rule " + rule.getName() + " has no actions (tags / favorite) or an empty conditions list");
                 }
             }
         }
@@ -2431,7 +2441,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     private boolean skipSearchIndex() {
         if ((System.currentTimeMillis() - lastSearchIndexSkipCheck) > (1000l * 60l * 5l)) {
             skipSearchIndex = false;
-            ServerSettingsBean s = this.settingsFacade.find("jlawyer.server.searchindex.skip");
+            ServerSettingsBean s = this.settingsFacade.find(ServerSettingsKeys.SERVERCONF_SEARCHINDEX_SKIP);
             if (s != null) {
                 skipSearchIndex = "1".equals(s.getSettingValue()) || "true".equalsIgnoreCase(s.getSettingValue());
             }
@@ -2688,7 +2698,10 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
     @Override
     @RolesAllowed({"writeArchiveFileRole"})
-    @TransactionTimeout(value = 15, unit = TimeUnit.MINUTES)
+    // OCR runs an external process (ocrmypdf / Stirling PDF) that may take far longer than the transaction
+    // timeout for large documents - no transaction must be open while it runs. Reads before and the save
+    // afterwards run in their own short transactions (facades / container proxy).
+    @TransactionAttribute(NOT_SUPPORTED)
     public boolean performOcr(String docId) throws Exception {
 
         ArchiveFileDocumentsBean doc = this.archiveFileDocumentsFacade.find(docId);
@@ -2703,6 +2716,17 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (!doc.getName().toLowerCase().endsWith(".pdf")) {
             return false;
         }
+
+        // check lock and permissions before starting a potentially long-running OCR, not only when saving
+        String principalId = context.getCallerPrincipal().getName();
+        if (doc.isLocked() && !principalId.equals(doc.getLockedBy())) {
+            throw new Exception(doc.getName() + " ist gesperrt für Nutzer '" + doc.getLockedBy() + "'");
+        }
+        String aId = doc.getArchiveFileKey().getId();
+        SecurityUtils.checkGroupsForCase(principalId, doc.getArchiveFileKey(), this.securityFacade, this.getAllowedGroups(aId));
+
+        // calls through the container proxy, so that each of them gets its own transaction
+        ArchiveFileServiceLocal self = this.context.getBusinessObject(ArchiveFileServiceLocal.class);
 
         ServerSettingsBean s = this.settingsFacade.find("jlawyer.server.observe.ocrcmd");
         String[] cmd = null;
@@ -2748,7 +2772,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     log.error("OCR failed for file " + srcFile.getAbsolutePath() + ", exit code is " + exitCode);
                     return false;
                 } else {
-                    return this.setDocumentContent(docId, ocrFile);
+                    return this.saveOcrResult(self, docId, doc.getName(), ocrFile, "ocrmypdf (exit code " + exitCode + ")");
                 }
             }
         } else {
@@ -2760,14 +2784,14 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                 log.info("performing OCR on document " + docId + " " + doc.getName() + " using Stirling PDF");
 
                 pdfApi = new StirlingPdfAPI(sb.getSettingValue(), 5000, 120000);
-                byte[] docContent = this.getDocumentContent(docId);
+                byte[] docContent = self.getDocumentContent(docId);
                 if (docContent == null) {
                     return false;
                 }
 
                 byte[] ocred = pdfApi.ocrPdf(doc.getName(), docContent);
                 if (ocred != null) {
-                    return this.setDocumentContent(docId, ocred);
+                    return this.saveOcrResult(self, docId, doc.getName(), ocred, "Stirling PDF");
                 }
             } else {
                 log.info("performing OCR on document " + docId + " " + doc.getName() + " failed because OCR tooling is not configured");
@@ -2778,6 +2802,15 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         log.info("performing OCR on document " + docId + " " + doc.getName() + " failed");
         return false;
 
+    }
+
+    private boolean saveOcrResult(ArchiveFileServiceLocal self, String docId, String docName, byte[] content, String tool) throws Exception {
+        try {
+            return self.setDocumentContent(docId, content);
+        } catch (Exception ex) {
+            log.error("OCR of document " + docId + " " + docName + " using " + tool + " succeeded, but saving the result failed", ex);
+            throw ex;
+        }
     }
 
     @Override
@@ -2849,6 +2882,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     }
 
     @Override
+    @RolesAllowed({"readArchiveFileRole"})
     public Collection<ArchiveFileAddressesBean> getArchiveFileAddressesForAddress(String adressId) {
 
         List<Group> userGroups = new ArrayList<>();
@@ -2901,6 +2935,11 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             localBaseDir = localBaseDir + System.getProperty("file.separator");
         }
 
+        // a document that is still stored under its name gets its file named by its id before the name changes,
+        // otherwise its content can not be found any more
+        String dst = localBaseDir + "archivefiles" + System.getProperty("file.separator") + aFile.getId() + System.getProperty("file.separator");
+        this.migrateDocument(dst, id, db.getName());
+
         String preview = "";
         PreviewGenerator pg = new PreviewGenerator(this.archiveFileDocumentsFacade, null);
         if (pg.previewExists(aFile.getId(), id, db.getName(), DocumentPreview.TYPE_TEXT)) {
@@ -2910,7 +2949,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             File prvFile = new File(prvName);
             File prvFileId = new File(prvId);
-            if (prvFile.exists()) {
+            if (ServerFileUtils.isSimpleName(db.getName()) && prvFile.exists()) {
                 prvFile.renameTo(prvFileId);
             }
 
@@ -3933,6 +3972,21 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     @RolesAllowed({"readArchiveFileRole"})
     public DocumentPreview getDocumentPreview(String id, String previewType) throws Exception {
 
+        ArchiveFileDocumentsBean db = this.archiveFileDocumentsFacade.find(id);
+        if (db == null) {
+            log.error("Document with id " + id + " does not exist");
+            throw new Exception("Dokument mit ID " + id + " existiert nicht!");
+        }
+        SecurityUtils.checkGroupsForCase(context.getCallerPrincipal().getName(), db.getArchiveFileKey(), this.securityFacade, this.getAllowedGroups(db.getArchiveFileKey()));
+
+        return this.getDocumentPreviewImpl(id, previewType);
+    }
+
+    /**
+     * Returns a document preview without any permission check - callers must have checked case access before.
+     */
+    private DocumentPreview getDocumentPreviewImpl(String id, String previewType) throws Exception {
+
         ServerSettingsBean sb = this.settingsFacade.find(ServerSettingsKeys.SERVERCONF_STIRLINGPDF_ENDPOINT);
         StirlingPdfAPI pdfApi = null;
         if (sb != null && !ServerStringUtils.isEmpty(sb.getSettingValue())) {
@@ -4003,13 +4057,23 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     }
 
     @Override
+    @RolesAllowed({"readArchiveFileRole"})
     public List<ArchiveFileHistoryBean> getHistoryByDateInterval(Date fromDate, Date toDate, int limit) {
         return filterHistory(this.archiveFileHistoryFacade.findByDateInterval(fromDate, toDate, limit), context.getCallerPrincipal().getName());
     }
 
     @Override
+    @RolesAllowed({"readArchiveFileRole"})
     public List<ArchiveFileHistoryBean> getHistoryByPrincipalAndDateInterval(String principal, Date fromDate, Date toDate, int limit) {
         return filterHistory(this.archiveFileHistoryFacade.findByPrincipalAndDateInterval(principal, fromDate, toDate, limit), context.getCallerPrincipal().getName());
+    }
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
+    public List<ArchiveFileHistoryBean> searchHistory(Date fromDate, Date toDate, List<String> principals, String caseQuery, String textQuery, int limit) throws Exception {
+        String caller = context.getCallerPrincipal().getName();
+        List<String> groupIds = SecurityUtils.getGroupIdsForUser(caller, this.securityFacade);
+        return this.archiveFileHistoryFacade.search(fromDate, toDate, principals, caseQuery, textQuery, groupIds, limit);
     }
 
     private List<ArchiveFileHistoryBean> filterHistory(List<ArchiveFileHistoryBean> inputList, String principalId) {
@@ -4240,7 +4304,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                 writer.write("</ul></body></html>");
             }
 
-            DataBucket bucket = DataBucketUtils.newBucket(uniqueDirName + ".zip");
+            DataBucket bucket = DataBucketUtils.newBucket(uniqueDirName + ".zip", context.getCallerPrincipal().getName());
             String zipFile = DataBucketUtils.getLocalFile(bucket);
             AdvancedHtmlExport.zipDirectory(tmpDir, zipFile);
             File zip = new File(zipFile);
@@ -4265,7 +4329,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             AdvancedHtmlExport export = new AdvancedHtmlExport(tmpDir, this, this.calendarFacade);
             exportPath = export.export(dto, null);
 
-            DataBucket bucket = DataBucketUtils.newBucket(caseId + ".zip");
+            DataBucket bucket = DataBucketUtils.newBucket(caseId + ".zip", context.getCallerPrincipal().getName());
             String zipFile = DataBucketUtils.getLocalFile(bucket);
             AdvancedHtmlExport.zipDirectory(exportPath, zipFile);
             File zip = new File(zipFile);
@@ -4301,22 +4365,22 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     @Override
     @RolesAllowed({"readArchiveFileRole"})
     public List<ArchiveFileBean> getManagedCasesPage(String search, Boolean archived, int offset, int limit) {
-        return this.archiveFileFacade.findOverviewPage(allowedCaseIdsForCaller(), search, archived, offset, limit);
+        return this.archiveFileFacade.findOverviewPage(groupIdsForCaller(), search, archived, offset, limit);
     }
 
     @Override
     @RolesAllowed({"readArchiveFileRole"})
     public long countManagedCases(String search, Boolean archived) {
-        return this.archiveFileFacade.countOverview(allowedCaseIdsForCaller(), search, archived);
+        return this.archiveFileFacade.countOverview(groupIdsForCaller(), search, archived);
     }
 
-    /** Case ids the current caller may access (owner group / allowed group / unprotected). */
-    private Set<String> allowedCaseIdsForCaller() {
+    /** Group ids of the current caller, for the case visibility rule (see SecurityUtils.caseVisibilityJpql). */
+    private List<String> groupIdsForCaller() {
         try {
-            return SecurityUtils.getAllowedCasesForUser(context.getCallerPrincipal().getName(), this.securityFacade);
+            return SecurityUtils.getGroupIdsForUser(context.getCallerPrincipal().getName(), this.securityFacade);
         } catch (Exception ex) {
-            log.error("Unable to determine allowed cases for user " + context.getCallerPrincipal().getName(), ex);
-            throw new EJBException("Akten für Nutzer '" + context.getCallerPrincipal().getName() + "' konnten nicht ermittelt werden.", ex);
+            log.error("Unable to determine groups for user " + context.getCallerPrincipal().getName(), ex);
+            throw new EJBException("Gruppen für Nutzer '" + context.getCallerPrincipal().getName() + "' konnten nicht ermittelt werden.", ex);
         }
     }
 
@@ -5134,7 +5198,10 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             localBaseDir = localBaseDir + System.getProperty("file.separator");
         }
 
-        String src = localBaseDir + "templates" + templateFolder + System.getProperty("file.separator") + templateName;
+        // template folder and name come from the caller - they must not lead out of the template directory
+        // the folder path is built by the client, with the separators of its operating system
+        String src = localBaseDir + "templates" + ServerFileUtils.normalizeSeparators(templateFolder) + System.getProperty("file.separator") + ServerFileUtils.requireSimpleName(templateName);
+        ServerFileUtils.requireWithin(localBaseDir + "templates", src);
         String dst = localBaseDir + "archivefiles" + System.getProperty("file.separator") + aFile.getId() + System.getProperty("file.separator");
 
         String ext = "";
@@ -5164,7 +5231,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             ServerFileUtils.copyFile(src, dstId);
         } else if (letterHead.toLowerCase().endsWith(".png") || letterHead.toLowerCase().endsWith(".jpg") || letterHead.toLowerCase().endsWith(".jpeg")) {
             ServerFileUtils.copyFile(src, dstId);
-            String srcHead = localBaseDir + "letterheads" + System.getProperty("file.separator") + letterHead;
+            String srcHead = localBaseDir + "letterheads" + System.getProperty("file.separator") + ServerFileUtils.requireSimpleName(letterHead);
             if (!(new File(srcHead).exists())) {
                 throw new Exception("Briefkopf " + letterHead + " existiert nicht!");
             }
@@ -5172,7 +5239,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             LibreOfficeAccess.applyHeaderGraphic(srcHead, dstId, templateName);
         } else {
             // new document equals the head template
-            String srcHead = localBaseDir + "letterheads" + System.getProperty("file.separator") + letterHead;
+            String srcHead = localBaseDir + "letterheads" + System.getProperty("file.separator") + ServerFileUtils.requireSimpleName(letterHead);
             ServerFileUtils.copyFile(srcHead, dstId);
             if (!(new File(srcHead).exists())) {
                 throw new Exception("Briefkopf " + letterHead + " existiert nicht!");
@@ -5784,7 +5851,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     }
 
     @Override
-    @RolesAllowed({"adminRole"})
+    @RolesAllowed({"loginRole"})
     public void addFolderTemplate(DocumentFolderTemplate template) throws Exception {
         Object o = this.folderTemplateFacade.findByName(template.getName());
         if (o != null) {
@@ -5807,7 +5874,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     }
 
     @Override
-    @RolesAllowed({"adminRole"})
+    @RolesAllowed({"loginRole"})
     public void removeFolderTemplate(String name) {
         DocumentFolderTemplate t = this.folderTemplateFacade.findByName(name);
         if (t != null) {
@@ -5817,7 +5884,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     }
 
     @Override
-    @RolesAllowed({"adminRole"})
+    @RolesAllowed({"loginRole"})
     public void updateFolderTemplate(DocumentFolderTemplate template) {
         DocumentFolderTemplate t = this.folderTemplateFacade.find(template.getId());
         if (t != null) {
@@ -5833,6 +5900,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     }
 
     @Override
+    @RolesAllowed({"loginRole"})
     public DocumentFolder addFolderToTemplate(String templateName, DocumentFolder folder) throws Exception {
 
         DocumentFolderTemplate t = this.folderTemplateFacade.findByName(templateName);
@@ -5865,6 +5933,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     }
 
     @Override
+    @RolesAllowed({"loginRole"})
     public void removeFolderFromTemplate(String folderId) throws Exception {
 
         if (folderId == null || "".equals(folderId)) {
@@ -5881,6 +5950,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     }
 
     @Override
+    @RolesAllowed({"loginRole"})
     public DocumentFolder renameFolderInTemplate(String folderId, String newName) throws Exception {
 
         if (folderId == null || "".equals(folderId)) {
@@ -5899,6 +5969,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     }
 
     @Override
+    @RolesAllowed({"loginRole"})
     public void cloneFolderTemplate(String sourceTemplateName, String targetTemplateName) throws Exception {
         DocumentFolderTemplate source = this.getFolderTemplate(sourceTemplateName);
         DocumentFolderTemplate target = new DocumentFolderTemplate();
@@ -6256,7 +6327,8 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         } else {
             String dstByName = dst + db.getName();
             dbFile = new File(dstByName);
-            if (dbFile.exists()) {
+            // legacy files were stored under their name - a name with path elements cannot be one of them
+            if (ServerFileUtils.isSimpleName(db.getName()) && dbFile.exists()) {
                 boolean deleted = dbFile.delete();
                 if (!deleted) {
                     // could not delete document, but still let's continue with removal
@@ -6359,6 +6431,12 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             }
         }
 
+        // a retention of 0 or less disables automatic purging - without this guard, 0 would purge the whole bin
+        if (retentionDays <= 0) {
+            log.info("automatic purging of the documents bin is disabled (retention days: " + retentionDays + ")");
+            return;
+        }
+
         Collection<ArchiveFileDocumentsBean> deleted = this.archiveFileDocumentsFacade.findDeleted();
         long retentionMillis = (long) retentionDays * 24l * 60l * 60l * 1000l;
         long now = System.currentTimeMillis();
@@ -6388,7 +6466,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         }
         SecurityUtils.checkGroupsForCase(context.getCallerPrincipal().getName(), db.getArchiveFileKey(), this.securityFacade, this.getAllowedGroups(db.getArchiveFileKey()));
 
-        DocumentPreview preview = this.getDocumentPreview(docId, DocumentPreview.TYPE_TEXT);
+        DocumentPreview preview = this.getDocumentPreviewImpl(docId, DocumentPreview.TYPE_TEXT);
         if (preview == null || ServerStringUtils.isEmpty(preview.getText())) {
             return new ArrayList<>();
         }
@@ -6529,6 +6607,10 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (new File(dir + docId).exists()) {
             return;
         }
+        if (!ServerFileUtils.isSimpleName(docName)) {
+            // legacy files were stored under their name - a name with path elements cannot be one of them
+            return;
+        }
 
         File dstDir = new File(dir);
         dstDir.mkdirs();
@@ -6570,7 +6652,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             throw new Exception("Dokument " + db.getName() + " existiert nicht!");
         }
 
-        DataBucket bucket = DataBucketUtils.newBucket(db.getName());
+        DataBucket bucket = DataBucketUtils.newBucket(db.getName(), context.getCallerPrincipal().getName());
         String bucketFile = DataBucketUtils.getLocalFile(bucket);
 
         Path srcPath = Paths.get(dstId);
@@ -6841,13 +6923,17 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             );
         }
 
-        // Bruttosumme berechnen
-        for (Map.Entry<BigDecimal, BigDecimal> entry : taxRateToNetSum.entrySet()) {
-            BigDecimal taxRate = entry.getKey();
-            BigDecimal netSum = entry.getValue();
-            BigDecimal taxFactor = taxRate.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
-            BigDecimal grossPart = netSum.multiply(BigDecimal.ONE.add(taxFactor)).setScale(2, RoundingMode.HALF_UP);
-            newTotalGross = newTotalGross.add(grossPart);
+        // Bruttosumme berechnen - ohne ausgewiesene USt (smallBusiness=false) entspricht sie wie im Belegdialog der Nettosumme
+        if (invoice.isSmallBusiness()) {
+            for (Map.Entry<BigDecimal, BigDecimal> entry : taxRateToNetSum.entrySet()) {
+                BigDecimal taxRate = entry.getKey();
+                BigDecimal netSum = entry.getValue();
+                BigDecimal taxFactor = taxRate.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+                BigDecimal grossPart = netSum.multiply(BigDecimal.ONE.add(taxFactor)).setScale(2, RoundingMode.HALF_UP);
+                newTotalGross = newTotalGross.add(grossPart);
+            }
+        } else {
+            newTotalGross = newTotalNet;
         }
 
         // Gesamtsummen setzen (mit kaufmännischer Rundung)
@@ -6977,7 +7063,9 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             this.invoicesFacade.edit(updatedInvoice);
             this.updateInvoiceTotal(invoice.getId());
 
-            this.addCaseHistory(new StringGenerator().getID().toString(), aFile, "Beleg geändert (" + updatedInvoice.getInvoiceNumber() + ", " + updatedInvoice.getStatusString() + ", " + updatedInvoice.getInvoiceType().getDisplayName() + ")");
+            // invoices may have no type yet, the type is assigned afterwards via updateInvoiceType
+            String typeName = updatedInvoice.getInvoiceType() != null ? updatedInvoice.getInvoiceType().getDisplayName() : "ohne Belegart";
+            this.addCaseHistory(new StringGenerator().getID().toString(), aFile, "Beleg geändert (" + updatedInvoice.getInvoiceNumber() + ", " + updatedInvoice.getStatusString() + ", " + typeName + ")");
 
             return this.invoicesFacade.find(updatedInvoice.getId());
         } else {
@@ -7009,6 +7097,9 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (allowed) {
 
             this.enforcePaymentFieldLengths(payment);
+            if (!Payment.isTotalValidForStatus(payment.getStatus(), payment.getTotal())) {
+                throw new Exception(Payment.MSG_ZERO_TOTAL);
+            }
 
             Payment updatedPayment = this.paymentsFacade.find(payment.getId());
             updatedPayment.setContact(payment.getContact());
@@ -7103,13 +7194,6 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     || (existingInvoice.getInvoiceType() != null && invoiceType != null && !(existingInvoice.getInvoiceType().getId().equals(invoiceType.getId())));
             if (poolChange || typeChange) {
                 // types have changed
-                if (typeChange) {
-                    if (invoiceType != null) {
-                        existingInvoice.setInvoiceType(this.invoicesTypesFacade.find(invoiceType.getId()));
-                    } else {
-                        existingInvoice.setInvoiceType(null);
-                    }
-                }
                 if (poolChange) {
                     InvoicePool pool = null;
                     if (invoicePool != null) {
@@ -7124,12 +7208,30 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                         throw new Exception("Ungültiger Rechnungsnummernkreis");
                     }
 
-                    existingInvoice.setInvoiceNumber(this.invoiceService.nextInvoiceNumber(pool));
+                    String newInvoiceNumber = this.invoiceService.nextInvoiceNumber(pool);
+                    // check for conflicting invoice numbers before the invoice is modified
+                    Invoice conflictingInvoice = this.invoicesFacade.findByInvoiceNumber(newInvoiceNumber);
+                    if (conflictingInvoice != null && !conflictingInvoice.getId().equals(existingInvoice.getId())) {
+                        throw new Exception("Es gibt bereits einen Beleg mit der Nummer '" + newInvoiceNumber + "' - bitte die Einstellungen des Nummernkreises '" + pool.getDisplayName() + "' prüfen!");
+                    }
+
+                    existingInvoice.setInvoiceNumber(newInvoiceNumber);
                     existingInvoice.setSmallBusiness(pool.isSmallBusiness());
                     existingInvoice.setLastPoolId(pool.getId());
                 }
+                if (typeChange) {
+                    if (invoiceType != null) {
+                        existingInvoice.setInvoiceType(this.invoicesTypesFacade.find(invoiceType.getId()));
+                    } else {
+                        existingInvoice.setInvoiceType(null);
+                    }
+                }
 
                 this.invoicesFacade.edit(existingInvoice);
+                if (poolChange) {
+                    // the pool determines whether VAT is shown, which changes the gross total
+                    this.updateInvoiceTotal(existingInvoice.getId());
+                }
                 this.addCaseHistory(new StringGenerator().getID().toString(), aFile, "Belegart oder Nummernkreis geändert (" + existingInvoice.getInvoiceNumber() + ", " + existingInvoice.getInvoiceType().getDisplayName() + ")");
             }
 
@@ -7274,7 +7376,14 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     public Invoice copyInvoice(String invoiceId, String toCaseId, InvoicePool invoicePool, boolean asCredit, boolean markAsCopy, Date periodFrom, Date periodTo, Date due) throws Exception {
 
         Invoice oldInvoice = this.invoicesFacade.find(invoiceId);
-        
+        if (oldInvoice == null) {
+            throw new Exception("Rechnung " + invoiceId + " existiert nicht.");
+        }
+
+        // the caller must be allowed to see the source case, not only the target case
+        ArchiveFileBean sourceCase = oldInvoice.getArchiveFileKey();
+        SecurityUtils.checkGroupsForCase(context.getCallerPrincipal().getName(), sourceCase, this.securityFacade, this.getAllowedGroups(sourceCase));
+
         if(invoicePool==null) {
             invoicePool=this.invoicesPoolsFacade.find(oldInvoice.getLastPoolId());
         }
@@ -7516,7 +7625,11 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     @Override
     @RolesAllowed({"readArchiveFileRole"})
     public Timesheet getTimesheet(String timesheetId) throws Exception {
-        return this.timesheetFacade.find(timesheetId);
+        Timesheet sheet = this.timesheetFacade.find(timesheetId);
+        if (sheet != null) {
+            this.checkTimesheetAccess(sheet);
+        }
+        return sheet;
     }
 
     @Override
@@ -7584,6 +7697,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     @Override
     @RolesAllowed({"readArchiveFileRole"})
     public List<TimesheetPosition> getOpenTimesheetPositions(String principal) throws Exception {
+        this.checkOwnPrincipal(principal);
         return this.timesheetPositionsFacade.findOpenByPrincipal(principal);
 
     }
@@ -7641,11 +7755,21 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     @Override
     @RolesAllowed({"readArchiveFileRole"})
     public List<TimesheetPosition> getLastTimesheetPositions(String caseId, String principal) throws Exception {
+        this.checkOwnPrincipal(principal);
         // returns the timesheet positions last used by the user
         //   any open position
         //   latest closed position for timesheets that have no open position (provide access to last used log)
         //   project must be in status "open"
         //   position must have been logged by the given user
+        //   case must be accessible by the caller (and match caseId, if given)
+
+        Set<String> allowedCases = null;
+        try {
+            allowedCases = SecurityUtils.getAllowedCasesForUser(context.getCallerPrincipal().getName(), this.securityFacade);
+        } catch (Exception ex) {
+            log.error("Unable to determine allowed cases for user " + context.getCallerPrincipal().getName(), ex);
+            throw new EJBException("Akten für Nutzer " + context.getCallerPrincipal().getName() + "' konnten nicht ermittelt werden.", ex);
+        }
 
         JDBCUtils utils = new JDBCUtils();
         Connection con = null;
@@ -7660,6 +7784,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     + "JOIN timesheets t ON p.timesheet_id = t.id\n"
                     + "WHERE t.status = 10\n"
                     + "  AND p.principal = ?\n"
+                    + (caseId != null ? "  AND t.case_id = ?\n" : "")
                     + "  AND (\n"
                     + "       p.time_stopped IS NULL\n"
                     + "       OR p.time_stopped = (\n"
@@ -7671,13 +7796,20 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     + "  )\n"
                     + "ORDER BY p.time_stopped IS NOT NULL, p.time_stopped DESC, p.time_started DESC");
             st.setString(1, principal);
+            if (caseId != null) {
+                st.setString(2, caseId);
+            }
             rs = st.executeQuery();
 
             while (rs.next()) {
                 String id = rs.getString(1);
 
                 TimesheetPosition dto = this.timesheetPositionsFacade.find(id);
-                list.add(dto);
+                // skip positions of cases the caller may no longer access, e.g. after a change of group permissions
+                if (dto != null && dto.getTimesheet() != null && dto.getTimesheet().getArchiveFileKey() != null
+                        && allowedCases.contains(dto.getTimesheet().getArchiveFileKey().getId())) {
+                    list.add(dto);
+                }
 
             }
         } catch (SQLException sqle) {
@@ -7738,6 +7870,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (sheet == null) {
             throw new Exception(MSG_MISSING_TIMESHEET);
         }
+        this.checkTimesheetAccess(sheet);
 
         // Time can be logged for another user: honour an explicitly provided principal, otherwise
         // fall back to the authenticated caller (the desktop client always sends its own principal).
@@ -7850,12 +7983,13 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (sheet == null) {
             throw new Exception(MSG_MISSING_TIMESHEET);
         }
+        this.checkTimesheetAccess(sheet);
 
         if (position.getId() == null) {
             throw new Exception(MSG_MISSING_TIMESHEETPOS);
         } else {
             // stop existing position
-            TimesheetPosition existing = this.timesheetPositionsFacade.find(position.getId());
+            TimesheetPosition existing = this.findPositionOfTimesheet(position.getId(), timesheetId);
             if (existing.getStarted() == null) {
                 throw new Exception("Zeiterfassungsposition wurde nie gestartet, kann nicht beendet werden!");
             }
@@ -7902,13 +8036,14 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (sheet == null) {
             throw new Exception(MSG_MISSING_TIMESHEET);
         }
+        this.checkTimesheetAccess(sheet);
 
         if (position.getId() == null) {
             throw new Exception("Zeiterfassungsposition muss erst gestartet werden!");
 
         } else {
             // stop existing position
-            TimesheetPosition existing = this.timesheetPositionsFacade.find(position.getId());
+            TimesheetPosition existing = this.findPositionOfTimesheet(position.getId(), timesheetId);
             if (existing == null) {
                 throw new Exception(MSG_MISSING_TIMESHEETPOS);
             }
@@ -7976,7 +8111,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         }
 
         if (allowed) {
-            TimesheetPosition removePos = this.timesheetPositionsFacade.find(position.getId());
+            TimesheetPosition removePos = this.findPositionOfTimesheet(position.getId(), timesheetId);
             this.timesheetPositionsFacade.remove(removePos);
 
             if (timesheet.isLimited()) {
@@ -8018,7 +8153,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
         if (allowed) {
             for (TimesheetPosition p : positions) {
-                TimesheetPosition updatePos = this.timesheetPositionsFacade.find(p.getId());
+                TimesheetPosition updatePos = this.findPositionOfTimesheet(p.getId(), timesheetId);
                 updatePos.setDescription(p.getDescription());
                 updatePos.setName(p.getName());
                 updatePos.setStarted(p.getStarted());
@@ -8108,6 +8243,9 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
         for (String positionId : positionIds) {
             TimesheetPosition updatePos = this.timesheetPositionsFacade.find(positionId);
+            if (updatePos != null && updatePos.getTimesheet() != null) {
+                this.checkTimesheetAccess(updatePos.getTimesheet());
+            }
             if (updatePos.getInvoice() != null) {
                 throw new Exception("Mindestens eine Buchung ist aktuell einer Rechnung zugeordnet. Bitte Rechnung (oder deren Position(en)) löschen.");
             }
@@ -8153,7 +8291,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         }
 
         if (allowed) {
-            TimesheetPosition updatePos = this.timesheetPositionsFacade.find(position.getId());
+            TimesheetPosition updatePos = this.findPositionOfTimesheet(position.getId(), timesheetId);
             updatePos.setDescription(position.getDescription());
             if (invoiceId == null) {
                 updatePos.setInvoice(null);
@@ -8209,6 +8347,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (sheet == null) {
             throw new Exception(MSG_MISSING_TIMESHEET);
         }
+        this.checkTimesheetAccess(sheet);
 
         // only updates metadata, not the actual timestamps (which is done via start and stop methods)
         position.setId(new StringGenerator().getID().toString());
@@ -8334,6 +8473,79 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     }
 
     @Override
+    @RolesAllowed({"readArchiveFileRole"})
+    public CaseAccountEntry getAccountEntry(String entryId) throws Exception {
+        CaseAccountEntry entry = this.accountEntries.find(entryId);
+        if (entry == null) {
+            return null;
+        }
+        if (!this.isCaseAccessible(entry.getArchiveFileKey())) {
+            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+        }
+        return entry;
+    }
+
+    /**
+     * @param aFile a case, may be null
+     * @return true if the caller is allowed to access the case (or there is no case)
+     */
+    private boolean isCaseAccessible(ArchiveFileBean aFile) {
+        String principalId = context.getCallerPrincipal().getName();
+        if (aFile == null || principalId == null) {
+            return true;
+        }
+        List<Group> userGroups = new ArrayList<>();
+        try {
+            userGroups = this.securityFacade.getGroupsForUser(principalId);
+        } catch (Throwable t) {
+            log.error("Unable to determine groups for user " + principalId, t);
+        }
+        return SecurityUtils.checkGroupsForCase(userGroups, this.archiveFileFacade.find(aFile.getId()), this.caseGroupsFacade);
+    }
+
+    /**
+     * Throws if the caller is not allowed to access the case of the given timesheet.
+     */
+    private void checkTimesheetAccess(Timesheet sheet) throws Exception {
+        if (!this.isCaseAccessible(sheet.getArchiveFileKey())) {
+            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+        }
+    }
+
+    /**
+     * @param positionId ID of a timesheet position
+     * @param timesheetId the timesheet the position must belong to
+     * @return the position, or null if it does not exist
+     * @throws Exception if the position belongs to another timesheet
+     */
+    private TimesheetPosition findPositionOfTimesheet(String positionId, String timesheetId) throws Exception {
+        if (positionId == null) {
+            return null;
+        }
+        TimesheetPosition pos = this.timesheetPositionsFacade.find(positionId);
+        if (pos != null && (pos.getTimesheet() == null || !pos.getTimesheet().getId().equals(timesheetId))) {
+            log.warn("timesheet position " + positionId + " does not belong to timesheet " + timesheetId);
+            throw new Exception(MSG_MISSING_TIMESHEETPOS);
+        }
+        return pos;
+    }
+
+    /**
+     * Throws if the given principal is not the caller (administrators may query other users).
+     */
+    private void checkOwnPrincipal(String principal) throws Exception {
+        String caller = context.getCallerPrincipal().getName();
+        if (principal != null && principal.equals(caller)) {
+            return;
+        }
+        if (context.isCallerInRole("adminRole")) {
+            return;
+        }
+        log.warn("user " + caller + " requested timesheet positions of " + principal);
+        throw new Exception("Keine Berechtigung für die Zeiterfassung anderer Nutzer");
+    }
+
+    @Override
     public List<CaseAccountEntry> getAccountEntriesUnrestricted(String caseId) throws Exception {
         return getAccountEntriesImpl(caseId);
     }
@@ -8431,6 +8643,19 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (allowed) {
 
             CaseAccountEntry updatedEntry = this.accountEntries.find(accountEntry.getId());
+            if (updatedEntry == null) {
+                throw new Exception("Eintrag im Aktenkonto kann nicht gefunden werden");
+            }
+            if (updatedEntry.getArchiveFileKey() == null || !updatedEntry.getArchiveFileKey().getId().equals(caseId)) {
+                log.warn("user " + principalId + " tried to update account entry " + updatedEntry.getId() + " via case " + caseId);
+                throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            }
+            if (accountEntry.getInvoice() != null) {
+                Invoice linkedInvoice = this.invoicesFacade.find(accountEntry.getInvoice().getId());
+                if (linkedInvoice == null || !this.isCaseAccessible(linkedInvoice.getArchiveFileKey())) {
+                    throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+                }
+            }
             updatedEntry.setContact(accountEntry.getContact());
             updatedEntry.setEntryDate(accountEntry.getEntryDate());
             updatedEntry.setDescription(accountEntry.getDescription());
@@ -8545,7 +8770,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         if (locked) {
 
             // check if locking is enabled for this file type
-            ServerSettingsBean s = this.settingsFacade.find("jlawyer.server.documents.lock.filetypes");
+            ServerSettingsBean s = this.settingsFacade.find(ServerSettingsKeys.SERVERCONF_DOCUMENTS_LOCK_FILETYPES);
             String extensionList = null;
             if (s != null) {
                 extensionList = s.getSettingValue();
@@ -8706,6 +8931,9 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             payment.setCreationDate(new Date());
             payment.setArchiveFileKey(aFile);
             this.enforcePaymentFieldLengths(payment);
+            if (!Payment.isTotalValidForStatus(payment.getStatus(), payment.getTotal())) {
+                throw new Exception(Payment.MSG_ZERO_TOTAL);
+            }
 
             // check for conflicting invoice numbers
             Payment conflictingPayment = this.paymentsFacade.findByPaymentNumber(payment.getPaymentNumber());

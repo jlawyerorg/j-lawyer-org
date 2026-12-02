@@ -768,6 +768,8 @@ public class UserSettingsKeys {
 
     public static final String CONF_CASE_DEFAULT_OWNERGROUP = "user.case.default.ownergroup";
     public static final String CONF_CASE_DEFAULT_ALLOWEDGROUPS = "user.case.default.allowedgroups";
+    public static final String CONF_CASE_INVOICES_SORT = "user.case.invoices.sort";
+    public static final String CONF_CASE_INVOICES_STATUSFILTER = "user.case.invoices.statusfilter";
 
     // will be used with a suffix indicating the event type (see CalendarSetup class)
     public static final String CONF_CALENDAR_LASTSELECTED = "user.calendar.lastcalsetup.";
@@ -793,7 +795,11 @@ public class UserSettingsKeys {
     
     public static final String NOTIFICATION_EVENT_INSTANTMESSAGEMENTION="notify.event.immention";
     public static final String NOTIFICATION_EVENT_INSTANTMESSAGEMENTION_DONE="notify.event.immention.done";
+    // legacy, type-independent setting - no longer written, only used as fallback / initial value for the type-specific settings below
     public static final String NOTIFICATION_EVENT_CALENDARENTRY="notify.event.calendarentry";
+    public static final String NOTIFICATION_EVENT_CALENDARENTRY_FOLLOWUP="notify.event.calendarentry.followup";
+    public static final String NOTIFICATION_EVENT_CALENDARENTRY_RESPITE="notify.event.calendarentry.respite";
+    public static final String NOTIFICATION_EVENT_CALENDARENTRY_EVENT="notify.event.calendarentry.event";
     public static final String NOTIFICATION_EVENT_CALENDARENTRY_AUTHORED="notify.event.calendarentry.authored";
     public static final String NOTIFICATION_EVENT_CALENDARENTRY_REMINDER="notify.event.calendarentry.reminder";
     public static final String NOTIFICATION_EVENT_INVOICE_DUE="notify.event.invoice.due";

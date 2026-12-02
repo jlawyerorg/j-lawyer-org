@@ -805,7 +805,7 @@ public class CalendarPanel extends javax.swing.JPanel implements NewEventEntryCa
         StringUtils.sortIgnoreCase(userNames);
 
         if (this.userPopup) {
-            String[] selUsersArray = UserSettings.getInstance().getSettingArray(UserSettings.CONF_CALENDAR_LASTFILTERUSERS, new String[0]);
+            String[] selUsersArray = UserSettings.getInstance().getNonEmptySettingArray(UserSettings.CONF_CALENDAR_LASTFILTERUSERS);
             if (selUsersArray.length == 0) {
                 selUsersArray = new String[]{UserSettings.getInstance().getCurrentUser().getPrincipalId()};
             }

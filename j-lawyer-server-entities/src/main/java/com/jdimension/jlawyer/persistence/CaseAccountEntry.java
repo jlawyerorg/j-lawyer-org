@@ -686,7 +686,7 @@ public class CaseAccountEntry implements Serializable {
     
     
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     @Id
     @Basic(optional = false)
@@ -746,6 +746,18 @@ public class CaseAccountEntry implements Serializable {
         return getEarnings().subtract(getSpendings());
     }
 
+    /**
+     * Calculates the amount this entry contributes to the payment of the
+     * linked invoice: earnings minus spendings plus incoming expenditures
+     * (e.g. court fees that are part of the invoice and reimbursed by the
+     * recipient). Escrow and outgoing expenditures are not considered.
+     *
+     * @return the amount paid towards the linked invoice
+     */
+    public BigDecimal calculateInvoicePaymentTotal() {
+        return getEarnings().subtract(getSpendings()).add(getExpendituresIn());
+    }
+
     @Override
     public int hashCode() {
         int hash = 0;
@@ -769,20 +781,6 @@ public class CaseAccountEntry implements Serializable {
     @Override
     public String toString() {
         return "com.jdimension.jlawyer.persistence.CaseAccountEntry[ id=" + getId() + " ]";
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

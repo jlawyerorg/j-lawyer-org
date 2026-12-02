@@ -1012,7 +1012,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
 
             if (stopped) return;
             // Filter by selected users (shared with due panel); default to current user if none stored
-            String[] selectedUsers = UserSettings.getInstance().getSettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS_TAGGED, new String[]{});
+            String[] selectedUsers = UserSettings.getInstance().getNonEmptySettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS_TAGGED);
             if (selectedUsers.length > 0) {
                 java.util.Set<String> selected = new java.util.HashSet<>(java.util.Arrays.asList(selectedUsers));
                 filteredList.clear();
@@ -1183,6 +1183,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
                                 te.setCaseId(aDoc.getArchiveFileKey().getId());
                                 te.setDocumentId(aDoc.getId());
                                 te.setDocumentName(aDoc.getName());
+                                te.setDocumentTitle(aDoc.getTitle());
                                 te.setLawyer(aDoc.getArchiveFileKey().getLawyer());
                                 te.setAssistant(aDoc.getArchiveFileKey().getAssistant());
                                 te.setName(aDoc.getArchiveFileKey().getName());
@@ -1282,6 +1283,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
                                 if (!hasTab) {
                                     JScrollPane scroll = new JScrollPane();
                                     scroll.getVerticalScrollBar().setUnitIncrement(16);
+                                    com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleGlassScrollBars(scroll);
 
                                     JPanel tPanel = new JPanel();
                                     BoxLayout layout = new BoxLayout(tPanel, BoxLayout.Y_AXIS);

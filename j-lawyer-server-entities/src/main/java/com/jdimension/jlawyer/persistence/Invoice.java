@@ -714,7 +714,7 @@ public class Invoice implements Serializable {
     public static final List<String> PAYMENTTYPES=List.of(PAYMENTTYPE_BANKTRANSFER, PAYMENTTYPE_DIRECTDEBIT, PAYMENTTYPE_OTHER);
     
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     @Id
     @Basic(optional = false)
@@ -879,20 +879,6 @@ public class Invoice implements Serializable {
      */
     public void setPeriodTo(Date periodTo) {
         this.periodTo = periodTo;
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

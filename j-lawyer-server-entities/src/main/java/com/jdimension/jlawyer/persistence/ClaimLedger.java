@@ -689,7 +689,7 @@ public class ClaimLedger implements Serializable {
 //InterestRule = Verzinsung im Zeitverlauf
 //ClaimLedgerEntry = die Buchungen, optional auf Komponente referenzierend
     
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     @Id
     @Basic(optional = false)
@@ -814,20 +814,6 @@ public class ClaimLedger implements Serializable {
     @Override
     public String toString() {
         return "com.jdimension.jlawyer.persistence.ClaimLedger[ id=" + getId() + " ]";
-    }
-
-    /**
-     * @return the serialVersionUID
-     */
-    public static long getSerialVersionUID() {
-        return serialVersionUID;
-    }
-
-    /**
-     * @param aSerialVersionUID the serialVersionUID to set
-     */
-    public static void setSerialVersionUID(long aSerialVersionUID) {
-        serialVersionUID = aSerialVersionUID;
     }
 
     /**

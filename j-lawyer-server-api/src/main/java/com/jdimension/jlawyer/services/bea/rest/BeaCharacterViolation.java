@@ -673,7 +673,7 @@ import java.io.Serializable;
  */
 public class BeaCharacterViolation implements Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
     public static final String FIELD_SUBJECT = "subject";
     public static final String FIELD_BODY = "body";

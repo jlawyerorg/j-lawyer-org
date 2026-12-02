@@ -673,7 +673,7 @@ import java.util.ArrayList;
  */
 public class ServerFormPlugin implements Comparable, Serializable {
 
-    protected static long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
     
     public static final String TYPE_PLUGIN = "plugin";
     public static final String TYPE_LIBRARY = "library";
