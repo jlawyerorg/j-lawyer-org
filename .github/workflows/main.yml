@@ -67,8 +67,13 @@ jobs:
         run: mvn -B -pl j-lawyer-server/j-lawyer-io test
 
       - name: SonarCloud Scan
-        uses: SonarSource/sonarcloud-github-action@master
+        # SonarCloud is a quality signal, not a release gate: a SonarCloud outage or a slow
+        # report upload must not prevent the subsequent steps (e.g. the Docker images).
+        continue-on-error: true
+        uses: SonarSource/sonarqube-scan-action@v8
         with:
+          # socketTimeout: the ~40 MB report upload regularly takes close to the scanner's
+          # default of 60s, which made the step fail intermittently with "request timed out".
           args: >
             -Dsonar.organization=jlawyerorg
             -Dsonar.projectKey=jlawyerorg_j-lawyer-org
@@ -76,6 +81,7 @@ jobs:
             -Dsonar.projectVersion=3.6-dev
             -Dsonar.java.binaries=**/target/classes
             -Dsonar.java.source=17
+            -Dsonar.scanner.socketTimeout=300
             
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any
