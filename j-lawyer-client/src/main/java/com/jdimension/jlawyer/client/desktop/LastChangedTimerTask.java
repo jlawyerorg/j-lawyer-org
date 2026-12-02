@@ -739,7 +739,7 @@ public class LastChangedTimerTask extends java.util.TimerTask {
 
             if (stopped) return;
             
-            String[] selectedUsers = UserSettings.getInstance().getSettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS_LASTCHANGED, new String[]{});
+            String[] selectedUsers = UserSettings.getInstance().getNonEmptySettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS_LASTCHANGED);
             if (selectedUsers.length > 0) {
                 java.util.Set<String> selected = new java.util.HashSet<>(java.util.Arrays.asList(selectedUsers));
                 filteredList.clear();

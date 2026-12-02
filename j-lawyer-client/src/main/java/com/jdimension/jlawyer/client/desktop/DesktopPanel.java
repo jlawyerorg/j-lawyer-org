@@ -1457,7 +1457,7 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
         }
         StringUtils.sortIgnoreCase(userNames);
         
-        String[] selectedUsers=UserSettings.getInstance().getSettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS, new String[]{});
+        String[] selectedUsers=UserSettings.getInstance().getNonEmptySettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS);
         this.lblUserFilterCount.setText("" + selectedUsers.length);
 
         this.popUserFilter.removeAll();
@@ -1496,7 +1496,7 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
         }
         StringUtils.sortIgnoreCase(userNames);
 
-        String[] selectedUsers=UserSettings.getInstance().getSettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS_TAGGED, new String[]{});
+        String[] selectedUsers=UserSettings.getInstance().getNonEmptySettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS_TAGGED);
         this.lblUserFilterCountTagged.setText("" + selectedUsers.length);
 
         this.popUserFilterTagged.removeAll();
@@ -1533,7 +1533,7 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
         }
         StringUtils.sortIgnoreCase(userNames);
 
-        String[] selectedUsers=UserSettings.getInstance().getSettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS_LASTCHANGED, new String[]{});
+        String[] selectedUsers=UserSettings.getInstance().getNonEmptySettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS_LASTCHANGED);
         this.lblUserFilterCountLastchanged.setText("" + selectedUsers.length);
 
         this.popUserFilterLastchanged.removeAll();

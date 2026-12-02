@@ -740,7 +740,7 @@ public class PopoutMessengerOtherUsers extends javax.swing.JDialog implements Ev
         }
         StringUtils.sortIgnoreCase(userNames);
 
-        String[] selectedUsers = UserSettings.getInstance().getSettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS, new String[]{});
+        String[] selectedUsers = UserSettings.getInstance().getNonEmptySettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS);
         if (selectedUsers.length == 0) {
             selectedUsers = new String[]{UserSettings.getInstance().getCurrentUser().getPrincipalId()};
         }

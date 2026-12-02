@@ -1012,7 +1012,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
 
             if (stopped) return;
             // Filter by selected users (shared with due panel); default to current user if none stored
-            String[] selectedUsers = UserSettings.getInstance().getSettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS_TAGGED, new String[]{});
+            String[] selectedUsers = UserSettings.getInstance().getNonEmptySettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS_TAGGED);
             if (selectedUsers.length > 0) {
                 java.util.Set<String> selected = new java.util.HashSet<>(java.util.Arrays.asList(selectedUsers));
                 filteredList.clear();

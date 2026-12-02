@@ -805,7 +805,7 @@ public class ReviewsDueTimerTask extends java.util.TimerTask {
             if (stopped) {
                 return;
             }
-            String[] relevantUsers = UserSettings.getInstance().getSettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS, new String[]{});
+            String[] relevantUsers = UserSettings.getInstance().getNonEmptySettingArray(UserSettings.CONF_DESKTOP_LASTFILTERUSERS);
             java.util.Set<String> relevantUsersSet = new java.util.HashSet<>(java.util.Arrays.asList(relevantUsers));
             boolean filterEnabled = !relevantUsersSet.isEmpty();
 
