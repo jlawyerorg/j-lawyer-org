@@ -1777,7 +1777,7 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
         m.setVerificationHtml(getStringOrNull(json, "verificationHtml"));
         m.setVerificationXml(getStringOrNull(json, "verificationXml"));
         m.setVerificationStatus(getStringOrNull(json, "verificationStatus"));
-        m.setSentStatus(getIntOrDefault(json, "sentStatus", 0));
+        m.setSentStatus(getIntOrDefault(json, "sentStatus", BeaMessage.SENDSTATUS_UNKNOWN));
         m.setSentStatusDescription(getStringOrNull(json, "sentStatusDescription"));
 
         if (json.containsKey("recipients") && !json.isNull("recipients")) {

@@ -711,6 +711,7 @@ import com.jdimension.jlawyer.services.bea.rest.BeaAttachment;
 import com.jdimension.jlawyer.services.bea.rest.BeaMessage;
 import com.jdimension.jlawyer.services.bea.rest.BeaMessageExport;
 import com.jdimension.jlawyer.services.bea.rest.BeaMessageJournalEntry;
+import com.jdimension.jlawyer.services.bea.rest.BeaPostbox;
 import com.jdimension.jlawyer.services.bea.rest.BeaRecipient;
 import com.jdimension.jlawyer.services.bea.rest.BeaProcessCard;
 import com.jdimension.jlawyer.services.bea.rest.BeaProcessCardEntry;
@@ -747,34 +748,224 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
 
     // OSCI feedback code "order executed" - process cards stored before beAstie have no success flag, only this entry
     private static final String PROCESSCARD_CODE_EXECUTED = "0800";
+    // OSCI feedback codes: 0xxx success / information, 3xxx warnings, 9xxx errors
+    private static final String PROCESSCARD_ERROR_CODE_PREFIX = "9";
 
-    // an unsuccessful process card without entries and without an error is not a result yet
-    private static boolean hasProcessCardResult(BeaProcessCard card) {
-        if (card == null) {
+    private static boolean hasProcessCardErrorEntry(BeaProcessCard card) {
+        if (card == null || card.getEntries() == null) {
             return false;
         }
-        boolean hasEntries = card.getEntries() != null && !card.getEntries().isEmpty();
-        return card.isSuccess() || hasEntries || !StringUtils.isEmpty(card.getExceptionMessage());
+        for (BeaProcessCardEntry e : card.getEntries()) {
+            if (e.getCode() != null && e.getCode().trim().startsWith(PROCESSCARD_ERROR_CODE_PREFIX)) {
+                return true;
+            }
+        }
+        return false;
     }
 
-    // beAstie sets the success flag; older cards count as successful like in the former beA wrapper:
-    // no error and an entry with code 0800
-    private static boolean isProcessCardSuccess(BeaProcessCard card) {
-        if (card == null) {
+    /**
+     * A process card confirms the delivery only if no entry reports an error - with several recipients, one 0800 must
+     * not hide a failed delivery to another one. beAstie sets the success flag; cards stored before beAstie have none,
+     * they count as successful like in the former beA wrapper: no error and an entry with code 0800.
+     */
+    static boolean isProcessCardSuccess(BeaProcessCard card) {
+        if (card == null || !StringUtils.isEmpty(card.getExceptionMessage()) || hasProcessCardErrorEntry(card)) {
             return false;
         }
         if (card.isSuccess()) {
             return true;
         }
-        if (!StringUtils.isEmpty(card.getExceptionMessage()) || card.getEntries() == null) {
+        if (card.getEntries() == null) {
             return false;
         }
         for (BeaProcessCardEntry e : card.getEntries()) {
-            if (PROCESSCARD_CODE_EXECUTED.equalsIgnoreCase(e.getCode())) {
+            if (e.getCode() != null && PROCESSCARD_CODE_EXECUTED.equalsIgnoreCase(e.getCode().trim())) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * A process card reports a failed delivery only with an entry carrying an error code. A card with nothing but an
+     * exception message may just be a failed lookup, and a card with entries but neither 0800 nor an error code may
+     * belong to a delivery still in progress - neither decides the send status.
+     */
+    static boolean isProcessCardFailure(BeaProcessCard card) {
+        return hasProcessCardErrorEntry(card);
+    }
+
+    private static final String JOURNAL_EVENT_RECEIVED = "MESSAGE_ZEITPUNKT_EMPFANG";
+    private static final String JOURNAL_EVENT_SENT = "MESSAGE_ZEITPUNKT_ERFOLGREICHER_VERSAND";
+    private static final String SENDSTATUS_DESCRIPTION_RECEIVED = "Nachricht wurde empfangen, nicht versendet";
+
+    // anything but a known status counts as unknown, e.g. 0 in messages stored without a status
+    static boolean isSendStatusUnknown(int status) {
+        return status != BeaMessage.SENDSTATUS_SUCCESS && status != BeaMessage.SENDSTATUS_FAIL && status != BeaMessage.SENDSTATUS_INVALID;
+    }
+
+    /**
+     * Marks a message as received if one of the given own postboxes is among its recipients - regardless of the
+     * sender, which may be a postbox the user has access to as well (e.g. of a colleague). Only applies to a message
+     * whose send status is unknown, e.g. because it was loaded without its journal.
+     *
+     * @param msg the message
+     * @param ownSafeIds the Safe IDs of the postboxes of the current user
+     * @return true if the message was marked as received
+     */
+    static boolean markReceivedByRecipient(BeaMessage msg, List<String> ownSafeIds) {
+        if (msg == null || !isSendStatusUnknown(msg.getSentStatus()) || msg.getRecipients() == null || ownSafeIds == null) {
+            return false;
+        }
+        for (BeaRecipient r : msg.getRecipients()) {
+            if (StringUtils.isEmpty(r.getSafeId())) {
+                continue;
+            }
+            for (String own : ownSafeIds) {
+                if (r.getSafeId().equalsIgnoreCase(own)) {
+                    return markReceived(msg);
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean markReceived(BeaMessage msg) {
+        if (msg == null || !isSendStatusUnknown(msg.getSentStatus())) {
+            return false;
+        }
+        msg.setSentStatus(BeaMessage.SENDSTATUS_INVALID);
+        msg.setSentStatusDescription(SENDSTATUS_DESCRIPTION_RECEIVED);
+        return true;
+    }
+
+    /**
+     * Completes a message before it is stored in a case: a message sent to an EGVP postbox gets its process card,
+     * and the send status is derived from journal and process card. The status delivered with the message may stem
+     * from a time without the journal (cache of beAstie), and the process card is not part of a loaded message.
+     * Runs synchronously - the EGVP check and the process card are server calls.
+     *
+     * @param bea the beA access
+     * @param safeId the postbox the message is loaded from
+     * @param msg the message, loaded with its journal
+     */
+    static void completeSendStatus(BeaAccess bea, String safeId, BeaMessage msg) {
+        if (msg == null || msg.getSentStatus() == BeaMessage.SENDSTATUS_INVALID) {
+            return;
+        }
+        boolean toEgvp;
+        try {
+            toEgvp = isSentToEgvp(msg);
+        } catch (Exception ex) {
+            log.error("Unable to check for EGVP recipients of beA message " + msg.getId() + " - keeping its send status", ex);
+            return;
+        }
+        if (toEgvp) {
+            try {
+                BeaProcessCard pc = bea.getProcessCards(safeId, msg.getId());
+                // a card with nothing but an error message may just be a failed lookup
+                if (pc != null && (pc.isSuccess() || (pc.getEntries() != null && !pc.getEntries().isEmpty()))) {
+                    msg.setProcessCard(pc);
+                }
+            } catch (Throwable t) {
+                log.error("Unable to load the process card of beA message " + msg.getId(), t);
+            }
+        }
+        if (msg.getJournal() != null && !msg.getJournal().isEmpty()) {
+            applySendStatusFromJournal(msg, toEgvp);
+        }
+    }
+
+    /**
+     * @throws Exception if the check fails - the send status must not be derived then: an EGVP message would be
+     * judged without its process card
+     */
+    private static boolean isSentToEgvp(BeaMessage msg) throws Exception {
+        // a received message needs no check (each one asks the server)
+        if (msg.getSentStatus() == BeaMessage.SENDSTATUS_INVALID || msg.getRecipients() == null) {
+            return false;
+        }
+        for (BeaRecipient r : msg.getRecipients()) {
+            if (BeaAccess.checkEgvpPostBoxBySafeId(r.getSafeId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Derives the send status of a message from its journal, for messages that were loaded without it - the same
+     * rules beAstie applies when it delivers the message with its journal (those of the former beA wrapper).
+     *
+     * @param msg the message, with its journal
+     * @param toEgvp true if one of the recipients is an EGVP postbox (e.g. a court): the process card must confirm
+     */
+    static void applySendStatusFromJournal(BeaMessage msg, boolean toEgvp) {
+        if (msg.getSentStatus() == BeaMessage.SENDSTATUS_INVALID) {
+            // already known to be received, e.g. by its sender - a received message is never judged as a sent one
+            return;
+        }
+        List<BeaMessageJournalEntry> journal = msg.getJournal();
+        if (journal == null || journal.isEmpty()) {
+            msg.setSentStatus(BeaMessage.SENDSTATUS_FAIL);
+            msg.setSentStatusDescription("Nachrichtenjournal fehlt");
+            return;
+        }
+        boolean goodJournal = false;
+        for (BeaMessageJournalEntry e : journal) {
+            if (JOURNAL_EVENT_RECEIVED.equalsIgnoreCase(e.getEventType())) {
+                msg.setSentStatus(BeaMessage.SENDSTATUS_INVALID);
+                msg.setSentStatusDescription(SENDSTATUS_DESCRIPTION_RECEIVED);
+                return;
+            }
+            if (JOURNAL_EVENT_SENT.equalsIgnoreCase(e.getEventType())) {
+                goodJournal = true;
+            }
+        }
+        if (!toEgvp) {
+            msg.setSentStatus(goodJournal ? BeaMessage.SENDSTATUS_SUCCESS : BeaMessage.SENDSTATUS_FAIL);
+            msg.setSentStatusDescription(goodJournal ? "Nachrichtenjournal mit erfolgreichem Versand" : "Nachrichtenjournal ohne erfolgreichen Versand");
+        } else if (msg.getProcessCard() == null) {
+            msg.setSentStatus(goodJournal ? BeaMessage.SENDSTATUS_UNKNOWN : BeaMessage.SENDSTATUS_FAIL);
+            msg.setSentStatusDescription(goodJournal ? "Nachrichtenjournal mit erfolgreichem Versand, aber EGVP-Laufzettel fehlt" : "Nachrichtenjournal ohne erfolgreichen Versand, EGVP-Laufzettel fehlt");
+        } else {
+            boolean good = goodJournal && isProcessCardSuccess(msg.getProcessCard());
+            msg.setSentStatus(good ? BeaMessage.SENDSTATUS_SUCCESS : BeaMessage.SENDSTATUS_FAIL);
+            msg.setSentStatusDescription(good ? "Nachrichtenjournal und EGVP-Laufzettel mit erfolgreichem Versand" : "Nachrichtenjournal oder EGVP-Laufzettel ohne erfolgreichen Versand");
+        }
+    }
+
+    private static void showSendStatus(BeaMessage msg, JLabel lblSndStatus) {
+        int sendStatus=msg.getSentStatus();
+        String sendDescription=msg.getSentStatusDescription();
+        // the stored send status is not recalculated when the process card is reloaded (e.g. still "Laufzettel fehlt") -
+        // a process card that confirms or reports an error comes from the recipient's intermediary and decides. Any
+        // other card (delivery in progress, failed lookup) leaves the stored status. Received messages
+        // (SENDSTATUS_INVALID: received, not sent) keep their status
+        if (sendStatus != BeaMessage.SENDSTATUS_INVALID) {
+            if (isProcessCardFailure(msg.getProcessCard())) {
+                sendStatus = BeaMessage.SENDSTATUS_FAIL;
+                sendDescription = "Versand laut EGVP-Laufzettel fehlgeschlagen";
+            } else if (isProcessCardSuccess(msg.getProcessCard())) {
+                sendStatus = BeaMessage.SENDSTATUS_SUCCESS;
+                sendDescription = "Versand laut EGVP-Laufzettel erfolgreich";
+            }
+        }
+        lblSndStatus.setIcon(ICON_SENDSTATUS_UNKNOWN);
+        switch (sendStatus) {
+            case BeaMessage.SENDSTATUS_FAIL:
+                lblSndStatus.setIcon(ICON_SENDSTATUS_FAIL);
+                break;
+            case BeaMessage.SENDSTATUS_SUCCESS:
+                lblSndStatus.setIcon(ICON_SENDSTATUS_SUCCESS);
+                break;
+            case BeaMessage.SENDSTATUS_INVALID:
+                lblSndStatus.setIcon(ICON_SENDSTATUS_INVALID);
+                break;
+            default:
+                break;
+        }
+        lblSndStatus.setToolTipText(sendDescription);
     }
 
     /**
@@ -902,6 +1093,19 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
         this.msgContainer = msg;
         this.documentId = documentId;
         this.journalPending = journalPending;
+        if (journalPending) {
+            // loaded without journal, so the send status is unknown - a message addressed to one of our own postboxes
+            // was received, which needs no journal to tell
+            try {
+                List<String> ownSafeIds = new ArrayList<>();
+                for (BeaPostbox pb : BeaAccess.getInstance().getPostBoxes()) {
+                    ownSafeIds.add(pb.getSafeId());
+                }
+                markReceivedByRecipient(msg, ownSafeIds);
+            } catch (Throwable t) {
+                log.warn("Unable to determine whether beA message " + msg.getId() + " was received", t);
+            }
+        }
         if (this.msgContainer.getProcessCard() != null && this.msgContainer.getProcessCard().getOsciMessage() != null) {
             this.cmdShowProcessCard.setEnabled(true);
         } else {
@@ -931,7 +1135,43 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
 
         if (this.journalPending && this.isJournalTabSelected()) {
             this.loadPendingJournal();
+        } else if (!this.journalPending && this.documentId == null) {
+            // a message from a case document shows what is stored, without asking the server - its status was
+            // derived when it was stored
+            this.recomputeSendStatus();
         }
+    }
+
+    /**
+     * Derives the send status of the displayed message from its journal, if it has one. The status delivered with
+     * the message may stem from a time without the journal (e.g. "Nachrichtenjournal fehlt" from the cache of
+     * beAstie). Runs in the background, the EGVP check asks the server for each recipient.
+     */
+    private void recomputeSendStatus() {
+        final BeaMessage msg = this.msgContainer;
+        if (msg == null || msg.getJournal() == null || msg.getJournal().isEmpty() || msg.getSentStatus() == BeaMessage.SENDSTATUS_INVALID) {
+            return;
+        }
+        new SwingWorker<Boolean, Object>() {
+            @Override
+            protected Boolean doInBackground() throws Exception {
+                return isSentToEgvp(msg);
+            }
+
+            @Override
+            protected void done() {
+                if (BeaMessageContentUI.this.msgContainer != msg) {
+                    // another message has been selected in the meantime
+                    return;
+                }
+                try {
+                    applySendStatusFromJournal(msg, get());
+                    showSendStatus(msg, lblSendStatus);
+                } catch (Exception ex) {
+                    log.error("Unable to derive the send status of beA message " + msg.getId() + " from its journal", ex);
+                }
+            }
+        }.execute();
     }
 
     private boolean isJournalTabSelected() {
@@ -962,9 +1202,18 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
         this.journalPending = false;
         final BeaMessage msg = this.msgContainer;
         new SwingWorker<List<BeaMessageJournalEntry>, Object>() {
+            // null if the check failed: the send status is kept then
+            private Boolean toEgvp = null;
+
             @Override
             protected List<BeaMessageJournalEntry> doInBackground() throws Exception {
-                return loadJournalFromPostbox(msg);
+                List<BeaMessageJournalEntry> journal = loadJournalFromPostbox(msg);
+                try {
+                    this.toEgvp = isSentToEgvp(msg);
+                } catch (Exception ex) {
+                    log.error("Unable to check for EGVP recipients of beA message " + msg.getId() + " - keeping its send status", ex);
+                }
+                return journal;
             }
 
             @Override
@@ -976,6 +1225,10 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
                 try {
                     msg.setJournal(get());
                     fillJournalTable(tblJournal, msg.getJournal());
+                    if (this.toEgvp != null) {
+                        applySendStatusFromJournal(msg, this.toEgvp);
+                        showSendStatus(msg, lblSendStatus);
+                    }
                 } catch (Exception ex) {
                     log.error("Error loading journal of beA message " + msg.getId(), ex);
                     // allow another attempt when the tab is opened again
@@ -994,6 +1247,12 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
             this.msgContainer.setJournal(loadJournalFromPostbox(this.msgContainer));
             this.journalPending = false;
             fillJournalTable(this.tblJournal, this.msgContainer.getJournal());
+            try {
+                applySendStatusFromJournal(this.msgContainer, isSentToEgvp(this.msgContainer));
+                showSendStatus(this.msgContainer, this.lblSendStatus);
+            } catch (Exception ex) {
+                log.error("Unable to check for EGVP recipients of beA message " + this.msgContainer.getId() + " - keeping its send status", ex);
+            }
         }
     }
 
@@ -1140,8 +1399,8 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
         processCardTable.setModel(tm2);
         tabs.setIconAt(2, null);
         if (msg.getProcessCard() != null) {
-            // successful process cards list their steps as entries too - only warn if the card reports a problem
-            if (hasProcessCardResult(msg.getProcessCard()) && !isProcessCardSuccess(msg.getProcessCard())) {
+            // successful process cards list their steps as entries too - only warn if the card reports an error
+            if (isProcessCardFailure(msg.getProcessCard()) || !StringUtils.isEmpty(msg.getProcessCard().getExceptionMessage())) {
                 tabs.setIconAt(2, new javax.swing.ImageIcon(BeaMessageContentUI.class.getResource("/icons/messagebox_warning.png")));
             }
             if(!StringUtils.isEmpty(msg.getProcessCard().getExceptionMessage())) {
@@ -1165,35 +1424,7 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
             }
         }
         
-        int sendStatus=msg.getSentStatus();
-        String sendDescription=msg.getSentStatusDescription();
-        // the stored send status is not recalculated when the process card is reloaded (e.g. still "Laufzettel fehlt") -
-        // a process card with a result comes from the recipient's intermediary and decides. Received messages
-        // (SENDSTATUS_INVALID: received, not sent) keep their status
-        if (sendStatus != BeaMessage.SENDSTATUS_INVALID && hasProcessCardResult(msg.getProcessCard())) {
-            if (isProcessCardSuccess(msg.getProcessCard())) {
-                sendStatus = BeaMessage.SENDSTATUS_SUCCESS;
-                sendDescription = "Versand laut EGVP-Laufzettel erfolgreich";
-            } else {
-                sendStatus = BeaMessage.SENDSTATUS_FAIL;
-                sendDescription = "Versand anhand des EGVP-Laufzettels nicht bestätigt";
-            }
-        }
-        lblSndStatus.setIcon(ICON_SENDSTATUS_UNKNOWN);
-        switch (sendStatus) {
-            case BeaMessage.SENDSTATUS_FAIL:
-                lblSndStatus.setIcon(ICON_SENDSTATUS_FAIL);
-                break;
-            case BeaMessage.SENDSTATUS_SUCCESS:
-                lblSndStatus.setIcon(ICON_SENDSTATUS_SUCCESS);
-                break;
-            case BeaMessage.SENDSTATUS_INVALID:
-                lblSndStatus.setIcon(ICON_SENDSTATUS_INVALID);
-                break;
-            default:
-                break;
-        }
-        lblSndStatus.setToolTipText(sendDescription);
+        showSendStatus(msg, lblSndStatus);
 
     }
     
@@ -1847,6 +2078,12 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
                     safeId=bea.getLoggedInSafeId();
             ArrayList<BeaMessageJournalEntry> journal = new ArrayList<>(bea.getMessageJournal(safeId, this.msgContainer.getId()));
             this.msgContainer.setJournal(journal);
+            // the send status is derived from the journal - the stored one may stem from a time without it
+            try {
+                applySendStatusFromJournal(this.msgContainer, isSentToEgvp(this.msgContainer));
+            } catch (Exception ex) {
+                log.error("Unable to check for EGVP recipients of beA message " + this.msgContainer.getId() + " - keeping its send status", ex);
+            }
             if (this.documentId != null) {
                 BeaAccess.addSignatureVerification(bea, safeId, msgContainer);
                 BeaMessageExport mex = BeaAccess.exportMessage(this.msgContainer);
@@ -1876,8 +2113,12 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
             String safeId = bea.getLoggedInSafeId();
             BeaProcessCard pc = bea.getProcessCards(safeId, msgContainer.getId());
             // only replace if not empty! process cards cannot be downloaded after the message has been moved to the SENT folder,
-            // and a card with nothing but an error message may just be a failed lookup - it must not replace a stored card
-            if (pc != null && (pc.isSuccess() || (pc.getEntries() != null && !pc.getEntries().isEmpty()))) {
+            // and a card with nothing but an error message may just be a failed lookup - it must not replace a stored card.
+            // A successful card without entries must not replace a stored card with entries either, the steps would be lost
+            boolean newHasEntries = pc != null && pc.getEntries() != null && !pc.getEntries().isEmpty();
+            BeaProcessCard stored = msgContainer.getProcessCard();
+            boolean storedHasEntries = stored != null && stored.getEntries() != null && !stored.getEntries().isEmpty();
+            if (pc != null && (newHasEntries || (pc.isSuccess() && !storedHasEntries))) {
                 msgContainer.setProcessCard(pc);
             }
 

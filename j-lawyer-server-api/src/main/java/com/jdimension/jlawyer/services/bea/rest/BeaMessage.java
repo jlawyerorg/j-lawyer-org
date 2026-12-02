@@ -690,10 +690,12 @@ public class BeaMessage implements Serializable {
     public static final String MESSAGETYPE_TESTNACHRICHT = "testnachricht";
     public static final String MESSAGETYPE_MAHN_ANTRAG = "mahn_antrag";
 
-    public static final int SENDSTATUS_UNKNOWN = 0;
-    public static final int SENDSTATUS_SUCCESS = 1;
-    public static final int SENDSTATUS_FAIL = 2;
-    public static final int SENDSTATUS_INVALID = 3;
+    // the values of the beA wrapper (org.jlawyer.bea.model.Message): beAstie delivers them as they are, and messages
+    // stored before beAstie (.bea files) carry them too
+    public static final int SENDSTATUS_SUCCESS = 10;
+    public static final int SENDSTATUS_UNKNOWN = 20;
+    public static final int SENDSTATUS_FAIL = 30;
+    public static final int SENDSTATUS_INVALID = 40;
 
     @XmlAttribute
     private String id;

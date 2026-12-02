@@ -2596,10 +2596,18 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
                     BeaAccess bea = BeaAccess.getInstance();
                     BeaMessage msg = bea.getMessageWithoutAttachments(msgh.getId(), bea.getLoggedInSafeId(), loadJournal);
 
-                    try {
-                        bea.getProcessCards(bea.getLoggedInSafeId(), msg.getId());
-                    } catch (Throwable t) {
-                        log.error("Error getting process card", t);
+                    // like the journal, the process card is only needed for the send status of sent messages:
+                    // for messages to an EGVP postbox (e.g. a court), it has to confirm the delivery
+                    if (loadJournal) {
+                        try {
+                            BeaProcessCard pc = bea.getProcessCards(bea.getLoggedInSafeId(), msg.getId());
+                            // a card with nothing but an error message may just be a failed lookup
+                            if (pc != null && (pc.isSuccess() || (pc.getEntries() != null && !pc.getEntries().isEmpty()))) {
+                                msg.setProcessCard(pc);
+                            }
+                        } catch (Throwable t) {
+                            log.error("Error getting process card", t);
+                        }
                     }
 
                     ClientSettings settings = ClientSettings.getInstance();
@@ -3109,6 +3117,8 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
                 BeaMessageExport export = null;
                 byte[] data = null;
 
+                // process card (EGVP) and send status, so the stored message does not depend on later reloads
+                BeaMessageContentUI.completeSendStatus(bea, safeId, m);
                 BeaAccess.addSignatureVerification(bea, safeId, m);
                 export = BeaAccess.exportMessage(m);
                 data = export.getContent();

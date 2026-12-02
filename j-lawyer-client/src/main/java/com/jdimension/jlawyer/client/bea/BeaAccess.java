@@ -929,6 +929,21 @@ public class BeaAccess {
         }
     }
 
+    /**
+     * Checks whether or not a SafeID represents an EGVP postbox. Unlike isEgvpPostBoxBySafeId, a failed check is
+     * reported as an exception instead of "no EGVP postbox".
+     *
+     * @param safeId the Safe ID
+     * @return true when the given Safe ID represents an EGVP postbox, false if it does not or is null
+     * @throws Exception if the check fails
+     */
+    public static boolean checkEgvpPostBoxBySafeId(String safeId) throws Exception {
+        if (safeId == null) {
+            return false;
+        }
+        return JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties()).lookupBeaServiceRemote().isEgvpPostBox(safeId, null);
+    }
+
     public static boolean isBeaEnabled() {
         ServerSettings set = ServerSettings.getInstance();
         String mode = set.getSetting(ServerSettings.SERVERCONF_BEAMODE, "on");
