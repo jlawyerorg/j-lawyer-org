@@ -710,6 +710,8 @@ import com.jdimension.jlawyer.pojo.EdaDocumentView;
 import com.jdimension.jlawyer.pojo.DunningWorklistFilter;
 import com.jdimension.jlawyer.pojo.DunningWorklistRow;
 import com.jdimension.jlawyer.pojo.DunningValidationIssue;
+import com.jdimension.jlawyer.eda.InterestArrears;
+import com.jdimension.jlawyer.persistence.BaseInterestFacadeLocal;
 import com.jdimension.jlawyer.persistence.ClaimLedger;
 import com.jdimension.jlawyer.persistence.ClaimLedgerFacadeLocal;
 import com.jdimension.jlawyer.persistence.ClaimLedgerPartyFacadeLocal;
@@ -803,6 +805,8 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
 
     @EJB
     private CourtFacadeLocal courtFacade;
+    @EJB
+    private BaseInterestFacadeLocal baseInterestFacade;
 
     @EJB
     private DunningFeeServiceLocal dunningFeeService;
@@ -826,7 +830,10 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
         requireAccess(ledger.getArchiveFileKey());
 
         AppUserBean lawyer = lawyerByKennziffer(dunningCase.getKennziffer());
-        return new DunningApplicationValidator(this.courtFacade.findAll()).validate(dunningCase,
+        return new DunningApplicationValidator(this.courtFacade.findAll(),
+                this.baseInterestFacade::findRateByDate)
+                .withInterestRuleLookup(this::hasInterestRules)
+                .validate(dunningCase,
                 new ArrayList<>(this.claimLedgerPartiesFacade.findByLedger(ledger)),
                 new ArrayList<>(this.claimComponentsFacade.findByLedger(ledger)),
                 claimValue, ReferenceData.getMainClaimCatalogue(),
@@ -867,7 +874,8 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
         // Konto zu ändern, muss die Prüfung das sehen - sonst verweigert sie einen Antrag, der
         // vollständig ist.
         DunningValidationResult validation = new DunningApplicationValidator(
-                this.courtFacade.findAll()).validate(dunningCase,
+                this.courtFacade.findAll(), this.baseInterestFacade::findRateByDate)
+                .withInterestRuleLookup(this::hasInterestRules).validate(dunningCase,
                 parties, components, claimValue, ReferenceData.getMainClaimCatalogue(), edaPrefix,
                 claims);
         if (!validation.isReady()) {
@@ -890,7 +898,7 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
                     .buildFile(dunningCase,
                     partiesOf(parties, ClaimPartyRole.CREDITOR),
                     partiesOf(parties, ClaimPartyRole.DEBTOR),
-                    toClaims(claims, components),
+                    toClaims(claims, components, ledger),
                     representativeOf(dunningCase),
                     dunningCase.getKennziffer(), fileName, new Date());
             content = file.write(dunningCase.getKennziffer());
@@ -1820,7 +1828,7 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
     }
 
     private List<EdaClaimMapper.Claim> toClaims(List<DunningClaimInput> inputs,
-            List<ClaimComponent> components) throws Exception {
+            List<ClaimComponent> components, ClaimLedger ledger) throws Exception {
 
         List<EdaClaimMapper.Claim> claims = new ArrayList<>();
         if (inputs == null) {
@@ -1868,9 +1876,70 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
             claim.setInterestTo(input.getInterestTo());
             claim.setInterestStartMode(component.getInterestStartMode());
             claim.getInterestRules().addAll(this.interestRulesFacade.findByComponent(component));
+            // Verbraucherdarlehen (§ 690 Abs. 1 Nr. 3 ZPO): Datum des Vertrags und anfaenglicher
+            // effektiver Jahreszins gehen je Anspruch in den Satz C27. Das Haekchen steht am Konto,
+            // also gilt es fuer jeden Anspruch daraus; ohne Vertragsdatum schreibt der Mapper den
+            // Satz nicht - die Pruefung hat das vorher schon gesperrt.
+            if (ledger != null && ledger.isConsumerLoan()) {
+                claim.setConsumerCreditContractDate(ledger.getConsumerLoanContractDate());
+                claim.setConsumerCreditInitialRate(ledger.getConsumerLoanEffectiveRate());
+            }
             claims.add(claim);
         }
+        attachInterestArrears(claims);
         return claims;
+    }
+
+    /**
+     * @param component a position of the ledger
+     * @return whether interest rules are recorded for it
+     */
+    private boolean hasInterestRules(ClaimComponent component) {
+        List<InterestRule> rules = this.interestRulesFacade.findByComponent(component);
+        return rules != null && !rules.isEmpty();
+    }
+
+    /**
+     * Turns a position of computed interest arrears into the "ausgerechnete Zinsen" of the
+     * application (record C19) instead of filing it as a claim of its own.
+     *
+     * Filed as a claim it would be written as a "sonstiger Anspruch", count towards the sum of the
+     * main claims and the value in dispute, and leave the court without rate and period.
+     *
+     * The record is written ahead of the claims, as the courts' portal does. The mapper writes it
+     * ahead of the claim that carries it, so it is carried by the first main claim, and that claim
+     * is moved to the front - the builder writes the claims in this order, the ancillary ones
+     * separately after them. The validator has refused what cannot be written; the check here only
+     * keeps the export from writing a file the validator would not have passed.
+     */
+    private void attachInterestArrears(List<EdaClaimMapper.Claim> claims) throws Exception {
+        List<ClaimComponent> selected = new ArrayList<>();
+        for (EdaClaimMapper.Claim c : claims) {
+            selected.add(c.getComponent());
+        }
+        if (InterestArrears.arrearsOf(selected) == null) {
+            return;
+        }
+        String problem = InterestArrears.assignmentProblem(selected);
+        if (problem != null) {
+            throw new Exception(problem);
+        }
+        EdaClaimMapper.Claim arrears = null;
+        EdaClaimMapper.Claim mainClaim = null;
+        for (EdaClaimMapper.Claim c : claims) {
+            if (InterestArrears.isArrears(c.getComponent())) {
+                arrears = c;
+            } else if (mainClaim == null && InterestArrears.isMainClaim(c.getComponent())) {
+                mainClaim = c;
+            }
+        }
+        mainClaim.setComputedInterestAmount(arrears.getAmount());
+        mainClaim.setComputedInterestRate(arrears.getComponent().getArrearsInterestRate());
+        mainClaim.setComputedInterestFrom(arrears.getFrom());
+        mainClaim.setComputedInterestTo(arrears.getTo());
+        claims.remove(arrears);
+        claims.remove(mainClaim);
+        claims.add(0, mainClaim);
     }
 
 

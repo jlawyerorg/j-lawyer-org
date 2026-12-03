@@ -739,6 +739,10 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
 
         // Initialen Status setzen
         updateInterestRulesEnabled();
+
+        // initComponents() packs while the combo boxes still hold their placeholder items - size the
+        // dialog again now that they carry the real (long) entries, otherwise they reach past the edge
+        pack();
     }
 
     /**
@@ -774,6 +778,9 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
         initializeCatalogue();
 
         this.setEntry(entry, interestRules);
+
+        // see the other constructor: size the dialog for the real entries of the combo boxes
+        pack();
     }
 
     public void setEntry(ClaimComponent entry, List<InterestRule> interestRules) {
@@ -875,6 +882,13 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
         boolean mainClaim = this.cmbType.getSelectedItem() instanceof ClaimComponentType
                 && ((ClaimComponentType) this.cmbType.getSelectedItem()).isMainClaim();
 
+        // Ein Zinsrueckstand geht als "ausgerechnete Zinsen" in den Mahnantrag: Betrag, Zeitraum
+        // (vom/bis) und der Zinssatz, aus dem er errechnet ist
+        boolean arrears = this.cmbType.getSelectedItem() == ClaimComponentType.INTEREST_ARREARS;
+        this.lblArrearsRate.setVisible(arrears);
+        this.txtArrearsRate.setVisible(arrears);
+        this.lblArrearsRatePercent.setVisible(arrears);
+
         this.lblCatalogue.setVisible(mainClaim);
         this.cmbCatalogue.setVisible(mainClaim);
         this.lblReason.setVisible(mainClaim);
@@ -943,6 +957,7 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
                 ? "" : DAY_FORMAT.format(component.getClaimFrom()));
         this.txtClaimTo.setText(component.getClaimTo() == null
                 ? "" : DAY_FORMAT.format(component.getClaimTo()));
+        this.txtArrearsRate.setText(PercentInput.format(component.getArrearsInterestRate()));
         updateCatalogueAddition();
     }
 
@@ -979,9 +994,14 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
                 ? emptyToNull(this.txtReasonReference.getText()) : null);
 
         // Das Anspruchsdatum gehört wie die Begründung zur Hauptforderung; eine Auslage entsteht
-        // nicht aus einer Rechnung, die der Mahnbescheid nennt.
-        component.setClaimFrom(mainClaim ? dayOf(this.txtClaimFrom) : null);
-        component.setClaimTo(mainClaim ? dayOf(this.txtClaimTo) : null);
+        // nicht aus einer Rechnung, die der Mahnbescheid nennt. Beim Zinsrückstand ist vom/bis der
+        // Zeitraum, für den die Zinsen errechnet sind - auch ihn nennt der Antrag.
+        boolean arrears = component.getType() == ClaimComponentType.INTEREST_ARREARS;
+        component.setClaimFrom(mainClaim || arrears ? dayOf(this.txtClaimFrom) : null);
+        component.setClaimTo(mainClaim || arrears ? dayOf(this.txtClaimTo) : null);
+        // geprüft beim Speichern (cmdSaveActionPerformed); ein unlesbarer Wert kommt hier nicht an
+        component.setArrearsInterestRate(arrears && PercentInput.isReadable(this.txtArrearsRate.getText())
+                ? PercentInput.parse(this.txtArrearsRate.getText()) : null);
     }
 
     /**
@@ -1046,6 +1066,9 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
         lblClaimTo = new javax.swing.JLabel();
         txtClaimTo = new javax.swing.JTextField();
         cmdClaimTo = new javax.swing.JButton();
+        lblArrearsRate = new javax.swing.JLabel();
+        txtArrearsRate = new javax.swing.JTextField();
+        lblArrearsRatePercent = new javax.swing.JLabel();
         lblAddition = new javax.swing.JLabel();
         txtAdditionZip = new javax.swing.JTextField();
         txtAdditionCity = new javax.swing.JTextField();
@@ -1140,6 +1163,14 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
                 cmdClaimToActionPerformed(evt);
             }
         });
+
+        lblArrearsRate.setText("Zinssatz:");
+        lblArrearsRate.setToolTipText("Der Zinssatz, aus dem der Zinsrückstand für den Zeitraum vom - bis errechnet ist. Der Mahnbescheidsantrag gibt ausgerechnete Zinsen mit Betrag, Zeitraum und Zinssatz an.");
+
+        txtArrearsRate.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
+        txtArrearsRate.setToolTipText("Der Zinssatz, aus dem der Zinsrückstand für den Zeitraum vom - bis errechnet ist. Der Mahnbescheidsantrag gibt ausgerechnete Zinsen mit Betrag, Zeitraum und Zinssatz an.");
+
+        lblArrearsRatePercent.setText("%");
 
         cmbCatalogue.setModel(new javax.swing.DefaultComboBoxModel<>());
         cmbCatalogue.addActionListener(new java.awt.event.ActionListener() {
@@ -1296,6 +1327,12 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
                                         .addComponent(txtClaimTo, javax.swing.GroupLayout.PREFERRED_SIZE, 120, javax.swing.GroupLayout.PREFERRED_SIZE)
                                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                                         .addComponent(cmdClaimTo)
+                                        .addGap(18, 18, 18)
+                                        .addComponent(lblArrearsRate)
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                        .addComponent(txtArrearsRate, javax.swing.GroupLayout.PREFERRED_SIZE, 60, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                        .addComponent(lblArrearsRatePercent)
                                         .addGap(0, 0, Short.MAX_VALUE))
                                     .addGroup(layout.createSequentialGroup()
                                         .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
@@ -1390,7 +1427,10 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
                     .addComponent(cmdClaimFrom)
                     .addComponent(lblClaimTo)
                     .addComponent(txtClaimTo, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(cmdClaimTo))
+                    .addComponent(cmdClaimTo)
+                    .addComponent(lblArrearsRate)
+                    .addComponent(txtArrearsRate, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(lblArrearsRatePercent))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(lblAddition)
@@ -1449,6 +1489,16 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
     }//GEN-LAST:event_cmdCancelActionPerformed
 
     private void cmdSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSaveActionPerformed
+
+        if (this.cmbType.getSelectedItem() == ClaimComponentType.INTEREST_ARREARS
+                && !PercentInput.isReadable(this.txtArrearsRate.getText())) {
+            JOptionPane.showMessageDialog(this,
+                    "Der Zinssatz \"" + this.txtArrearsRate.getText().trim() + "\" ist ungültig. "
+                    + "Erwartet wird ein Wert größer 0 und kleiner 100, z. B. 9,12.",
+                    "Zinssatz", JOptionPane.WARNING_MESSAGE);
+            this.txtArrearsRate.requestFocusInWindow();
+            return;
+        }
 
         okPressed = true;
         setVisible(false);
@@ -1613,7 +1663,11 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
      */
     private void updateInterestRulesEnabled() {
         ClaimComponentType selectedType = (ClaimComponentType) cmbType.getSelectedItem();
-        boolean enabled = (selectedType != ClaimComponentType.COST_NON_INTEREST_BEARING);
+        // Ein Zinsrueckstand ist bereits errechnete Zinsen: von Zinsen sind keine Verzugszinsen zu
+        // entrichten (§ 289 S. 1 BGB), und der Mahnantrag nimmt ihn als festen Betrag (Satz C19) -
+        // eine Zinsregel daran ergaebe Zinseszins im Konto und fiele im Antrag stillschweigend weg.
+        boolean enabled = selectedType != ClaimComponentType.COST_NON_INTEREST_BEARING
+                && selectedType != ClaimComponentType.INTEREST_ARREARS;
 
         // Zinsregel-Tabelle und Buttons
         jLabel5.setEnabled(enabled);
@@ -1710,6 +1764,9 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
     private javax.swing.JTextField txtReferenceDetail;
     private javax.swing.JButton cmdClaimFrom;
     private javax.swing.JButton cmdClaimTo;
+    private javax.swing.JLabel lblArrearsRate;
+    private javax.swing.JTextField txtArrearsRate;
+    private javax.swing.JLabel lblArrearsRatePercent;
     private javax.swing.JButton cmdAddInterestRule;
     private javax.swing.JButton cmdCancel;
     private javax.swing.JButton cmdRemoveInterestRule;

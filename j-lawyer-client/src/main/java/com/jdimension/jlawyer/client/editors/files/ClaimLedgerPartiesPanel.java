@@ -664,6 +664,9 @@ package com.jdimension.jlawyer.client.editors.files;
 
 import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
+import com.formdev.flatlaf.FlatClientProperties;
+import com.jdimension.jlawyer.client.utils.DateUtils;
+import com.jdimension.jlawyer.client.utils.DesktopDateEntry;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
@@ -674,7 +677,10 @@ import com.jdimension.jlawyer.persistence.PaymentAllocationMode;
 import com.jdimension.jlawyer.persistence.SurplusHandling;
 import com.jdimension.jlawyer.services.ClaimLedgerServiceRemote;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
+import java.math.BigDecimal;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
@@ -708,6 +714,9 @@ public class ClaimLedgerPartiesPanel extends javax.swing.JPanel {
      */
     private boolean loading = false;
 
+    /** Whether a saved ledger is shown, i.e. whether its master data can be edited at all. */
+    private boolean ledgerEditable = false;
+
     /**
      * Creates the panel.
      */
@@ -729,6 +738,7 @@ public class ClaimLedgerPartiesPanel extends javax.swing.JPanel {
             this.cmbSurplus.addItem(h);
         }
         this.spnCreditorCount.setModel(new javax.swing.SpinnerNumberModel(1, 1, 99, 1));
+        DesktopDateEntry.hint(this.txtConsumerLoanContractDate);
     }
 
     /**
@@ -753,6 +763,7 @@ public class ClaimLedgerPartiesPanel extends javax.swing.JPanel {
             this.cmbSurplus.setEnabled(enabled);
             this.spnCreditorCount.setEnabled(enabled);
             this.chkConsumerLoan.setEnabled(enabled);
+            this.ledgerEditable = enabled;
             this.cmbParentLedger.setEnabled(enabled);
             fillParentLedgers();
 
@@ -762,14 +773,73 @@ public class ClaimLedgerPartiesPanel extends javax.swing.JPanel {
                 this.cmbSurplus.setSelectedItem(ledger.getSurplusHandling() == null
                         ? SurplusHandling.REALLOCATE : ledger.getSurplusHandling());
                 this.chkConsumerLoan.setSelected(ledger.isConsumerLoan());
+                this.txtConsumerLoanContractDate.setText(ledger.getConsumerLoanContractDate() == null
+                        ? "" : new SimpleDateFormat("dd.MM.yyyy").format(ledger.getConsumerLoanContractDate()));
+                this.txtConsumerLoanRate.setText(PercentInput.format(ledger.getConsumerLoanEffectiveRate()));
                 Integer count = ledger.getEffectiveCreditorCount();
                 this.spnCreditorCount.setValue(count == null || count < 1 ? 1 : count);
+            } else {
+                this.txtConsumerLoanContractDate.setText("");
+                this.txtConsumerLoanRate.setText("");
             }
         } finally {
             this.loading = false;
         }
+        updateConsumerLoanFieldsEnabled();
 
         loadParties();
+    }
+
+    /**
+     * The contract date and the effective rate only mean something for a consumer loan.
+     */
+    private void updateConsumerLoanFieldsEnabled() {
+        boolean on = this.ledgerEditable && this.chkConsumerLoan.isSelected();
+        this.txtConsumerLoanContractDate.setEnabled(on);
+        this.txtConsumerLoanRate.setEnabled(on);
+        this.lblConsumerLoanContractDate.setEnabled(on);
+        this.lblConsumerLoanRate.setEnabled(on);
+        this.lblConsumerLoanRatePercent.setEnabled(on);
+    }
+
+    /**
+     * Saves contract date and effective rate once both can be read. An entry that cannot be read is
+     * outlined and not saved - a message box on leaving the field would come back with every
+     * further focus change.
+     */
+    private void commitConsumerLoanData() {
+        if (this.loading || this.ledger == null) {
+            return;
+        }
+        boolean dateOk = isReadableDate(this.txtConsumerLoanContractDate.getText());
+        boolean rateOk = PercentInput.isReadable(this.txtConsumerLoanRate.getText());
+        this.txtConsumerLoanContractDate.putClientProperty(FlatClientProperties.OUTLINE,
+                dateOk ? null : FlatClientProperties.OUTLINE_ERROR);
+        this.txtConsumerLoanRate.putClientProperty(FlatClientProperties.OUTLINE,
+                rateOk ? null : FlatClientProperties.OUTLINE_ERROR);
+        if (!dateOk || !rateOk) {
+            return;
+        }
+        Date date = DateUtils.parseDesktopDay(this.txtConsumerLoanContractDate.getText());
+        BigDecimal rate = PercentInput.parse(this.txtConsumerLoanRate.getText());
+        Date stored = this.ledger.getConsumerLoanContractDate();
+        BigDecimal storedRate = this.ledger.getConsumerLoanEffectiveRate();
+        boolean sameDate = date == null ? stored == null : stored != null && date.getTime() == stored.getTime();
+        boolean sameRate = rate == null ? storedRate == null : storedRate != null && rate.compareTo(storedRate) == 0;
+        if (sameDate && sameRate) {
+            // leaving the field without a change is no reason for a round trip to the server
+            return;
+        }
+        saveLedgerSettings();
+    }
+
+    private static boolean isReadableDate(String text) {
+        try {
+            DateUtils.parseDesktopDay(text);
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     /**
@@ -995,6 +1065,14 @@ public class ClaimLedgerPartiesPanel extends javax.swing.JPanel {
         this.ledger.setAllocationMode((PaymentAllocationMode) this.cmbAllocationMode.getSelectedItem());
         this.ledger.setSurplusHandling((SurplusHandling) this.cmbSurplus.getSelectedItem());
         this.ledger.setConsumerLoan(this.chkConsumerLoan.isSelected());
+        // only what can be read is taken over; an unreadable entry keeps the stored value and is
+        // outlined by commitConsumerLoanData()
+        if (isReadableDate(this.txtConsumerLoanContractDate.getText())) {
+            this.ledger.setConsumerLoanContractDate(DateUtils.parseDesktopDay(this.txtConsumerLoanContractDate.getText()));
+        }
+        if (PercentInput.isReadable(this.txtConsumerLoanRate.getText())) {
+            this.ledger.setConsumerLoanEffectiveRate(PercentInput.parse(this.txtConsumerLoanRate.getText()));
+        }
         this.ledger.setEffectiveCreditorCount(((Number) this.spnCreditorCount.getValue()).intValue());
         Object parentChoice = this.cmbParentLedger.getSelectedItem();
         this.ledger.setParentLedger(parentChoice instanceof ParentLedgerChoice
@@ -1037,6 +1115,11 @@ public class ClaimLedgerPartiesPanel extends javax.swing.JPanel {
         cmbParentLedger = new javax.swing.JComboBox();
         chkConsumerLoan = new javax.swing.JCheckBox();
         lblHint = new javax.swing.JLabel();
+        lblConsumerLoanContractDate = new javax.swing.JLabel();
+        txtConsumerLoanContractDate = new javax.swing.JTextField();
+        lblConsumerLoanRate = new javax.swing.JLabel();
+        txtConsumerLoanRate = new javax.swing.JTextField();
+        lblConsumerLoanRatePercent = new javax.swing.JLabel();
 
         tblParties.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
@@ -1120,6 +1203,37 @@ public class ClaimLedgerPartiesPanel extends javax.swing.JPanel {
 
         lblHint.setText("");
 
+        lblConsumerLoanContractDate.setText("Vertrag vom:");
+
+        txtConsumerLoanContractDate.setToolTipText("Tag des Vertragsschlusses - der Mahnbescheidsantrag muss ihn angeben (§ 690 Abs. 1 Nr. 3 ZPO)");
+        txtConsumerLoanContractDate.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                txtConsumerLoanContractDateActionPerformed(evt);
+            }
+        });
+        txtConsumerLoanContractDate.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                txtConsumerLoanContractDateFocusLost(evt);
+            }
+        });
+
+        lblConsumerLoanRate.setText("anfänglicher effektiver Jahreszins:");
+
+        txtConsumerLoanRate.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
+        txtConsumerLoanRate.setToolTipText("Effektiver Jahreszins laut Vertrag; liegt er mehr als 12 Prozentpunkte über dem Basiszinssatz bei Vertragsschluss, findet das Mahnverfahren nicht statt (§ 688 Abs. 2 Nr. 1 ZPO)");
+        txtConsumerLoanRate.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                txtConsumerLoanRateActionPerformed(evt);
+            }
+        });
+        txtConsumerLoanRate.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                txtConsumerLoanRateFocusLost(evt);
+            }
+        });
+
+        lblConsumerLoanRatePercent.setText("%");
+
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
         this.setLayout(layout);
         layout.setHorizontalGroup(
@@ -1149,7 +1263,18 @@ public class ClaimLedgerPartiesPanel extends javax.swing.JPanel {
                             .addComponent(cmbSurplus, javax.swing.GroupLayout.PREFERRED_SIZE, 320, javax.swing.GroupLayout.PREFERRED_SIZE)
                             .addComponent(spnCreditorCount, javax.swing.GroupLayout.PREFERRED_SIZE, 80, javax.swing.GroupLayout.PREFERRED_SIZE)
                             .addComponent(cmbParentLedger, javax.swing.GroupLayout.PREFERRED_SIZE, 320, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(chkConsumerLoan))
+                            .addGroup(layout.createSequentialGroup()
+                                .addComponent(chkConsumerLoan)
+                                .addGap(18, 18, 18)
+                                .addComponent(lblConsumerLoanContractDate)
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addComponent(txtConsumerLoanContractDate, javax.swing.GroupLayout.PREFERRED_SIZE, 100, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addGap(18, 18, 18)
+                                .addComponent(lblConsumerLoanRate)
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addComponent(txtConsumerLoanRate, javax.swing.GroupLayout.PREFERRED_SIZE, 60, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addComponent(lblConsumerLoanRatePercent)))
                         .addGap(0, 0, Short.MAX_VALUE))
                     .addComponent(lblHint, javax.swing.GroupLayout.DEFAULT_SIZE, 820, Short.MAX_VALUE))
                 .addContainerGap())
@@ -1182,7 +1307,13 @@ public class ClaimLedgerPartiesPanel extends javax.swing.JPanel {
                     .addComponent(lblParentLedger)
                     .addComponent(cmbParentLedger, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(chkConsumerLoan)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(chkConsumerLoan)
+                    .addComponent(lblConsumerLoanContractDate)
+                    .addComponent(txtConsumerLoanContractDate, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(lblConsumerLoanRate)
+                    .addComponent(txtConsumerLoanRate, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(lblConsumerLoanRatePercent))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(lblHint, javax.swing.GroupLayout.PREFERRED_SIZE, 34, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap())
@@ -1354,8 +1485,25 @@ public class ClaimLedgerPartiesPanel extends javax.swing.JPanel {
             // § 497 Abs. 3 BGB reverses the statutory order, which the user should choose knowingly
             this.cmbAllocationMode.setSelectedItem(PaymentAllocationMode.CONSUMER_LOAN);
         }
+        updateConsumerLoanFieldsEnabled();
         saveLedgerSettings();
     }//GEN-LAST:event_chkConsumerLoanActionPerformed
+
+    private void txtConsumerLoanContractDateActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtConsumerLoanContractDateActionPerformed
+        commitConsumerLoanData();
+    }//GEN-LAST:event_txtConsumerLoanContractDateActionPerformed
+
+    private void txtConsumerLoanContractDateFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_txtConsumerLoanContractDateFocusLost
+        commitConsumerLoanData();
+    }//GEN-LAST:event_txtConsumerLoanContractDateFocusLost
+
+    private void txtConsumerLoanRateActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtConsumerLoanRateActionPerformed
+        commitConsumerLoanData();
+    }//GEN-LAST:event_txtConsumerLoanRateActionPerformed
+
+    private void txtConsumerLoanRateFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_txtConsumerLoanRateFocusLost
+        commitConsumerLoanData();
+    }//GEN-LAST:event_txtConsumerLoanRateFocusLost
 
     private void tblPartiesMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tblPartiesMouseClicked
         if (evt.getClickCount() == 2) {
@@ -1374,12 +1522,17 @@ public class ClaimLedgerPartiesPanel extends javax.swing.JPanel {
     private javax.swing.JButton cmdRemoveParty;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JLabel lblAllocationMode;
+    private javax.swing.JLabel lblConsumerLoanContractDate;
+    private javax.swing.JLabel lblConsumerLoanRate;
+    private javax.swing.JLabel lblConsumerLoanRatePercent;
     private javax.swing.JLabel lblCreditorCount;
     private javax.swing.JLabel lblHint;
     private javax.swing.JLabel lblParentLedger;
     private javax.swing.JLabel lblSurplus;
     private javax.swing.JSpinner spnCreditorCount;
     private javax.swing.JTable tblParties;
+    private javax.swing.JTextField txtConsumerLoanContractDate;
+    private javax.swing.JTextField txtConsumerLoanRate;
     // End of variables declaration//GEN-END:variables
 
 }

@@ -949,6 +949,23 @@ public class EdaClaimMapperTest {
     }
 
     @Test
+    public void interestAlreadyWorkedOutIsWrittenAheadOfItsClaim() throws Exception {
+        // so the courts' portal writes it (reference file 08: ZIAUS before ASPK), and so the
+        // summary reads it - written after the claim it would be read as belonging to the next one
+        EdaClaimMapper.Claim claim = new EdaClaimMapper.Claim(
+                component("Kaufpreis", "11"), new BigDecimal("5000.00"));
+        claim.setComputedInterestAmount(new BigDecimal("123.45"));
+        claim.setComputedInterestRate(new BigDecimal("5"));
+        claim.setComputedInterestFrom(date(2026, 1, 1));
+        claim.setComputedInterestTo(date(2026, 6, 30));
+
+        List<EdaRecord> records = mapper.map(claim);
+
+        assertEquals("C19", records.get(0).getLayout().getId());
+        assertEquals("C20", records.get(1).getLayout().getId());
+    }
+
+    @Test
     public void anAssignedClaimNamesWhoAssignedItAndWhen() throws Exception {
         // without this the debtor is asked to pay somebody who, on the face of the claim, is a
         // stranger to the contract

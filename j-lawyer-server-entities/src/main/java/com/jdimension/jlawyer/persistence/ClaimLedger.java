@@ -742,6 +742,22 @@ public class ClaimLedger implements Serializable {
     private boolean consumerLoan = false;
 
     /**
+     * Date the consumer loan agreement was concluded. A dunning application for a claim from such
+     * an agreement has to state it (§ 690 Abs. 1 Nr. 3 ZPO), and the base rate of that day decides
+     * whether the dunning procedure is available at all (§ 688 Abs. 2 Nr. 1 ZPO).
+     */
+    @Column(name = "consumer_loan_contract_date")
+    @Temporal(TemporalType.DATE)
+    private Date consumerLoanContractDate;
+
+    /**
+     * The initial effective annual interest rate of the consumer loan agreement in percent, as it
+     * has to be stated under §§ 491 to 508 BGB.
+     */
+    @Column(name = "consumer_loan_effective_rate", precision = 6, scale = 3)
+    private BigDecimal consumerLoanEffectiveRate;
+
+    /**
      * When a claim statement was last produced for this ledger, and by whom - a statement is handed
      * out or annexed to an application, so it stays visible which figures were communicated when.
      */
@@ -979,6 +995,34 @@ public class ClaimLedger implements Serializable {
      */
     public void setConsumerLoan(boolean consumerLoan) {
         this.consumerLoan = consumerLoan;
+    }
+
+    /**
+     * @return the date the consumer loan agreement was concluded, or null
+     */
+    public Date getConsumerLoanContractDate() {
+        return consumerLoanContractDate;
+    }
+
+    /**
+     * @param consumerLoanContractDate the date the consumer loan agreement was concluded
+     */
+    public void setConsumerLoanContractDate(Date consumerLoanContractDate) {
+        this.consumerLoanContractDate = consumerLoanContractDate;
+    }
+
+    /**
+     * @return the initial effective annual interest rate in percent, or null
+     */
+    public BigDecimal getConsumerLoanEffectiveRate() {
+        return consumerLoanEffectiveRate;
+    }
+
+    /**
+     * @param consumerLoanEffectiveRate the initial effective annual interest rate in percent
+     */
+    public void setConsumerLoanEffectiveRate(BigDecimal consumerLoanEffectiveRate) {
+        this.consumerLoanEffectiveRate = consumerLoanEffectiveRate;
     }
 
 

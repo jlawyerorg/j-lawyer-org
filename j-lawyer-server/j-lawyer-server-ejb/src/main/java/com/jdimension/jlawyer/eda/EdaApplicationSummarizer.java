@@ -715,6 +715,7 @@ public class EdaApplicationSummarizer {
         int respondentAgents = 0;
         EdaApplicationSummary.Section pendingInterest = null;
         boolean jointDebtors = false;
+        boolean feeStated = false;
         String applicantLegalForm = null;
         String respondentLegalForm = null;
 
@@ -783,6 +784,8 @@ public class EdaApplicationSummarizer {
                     representative.add("Abweichender Mehrwertsteuersatz",
                             rate(record.get("ASPVMWSTS"), null));
                     representative.add("Beauftragungsdatum", date(record.get("ASPVAUFD")));
+                    representative.add("Vergütung", fee(record.get("IKUBET")));
+                    feeStated = true;
                     if (notEmpty(record.get("VORSTM"))) {
                         representative.state("Der Antragsteller ist nicht zum Vorsteuerabzug berechtigt.");
                     }
@@ -918,6 +921,14 @@ public class EdaApplicationSummarizer {
                         claim.add("Abtretung / Forderungsübergang", record.get("ASPABTR"));
                     }
                     break;
+                case "C27":
+                    // gehoert zum Anspruch davor wie C21/C22 - im allgemeinen Zweig stuende er als
+                    // eigener Abschnitt, losgeloest von dem Anspruch, den er betrifft
+                    if (claim != null) {
+                        claim.add("Verbraucherdarlehen vom", date(record.get("VKGD")));
+                        claim.add("anfänglicher effektiver Jahreszins", rate(record.get("VKGZISA"), null));
+                    }
+                    break;
                 case "C19":
                     // Die ausgerechneten Zinsen stehen in der Datei VOR ihrem Anspruch. Gelesen
                     // werden sie darunter; sie warten deshalb, bis der Anspruch aufgemacht ist.
@@ -954,6 +965,16 @@ public class EdaApplicationSummarizer {
                         ancillary(summary, layout, record);
                     }
                     break;
+            }
+        }
+
+        // Ohne Satz C10 ist das Vergütungsfeld leer - die gesetzliche Vergütung. Auch sie wird
+        // genannt: die Wahl zwischen leer, Betrag und Null ist eine Erklärung, die vor dem
+        // Einreichen gegengelesen werden muss.
+        if (!feeStated) {
+            EdaApplicationSummary.Section rep = headingOf(summary, "Prozessbevollmächtigter");
+            if (rep != null) {
+                rep.add("Vergütung", fee(null));
             }
         }
 
@@ -1152,6 +1173,21 @@ public class EdaApplicationSummarizer {
             }
         }
         return notEmpty(place) ? trim(place) : null;
+    }
+
+    /**
+     * The representative's remuneration as the one field IKUBET states it: empty for the statutory
+     * fee, an explicit zero for a waiver, otherwise the agreed total.
+     */
+    private String fee(String value) {
+        String digits = digits(value);
+        if (!notEmpty(digits)) {
+            return "gesetzliche Vergütung nach dem RVG";
+        }
+        if (new BigDecimal(digits).signum() == 0) {
+            return "Verzicht auf die Vergütung";
+        }
+        return "vereinbarte Vergütung " + amount(value) + " (insgesamt, einschl. Auslagen und ggf. USt.)";
     }
 
     /**

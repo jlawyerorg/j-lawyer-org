@@ -904,6 +904,15 @@ public class EdaClaimMapper {
         List<EdaRecord> records = new ArrayList<>();
         ClaimComponent component = claim.getComponent();
 
+        // Die ausgerechneten Zinsen stehen VOR dem Anspruch - so schreibt das Portal der
+        // Mahngerichte sie (Referenzdatei 08: ZIAUS vor ASPK), und so liest EdaApplicationSummarizer
+        // sie. Bis C19 tatsaechlich erzeugt wurde, stand er hier hinter dem Anspruch, ohne dass es
+        // jemand bemerkt haette.
+        EdaRecord computed = computedInterest(claim);
+        if (computed != null) {
+            records.add(computed);
+        }
+
         if (hasCatalogueNumber(component)) {
             records.add(catalogueClaim(claim));
             EdaRecord propertyAddition = propertyAddition(component);
@@ -920,10 +929,6 @@ public class EdaClaimMapper {
 
         records.addAll(interest(claim));
 
-        EdaRecord computed = computedInterest(claim);
-        if (computed != null) {
-            records.add(computed);
-        }
         EdaRecord assignment = assignment(claim);
         if (assignment != null) {
             records.add(assignment);

@@ -715,6 +715,9 @@ public class ClaimLedgerDunningPanel extends javax.swing.JPanel {
     private ClaimLedger ledger = null;
     private final List<DunningStage> selectableStages = new ArrayList<>();
 
+    /** Told when a reminder may have booked entries into the claim ledger, may be null. */
+    private Runnable ledgerChangedCallback = null;
+
     /**
      * Creates the panel.
      */
@@ -731,6 +734,17 @@ public class ClaimLedgerDunningPanel extends javax.swing.JPanel {
             }
         });
         this.txtSentDate.setText(this.df.format(new Date()));
+    }
+
+    /**
+     * Sets what is to happen after a reminder was produced on this tab - it may have booked the
+     * dunning charge as a position - typically reloading the ledger's positions and entries in the
+     * enclosing dialog.
+     *
+     * @param callback run on the event dispatch thread after a reminder was produced, or null
+     */
+    public void setLedgerChangedCallback(Runnable callback) {
+        this.ledgerChangedCallback = callback;
     }
 
     /**
@@ -1043,6 +1057,9 @@ public class ClaimLedgerDunningPanel extends javax.swing.JPanel {
 
         List<String> performed = publishChanges(sent);
         loadStatus();
+        if (this.ledgerChangedCallback != null) {
+            this.ledgerChangedCallback.run();
+        }
 
         StringBuilder done = new StringBuilder();
         if (sent == null) {

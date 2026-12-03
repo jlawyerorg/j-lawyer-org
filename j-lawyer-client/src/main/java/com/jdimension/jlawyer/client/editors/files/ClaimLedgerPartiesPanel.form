@@ -43,7 +43,19 @@
                           <Component id="cmbSurplus" alignment="0" min="-2" pref="320" max="-2" attributes="0"/>
                           <Component id="spnCreditorCount" alignment="0" min="-2" pref="80" max="-2" attributes="0"/>
                           <Component id="cmbParentLedger" alignment="0" min="-2" pref="320" max="-2" attributes="0"/>
-                          <Component id="chkConsumerLoan" alignment="0" min="-2" max="-2" attributes="0"/>
+                          <Group type="102" alignment="0" attributes="0">
+                              <Component id="chkConsumerLoan" min="-2" max="-2" attributes="0"/>
+                              <EmptySpace min="-2" pref="18" max="-2" attributes="0"/>
+                              <Component id="lblConsumerLoanContractDate" min="-2" max="-2" attributes="0"/>
+                              <EmptySpace max="-2" attributes="0"/>
+                              <Component id="txtConsumerLoanContractDate" min="-2" pref="100" max="-2" attributes="0"/>
+                              <EmptySpace min="-2" pref="18" max="-2" attributes="0"/>
+                              <Component id="lblConsumerLoanRate" min="-2" max="-2" attributes="0"/>
+                              <EmptySpace max="-2" attributes="0"/>
+                              <Component id="txtConsumerLoanRate" min="-2" pref="60" max="-2" attributes="0"/>
+                              <EmptySpace max="-2" attributes="0"/>
+                              <Component id="lblConsumerLoanRatePercent" min="-2" max="-2" attributes="0"/>
+                          </Group>
                       </Group>
                       <EmptySpace min="0" pref="0" max="32767" attributes="0"/>
                   </Group>
@@ -86,7 +98,14 @@
                   <Component id="cmbParentLedger" alignment="3" min="-2" max="-2" attributes="0"/>
               </Group>
               <EmptySpace max="-2" attributes="0"/>
-              <Component id="chkConsumerLoan" min="-2" max="-2" attributes="0"/>
+              <Group type="103" groupAlignment="3" attributes="0">
+                  <Component id="chkConsumerLoan" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="lblConsumerLoanContractDate" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="txtConsumerLoanContractDate" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="lblConsumerLoanRate" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="txtConsumerLoanRate" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="lblConsumerLoanRatePercent" alignment="3" min="-2" max="-2" attributes="0"/>
+              </Group>
               <EmptySpace type="unrelated" max="-2" attributes="0"/>
               <Component id="lblHint" min="-2" pref="34" max="-2" attributes="0"/>
               <EmptySpace max="-2" attributes="0"/>
@@ -220,6 +239,40 @@
     <Component class="javax.swing.JLabel" name="lblHint">
       <Properties>
         <Property name="text" type="java.lang.String" value=""/>
+      </Properties>
+    </Component>
+    <Component class="javax.swing.JLabel" name="lblConsumerLoanContractDate">
+      <Properties>
+        <Property name="text" type="java.lang.String" value="Vertrag vom:"/>
+      </Properties>
+    </Component>
+    <Component class="javax.swing.JTextField" name="txtConsumerLoanContractDate">
+      <Properties>
+        <Property name="toolTipText" type="java.lang.String" value="Tag des Vertragsschlusses - der Mahnbescheidsantrag muss ihn angeben (&#xa7; 690 Abs. 1 Nr. 3 ZPO)"/>
+      </Properties>
+      <Events>
+        <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="txtConsumerLoanContractDateActionPerformed"/>
+        <EventHandler event="focusLost" listener="java.awt.event.FocusListener" parameters="java.awt.event.FocusEvent" handler="txtConsumerLoanContractDateFocusLost"/>
+      </Events>
+    </Component>
+    <Component class="javax.swing.JLabel" name="lblConsumerLoanRate">
+      <Properties>
+        <Property name="text" type="java.lang.String" value="anf&#xe4;nglicher effektiver Jahreszins:"/>
+      </Properties>
+    </Component>
+    <Component class="javax.swing.JTextField" name="txtConsumerLoanRate">
+      <Properties>
+        <Property name="horizontalAlignment" type="int" value="4"/>
+        <Property name="toolTipText" type="java.lang.String" value="Effektiver Jahreszins laut Vertrag; liegt er mehr als 12 Prozentpunkte &#xfc;ber dem Basiszinssatz bei Vertragsschluss, findet das Mahnverfahren nicht statt (&#xa7; 688 Abs. 2 Nr. 1 ZPO)"/>
+      </Properties>
+      <Events>
+        <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="txtConsumerLoanRateActionPerformed"/>
+        <EventHandler event="focusLost" listener="java.awt.event.FocusListener" parameters="java.awt.event.FocusEvent" handler="txtConsumerLoanRateFocusLost"/>
+      </Events>
+    </Component>
+    <Component class="javax.swing.JLabel" name="lblConsumerLoanRatePercent">
+      <Properties>
+        <Property name="text" type="java.lang.String" value="%"/>
       </Properties>
     </Component>
   </SubComponents>

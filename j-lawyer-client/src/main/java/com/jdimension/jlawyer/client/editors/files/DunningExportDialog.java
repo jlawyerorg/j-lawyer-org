@@ -669,6 +669,7 @@ import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.utils.DesktopDateEntry;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.ClaimComponent;
+import com.jdimension.jlawyer.persistence.ClaimComponentType;
 import com.jdimension.jlawyer.persistence.ClaimLedger;
 import com.jdimension.jlawyer.persistence.DunningCase;
 import com.jdimension.jlawyer.persistence.DunningRepresentativeFeeMode;
@@ -948,12 +949,32 @@ public class DunningExportDialog extends javax.swing.JDialog {
             if (!Boolean.TRUE.equals(model.getValueAt(i, COL_INCLUDED))) {
                 continue;
             }
+            // Nebenforderungen bleiben beim Streitwert ausser Betracht (§ 43 Abs. 1 GKG): die
+            // vorgerichtlichen Kosten und der Zinsrueckstand. Dieselbe Abgrenzung wie beim Schreiben
+            // der Datei - eine Position mit Katalognummer ist ein Anspruch, was immer ihr Typ sagt.
+            if (i < this.components.size() && isAncillary(this.components.get(i))) {
+                continue;
+            }
             BigDecimal amount = amountAt(i);
             if (amount != null) {
                 total = total.add(amount);
             }
         }
         return total;
+    }
+
+    /**
+     * Whether a position is a Nebenforderung that is not part of the value in dispute.
+     */
+    private static boolean isAncillary(ClaimComponent c) {
+        if (c == null || c.getType() == null) {
+            return false;
+        }
+        if (c.getType() == ClaimComponentType.INTEREST_ARREARS) {
+            return true;
+        }
+        boolean catalogued = c.getCatalogueNumber() != null && !c.getCatalogueNumber().trim().isEmpty();
+        return c.getType().isPrecourtCost() && !catalogued;
     }
 
     private BigDecimal amountAt(int row) {

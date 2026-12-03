@@ -758,6 +758,8 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
         // Bucht der Reiter "Mahnverfahren" Gebühren, sollen Positionen und Buchungen hier sofort
         // erscheinen und nicht erst nach erneutem Öffnen des Kontos
         this.pnlCourtDunning.setLedgerChangedCallback(this::reloadComponentsAndEntries);
+        // ebenso die Mahnkosten, die der Reiter "Mahnungen" beim Erzeugen einer Mahnung bucht
+        this.pnlDunning.setLedgerChangedCallback(this::reloadComponentsAndEntries);
         this.txtDateTo.setText(df.format(this.dateTo));
 
         this.jTabbedPane1.addChangeListener((javax.swing.event.ChangeEvent e) -> {

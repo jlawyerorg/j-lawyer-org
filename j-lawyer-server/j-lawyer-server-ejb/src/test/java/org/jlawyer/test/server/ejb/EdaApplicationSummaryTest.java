@@ -845,6 +845,59 @@ public class EdaApplicationSummaryTest {
                 0, differing.size());
     }
 
+    /**
+     * The value of a label in the representative's section, or null.
+     */
+    private String representativeLine(EdaApplicationSummary summary, String label) {
+        for (EdaApplicationSummary.Section section : summary.getSections()) {
+            if (section.getLevel() == 0 && "Prozessbevollmächtigter".equals(section.getTitle())) {
+                for (EdaApplicationSummary.Line line : section.getLines()) {
+                    if (label.equals(line.getLabel())) {
+                        return line.getValue();
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reference file 10 with the remuneration field IKUBET of its record ASPVA00 set to a value.
+     */
+    private EdaApplicationSummary withFee(String ikubet) throws Exception {
+        File eda = new File(directory(), "10-nebenforderungen.eda");
+        Assume.assumeTrue(eda.isFile());
+        String content = new String(Files.readAllBytes(eda.toPath()),
+                Charset.forName(EdaCharset.CHARSET_NAME));
+        int record = content.indexOf("01ASPVA00");
+        Assume.assumeTrue("the file carries no record ASPVA00", record >= 0);
+        // key (9) + ASPVGZ (35) + ASPVAUFD (6) + ASPVMBAUSL (8) + VV2300MBET (10) + VV2300M (1)
+        int field = record + 69;
+        String changed = content.substring(0, field) + ikubet + content.substring(field + 7);
+        return new EdaApplicationSummarizer().summarize(changed, eda.getName());
+    }
+
+    @Test
+    public void everyReferenceFileStatesTheStatutoryFee() throws Exception {
+        // all of them were entered with "gesetzliche Vergütung nach dem RVG in voller Höhe" - with
+        // the record ASPVA00 (file 10) and without it
+        for (File eda : referenceFiles()) {
+            assertEquals(eda.getName(), "gesetzliche Vergütung nach dem RVG",
+                    representativeLine(summaryOf(eda), "Vergütung"));
+        }
+    }
+
+    @Test
+    public void anAgreedFeeAndAWaiverAreToldApart() throws Exception {
+        // the one field states three things, and an explicit zero gives the remuneration away
+        assertEquals("vereinbarte Vergütung 280,00 EUR (insgesamt, einschl. Auslagen und ggf. USt.)",
+                representativeLine(withFee("0028000"), "Vergütung"));
+        assertEquals("Verzicht auf die Vergütung",
+                representativeLine(withFee("0000000"), "Vergütung"));
+        assertEquals("gesetzliche Vergütung nach dem RVG",
+                representativeLine(withFee("       "), "Vergütung"));
+    }
+
     @Test
     public void thePageCarriesWhatTheSummarySays() throws Exception {
         // Der Durchstich bis aufs Blatt: was in der Übersicht steht, muss auch gedruckt ankommen.

@@ -841,6 +841,14 @@ public class ClaimComponent implements Serializable {
     @Temporal(TemporalType.DATE)
     private Date claimTo;
 
+    /**
+     * For a position of type {@link ClaimComponentType#INTEREST_ARREARS}: the rate in percent the
+     * computed amount is based on. The dunning application states computed interest with amount,
+     * period and rate (record C19, AZISATZ); amount and period are the position's own.
+     */
+    @Column(name = "arrears_interest_rate", precision = 6, scale = 3)
+    private BigDecimal arrearsInterestRate;
+
     @OneToMany(mappedBy = "component", cascade = CascadeType.REMOVE)
     private List<InterestRule> interestRules = new ArrayList<>();
     
@@ -1182,6 +1190,20 @@ public class ClaimComponent implements Serializable {
 
     public void setClaimTo(Date claimTo) {
         this.claimTo = claimTo;
+    }
+
+    /**
+     * @return the rate in percent computed interest arrears are based on, or null
+     */
+    public BigDecimal getArrearsInterestRate() {
+        return arrearsInterestRate;
+    }
+
+    /**
+     * @param arrearsInterestRate the rate in percent computed interest arrears are based on
+     */
+    public void setArrearsInterestRate(BigDecimal arrearsInterestRate) {
+        this.arrearsInterestRate = arrearsInterestRate;
     }
 
 

@@ -66,6 +66,12 @@
                                       <Component id="txtClaimTo" min="-2" pref="120" max="-2" attributes="0"/>
                                       <EmptySpace max="-2" attributes="0"/>
                                       <Component id="cmdClaimTo" min="-2" max="-2" attributes="0"/>
+                                      <EmptySpace min="-2" pref="18" max="-2" attributes="0"/>
+                                      <Component id="lblArrearsRate" min="-2" max="-2" attributes="0"/>
+                                      <EmptySpace max="-2" attributes="0"/>
+                                      <Component id="txtArrearsRate" min="-2" pref="60" max="-2" attributes="0"/>
+                                      <EmptySpace max="-2" attributes="0"/>
+                                      <Component id="lblArrearsRatePercent" min="-2" max="-2" attributes="0"/>
                                       <EmptySpace min="0" pref="0" max="32767" attributes="0"/>
                                   </Group>
                                   <Group type="102" attributes="0">
@@ -188,6 +194,9 @@
                   <Component id="lblClaimTo" alignment="3" min="-2" max="-2" attributes="0"/>
                   <Component id="txtClaimTo" alignment="3" min="-2" max="-2" attributes="0"/>
                   <Component id="cmdClaimTo" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="lblArrearsRate" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="txtArrearsRate" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="lblArrearsRatePercent" alignment="3" min="-2" max="-2" attributes="0"/>
               </Group>
               <EmptySpace max="-2" attributes="0"/>
               <Group type="103" groupAlignment="3" attributes="0">
@@ -526,6 +535,23 @@
       <Events>
         <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdClaimToActionPerformed"/>
       </Events>
+    </Component>
+    <Component class="javax.swing.JLabel" name="lblArrearsRate">
+      <Properties>
+        <Property name="text" type="java.lang.String" value="Zinssatz:"/>
+        <Property name="toolTipText" type="java.lang.String" value="Der Zinssatz, aus dem der Zinsr&#xfc;ckstand f&#xfc;r den Zeitraum vom - bis errechnet ist. Der Mahnbescheidsantrag gibt ausgerechnete Zinsen mit Betrag, Zeitraum und Zinssatz an."/>
+      </Properties>
+    </Component>
+    <Component class="javax.swing.JTextField" name="txtArrearsRate">
+      <Properties>
+        <Property name="horizontalAlignment" type="int" value="4"/>
+        <Property name="toolTipText" type="java.lang.String" value="Der Zinssatz, aus dem der Zinsr&#xfc;ckstand f&#xfc;r den Zeitraum vom - bis errechnet ist. Der Mahnbescheidsantrag gibt ausgerechnete Zinsen mit Betrag, Zeitraum und Zinssatz an."/>
+      </Properties>
+    </Component>
+    <Component class="javax.swing.JLabel" name="lblArrearsRatePercent">
+      <Properties>
+        <Property name="text" type="java.lang.String" value="%"/>
+      </Properties>
     </Component>
     <Component class="javax.swing.JLabel" name="lblAddition">
       <Properties>

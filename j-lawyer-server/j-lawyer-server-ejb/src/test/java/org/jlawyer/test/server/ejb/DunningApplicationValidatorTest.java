@@ -1617,4 +1617,173 @@ public class DunningApplicationValidatorTest {
         assertEquals(1, mentions);
     }
 
+    // --- Verbraucherdarlehen: § 690 Abs. 1 Nr. 3 und § 688 Abs. 2 Nr. 1 ZPO ---
+
+    /** The base rate as the table holds it in percent; 3.62 % applied from 01.01.2024. */
+    private static final BigDecimal BASE_RATE_2024 = new BigDecimal("3.62");
+
+    private DunningCase consumerLoanCase(Date contractDate, String effectiveRate) {
+        com.jdimension.jlawyer.persistence.ClaimLedger ledger = new com.jdimension.jlawyer.persistence.ClaimLedger();
+        ledger.setConsumerLoan(true);
+        ledger.setConsumerLoanContractDate(contractDate);
+        ledger.setConsumerLoanEffectiveRate(effectiveRate == null ? null : new BigDecimal(effectiveRate));
+        DunningCase c = completeCase();
+        c.setLedger(ledger);
+        return c;
+    }
+
+    private DunningValidationResult validateWithBaseRate(DunningCase c, BigDecimal baseRate) {
+        return new DunningApplicationValidator(null, day -> baseRate).validate(c, completeParties(),
+                Arrays.asList(mainClaim("c1", "Darlehen", "4")), new BigDecimal("5000.00"),
+                ReferenceData.getMainClaimCatalogue(), "FSR");
+    }
+
+    @Test
+    public void aConsumerLoanWithDateAndRateWithinTheLimitIsReady() {
+        DunningValidationResult r = validateWithBaseRate(
+                consumerLoanCase(day(2024, 5, 20), "7.9"), BASE_RATE_2024);
+
+        assertTrue("nothing should stand in the way: " + r.getIssues(), r.isReady());
+        assertFalse(hasIssueAbout(r, "Verbraucherdarlehen"));
+    }
+
+    @Test
+    public void aConsumerLoanWithoutContractDateOrRateIsRefused() {
+        DunningValidationResult noDate = validateWithBaseRate(
+                consumerLoanCase(null, "7.9"), BASE_RATE_2024);
+        DunningValidationResult noRate = validateWithBaseRate(
+                consumerLoanCase(day(2024, 5, 20), null), BASE_RATE_2024);
+
+        assertFalse("the application has to state the date of the agreement", noDate.isReady());
+        assertTrue(hasIssueAbout(noDate, "Verbraucherdarlehen"));
+        assertFalse("the application has to state the effective rate", noRate.isReady());
+        assertTrue(hasIssueAbout(noRate, "Verbraucherdarlehen"));
+    }
+
+    @Test
+    public void aRateMoreThanTwelvePointsAboveTheBaseRateRulesOutTheDunningProcedure() {
+        // 3,62 + 12 = 15,62: exactly at the limit is still admissible, one step above is not
+        DunningValidationResult atLimit = validateWithBaseRate(
+                consumerLoanCase(day(2024, 5, 20), "15.62"), BASE_RATE_2024);
+        DunningValidationResult above = validateWithBaseRate(
+                consumerLoanCase(day(2024, 5, 20), "15.63"), BASE_RATE_2024);
+
+        assertTrue("\"um mehr als zwölf Prozentpunkte\" - the limit itself is admissible: "
+                + atLimit.getIssues(), atLimit.isReady());
+        assertFalse("§ 688 Abs. 2 Nr. 1 ZPO", above.isReady());
+        assertTrue(hasIssueAbout(above, "Verbraucherdarlehen"));
+    }
+
+    @Test
+    public void anUnknownBaseRateWarnsButDoesNotBlock() {
+        DunningValidationResult r = validateWithBaseRate(
+                consumerLoanCase(day(2024, 5, 20), "30"), null);
+
+        assertTrue("without a base rate the limit cannot be judged - that is no reason to refuse: "
+                + r.getIssues(), r.isReady());
+        assertTrue("but it is said", hasIssueAbout(r, "Verbraucherdarlehen"));
+    }
+
+    @Test
+    public void withoutTheConsumerLoanTickNothingIsDemanded() {
+        DunningCase c = consumerLoanCase(null, null);
+        c.getLedger().setConsumerLoan(false);
+
+        DunningValidationResult r = validateWithBaseRate(c, BASE_RATE_2024);
+
+        assertTrue(r.getIssues().toString(), r.isReady());
+        assertFalse(hasIssueAbout(r, "Verbraucherdarlehen"));
+    }
+
+    // --- Zinsrückstand: ausgerechnete Zinsen, Satz C19 ---
+
+    private ClaimComponent arrears(String id, String rate, Date from, Date to) {
+        ClaimComponent c = new ClaimComponent();
+        c.setId(id);
+        c.setName("Zinsen bis 30.06.2026");
+        c.setType(ClaimComponentType.INTEREST_ARREARS);
+        c.setPrincipalAmount(new BigDecimal("123.45"));
+        c.setArrearsInterestRate(rate == null ? null : new BigDecimal(rate));
+        c.setClaimFrom(from);
+        c.setClaimTo(to);
+        return c;
+    }
+
+    @Test
+    public void completeInterestArrearsBesideAMainClaimAreReady() {
+        DunningValidationResult r = validate(completeCase(), completeParties(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                arrears("z1", "9.12", day(2026, 1, 1), day(2026, 6, 30))), "5000.00");
+
+        assertTrue("nothing should stand in the way: " + r.getIssues(), r.isReady());
+        assertFalse(hasIssueAbout(r, "Zinsrückstand"));
+    }
+
+    @Test
+    public void interestArrearsBesideSeveralMainClaimsAreReady() {
+        // the record belongs to the application, not to one claim
+        DunningValidationResult r = validate(completeCase(), completeParties(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"), mainClaim("c2", "Kaufpreis 2", "11"),
+                arrears("z1", "9.12", day(2026, 1, 1), day(2026, 6, 30))), "5000.00");
+
+        assertTrue(r.getIssues().toString(), r.isReady());
+    }
+
+    @Test
+    public void interestArrearsWithoutRateOrPeriodAreRefused() {
+        DunningValidationResult noRate = validate(completeCase(), completeParties(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                arrears("z1", null, day(2026, 1, 1), day(2026, 6, 30))), "5000.00");
+        DunningValidationResult noEnd = validate(completeCase(), completeParties(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                arrears("z1", "9.12", day(2026, 1, 1), null)), "5000.00");
+
+        assertFalse("C19 states the rate", noRate.isReady());
+        assertTrue(hasIssueAbout(noRate, "Zinsrückstand"));
+        assertFalse("C19 states the period", noEnd.isReady());
+        assertTrue(hasIssueAbout(noEnd, "Zinsrückstand"));
+    }
+
+    @Test
+    public void twoPositionsOfInterestArrearsAreRefused() {
+        // ZIAUS/00 carries no sequence number: one per application
+        DunningValidationResult r = validate(completeCase(), completeParties(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                arrears("z1", "9.12", day(2026, 1, 1), day(2026, 3, 31)),
+                arrears("z2", "9.12", day(2026, 4, 1), day(2026, 6, 30))), "5000.00");
+
+        assertFalse(r.isReady());
+        assertTrue(hasIssueAbout(r, "Zinsrückstand"));
+    }
+
+    @Test
+    public void interestArrearsLeftOutOfTheApplicationAreNotJudged() {
+        // only the main claim is applied for; the position of arrears stays in the ledger
+        ClaimComponent main = mainClaim("c1", "Kaufpreis", "11");
+        DunningClaimInput input = new DunningClaimInput();
+        input.setComponentId("c1");
+
+        DunningValidationResult r = validator.validate(completeCase(), completeParties(),
+                Arrays.asList(main, arrears("z1", null, null, null)), new BigDecimal("5000.00"),
+                ReferenceData.getMainClaimCatalogue(), "FSR", Arrays.asList(input));
+
+        assertFalse(r.getIssues().toString(), hasIssueAbout(r, "Zinsrückstand"));
+    }
+
+    @Test
+    public void interestRulesOnInterestArrearsAreMentionedButDoNotBlock() {
+        ClaimComponent arrears = arrears("z1", "9.12", day(2026, 1, 1), day(2026, 6, 30));
+
+        DunningValidationResult r = new DunningApplicationValidator()
+                .withInterestRuleLookup(c -> "z1".equals(c.getId()))
+                .validate(completeCase(), completeParties(),
+                        Arrays.asList(mainClaim("c1", "Kaufpreis", "11"), arrears),
+                        new BigDecimal("5000.00"), ReferenceData.getMainClaimCatalogue(), "FSR");
+
+        assertTrue("the rules do not go into the file, so they hold nothing up: " + r.getIssues(),
+                r.isReady());
+        assertTrue("but interest on interest has to be pointed out (§ 289 S. 1 BGB)",
+                hasIssueAbout(r, "Zinsrückstand"));
+    }
+
 }

@@ -2512,6 +2512,8 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
             updatedLedger.setAllocationMode(claimLedger.getAllocationMode());
             updatedLedger.setSurplusHandling(claimLedger.getSurplusHandling());
             updatedLedger.setConsumerLoan(claimLedger.isConsumerLoan());
+            updatedLedger.setConsumerLoanContractDate(claimLedger.getConsumerLoanContractDate());
+            updatedLedger.setConsumerLoanEffectiveRate(claimLedger.getConsumerLoanEffectiveRate());
             updatedLedger.setEffectiveCreditorCount(claimLedger.getEffectiveCreditorCount());
             updatedLedger.setParentLedger(resolveParentLedger(updatedLedger, claimLedger.getParentLedger()));
 
@@ -2750,6 +2752,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         before.setClaimReasonReference(component.getClaimReasonReference());
         before.setClaimFrom(component.getClaimFrom());
         before.setClaimTo(component.getClaimTo());
+        before.setArrearsInterestRate(component.getArrearsInterestRate());
 
         this.claimComponentsFacade.edit(before);
 

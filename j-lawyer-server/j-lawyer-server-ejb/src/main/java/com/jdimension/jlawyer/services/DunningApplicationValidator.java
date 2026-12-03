@@ -667,9 +667,11 @@ import java.util.Date;
 import com.jdimension.jlawyer.pojo.DunningClaimInput;
 import com.jdimension.jlawyer.eda.ClaimPeriod;
 import com.jdimension.jlawyer.eda.CourtPostalCodes;
+import com.jdimension.jlawyer.eda.InterestArrears;
 import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.ClaimComponent;
 import com.jdimension.jlawyer.persistence.ClaimComponentType;
+import com.jdimension.jlawyer.persistence.ClaimLedger;
 import com.jdimension.jlawyer.persistence.ClaimLedgerParty;
 import com.jdimension.jlawyer.persistence.ClaimLedgerPartyRepresentative;
 import com.jdimension.jlawyer.persistence.ClaimPartyRole;
@@ -684,6 +686,8 @@ import com.jdimension.jlawyer.referencedata.MainClaimCatalogueEntry;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Checks whether a dunning application can be filed.
@@ -704,7 +708,19 @@ import java.util.List;
  */
 public class DunningApplicationValidator {
 
+    /**
+     * § 688 Abs. 2 Nr. 1 ZPO: the dunning procedure is not available where the effective annual
+     * rate exceeds the base rate at the conclusion of the agreement by more than this.
+     */
+    static final BigDecimal CONSUMER_LOAN_MAX_POINTS_ABOVE_BASE_RATE = new BigDecimal("12");
+
     private final List<Court> courts;
+
+    /** The base rate in percent valid on a given day; null where it is not available. */
+    private final Function<Date, BigDecimal> baseRateLookup;
+
+    /** Whether a position carries interest rules; null where that is not known. */
+    private Predicate<ClaimComponent> interestRuleLookup;
 
     /**
      * A validator without the court master data.
@@ -725,7 +741,34 @@ public class DunningApplicationValidator {
      * @param courts the courts of the firm; may be null, and then that one rule stays silent
      */
     public DunningApplicationValidator(List<Court> courts) {
+        this(courts, null);
+    }
+
+    /**
+     * A validator that can also judge the postcode of a court and the interest limit of a consumer
+     * loan.
+     *
+     * @param courts the courts of the firm; may be null, and then that one rule stays silent
+     * @param baseRateLookup the base rate in percent valid on a given day; may be null, and then
+     * the limit of § 688 Abs. 2 Nr. 1 ZPO is not checked
+     */
+    public DunningApplicationValidator(List<Court> courts, Function<Date, BigDecimal> baseRateLookup) {
         this.courts = courts;
+        this.baseRateLookup = baseRateLookup;
+    }
+
+    /**
+     * Lets the validator tell whether a position carries interest rules.
+     *
+     * The rules are not part of a position as it is handed in - this class stays free of lazy
+     * collections - so whoever has the persistence context answers the question.
+     *
+     * @param interestRuleLookup whether a position carries interest rules; null to not ask
+     * @return this validator
+     */
+    public DunningApplicationValidator withInterestRuleLookup(Predicate<ClaimComponent> interestRuleLookup) {
+        this.interestRuleLookup = interestRuleLookup;
+        return this;
     }
 
     /**
@@ -780,8 +823,142 @@ public class DunningApplicationValidator {
         validateRepresentativeFee(dunningCase, result);
         validateParties(parties, result);
         validateClaims(components, claimValue, catalogue, result, claims);
+        validateInterestArrears(components, claims, result);
+        validateConsumerLoan(dunningCase.getLedger(), result);
 
         return result;
+    }
+
+    /**
+     * Computed interest arrears, which the application states as "ausgerechnete Zinsen" of their
+     * main claim (record C19) rather than as a claim of their own.
+     *
+     * The record wants amount, period and rate; the court cannot assess interest without them. And
+     * the position has to be assignable to its main claim - see {@link InterestArrears}.
+     */
+    private void validateInterestArrears(List<ClaimComponent> components,
+            List<DunningClaimInput> claims, DunningValidationResult result) {
+
+        List<ClaimComponent> selected = new ArrayList<>();
+        if (components != null) {
+            for (ClaimComponent c : components) {
+                // without inputs the whole ledger is judged, as everywhere else in this class
+                if (claims == null || inputFor(claims, c) != null) {
+                    selected.add(c);
+                }
+            }
+        }
+        ClaimComponent arrears = InterestArrears.arrearsOf(selected);
+        if (arrears == null) {
+            return;
+        }
+        String problem = InterestArrears.assignmentProblem(selected);
+        if (problem != null) {
+            result.error("Zinsrückstand", problem, arrears.getId());
+            return;
+        }
+
+        String name = isBlank(arrears.getName()) ? "Zinsrückstand" : arrears.getName();
+        DunningClaimInput input = inputFor(claims, arrears);
+        BigDecimal amount = input != null && input.getAmount() != null
+                ? input.getAmount() : arrears.getPrincipalAmount();
+        Date from = ClaimPeriod.effectiveFrom(input, arrears);
+        Date to = ClaimPeriod.effectiveTo(input, arrears);
+
+        if (amount == null || amount.signum() <= 0) {
+            result.error("Zinsrückstand", name + ": es ist kein Betrag der ausgerechneten Zinsen "
+                    + "erfasst.", arrears.getId());
+        }
+        if (from == null || to == null) {
+            result.error("Zinsrückstand", name + ": ausgerechnete Zinsen werden mit ihrem Zeitraum "
+                    + "angegeben - bitte \"vom\" und \"bis\" der Position erfassen.", arrears.getId());
+        } else if (to.before(from)) {
+            result.error("Zinsrückstand", name + ": das Bis-Datum liegt vor dem Vom-Datum.",
+                    arrears.getId());
+        }
+        BigDecimal rate = arrears.getArrearsInterestRate();
+        if (rate == null) {
+            result.error("Zinsrückstand", name + ": es fehlt der Zinssatz, aus dem die Zinsen "
+                    + "errechnet sind. Der Antrag gibt ausgerechnete Zinsen mit Betrag, Zeitraum und "
+                    + "Zinssatz an.", arrears.getId());
+        } else if (rate.signum() <= 0 || rate.compareTo(new BigDecimal("100")) >= 0) {
+            result.error("Zinsrückstand", name + ": der Zinssatz muss größer als 0 und kleiner als "
+                    + "100 % sein.", arrears.getId());
+        }
+
+        // Der Dialog sperrt Zinsregeln an einem Zinsrueckstand; eine aeltere Position kann sie noch
+        // tragen. Sie sperren den Antrag nicht - in die Datei gehen sie ohnehin nicht -, aber das
+        // Konto rechnet damit Zinseszins, und Konto und Antrag nennen verschiedene Betraege.
+        if (this.interestRuleLookup != null && this.interestRuleLookup.test(arrears)) {
+            result.warning("Zinsrückstand", name + ": an der Position sind Zinsregeln erfasst. Von "
+                    + "Zinsen sind keine Verzugszinsen zu entrichten (§ 289 S. 1 BGB); in den Antrag "
+                    + "gehen die Regeln nicht ein, das Forderungskonto rechnet aber mit ihnen. Bitte "
+                    + "die Zinsregeln an der Position entfernen.", arrears.getId());
+        }
+    }
+
+    /**
+     * A claim from a consumer loan agreement (§§ 491 to 508 BGB).
+     *
+     * The application has to state the date of the agreement and the effective annual rate
+     * (§ 690 Abs. 1 Nr. 3 ZPO, record C27); without them the courts monish. And where the rate
+     * exceeds the base rate valid at the conclusion of the agreement by more than twelve points, the
+     * dunning procedure is not available at all (§ 688 Abs. 2 Nr. 1 ZPO) - that is not a defect a
+     * monition could cure, so it blocks.
+     *
+     * Whether a claim stems from a consumer loan is recorded on the ledger. Where it is not ticked
+     * there is nothing to check: the courts cannot tell either.
+     */
+    private void validateConsumerLoan(ClaimLedger ledger, DunningValidationResult result) {
+        if (ledger == null || !ledger.isConsumerLoan()) {
+            return;
+        }
+        Date contractDate = ledger.getConsumerLoanContractDate();
+        BigDecimal rate = ledger.getConsumerLoanEffectiveRate();
+        if (contractDate == null) {
+            result.error("Verbraucherdarlehen",
+                    "Das Forderungskonto ist als Verbraucherdarlehen gekennzeichnet, es fehlt aber "
+                    + "das Datum des Vertragsschlusses. Der Antrag muss es angeben "
+                    + "(§ 690 Abs. 1 Nr. 3 ZPO); einzutragen im Reiter \"Stammdaten\".", null);
+        } else if (contractDate.after(new Date())) {
+            result.error("Verbraucherdarlehen",
+                    "Das Datum des Vertragsschlusses des Verbraucherdarlehens liegt in der Zukunft.",
+                    null);
+        }
+        if (rate == null) {
+            result.error("Verbraucherdarlehen",
+                    "Das Forderungskonto ist als Verbraucherdarlehen gekennzeichnet, es fehlt aber "
+                    + "der anfängliche effektive Jahreszins. Der Antrag muss ihn angeben "
+                    + "(§ 690 Abs. 1 Nr. 3 ZPO); einzutragen im Reiter \"Stammdaten\".", null);
+            return;
+        }
+        if (rate.signum() <= 0 || rate.compareTo(new BigDecimal("100")) >= 0) {
+            result.error("Verbraucherdarlehen",
+                    "Der effektive Jahreszins des Verbraucherdarlehens muss größer als 0 und kleiner "
+                    + "als 100 % sein.", null);
+            return;
+        }
+        if (contractDate == null || this.baseRateLookup == null) {
+            return;
+        }
+        BigDecimal baseRate = this.baseRateLookup.apply(contractDate);
+        if (baseRate == null) {
+            result.warning("Verbraucherdarlehen",
+                    "Für den Tag des Vertragsschlusses ist kein Basiszinssatz hinterlegt. Ob der "
+                    + "effektive Jahreszins die Grenze des § 688 Abs. 2 Nr. 1 ZPO (Basiszinssatz + "
+                    + "12 Prozentpunkte) überschreitet, konnte deshalb nicht geprüft werden.", null);
+            return;
+        }
+        BigDecimal limit = baseRate.add(CONSUMER_LOAN_MAX_POINTS_ABOVE_BASE_RATE);
+        if (rate.compareTo(limit) > 0) {
+            result.error("Verbraucherdarlehen",
+                    "Der effektive Jahreszins von " + rate.stripTrailingZeros().toPlainString()
+                    + " % übersteigt den bei Vertragsschluss geltenden Basiszinssatz von "
+                    + baseRate.stripTrailingZeros().toPlainString() + " % um mehr als zwölf "
+                    + "Prozentpunkte. Das Mahnverfahren findet in diesem Fall nicht statt "
+                    + "(§ 688 Abs. 2 Nr. 1 ZPO); der Anspruch ist im Klageweg geltend zu machen.",
+                    null);
+        }
     }
 
     private void validateCourt(DunningCase dunningCase, DunningValidationResult result) {
