@@ -713,12 +713,18 @@ public class AiChatTranscript {
         public static final int KIND_USER = 1;
         public static final int KIND_ASSISTANT = 2;
         public static final int KIND_TOOL = 3;
+        /**
+         * the cases, contacts and documents the tools of an answer created, see
+         * {@link #getCreatedItems()}
+         */
+        public static final int KIND_CREATED = 4;
 
         private final int kind;
         private final String text;
         private final String riskLevel;
         private final String modelRef;
         private final String principalId;
+        private List<CreatedItem> createdItems = new ArrayList<>();
 
         Entry(int kind, String text, String riskLevel, String modelRef, String principalId) {
             this.kind = kind;
@@ -729,7 +735,7 @@ public class AiChatTranscript {
         }
 
         /**
-         * @return KIND_USER, KIND_ASSISTANT or KIND_TOOL
+         * @return KIND_USER, KIND_ASSISTANT, KIND_TOOL or KIND_CREATED
          */
         public int getKind() {
             return kind;
@@ -764,6 +770,13 @@ public class AiChatTranscript {
         }
 
         /**
+         * @return the created items, for KIND_CREATED only
+         */
+        public List<CreatedItem> getCreatedItems() {
+            return createdItems;
+        }
+
+        /**
          * @return the entry as message, for user and assistant entries
          */
         public Message toMessage() {
@@ -787,21 +800,50 @@ public class AiChatTranscript {
      * @return the displayable entries in conversation order
      */
     public static List<Entry> toEntries(List<Message> messages, ToolRegistry registry, String defaultModelRef) {
+        return toEntries(messages, registry, defaultModelRef, false);
+    }
+
+    /**
+     * @param messages the stored messages of a chat
+     * @param registry used to describe tool calls
+     * @param defaultModelRef model of the chat, used for assistant messages that do not name their
+     * model
+     * @param includeCreatedItems true to add a KIND_CREATED entry after each answer whose tools
+     * created cases, contacts or documents
+     * @return the displayable entries in conversation order
+     */
+    public static List<Entry> toEntries(List<Message> messages, ToolRegistry registry, String defaultModelRef, boolean includeCreatedItems) {
         List<Entry> entries = new ArrayList<>();
         if (messages == null) {
             return entries;
         }
+        List<CreatedItem> pendingCreated = new ArrayList<>();
         for (Message m : messages) {
             if (m == null || m.getRole() == null) {
                 continue;
             }
             if (Message.ROLE_USER.equals(m.getRole())) {
+                // the created items belong to the previous answer - show them before the next request
+                flushCreatedItems(entries, pendingCreated);
                 entries.add(new Entry(Entry.KIND_USER, nullToEmpty(m.getContent()), null, null, m.getPrincipalId()));
             } else if (Message.ROLE_ASSISTANT.equals(m.getRole())) {
                 addAssistantEntries(entries, m, registry, defaultModelRef);
+            } else if (includeCreatedItems && Message.ROLE_TOOL.equals(m.getRole())) {
+                pendingCreated.addAll(ToolRegistry.getCreatedItems(m.getToolName(), m.getContent()));
             }
         }
+        flushCreatedItems(entries, pendingCreated);
         return entries;
+    }
+
+    private static void flushCreatedItems(List<Entry> entries, List<CreatedItem> pendingCreated) {
+        if (pendingCreated.isEmpty()) {
+            return;
+        }
+        Entry created = new Entry(Entry.KIND_CREATED, "", null, null, null);
+        created.createdItems = new ArrayList<>(pendingCreated);
+        entries.add(created);
+        pendingCreated.clear();
     }
 
     private static void addAssistantEntries(List<Entry> entries, Message m, ToolRegistry registry, String defaultModelRef) {
@@ -893,6 +935,9 @@ public class AiChatTranscript {
         md.append("## Chat-Verlauf\n\n");
         boolean inToolList = false;
         for (Entry e : entries) {
+            if (e.getKind() == Entry.KIND_CREATED) {
+                continue;
+            }
             if (e.getKind() == Entry.KIND_TOOL) {
                 if (!inToolList) {
                     md.append("*Verwendete Werkzeuge:*\n\n");

@@ -1,18 +1,11 @@
 package com.jdimension.jlawyer.client.desktop;
 
-import com.jdimension.jlawyer.client.configuration.PopulateOptionsEditor;
 import com.jdimension.jlawyer.client.editors.EditorsRegistry;
-import com.jdimension.jlawyer.client.editors.SaveableEditor;
-import com.jdimension.jlawyer.client.editors.ThemeableEditor;
-import com.jdimension.jlawyer.client.editors.addresses.AddressPanel;
-import com.jdimension.jlawyer.client.editors.addresses.EditAddressDetailsPanel;
-import com.jdimension.jlawyer.client.editors.addresses.ViewAddressDetailsPanel;
 import com.jdimension.jlawyer.client.editors.files.ArchiveFilePanel;
-import com.jdimension.jlawyer.client.editors.files.EditArchiveFileDetailsPanel;
-import com.jdimension.jlawyer.client.editors.files.ViewArchiveFileDetailsPanel;
 import com.jdimension.jlawyer.client.processing.GlassPane;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.settings.UserSettings;
+import com.jdimension.jlawyer.client.utils.EditorNavigationUtils;
 import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
@@ -548,29 +541,7 @@ public class GlobalSearchDialog extends JDialog {
      * @return true if navigation should proceed, false if user cancelled
      */
     private boolean checkUnsavedChanges() {
-        EditorsRegistry registry = EditorsRegistry.getInstance();
-        JPanel mainPane = registry.getMainEditorsPane();
-        if (mainPane != null && mainPane.getComponentCount() == 1) {
-            Component currentEditor = mainPane.getComponent(0);
-            if (currentEditor instanceof SaveableEditor) {
-                SaveableEditor se = (SaveableEditor) currentEditor;
-                if (se.isDirty()) {
-                    int ret = JOptionPane.showConfirmDialog(
-                            this,
-                            java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/editors/EditorsRegistry").getString("dialog.savebeforeexit"),
-                            java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/editors/EditorsRegistry").getString("dialog.savebeforeexit.title"),
-                            JOptionPane.YES_NO_CANCEL_OPTION);
-                    if (ret == JOptionPane.YES_OPTION) {
-                        return se.save(); // Proceed only if save was successful
-                    } else if (ret == JOptionPane.NO_OPTION) {
-                        return true; // Proceed without saving
-                    } else {
-                        return false; // Cancel - stay in dialog
-                    }
-                }
-            }
-        }
-        return true; // No unsaved changes, proceed
+        return EditorNavigationUtils.checkUnsavedChanges(this);
     }
 
     private void navigateToSelected() {
@@ -622,53 +593,15 @@ public class GlobalSearchDialog extends JDialog {
      * @return the case editor that was opened, so callers can select a specific tab afterwards
      */
     private Object navigateToCase(JLawyerServiceLocator locator, String caseId, Image bgi) throws Exception {
-        Object editor;
-        if (UserSettings.getInstance().isCurrentUserInRole(UserSettings.ROLE_WRITECASE)) {
-            editor = EditorsRegistry.getInstance().getEditor(EditArchiveFileDetailsPanel.class.getName());
-        } else {
-            editor = EditorsRegistry.getInstance().getEditor(ViewArchiveFileDetailsPanel.class.getName());
-        }
-
-        if (editor instanceof ThemeableEditor) {
-            ((ThemeableEditor) editor).setBackgroundImage(bgi);
-        }
-
-        if (editor instanceof PopulateOptionsEditor) {
-            ((PopulateOptionsEditor) editor).populateOptions();
-        }
-
         ArchiveFileServiceRemote afService = locator.lookupArchiveFileServiceRemote();
         ArchiveFileBean fullCase = afService.getArchiveFile(caseId);
-
-        ((ArchiveFilePanel) editor).setArchiveFileDTO(fullCase);
-        ((ArchiveFilePanel) editor).setOpenedFromEditorClass(DesktopPanel.class.getName());
-        EditorsRegistry.getInstance().setMainEditorsPaneView((Component) editor);
-
-        return editor;
+        return EditorNavigationUtils.showCase(fullCase, null);
     }
 
     private void navigateToAddress(JLawyerServiceLocator locator, String addressId, Image bgi) throws Exception {
-        Object editor;
-        if (UserSettings.getInstance().isCurrentUserInRole(UserSettings.ROLE_WRITEADDRESS)) {
-            editor = EditorsRegistry.getInstance().getEditor(EditAddressDetailsPanel.class.getName());
-        } else {
-            editor = EditorsRegistry.getInstance().getEditor(ViewAddressDetailsPanel.class.getName());
-        }
-
-        if (editor instanceof ThemeableEditor) {
-            ((ThemeableEditor) editor).setBackgroundImage(bgi);
-        }
-
-        if (editor instanceof PopulateOptionsEditor) {
-            ((PopulateOptionsEditor) editor).populateOptions();
-        }
-
         AddressServiceRemote adService = locator.lookupAddressServiceRemote();
         AddressBean fullAddress = adService.getAddress(addressId);
-
-        ((AddressPanel) editor).setAddressDTO(fullAddress);
-        ((AddressPanel) editor).setOpenedFromEditorClass(DesktopPanel.class.getName());
-        EditorsRegistry.getInstance().setMainEditorsPaneView((Component) editor);
+        EditorNavigationUtils.showContact(fullAddress);
     }
 
     private void closeDialog() {

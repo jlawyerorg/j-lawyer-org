@@ -15,15 +15,10 @@ import com.jdimension.jlawyer.ai.ParameterData;
 import com.jdimension.jlawyer.ai.ToolCall;
 import com.jdimension.jlawyer.ai.ToolDefinition;
 import com.jdimension.jlawyer.persistence.AssistantPrompt;
-import com.jdimension.jlawyer.client.configuration.PopulateOptionsEditor;
-import com.jdimension.jlawyer.client.desktop.DesktopPanel;
 import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.events.AiChatSavedEvent;
 import com.jdimension.jlawyer.client.events.EventBroker;
-import com.jdimension.jlawyer.client.editors.ThemeableEditor;
 import com.jdimension.jlawyer.client.editors.files.ArchiveFilePanel;
-import com.jdimension.jlawyer.client.editors.files.EditArchiveFileDetailsPanel;
-import com.jdimension.jlawyer.client.editors.files.ViewArchiveFileDetailsPanel;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.utils.AudioUtils;
@@ -32,6 +27,7 @@ import com.jdimension.jlawyer.client.utils.FileUtils;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.client.utils.TemplatesUtil;
 import com.jdimension.jlawyer.client.utils.ThreadUtils;
+import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
@@ -42,6 +38,7 @@ import com.jdimension.jlawyer.services.AiChatSaveResult;
 import com.jdimension.jlawyer.services.AiChatSummary;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.client.utils.DesktopUtils;
+import com.jdimension.jlawyer.client.utils.EditorNavigationUtils;
 import com.jdimension.jlawyer.client.utils.SelectAttachmentDialog;
 import com.jdimension.jlawyer.documents.DocumentPreview;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
@@ -55,7 +52,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Image;
 import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -809,6 +805,8 @@ public class AssistantChatPanel extends JDialog {
 
         AtomicReference<AiRequestStatus> resultRef = new AtomicReference<>();
         AtomicReference<AiChatMessageMarkdownPanel> incomingMessageRef = new AtomicReference<>();
+        // cases, contacts and documents the tools of this answer created - shown as cards below it
+        final List<CreatedItem> createdItems = java.util.Collections.synchronizedList(new ArrayList<>());
 
         JDialog owner = this;
 
@@ -1057,6 +1055,7 @@ public class AssistantChatPanel extends JDialog {
                                     toolResult = "{\"error\": \"" + ex.getMessage() + "\"}";
                                 }
                                 toolResultMsg.setContent(toolResult);
+                                createdItems.addAll(ToolRegistry.getCreatedItems(tc.getToolName(), toolResult));
                                 log.debug("AI tool " + tc.getToolName() + " returned " + (toolResult == null ? "null" : toolResult.length() + " chars"));
 
                                 final String displayResult = toolSummary + " — Ergebnis erhalten";
@@ -1240,6 +1239,11 @@ public class AssistantChatPanel extends JDialog {
                     }
                 }
 
+                if (!createdItems.isEmpty()) {
+                    addCreatedItemsPanel(new ArrayList<>(createdItems));
+                    scrollToBottom();
+                }
+
                 lblAnonymization.requestFinished(status == null || status.isError());
                 progress.setIndeterminate(false);
                 progress.setVisible(false);
@@ -1399,7 +1403,7 @@ public class AssistantChatPanel extends JDialog {
 
         removePlaceholder();
         ToolCallGroupPanel toolGroup = null;
-        for (AiChatTranscript.Entry entry : AiChatTranscript.toEntries(storedMessages, this.toolRegistry, this.capability.getModelRef())) {
+        for (AiChatTranscript.Entry entry : AiChatTranscript.toEntries(storedMessages, this.toolRegistry, this.capability.getModelRef(), true)) {
             if (entry.getKind() == AiChatTranscript.Entry.KIND_TOOL) {
                 // consecutive tool calls are shown as one group
                 if (toolGroup == null) {
@@ -1412,6 +1416,10 @@ public class AssistantChatPanel extends JDialog {
             if (toolGroup != null) {
                 toolGroup.finish();
                 toolGroup = null;
+            }
+            if (entry.getKind() == AiChatTranscript.Entry.KIND_CREATED) {
+                addCreatedItemsPanel(entry.getCreatedItems());
+                continue;
             }
             Message m = entry.toMessage();
             AiChatMessageMarkdownPanel msgPanel = createStyledMessagePanel(m, this);
@@ -1817,23 +1825,7 @@ public class AssistantChatPanel extends JDialog {
                     String docName = docBean.getName();
                     SwingUtilities.invokeLater(() -> {
                         try {
-                            Object editor;
-                            if (UserSettings.getInstance().isCurrentUserInRole(UserSettings.ROLE_WRITECASE)) {
-                                editor = EditorsRegistry.getInstance().getEditor(EditArchiveFileDetailsPanel.class.getName());
-                            } else {
-                                editor = EditorsRegistry.getInstance().getEditor(ViewArchiveFileDetailsPanel.class.getName());
-                            }
-                            Object desktop = EditorsRegistry.getInstance().getEditor(DesktopPanel.class.getName());
-                            Image bgi = ((DesktopPanel) desktop).getBackgroundImage();
-                            if (editor instanceof ThemeableEditor) {
-                                ((ThemeableEditor) editor).setBackgroundImage(bgi);
-                            }
-                            if (editor instanceof PopulateOptionsEditor) {
-                                ((PopulateOptionsEditor) editor).populateOptions();
-                            }
-                            ((ArchiveFilePanel) editor).setArchiveFileDTO(caseDto, docName);
-                            ((ArchiveFilePanel) editor).setOpenedFromEditorClass(DesktopPanel.class.getName());
-                            EditorsRegistry.getInstance().setMainEditorsPaneView((Component) editor);
+                            EditorNavigationUtils.showCase(caseDto, docName);
                         } catch (Exception ex) {
                             log.error("Error opening case editor", ex);
                             JOptionPane.showMessageDialog(AssistantChatPanel.this, "Akte konnte nicht geöffnet werden: " + ex.getMessage(), "Fehler", JOptionPane.ERROR_MESSAGE);
@@ -1846,6 +1838,72 @@ public class AssistantChatPanel extends JDialog {
                     });
                 }
                 return null;
+            }
+        }.execute();
+    }
+
+    /**
+     * Adds cards for the cases, contacts and documents the tools of an answer created to the
+     * transcript, so the user can navigate to them.
+     */
+    private void addCreatedItemsPanel(List<CreatedItem> items) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        CreatedItemsPanel panel = new CreatedItemsPanel(items, new CreatedItemsPanel.Navigator() {
+            @Override
+            public void open(CreatedItem item) {
+                openCreatedItem(item);
+            }
+
+            @Override
+            public void showInCase(CreatedItem item) {
+                if (EditorNavigationUtils.checkUnsavedChanges(AssistantChatPanel.this)) {
+                    showDocumentInCase(item.getId());
+                }
+            }
+        });
+        removePlaceholder();
+        pnlMessages.add(panel);
+        pnlMessages.revalidate();
+        pnlMessages.repaint();
+    }
+
+    private void openCreatedItem(CreatedItem item) {
+        if (item.getKind() == CreatedItem.Kind.DOCUMENT) {
+            openDocumentById(item.getId());
+            return;
+        }
+        if (!EditorNavigationUtils.checkUnsavedChanges(this)) {
+            return;
+        }
+        new SwingWorker<Object, Void>() {
+            @Override
+            protected Object doInBackground() throws Exception {
+                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+                if (item.getKind() == CreatedItem.Kind.CASE) {
+                    return locator.lookupArchiveFileServiceRemote().getArchiveFile(item.getId());
+                }
+                return locator.lookupAddressServiceRemote().getAddress(item.getId());
+            }
+
+            @Override
+            protected void done() {
+                String what = item.getKind() == CreatedItem.Kind.CASE ? "Akte" : "Kontakt";
+                try {
+                    Object bean = get();
+                    if (bean == null) {
+                        JOptionPane.showMessageDialog(AssistantChatPanel.this, what + " " + item.getTitle() + " wurde nicht gefunden.", "Hinweis", JOptionPane.INFORMATION_MESSAGE);
+                    } else if (bean instanceof ArchiveFileBean) {
+                        EditorNavigationUtils.showCase((ArchiveFileBean) bean, null);
+                    } else {
+                        EditorNavigationUtils.showContact((AddressBean) bean);
+                    }
+                } catch (Exception ex) {
+                    log.error("Error opening " + item.getKind() + " " + item.getId(), ex);
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    JOptionPane.showMessageDialog(AssistantChatPanel.this, what + " konnte nicht geöffnet werden: " + cause.getMessage(), "Fehler", JOptionPane.ERROR_MESSAGE);
+                }
             }
         }.execute();
     }

@@ -994,6 +994,114 @@ public class ToolRegistry {
         return ToolJsonUtils.error("Unbekanntes Werkzeug: '" + toolId + "'. Es wurde nichts ausgeführt. Verfügbare Werkzeuge: " + names);
     }
 
+    /**
+     * Determines the cases, contacts and documents a tool call created, so the chat can offer to
+     * navigate to them. Only the tool result is evaluated, which makes this work for stored chats
+     * as well.
+     *
+     * @param toolName name of the tool that was called
+     * @param toolResult JSON result of the tool
+     * @return the created items, empty if the tool creates none or failed
+     */
+    public static List<CreatedItem> getCreatedItems(String toolName, String toolResult) {
+        List<CreatedItem> items = new ArrayList<>();
+        String tool = normalizeToolName(toolName);
+        if (tool == null || toolResult == null || toolResult.isEmpty()) {
+            return items;
+        }
+        JsonObject json;
+        try {
+            Object parsed = Jsoner.deserialize(toolResult);
+            if (!(parsed instanceof JsonObject)) {
+                return items;
+            }
+            json = (JsonObject) parsed;
+        } catch (Exception ex) {
+            return items;
+        }
+        if (json.get("error") != null || Boolean.FALSE.equals(json.get("success"))) {
+            return items;
+        }
+
+        switch (tool) {
+            case "create_case": {
+                String id = jsonString(json, "id");
+                String fileNumber = jsonString(json, "fileNumber");
+                if (id != null) {
+                    items.add(new CreatedItem(CreatedItem.Kind.CASE, id, fileNumber != null ? fileNumber : jsonString(json, "name"), jsonString(json, "name"), fileNumber));
+                }
+                break;
+            }
+            case "create_contact":
+            case "create_or_get_contact": {
+                if ("create_or_get_contact".equals(tool) && !Boolean.TRUE.equals(json.get("wasCreated"))) {
+                    break;
+                }
+                Object contactObj = json.get("contact");
+                if (contactObj instanceof JsonObject) {
+                    JsonObject contact = (JsonObject) contactObj;
+                    String id = jsonString(contact, "id");
+                    if (id != null) {
+                        String company = jsonString(contact, "company");
+                        StringBuilder name = new StringBuilder();
+                        if (jsonString(contact, "firstName") != null) {
+                            name.append(jsonString(contact, "firstName"));
+                        }
+                        if (jsonString(contact, "name") != null) {
+                            if (name.length() > 0) {
+                                name.append(' ');
+                            }
+                            name.append(jsonString(contact, "name"));
+                        }
+                        String title = name.length() > 0 ? name.toString() : company;
+                        String subtitle = name.length() > 0 ? company : null;
+                        items.add(new CreatedItem(CreatedItem.Kind.CONTACT, id, title != null ? title : "Kontakt", subtitle, null));
+                    }
+                }
+                break;
+            }
+            case "create_document_from_template":
+            case "create_note":
+            case "save_email_to_case": {
+                String caseFileNumber = jsonString(json, "caseFileNumber");
+                addCreatedDocument(items, json, caseFileNumber);
+                Object attachments = json.get("attachments");
+                if (attachments instanceof org.json.simple.JsonArray) {
+                    for (Object o : (org.json.simple.JsonArray) attachments) {
+                        if (o instanceof JsonObject) {
+                            addCreatedDocument(items, (JsonObject) o, caseFileNumber);
+                        }
+                    }
+                }
+                break;
+            }
+            default:
+                break;
+        }
+        return items;
+    }
+
+    private static void addCreatedDocument(List<CreatedItem> items, JsonObject json, String caseFileNumber) {
+        String id = jsonString(json, "documentId");
+        if (id == null) {
+            return;
+        }
+        String name = jsonString(json, "fileName");
+        if (name == null) {
+            name = jsonString(json, "name");
+        }
+        items.add(new CreatedItem(CreatedItem.Kind.DOCUMENT, id, name != null ? name : "Dokument", null, caseFileNumber));
+    }
+
+    private static String jsonString(JsonObject json, String key) {
+        Object value = json.get(key);
+        if (value == null) {
+            return null;
+        }
+        String s = value.toString().trim();
+        return s.isEmpty() ? null : s;
+    }
+
     public String getRiskLevel(String toolId) {
         toolId = normalizeToolName(toolId);
         if (TOOL_LOAD_TOOLS.equals(toolId)) {
