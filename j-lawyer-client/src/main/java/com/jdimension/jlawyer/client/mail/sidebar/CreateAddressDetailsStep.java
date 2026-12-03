@@ -780,6 +780,12 @@ public class CreateAddressDetailsStep extends javax.swing.JPanel implements Wiza
         newAddress.setTitleInAddress(this.cmbTitleInAddress.getEditor().getItem().toString());
         newAddress.setZipCode(this.txtZip.getText());
         newAddress.setGender(getGenderConstantFromDisplayValue(this.cmbGender.getSelectedItem().toString()));
+        // the sender of a beA message gets its SAFE-ID - only if the address was taken from the
+        // beA directory, otherwise it may be a different person mentioned in the message
+        Object beaSafeId = this.data.get("newcase.beasafeid");
+        if (beaSafeId != null && !beaSafeId.toString().trim().isEmpty() && Boolean.TRUE.equals(this.data.get("newaddress.beasender"))) {
+            newAddress.setBeaSafeId(beaSafeId.toString().trim());
+        }
         this.data.put("newaddress.addressbean", newAddress);
 
     }

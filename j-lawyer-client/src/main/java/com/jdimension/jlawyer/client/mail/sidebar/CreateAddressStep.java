@@ -668,16 +668,21 @@ import com.jdimension.jlawyer.ai.AiRequestStatus;
 import com.jdimension.jlawyer.ai.InputData;
 import com.jdimension.jlawyer.ai.OutputData;
 import com.jdimension.jlawyer.client.assistant.AssistantAccess;
+import com.jdimension.jlawyer.client.bea.BeaAccess;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.utils.ComponentUtils;
 import com.jdimension.jlawyer.client.wizard.*;
+import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.AssistantConfig;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
+import com.jdimension.jlawyer.services.bea.rest.BeaIdentity;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.JOptionPane;
+import javax.swing.SwingWorker;
 import javax.swing.event.CaretEvent;
 import javax.swing.table.DefaultTableModel;
 import org.apache.log4j.Logger;
@@ -692,12 +697,18 @@ public class CreateAddressStep extends javax.swing.JPanel implements WizardStepI
 
    
     private static final String STEP_TEXT_MAIL = "<html><p>Optionale Erstellung einer Adresse aus dem Text der E-Mail, bspw. einer Signatur.<br/>Die relevante Textpassage wird so angepasst, dass jedes Attribut auf einer eigenen Zeile steht.<br/>Anschlie&szlig;end die relevanten Zeilen markieren und im rechten Teil des Dialogs eine Zuordnung vornehmen.<br/>Die Daten k&ouml;nnen im nächsten Schritt vervollst&auml;ndigt werden.</html>";
+    private static final String STEP_TEXT_BEA = "<html><p>Optionale Erstellung einer Adresse aus dem Text der beA-Nachricht oder aus dem beA-Verzeichnis.<br/>Ist der Absender noch nicht als Kontakt erfasst, werden seine Daten aus dem beA-Verzeichnis vorgeschlagen.<br/>Alternativ die relevanten Zeilen im Text markieren und im rechten Teil des Dialogs eine Zuordnung vornehmen.<br/>Die Daten k&ouml;nnen im nächsten Schritt vervollst&auml;ndigt werden.</html>";
     private static final String STEP_TEXT_DOCUMENT = "<html><p>Optionale Erstellung einer Adresse aus dem Text eines Dokuments, z.B. einer Signatur.<br/>Die relevante Textpassage wird so angepasst, dass jedes Attribut auf einer eigenen Zeile steht.<br/>Anschlie&szlig;end die relevanten Zeilen markieren und im rechten Teil des Dialogs eine Zuordnung vornehmen.<br/>Die Daten k&ouml;nnen im nächsten Schritt vervollst&auml;ndigt werden.</html>";
     
     private WizardDataContainer data = null;
     
     private AiCapability extractCapability = null;
     private AssistantConfig extractConfig = null;
+
+    // attributes of the beA sender from the beA directory, loaded once per wizard
+    private Map<String, String> beaIdentityAttributes = null;
+    // true as long as the attributes table holds the sender's data from the beA directory
+    private boolean attributesFromBeaDirectory = false;
 
     /**
      * Creates new form CreateAddressStep
@@ -766,6 +777,8 @@ public class CreateAddressStep extends javax.swing.JPanel implements WizardStepI
         
         this.data.put("newaddress.attributes", attributes);
         this.data.put("newaddress.create", this.chkGenerateAddress.isSelected());
+        // only then the new address is the beA sender and gets its SAFE-ID
+        this.data.put("newaddress.beasender", this.attributesFromBeaDirectory);
     }
     
     @Override
@@ -898,6 +911,7 @@ public class CreateAddressStep extends javax.swing.JPanel implements WizardStepI
     private void cmdExtractActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdExtractActionPerformed
         DefaultTableModel tm = (DefaultTableModel) this.tblAttributes.getModel();
         tm.setRowCount(0);
+        this.attributesFromBeaDirectory = false;
 
         String text = this.taBody.getSelectedText();
         if (text == null) {
@@ -993,14 +1007,31 @@ public class CreateAddressStep extends javax.swing.JPanel implements WizardStepI
 
     private boolean isMailSource() {
         Object source = this.data.get("newcase.source");
-        return source == null || !"scanner".equalsIgnoreCase(source.toString());
+        return source == null || !CreateNewCasePanel.SOURCE_SCANNER.equalsIgnoreCase(source.toString());
+    }
+
+    private boolean isBeaSource() {
+        Object source = this.data.get("newcase.source");
+        return source != null && CreateNewCasePanel.SOURCE_BEA.equalsIgnoreCase(source.toString());
+    }
+
+    /**
+     * @return the beA SAFE-ID of the sender if the wizard was started from a beA message, otherwise null
+     */
+    private String getBeaSafeId() {
+        Object safeId = this.data.get("newcase.beasafeid");
+        if (safeId == null || safeId.toString().trim().isEmpty()) {
+            return null;
+        }
+        return safeId.toString().trim();
     }
 
     /**
      * @return the sender's e-mail address if the wizard was started from an e-mail, otherwise null
      */
     private String getSenderAddress() {
-        if (!this.isMailSource()) {
+        // a beA sender has a SAFE-ID, but no e-mail address
+        if (!this.isMailSource() || this.isBeaSource()) {
             return null;
         }
         Object addr = this.data.get("newcase.senderaddress");
@@ -1024,7 +1055,15 @@ public class CreateAddressStep extends javax.swing.JPanel implements WizardStepI
         StringBuilder sb = new StringBuilder();
         Object senderName = this.data.get("newcase.sendername");
         String name = senderName != null ? senderName.toString().trim() : "";
-        if (senderAddress != null || !name.isEmpty()) {
+        String safeId = this.getBeaSafeId();
+        if (this.isBeaSource() && (safeId != null || !name.isEmpty())) {
+            sb.append("Absender (beA): ");
+            sb.append(name.isEmpty() ? safeId : name);
+            if (safeId != null && !name.isEmpty()) {
+                sb.append(", SAFE-ID ").append(safeId);
+            }
+            sb.append(System.lineSeparator());
+        } else if (senderAddress != null || !name.isEmpty()) {
             sb.append("Absender: ");
             if (!name.isEmpty()) {
                 sb.append(name);
@@ -1072,6 +1111,7 @@ public class CreateAddressStep extends javax.swing.JPanel implements WizardStepI
         // Clear the attributes table
         DefaultTableModel tm = (DefaultTableModel) this.tblAttributes.getModel();
         tm.setRowCount(0);
+        this.attributesFromBeaDirectory = false;
 
         // Reset checkbox state
         this.chkGenerateAddress.setSelected(false);
@@ -1082,9 +1122,11 @@ public class CreateAddressStep extends javax.swing.JPanel implements WizardStepI
         if (this.data.get("newcase.source") != null) {
             source = this.data.get("newcase.source").toString();
         }
-        boolean fromScanner = "scanner".equalsIgnoreCase(source);
+        boolean fromScanner = CreateNewCasePanel.SOURCE_SCANNER.equalsIgnoreCase(source);
         if (fromScanner) {
             this.jLabel1.setText(STEP_TEXT_DOCUMENT);
+        } else if (this.isBeaSource()) {
+            this.jLabel1.setText(STEP_TEXT_BEA);
         } else {
             this.jLabel1.setText(STEP_TEXT_MAIL);
         }
@@ -1097,12 +1139,100 @@ public class CreateAddressStep extends javax.swing.JPanel implements WizardStepI
         this.taBody.setCaretPosition(0);
 
         this.jSplitPane1.setDividerLocation(0.5d);
+
+        this.prefillFromBeaDirectory();
+    }
+
+    /**
+     * For a beA message from a sender that is not yet a contact, proposes the sender's data from the
+     * beA directory as the attributes of a new address.
+     */
+    private void prefillFromBeaDirectory() {
+        final String safeId = this.getBeaSafeId();
+        if (!this.isBeaSource() || safeId == null) {
+            return;
+        }
+        AddressBean[] known = (AddressBean[]) this.data.get("newcase.addresses");
+        if (known != null && known.length > 0) {
+            return;
+        }
+
+        if (this.beaIdentityAttributes != null) {
+            this.applyAttributes(this.beaIdentityAttributes);
+            return;
+        }
+
+        new SwingWorker<Map<String, String>, Void>() {
+            @Override
+            protected Map<String, String> doInBackground() throws Exception {
+                BeaIdentity identity = BeaAccess.getInstance().getIdentity(safeId);
+                return toAttributes(identity);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    beaIdentityAttributes = get();
+                    applyAttributes(beaIdentityAttributes);
+                } catch (Exception ex) {
+                    log.warn("Unable to load beA identity for " + safeId, ex);
+                }
+            }
+        }.execute();
+    }
+
+    private static Map<String, String> toAttributes(BeaIdentity i) {
+        Map<String, String> attributes = new LinkedHashMap<>();
+        if (i == null) {
+            return attributes;
+        }
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_UNTERNEHMEN, i.getOrganization());
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_VORNAME, i.getFirstName());
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_NAME, i.getSurName());
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_STRASSE, i.getStreet());
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_HAUSNR, i.getStreetNumber());
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_PLZ, i.getZipCode());
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_ORT, i.getCity());
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_LAND, i.getCountry());
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_TEL, i.getPhone());
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_MOBIL, i.getMobile());
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_FAX, i.getFax());
+        putIfNotEmpty(attributes, AttributeCellEditor.ATTRIBUTE_EMAIL, i.getEmail());
+        return attributes;
+    }
+
+    private static void putIfNotEmpty(Map<String, String> attributes, String key, String value) {
+        if (value != null && !value.trim().isEmpty()) {
+            attributes.put(key, value.trim());
+        }
+    }
+
+    /**
+     * Fills the attributes table and activates the creation of an address - unless the user has
+     * already started to assign attributes himself.
+     */
+    private void applyAttributes(Map<String, String> attributes) {
+        if (attributes == null || attributes.isEmpty()) {
+            return;
+        }
+        DefaultTableModel tm = (DefaultTableModel) this.tblAttributes.getModel();
+        if (tm.getRowCount() > 0) {
+            return;
+        }
+        for (Map.Entry<String, String> e : attributes.entrySet()) {
+            tm.addRow(new String[]{e.getValue(), e.getKey()});
+        }
+        this.attributesFromBeaDirectory = true;
+        this.chkGenerateAddress.setSelected(true);
+        this.taBody.setEnabled(true);
+        this.tblAttributes.setEnabled(true);
     }
     
     private void extractAttributes(String text) {
 
         DefaultTableModel tm = (DefaultTableModel) this.tblAttributes.getModel();
         tm.setRowCount(0);
+        this.attributesFromBeaDirectory = false;
         
         boolean addressProvided=false;
         

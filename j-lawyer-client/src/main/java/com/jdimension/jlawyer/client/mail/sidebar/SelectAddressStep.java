@@ -1012,9 +1012,11 @@ public class SelectAddressStep extends javax.swing.JPanel implements WizardStepI
         if (this.data.get("newcase.source") != null) {
             source = this.data.get("newcase.source").toString();
         }
-        boolean fromScanner = "scanner".equalsIgnoreCase(source);
+        boolean fromScanner = CreateNewCasePanel.SOURCE_SCANNER.equalsIgnoreCase(source);
         if (fromScanner) {
             this.cmdAddMore.setText("Weitere Beteiligte aus Dokument extrahieren");
+        } else if (CreateNewCasePanel.SOURCE_BEA.equalsIgnoreCase(source)) {
+            this.cmdAddMore.setText("Weitere Beteiligte aus Nachricht extrahieren");
         } else {
             this.cmdAddMore.setText("Weitere Beteiligte aus Signatur extrahieren");
         }
@@ -1093,6 +1095,8 @@ public class SelectAddressStep extends javax.swing.JPanel implements WizardStepI
                 entry.setAddress(address);
                 entry.setCreateNewAddress(false);
                 entry.setSource(resolveSource());
+                // the known contacts of a beA message are the sender (found by its SAFE-ID)
+                entry.setReference(resolveSenderReference());
                 this.recipientModel.addElement(entry);
             }
         }
@@ -1106,6 +1110,9 @@ public class SelectAddressStep extends javax.swing.JPanel implements WizardStepI
             Object ref = this.data.get("newaddress.reference");
             if (ref != null) {
                 entry.setReference(ref.toString());
+            }
+            if ((ref == null || ref.toString().isEmpty()) && Boolean.TRUE.equals(this.data.get("newaddress.beasender"))) {
+                entry.setReference(resolveSenderReference());
             }
             this.recipientModel.addElement(entry);
         }
@@ -1125,6 +1132,17 @@ public class SelectAddressStep extends javax.swing.JPanel implements WizardStepI
             }
         }
         return ids;
+    }
+
+    /**
+     * @return the sender's own reference (file number) of a beA message, or an empty string
+     */
+    private String resolveSenderReference() {
+        Object ref = this.data.get("newcase.senderreference");
+        if (ref == null) {
+            return "";
+        }
+        return ref.toString();
     }
 
     private String resolveSource() {

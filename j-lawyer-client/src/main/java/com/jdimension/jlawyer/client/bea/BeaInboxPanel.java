@@ -678,6 +678,7 @@ import com.jdimension.jlawyer.client.editors.files.BulkSaveEntry;
 import com.jdimension.jlawyer.client.editors.files.DescendingDateTimeStringComparator;
 import com.jdimension.jlawyer.client.editors.files.FileNumberComparatorArchiveFileBean;
 import com.jdimension.jlawyer.client.mail.sidebar.CreateNewAddressPanel;
+import com.jdimension.jlawyer.client.mail.sidebar.CreateNewCasePanel;
 import com.jdimension.jlawyer.client.mail.sidebar.ExtractedPhoneNumbersPanel;
 import com.jdimension.jlawyer.client.mail.sidebar.NavigateToAddressPanel;
 import com.jdimension.jlawyer.client.mail.sidebar.SaveToCasePanel;
@@ -2522,6 +2523,14 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
     // Timer for debouncing message display to avoid loading every message when quickly navigating
     private javax.swing.Timer displayMessageTimer = null;
 
+    /**
+     * Reloads the currently selected message including the suggestions in the sidebar, e.g. after
+     * a case has been created from it.
+     */
+    public void refreshActionPanel() {
+        this.displayMessage();
+    }
+
     private void displayMessage() {
         // Cancel any pending timer
         if (displayMessageTimer != null) {
@@ -2716,11 +2725,18 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
                 String sender = msg.getSenderSafeId();
                 if (sender != null && sender.length() > 0) {
 
+                    actionPanelEntries.add(com.jdimension.jlawyer.client.mail.sidebar.SuggestionList.heading("Neu"));
+                    // the body is plain text in the beA message view
+                    CreateNewCasePanel cncp = new CreateNewCasePanel(BeaInboxPanel.this.getClass().getName(), CreateNewCasePanel.SOURCE_BEA, hits, msg.getSubject(), beaMessageContentUI.getBody(), msg.getSenderName(), "", BeaInboxPanel.this::refreshActionPanel);
+                    cncp.setBeaSafeId(sender);
+                    // the sender's own reference; for courts the file number of the court
+                    cncp.setSenderReference(!StringUtils.isEmpty(msg.getReferenceNumber()) ? msg.getReferenceNumber() : msg.getReferenceJustice());
+                    actionPanelEntries.add(cncp);
+
                     if (hits.length == 0) {
                         CreateNewAddressPanel nap = new CreateNewAddressPanel(BeaInboxPanel.this.getClass().getName());
                         nap.setBeaSafeId(sender);
                         nap.setSenderName(msg.getSenderName());
-                        actionPanelEntries.add(com.jdimension.jlawyer.client.mail.sidebar.SuggestionList.heading("Neu"));
                         actionPanelEntries.add(nap);
                     }
 

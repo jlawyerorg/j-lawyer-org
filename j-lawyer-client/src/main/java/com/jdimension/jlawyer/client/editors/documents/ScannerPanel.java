@@ -685,13 +685,7 @@ import com.jdimension.jlawyer.client.launcher.Launcher;
 import com.jdimension.jlawyer.client.launcher.LauncherFactory;
 import com.jdimension.jlawyer.client.launcher.ReadOnlyDocumentStore;
 import com.jdimension.jlawyer.client.mail.SaveToCaseExecutor;
-import com.jdimension.jlawyer.client.mail.sidebar.AddCalendarEventStep;
-import com.jdimension.jlawyer.client.mail.sidebar.ConfirmationStep;
-import com.jdimension.jlawyer.client.mail.sidebar.CreateAddressDetailsStep;
-import com.jdimension.jlawyer.client.mail.sidebar.CreateAddressStep;
-import com.jdimension.jlawyer.client.mail.sidebar.NewCaseStep;
-import com.jdimension.jlawyer.client.mail.sidebar.NewCaseWizardDialog;
-import com.jdimension.jlawyer.client.mail.sidebar.SelectAddressStep;
+import com.jdimension.jlawyer.client.mail.sidebar.CreateNewCasePanel;
 import com.jdimension.jlawyer.client.processing.ProgressIndicator;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.settings.UserSettings;
@@ -707,9 +701,6 @@ import com.jdimension.jlawyer.dropscan.DropscanScanbox;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.CaseFolder;
-import com.jdimension.jlawyer.client.wizard.PartyEntry;
-import com.jdimension.jlawyer.client.wizard.WizardDataContainer;
-import com.jdimension.jlawyer.client.wizard.WizardSteps;
 import com.jdimension.jlawyer.pojo.FileMetadata;
 import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
 import com.jdimension.jlawyer.services.DropscanServiceRemote;
@@ -2185,28 +2176,15 @@ public class ScannerPanel extends javax.swing.JPanel implements ThemeableEditor,
      * @param textBody the extracted document text, used for address extraction
      */
     private void openCreateCaseWizard(FileMetadata metadata, String textBody) {
-        NewCaseWizardDialog dlg = new NewCaseWizardDialog(EditorsRegistry.getInstance().getMainWindow(), true);
-        WizardSteps steps = new WizardSteps(dlg);
-        steps.addStep(new NewCaseStep());
-        steps.addStep(new CreateAddressStep());
-        steps.addStep(new CreateAddressDetailsStep());
-        steps.addStep(new SelectAddressStep());
-        steps.addStep(new AddCalendarEventStep());
-        steps.addStep(new ConfirmationStep());
-
-        WizardDataContainer data = steps.getData();
-        data.put("newcase.addresses", null);
-        data.put("newcase.subject", deriveSubject(metadata));
-        data.put("newcase.body", textBody);
-        data.put("newcase.source", "scanner");
-        data.put("newcase.parties", new ArrayList<PartyEntry>());
-        // the case name is up to the user - do not preset it with the scanning user
-        data.put("newcase.sendername", "");
-        data.put("newcase.senderaddress", "");
-
-        dlg.setSteps(steps);
-        FrameUtils.centerDialog(dlg, EditorsRegistry.getInstance().getMainWindow());
-        dlg.setVisible(true);
+        CreateNewCasePanel.openWizard(data -> {
+            data.put("newcase.addresses", null);
+            data.put("newcase.subject", deriveSubject(metadata));
+            data.put("newcase.body", textBody);
+            data.put("newcase.source", CreateNewCasePanel.SOURCE_SCANNER);
+            // the case name is up to the user - do not preset it with the scanning user
+            data.put("newcase.sendername", "");
+            data.put("newcase.senderaddress", "");
+        });
     }
 
     private String deriveSubject(FileMetadata metadata) {

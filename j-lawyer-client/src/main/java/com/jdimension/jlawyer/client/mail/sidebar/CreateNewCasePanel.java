@@ -668,27 +668,50 @@ import com.jdimension.jlawyer.client.mail.EmailInboxPanel;
 import com.jdimension.jlawyer.client.mail.EmailUtils;
 import com.jdimension.jlawyer.client.mail.MailContentUI;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
+import com.jdimension.jlawyer.client.wizard.PartyEntry;
 import com.jdimension.jlawyer.client.wizard.WizardDataContainer;
 import com.jdimension.jlawyer.client.wizard.WizardSteps;
 import com.jdimension.jlawyer.persistence.AddressBean;
+import java.util.ArrayList;
+import java.util.function.Consumer;
 
 /**
+ * Sidebar entry that starts the "create new case" wizard for a message - an e-mail or a beA
+ * message.
  *
  * @author jens
  */
 public class CreateNewCasePanel extends com.jdimension.jlawyer.client.ui.theme.EntryRowPanel {
 
+    /**
+     * wizard source for cases created from an e-mail
+     */
+    public static final String SOURCE_EMAIL = "email";
+    /**
+     * wizard source for cases created from a beA message
+     */
+    public static final String SOURCE_BEA = "bea";
+    /**
+     * wizard source for cases created from a scanned document
+     */
+    public static final String SOURCE_SCANNER = "scanner";
+
     private String editorClass = null;
-    
-    private AddressBean[] relevantAddresses=null;
-    private String subject=null;
-    private String senderAddress=null;
-    private MailContentUI mailContentUI=null;
-    private String senderName=null;
-    private EmailInboxPanel panelParent=null;
+
+    private AddressBean[] relevantAddresses = null;
+    private String subject = null;
+    private String senderAddress = null;
+    private String senderName = null;
+    // either the plain text body or a mail view the body is read from on demand
+    private String body = null;
+    private MailContentUI mailContentUI = null;
+    private String source = SOURCE_EMAIL;
+    private String beaSafeId = null;
+    private String senderReference = null;
+    private Runnable onFinished = null;
 
     /**
-     * Creates new form CreateNewCasePanel
+     * Creates new form CreateNewCasePanel for an e-mail
      * @param editorClassName
      * @param parent
      * @param senderAddress
@@ -698,20 +721,89 @@ public class CreateNewCasePanel extends com.jdimension.jlawyer.client.ui.theme.E
      * @param senderName
      */
     public CreateNewCasePanel(String editorClassName, EmailInboxPanel parent, AddressBean[] relevantAddresses, String subject, MailContentUI mailContentUI, String senderName, String senderAddress) {
+        this(editorClassName, SOURCE_EMAIL, relevantAddresses, subject, null, senderName, senderAddress, parent == null ? null : parent::tblMailsMouseClicked);
+        this.mailContentUI = mailContentUI;
+    }
+
+    /**
+     * Creates new form CreateNewCasePanel for any kind of message.
+     *
+     * @param editorClassName class name of the editor the panel is shown in
+     * @param source the wizard source, one of the SOURCE_* constants
+     * @param relevantAddresses contacts already known for the sender, may be null
+     * @param subject subject of the message, used as the case reason
+     * @param body plain text of the message, used to extract contact data
+     * @param senderName name of the sender, used as the case name
+     * @param senderAddress e-mail address of the sender, empty if not available
+     * @param onFinished called after the wizard has been closed, e.g. to reload the sidebar; may be null
+     */
+    public CreateNewCasePanel(String editorClassName, String source, AddressBean[] relevantAddresses, String subject, String body, String senderName, String senderAddress, Runnable onFinished) {
         initComponents();
         this.editorClass = editorClassName;
-        this.relevantAddresses=relevantAddresses;
-        this.subject=subject;
-        this.mailContentUI=mailContentUI;
-        this.senderName=senderName;
-        this.panelParent=parent;
-        this.senderAddress=senderAddress;
+        this.source = source;
+        this.relevantAddresses = relevantAddresses;
+        this.subject = subject;
+        this.body = body;
+        this.senderName = senderName;
+        this.senderAddress = senderAddress;
+        this.onFinished = onFinished;
 
         // design kit: a light entry with a green bar, the action as primary button
         this.setAccent(ACCENT_DONE);
         this.lblAddress.setForeground(com.jdimension.jlawyer.client.ui.theme.UiColors.TEXT_DARK);
         com.jdimension.jlawyer.client.ui.theme.DialogStyle.stylePrimary(this.cmdNewCase, "Anlegen");
-        this.cmdNewCase.setToolTipText("neue Akte aus dieser Nachricht anlegen");
+        if (SOURCE_BEA.equals(source)) {
+            this.cmdNewCase.setToolTipText("neue Akte aus dieser beA-Nachricht anlegen");
+        } else {
+            this.cmdNewCase.setToolTipText("neue Akte aus dieser Nachricht anlegen");
+        }
+    }
+
+    /**
+     * Sets the beA SAFE-ID of the sender - a contact created in the wizard gets it assigned, and its
+     * data can be taken from the beA directory.
+     *
+     * @param beaSafeId the sender's SAFE-ID
+     */
+    public void setBeaSafeId(String beaSafeId) {
+        this.beaSafeId = beaSafeId;
+    }
+
+    /**
+     * Sets the sender's own reference (file number) - it is preset as the reference of the
+     * sender's party in the new case.
+     *
+     * @param senderReference the sender's reference, may be null
+     */
+    public void setSenderReference(String senderReference) {
+        this.senderReference = senderReference;
+    }
+
+    /**
+     * Builds and shows the modal "create new case" wizard. Must be called on the EDT.
+     *
+     * @param initializer fills the wizard's data container (keys newcase.*) before the wizard is shown
+     */
+    public static void openWizard(Consumer<WizardDataContainer> initializer) {
+        NewCaseWizardDialog dlg = new NewCaseWizardDialog(EditorsRegistry.getInstance().getMainWindow(), true);
+
+        WizardSteps steps = new WizardSteps(dlg);
+        steps.addStep(new NewCaseStep());
+        steps.addStep(new CreateAddressStep());
+        steps.addStep(new CreateAddressDetailsStep());
+        steps.addStep(new SelectAddressStep());
+        steps.addStep(new AddCalendarEventStep());
+        steps.addStep(new ConfirmationStep());
+
+        WizardDataContainer data = steps.getData();
+        data.put("newcase.parties", new ArrayList<PartyEntry>());
+        if (initializer != null) {
+            initializer.accept(data);
+        }
+
+        dlg.setSteps(steps);
+        FrameUtils.centerDialog(dlg, EditorsRegistry.getInstance().getMainWindow());
+        dlg.setVisible(true);
     }
 
     /**
@@ -764,40 +856,36 @@ public class CreateNewCasePanel extends com.jdimension.jlawyer.client.ui.theme.E
     }// </editor-fold>//GEN-END:initComponents
 
     private void cmdNewCaseActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdNewCaseActionPerformed
-        
-        NewCaseWizardDialog dlg = new NewCaseWizardDialog(EditorsRegistry.getInstance().getMainWindow(), true);
 
-        WizardSteps steps = new WizardSteps(dlg);
-        steps.addStep(new NewCaseStep());
-        steps.addStep(new CreateAddressStep());
-        steps.addStep(new CreateAddressDetailsStep());
-        steps.addStep(new SelectAddressStep());
-        steps.addStep(new AddCalendarEventStep());
-        steps.addStep(new ConfirmationStep());
-        
-        String textBody = this.mailContentUI.getBody();
-        if (this.mailContentUI.getContentType() != null && this.mailContentUI.getContentType().toLowerCase().contains("html")) {
-            textBody = EmailUtils.html2Text(this.mailContentUI.getBody());
+        String textBody = this.body;
+        if (this.mailContentUI != null) {
+            textBody = this.mailContentUI.getBody();
+            if (this.mailContentUI.getContentType() != null && this.mailContentUI.getContentType().toLowerCase().contains("html")) {
+                textBody = EmailUtils.html2Text(this.mailContentUI.getBody());
+            }
         }
-        
-        WizardDataContainer data = steps.getData();
-        data.put("newcase.addresses", this.relevantAddresses);
-        data.put("newcase.subject", this.subject);
-        data.put("newcase.body", textBody);
-        data.put("newcase.source", "email");
-        data.put("newcase.senderaddress", this.senderAddress);
-        data.put("newcase.sendername", this.senderName);
-        data.put("newcase.parties", new java.util.ArrayList<com.jdimension.jlawyer.client.wizard.PartyEntry>());
-                        
-        
-        dlg.setSteps(steps);
-        FrameUtils.centerDialog(dlg, EditorsRegistry.getInstance().getMainWindow());
-        dlg.setVisible(true);
-        
+        final String finalBody = textBody == null ? "" : textBody;
+
+        openWizard(data -> {
+            data.put("newcase.addresses", this.relevantAddresses);
+            data.put("newcase.subject", this.subject == null ? "" : this.subject);
+            data.put("newcase.body", finalBody);
+            data.put("newcase.source", this.source);
+            data.put("newcase.senderaddress", this.senderAddress == null ? "" : this.senderAddress);
+            data.put("newcase.sendername", this.senderName == null ? "" : this.senderName);
+            if (this.beaSafeId != null && !this.beaSafeId.trim().isEmpty()) {
+                data.put("newcase.beasafeid", this.beaSafeId.trim());
+            }
+            if (this.senderReference != null && !this.senderReference.trim().isEmpty()) {
+                data.put("newcase.senderreference", this.senderReference.trim());
+            }
+        });
+
         // reload sidebar
-        if(this.panelParent!=null)
-            this.panelParent.tblMailsMouseClicked();
-        
+        if (this.onFinished != null) {
+            this.onFinished.run();
+        }
+
     }//GEN-LAST:event_cmdNewCaseActionPerformed
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
