@@ -181,6 +181,9 @@ public class AssistantChatPanel extends JDialog {
         // conversation id for anonymized requests: the same for all rounds of a chat session, so
         // the server reuses its cache and does not anonymize the history again
         private final String conversationId = AssistantAccess.newConversationId();
+        // a new chat is named by the AI model once, when it is finished (dialog closed or chat
+        // reset); stored chats that are continued keep their title (event dispatch thread only)
+        private boolean titleRequested = false;
     }
 
     // UI components
@@ -1316,7 +1319,9 @@ public class AssistantChatPanel extends JDialog {
 
     @Override
     public void dispose() {
-        // lets pending saves finish, but accepts no new ones
+        // the chat is finished: name it in the background, after the pending saves
+        requestChatTitle(this.storedChat);
+        // lets pending saves (and the naming) finish, but accepts no new ones
         this.saveExecutor.shutdown();
         super.dispose();
     }
@@ -1383,6 +1388,72 @@ public class AssistantChatPanel extends JDialog {
     }
 
     /**
+     * Lets the AI model name a chat that is finished - the dialog is closed or a new chat is
+     * started. Runs on the save executor after the pending saves, so it neither blocks the dialog
+     * nor competes with the requests of the chat for the model. Only new chats are named, once.
+     *
+     * @param ref the finished chat
+     */
+    private void requestChatTitle(StoredChatRef ref) {
+        if (ref == null || ref.titleRequested || this.saveExecutor.isShutdown() || this.messages == null) {
+            return;
+        }
+        final List<Message> snapshot = new ArrayList<>(this.messages);
+        if (!hasAssistantAnswer(snapshot)) {
+            return;
+        }
+        ref.titleRequested = true;
+        final List<String> contexts;
+        synchronized (this.injectedContexts) {
+            contexts = new ArrayList<>(this.injectedContexts);
+        }
+        final AssistantConfig cfg = this.config;
+        final AiCapability cap = this.capability;
+        this.saveExecutor.submit(() -> generateChatTitle(ref, cfg, cap, snapshot, contexts));
+    }
+
+    /**
+     * @return true if the messages contain an answer of the assistant with text
+     */
+    private boolean hasAssistantAnswer(List<Message> snapshot) {
+        for (AiChatTranscript.Entry e : AiChatTranscript.toEntries(snapshot, this.toolRegistry, this.capability.getModelRef())) {
+            if (e.getKind() == AiChatTranscript.Entry.KIND_ASSISTANT && e.getText() != null && !e.getText().trim().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Lets an AI model (see {@link ChatTitleGenerator}) name the chat and stores the title, unless the user renamed the
+     * chat in the meantime. Runs on the save executor, after the chat was saved. Failures are only
+     * logged: the chat keeps the title derived from its first message.
+     */
+    private void generateChatTitle(StoredChatRef ref, AssistantConfig cfg, AiCapability cap, List<Message> snapshot, List<String> contexts) {
+        AiChatSummary chat = ref.chat;
+        if (chat == null || chat.isTitleCustom()) {
+            return;
+        }
+        try {
+            String namingText = AiChatTranscript.toNamingText(AiChatTranscript.toEntries(snapshot, this.toolRegistry, cap.getModelRef()), contexts, ChatTitleGenerator.NAMING_WORDS);
+            String title = ChatTitleGenerator.generateTitle(namingText, cap.isAnonymize(), cap.isAnonymize() ? ref.conversationId : null);
+            if (title == null) {
+                log.warn("AI model returned no usable title for chat " + chat.getId());
+                return;
+            }
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+            AiChatSummary titled = locator.lookupAiChatServiceRemote().applyGeneratedTitle(chat.getId(), title);
+            if (titled != null) {
+                // the message version is unchanged, so later saves to the chat still match
+                ref.chat = titled;
+                SwingUtilities.invokeLater(() -> EventBroker.getInstance().publishEvent(new AiChatSavedEvent(titled)));
+            }
+        } catch (Throwable t) {
+            log.warn("Could not generate a title for AI chat " + chat.getId(), t);
+        }
+    }
+
+    /**
      * Continues a stored chat: shows its messages and saves new messages to it. The input text of
      * this dialog is not sent again. Call after the dialog has been made visible, so the message
      * panels get their width.
@@ -1393,6 +1464,8 @@ public class AssistantChatPanel extends JDialog {
     public void loadStoredChat(AiChatSummary chat, List<Message> storedMessages) {
         StoredChatRef ref = new StoredChatRef();
         ref.chat = chat;
+        // stored chats are not named again
+        ref.titleRequested = true;
         this.storedChat = ref;
         this.messages = new ArrayList<>(storedMessages);
         this.toolRegistry.restoreLoadedGroups(storedMessages);
@@ -1524,7 +1597,8 @@ public class AssistantChatPanel extends JDialog {
     }
 
     private void cmdResetChatActionPerformed(java.awt.event.ActionEvent evt) {
-        // the next message starts a new stored chat, the previous one stays stored
+        // the next message starts a new stored chat, the previous one stays stored - and is named
+        requestChatTitle(this.storedChat);
         this.storedChat = new StoredChatRef();
         this.lblAnonymization.setup(this.config, this.capability.isAnonymize());
         this.messages = new ArrayList<>();

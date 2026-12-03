@@ -768,6 +768,23 @@ public interface AiChatServiceRemote {
     AiChatSummary renameChat(String chatId, String title) throws Exception;
 
     /**
+     * Sets a title that was generated for a chat, e.g. by an AI model summarizing the beginning of
+     * the conversation.
+     *
+     * The title is only applied if the chat does not have a custom title yet, so a title the user
+     * entered in the meantime is never overwritten. An applied title is kept from then on: saving
+     * further messages no longer replaces it by the title derived from the first user message.
+     * Renaming the chat with an empty title resets it as usual. The message version is not changed.
+     *
+     * @param chatId id of the chat
+     * @param title the generated title; trimmed and limited to 255 characters. Null or empty
+     * leaves the chat unchanged
+     * @return the chat, with the generated title if it was applied
+     * @throws Exception if the chat does not exist or the caller may not modify it
+     */
+    AiChatSummary applyGeneratedTitle(String chatId, String title) throws Exception;
+
+    /**
      * Assigns a private chat to a case.
      *
      * Only the owner of a chat without case may assign it, and only to a case the owner has read

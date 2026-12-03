@@ -973,6 +973,58 @@ public class AiChatTranscript {
         return md.toString();
     }
 
+    /**
+     * Builds the text an AI model gets to name a chat: the user requests (with injected context
+     * texts replaced by a short hint) and the answers of the assistant, without tool calls, cut
+     * after the given number of words.
+     *
+     * @param entries the entries, typically from {@link #toEntries}
+     * @param injectedContexts context texts known to have been appended to user messages
+     * @param maxWords maximum number of words
+     * @return the text, an empty string if there is nothing to name
+     */
+    public static String toNamingText(List<Entry> entries, java.util.Collection<String> injectedContexts, int maxWords) {
+        StringBuilder sb = new StringBuilder();
+        int words = 0;
+        if (entries == null) {
+            return "";
+        }
+        for (Entry e : entries) {
+            if (words >= maxWords) {
+                break;
+            }
+            String speaker;
+            String text;
+            if (e.getKind() == Entry.KIND_USER) {
+                speaker = "Nutzer";
+                text = cleanUserText(e.getText(), injectedContexts);
+            } else if (e.getKind() == Entry.KIND_ASSISTANT) {
+                speaker = "Ingo";
+                text = nullToEmpty(e.getText());
+            } else {
+                continue;
+            }
+            String[] tokens = text.replaceAll("\\s+", " ").trim().split(" ");
+            if (tokens.length == 0 || tokens[0].isEmpty()) {
+                continue;
+            }
+            StringBuilder line = new StringBuilder();
+            for (String token : tokens) {
+                if (words >= maxWords) {
+                    line.append(" \u2026");
+                    break;
+                }
+                if (line.length() > 0) {
+                    line.append(' ');
+                }
+                line.append(token);
+                words++;
+            }
+            sb.append(speaker).append(": ").append(line).append("\n\n");
+        }
+        return sb.toString().trim();
+    }
+
     private static String cleanUserText(String text, java.util.Collection<String> injectedContexts) {
         String cleaned = nullToEmpty(text);
         List<String> hints = new ArrayList<>();

@@ -948,6 +948,22 @@ public class AiChatService implements AiChatServiceRemote, AiChatServiceLocal {
 
     @Override
     @RolesAllowed({"loginRole"})
+    public AiChatSummary applyGeneratedTitle(String chatId, String title) throws Exception {
+        AiChat c = this.findExisting(chatId);
+        this.checkModify(c);
+
+        String generated = AiChat.normaliseCustomTitle(title);
+        if (generated != null && !c.isTitleCustom()) {
+            // kept like a custom title, so saving further messages does not derive it again
+            c.setTitleCustom(true);
+            c.setTitle(generated);
+            this.chatFacade.edit(c);
+        }
+        return this.chatFacade.findSummary(chatId);
+    }
+
+    @Override
+    @RolesAllowed({"loginRole"})
     public AiChatSummary assignChatToCase(String chatId, String caseId) throws Exception {
         AiChat c = this.findExisting(chatId);
         if (c.getCaseId() != null) {
