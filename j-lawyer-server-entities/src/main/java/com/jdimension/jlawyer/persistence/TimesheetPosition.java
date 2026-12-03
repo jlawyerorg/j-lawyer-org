@@ -834,7 +834,9 @@ public class TimesheetPosition implements Serializable {
             double roundedMinutes = Math.ceil(totalMinutes / intervalMinutes) * intervalMinutes;
             float roundedMinutesFloat = new Float(roundedMinutes);
             if (this.unitPrice.compareTo(BigDecimal.ZERO)!=0) {
-                positionTotal = this.unitPrice.multiply(BigDecimal.valueOf(roundedMinutes).divide(BigDecimal.valueOf(60d), 2, RoundingMode.HALF_UP));
+                // multiply first, round the amount - rounding the hours to two decimals first
+                // turns e.g. 58 minutes into 0.97 h and bills 0.2 minutes too much
+                positionTotal = this.unitPrice.multiply(BigDecimal.valueOf(roundedMinutes)).divide(BigDecimal.valueOf(60d), 2, RoundingMode.HALF_UP);
             }
         }
         return positionTotal;
