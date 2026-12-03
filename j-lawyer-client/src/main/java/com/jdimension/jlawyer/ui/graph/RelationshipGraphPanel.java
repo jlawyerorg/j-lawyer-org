@@ -770,12 +770,15 @@ public class RelationshipGraphPanel extends JPanel {
     private static final double NODE_HEIGHT_CASE = 34d;
     private static final double CASE_TAB_HEIGHT = 7d;
     private static final double BADGE_RADIUS = 7d;
+    private static final double ARROW_LENGTH = 11d;
+    private static final double ARROW_HALF_WIDTH = 4.5d;
 
     private static final Color BACKGROUND = new Color(250, 250, 250);
     private static final Color CONTACT_DEFAULT = new Color(14, 114, 181);
     private static final Color CASE_DEFAULT = new Color(102, 102, 102);
     private static final Color EDGE_DEFAULT = new Color(150, 150, 150);
     private static final Color TEXT_COLOR = new Color(40, 40, 40);
+    private static final Color SUB_LABEL_COLOR = new Color(95, 95, 95);
     private static final Color EDGE_LABEL_COLOR = new Color(90, 90, 90);
     private static final Color HINT_COLOR = new Color(190, 110, 0);
     private static final Color EMPTY_COLOR = new Color(150, 150, 150);
@@ -841,6 +844,7 @@ public class RelationshipGraphPanel extends JPanel {
 
     private final Font nodeFont;
     private final Font edgeFont;
+    private final Font subLabelFont;
     private final Font hintFont;
 
     /**
@@ -854,6 +858,7 @@ public class RelationshipGraphPanel extends JPanel {
         Font base = this.getFont() == null ? new Font(Font.SANS_SERIF, Font.PLAIN, 12) : this.getFont();
         this.nodeFont = base.deriveFont(Font.PLAIN, 12f);
         this.edgeFont = base.deriveFont(Font.PLAIN, 10f);
+        this.subLabelFont = base.deriveFont(Font.PLAIN, 11f);
         this.hintFont = base.deriveFont(Font.BOLD, 11f);
 
         this.mnuOpen.addActionListener(new ActionListener() {
@@ -1331,9 +1336,15 @@ public class RelationshipGraphPanel extends JPanel {
     private Rectangle2D nodeBounds(GraphNode node) {
         FontMetrics fm = this.getFontMetrics(this.nodeFont);
         String label = node.getLabel() == null ? "" : node.getLabel();
-        double width = fm.stringWidth(label) + 28d;
-        width = Math.max(NODE_MIN_WIDTH, Math.min(NODE_MAX_WIDTH, width));
+        double textWidth = fm.stringWidth(label);
         double height = node.getKind() == GraphNode.Kind.CASE ? NODE_HEIGHT_CASE : NODE_HEIGHT_CONTACT;
+        if (!node.getSubLabel().isEmpty()) {
+            FontMetrics subFm = this.getFontMetrics(this.subLabelFont);
+            textWidth = Math.max(textWidth, subFm.stringWidth(node.getSubLabel()));
+            height += subFm.getHeight();
+        }
+        double width = textWidth + 28d;
+        width = Math.max(NODE_MIN_WIDTH, Math.min(NODE_MAX_WIDTH, width));
         return new Rectangle2D.Double(node.getX() - (width / 2d), node.getY() - (height / 2d), width, height);
     }
 
@@ -1644,11 +1655,67 @@ public class RelationshipGraphPanel extends JPanel {
             g2.setColor(color);
             g2.draw(new Line2D.Double(a.getX(), a.getY(), b.getX(), b.getY()));
 
+            if (e.isDirected()) {
+                this.paintArrowHead(g2, a, b, highlighted);
+            }
+
             if (withLabels && e.getLabel() != null && !e.getLabel().isEmpty()) {
                 this.paintEdgeLabel(g2, a, b, e);
             }
         }
         g2.setStroke(new BasicStroke(1f));
+    }
+
+    /**
+     * Paints a filled arrowhead where the edge from a to b enters the shape of b, in the
+     * current colour.
+     */
+    private void paintArrowHead(Graphics2D g2, GraphNode a, GraphNode b, boolean highlighted) {
+        double dx = b.getX() - a.getX();
+        double dy = b.getY() - a.getY();
+        double length = Math.sqrt((dx * dx) + (dy * dy));
+        if (length < 1d) {
+            return;
+        }
+        Shape target = this.nodeShape(b, this.nodeBounds(b));
+        if (target.contains(a.getX(), a.getY())) {
+            // the nodes overlap, there is no visible piece of the line to put an arrow on
+            return;
+        }
+
+        // the line runs from the centre of a (outside the target) to the centre of b (inside):
+        // bisect for the point where it crosses the outline
+        double lo = 0d;
+        double hi = 1d;
+        for (int i = 0; i < 24; i++) {
+            double mid = (lo + hi) / 2d;
+            if (target.contains(a.getX() + (dx * mid), a.getY() + (dy * mid))) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        double tipX = a.getX() + (dx * lo);
+        double tipY = a.getY() + (dy * lo);
+
+        double arrowLength = highlighted ? ARROW_LENGTH + 2d : ARROW_LENGTH;
+        double arrowHalfWidth = highlighted ? ARROW_HALF_WIDTH + 1d : ARROW_HALF_WIDTH;
+        double ux = dx / length;
+        double uy = dy / length;
+        double baseX = tipX - (ux * arrowLength);
+        double baseY = tipY - (uy * arrowLength);
+
+        Path2D.Double arrow = new Path2D.Double();
+        arrow.moveTo(tipX, tipY);
+        arrow.lineTo(baseX - (uy * arrowHalfWidth), baseY + (ux * arrowHalfWidth));
+        arrow.lineTo(baseX + (uy * arrowHalfWidth), baseY - (ux * arrowHalfWidth));
+        arrow.closePath();
+
+        Stroke old = g2.getStroke();
+        g2.setStroke(new BasicStroke(1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.fill(arrow);
+        g2.draw(arrow);
+        g2.setStroke(old);
     }
 
     private void paintEdgeLabel(Graphics2D g2, GraphNode a, GraphNode b, GraphEdge e) {
@@ -1705,12 +1772,32 @@ public class RelationshipGraphPanel extends JPanel {
             String text = fit(node.getLabel(), fm, b.getWidth() - 16d);
             int textWidth = fm.stringWidth(text);
             double textX = b.getCenterX() - (textWidth / 2d);
-            double textY = b.getCenterY() + (fm.getAscent() / 2d) - 1d;
+            double centerY = b.getCenterY();
             if (node.getKind() == GraphNode.Kind.CASE) {
-                textY += CASE_TAB_HEIGHT / 2d;
+                centerY += CASE_TAB_HEIGHT / 2d;
+            }
+            String subText = node.getSubLabel();
+            FontMetrics subFm = g2.getFontMetrics(this.subLabelFont);
+            double textY;
+            if (subText.isEmpty()) {
+                textY = centerY + (fm.getAscent() / 2d) - 1d;
+            } else {
+                // two lines, centred as a block: label on top, the smaller second line below
+                double blockHeight = fm.getAscent() + subFm.getHeight();
+                textY = centerY - (blockHeight / 2d) + fm.getAscent();
             }
             g2.setColor(TEXT_COLOR);
             g2.drawString(text, (float) textX, (float) textY);
+
+            if (!subText.isEmpty()) {
+                g2.setFont(this.subLabelFont);
+                String sub = fit(subText, subFm, b.getWidth() - 16d);
+                double subX = b.getCenterX() - (subFm.stringWidth(sub) / 2d);
+                double subY = textY + subFm.getHeight();
+                g2.setColor(SUB_LABEL_COLOR);
+                g2.drawString(sub, (float) subX, (float) subY);
+                g2.setFont(this.nodeFont);
+            }
 
             if (this.isExpandable(node) && this.zoom >= 0.5d) {
                 this.paintExpandBadge(g2, b, color);
@@ -1758,6 +1845,12 @@ public class RelationshipGraphPanel extends JPanel {
             g2.setColor(EDGE_DEFAULT);
             g2.setStroke(new BasicStroke(1.6f));
             g2.draw(new Line2D.Double(x, y - 4, x + 24, y - 4));
+            Path2D.Double legendArrow = new Path2D.Double();
+            legendArrow.moveTo(x + 24, y - 4);
+            legendArrow.lineTo(x + 17, y - 8);
+            legendArrow.lineTo(x + 17, y);
+            legendArrow.closePath();
+            g2.fill(legendArrow);
             g2.setColor(EDGE_LABEL_COLOR);
             g2.drawString("Beziehung", x + 30, y);
 

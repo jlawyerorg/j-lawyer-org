@@ -1061,7 +1061,10 @@ public class RelationshipGraphDialog extends javax.swing.JDialog implements Rela
             }
         }
         Color color = relation.getColor() == 0 ? null : new Color(relation.getColor());
-        data.addEdge(new GraphEdge(contactId, otherId, GraphEdge.Kind.RELATION, relation.getLabel(), this.relationTooltip(relation), color));
+        // the label is the one that applies as seen from contactId, so the edge points from it to the other end
+        GraphEdge edge = new GraphEdge(contactId, otherId, GraphEdge.Kind.RELATION, relation.getLabel(), this.relationTooltip(relation), color);
+        edge.setDirected(!relation.isSymmetric());
+        data.addEdge(edge);
     }
 
     /**
@@ -1178,11 +1181,35 @@ public class RelationshipGraphDialog extends javax.swing.JDialog implements Rela
         }
         StringBuilder tooltip = new StringBuilder();
         tooltip.append("<html><b>").append(escape(fileNumber)).append("</b>");
+        String reason = caseBean.getReason() == null ? "" : caseBean.getReason().trim();
         if (!name.trim().isEmpty()) {
             tooltip.append("<br>").append(escape(name));
         }
+        if (!reason.isEmpty()) {
+            tooltip.append("<br>wegen ").append(escape(reason));
+        }
         tooltip.append("<br><i>Doppelklick öffnet die Akte</i></html>");
-        return new GraphNode(caseBean.getId(), GraphNode.Kind.CASE, label, tooltip.toString(), DefaultColorTheme.COLOR_LOGO_GREEN);
+        GraphNode node = new GraphNode(caseBean.getId(), GraphNode.Kind.CASE, label, tooltip.toString(), DefaultColorTheme.COLOR_LOGO_GREEN);
+        // the second line is set in a smaller proportional font, so it may hold about twice the characters
+        node.setSubLabel(limitToLength(reason, label.length() * 2));
+        return node;
+    }
+
+    /**
+     * Cuts a text to at most the given number of characters, marking a cut with a trailing
+     * ellipsis that counts towards the limit.
+     */
+    private static String limitToLength(String text, int maxChars) {
+        if (text == null || maxChars <= 0) {
+            return "";
+        }
+        if (text.length() <= maxChars) {
+            return text;
+        }
+        if (maxChars == 1) {
+            return "…";
+        }
+        return text.substring(0, maxChars - 1).trim() + "…";
     }
 
     private String relationTooltip(ContactRelationDTO relation) {

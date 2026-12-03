@@ -693,6 +693,7 @@ public class GraphNode {
     private final String id;
     private final Kind kind;
     private String label;
+    private String subLabel;
     private String tooltip;
     private Color color;
     private double x;
@@ -747,6 +748,21 @@ public class GraphNode {
 
     public void setLabel(String label) {
         this.label = label == null ? "" : label;
+    }
+
+    /**
+     * @return optional second line drawn below the label, may be empty but never null
+     */
+    public String getSubLabel() {
+        return this.subLabel == null ? "" : this.subLabel;
+    }
+
+    /**
+     * @param subLabel optional second line drawn below the label (for a case: its "wegen"),
+     * null or empty for a single line node
+     */
+    public void setSubLabel(String subLabel) {
+        this.subLabel = subLabel;
     }
 
     /**

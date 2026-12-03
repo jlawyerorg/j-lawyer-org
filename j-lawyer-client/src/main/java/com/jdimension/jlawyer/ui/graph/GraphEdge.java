@@ -673,6 +673,11 @@ import java.awt.Color;
  * direction-correct label ("ist Mutter von"), for a participation the role in the case
  * (Beteiligtentyp).
  *
+ * A directed edge is drawn with an arrowhead at its "to" end, so the label reads from the
+ * start node to the end node ("A ist Mutter von B"). Relationships are directed by default,
+ * participations are not; a symmetric relationship type ("verheiratet mit") should be marked
+ * undirected by the caller.
+ *
  * @author jens
  */
 public class GraphEdge {
@@ -692,6 +697,7 @@ public class GraphEdge {
     private String label;
     private String tooltip;
     private Color color;
+    private boolean directed;
 
     /**
      * @param fromNodeId id of the node the edge starts at
@@ -718,6 +724,7 @@ public class GraphEdge {
         this.label = label == null ? "" : label;
         this.tooltip = tooltip;
         this.color = color;
+        this.directed = this.kind == Kind.RELATION;
     }
 
     /**
@@ -772,6 +779,21 @@ public class GraphEdge {
 
     public void setColor(Color color) {
         this.color = color;
+    }
+
+    /**
+     * @return true if the edge is drawn with an arrowhead at its "to" end
+     */
+    public boolean isDirected() {
+        return this.directed;
+    }
+
+    /**
+     * @param directed true to draw the edge with an arrowhead at its "to" end, false for a
+     * plain line (e.g. a symmetric relationship)
+     */
+    public void setDirected(boolean directed) {
+        this.directed = directed;
     }
 
     /**
