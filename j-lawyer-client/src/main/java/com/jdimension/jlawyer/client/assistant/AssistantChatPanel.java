@@ -890,16 +890,25 @@ public class AssistantChatPanel extends JDialog {
                     if (capability.getConfigurationValues() != null && !capability.getConfigurationValues().isEmpty()) {
                         promptConfigs = ConfigurationUtils.fromProperties(capability.getConfigurationValues());
                     }
-                    List<ToolDefinition> tools = null;
-                    if (AiCapability.REQUESTTYPE_CHAT.equals(capability.getRequestType())) {
-                        tools = toolRegistry.getToolDefinitions();
-                    }
+                    // with tools loaded on demand, the list grows when the model calls load_tools - so it is
+                    // determined again for every request of the tool calling loop
+                    final boolean sendTools = AiCapability.REQUESTTYPE_CHAT.equals(capability.getRequestType());
+                    List<ToolDefinition> tools = sendTools ? toolRegistry.getActiveToolDefinitions(capability.isLoadToolsOnDemand()) : null;
+                    logToolRequest("initial", tools);
                     AiRequestStatus status = locator.lookupIntegrationServiceRemote().submitAssistantRequest(config, capability.getRequestType(), capability.getActionId(), capability.getModelRef(), fullPrompt, capability.getSystemPrompt(), capability.isAsyncRecommended(), fParams, null, messages, promptConfigs, tools, anonymize, conversationId);
                     taInputString.setCaretPosition(0);
+                    logToolResponse("initial", status);
+                    if (sendTools && capability.isLoadToolsOnDemand() && isEmptyFinalAnswer(status) && toolRegistry.loadAllGroups()) {
+                        // most likely the model called a tool of a group that was not loaded - retry once with all tools
+                        log.warn("Empty AI answer with tools loaded on demand - retrying with all tools");
+                        tools = toolRegistry.getActiveToolDefinitions(capability.isLoadToolsOnDemand());
+                        logToolRequest("initial-retry", tools);
+                        status = locator.lookupIntegrationServiceRemote().submitAssistantRequest(config, capability.getRequestType(), capability.getActionId(), capability.getModelRef(), fullPrompt, capability.getSystemPrompt(), capability.isAsyncRecommended(), fParams, null, messages, promptConfigs, tools, anonymize, conversationId);
+                        logToolResponse("initial-retry", status);
+                    }
 
                     // Tool calling loop: handle TOOL_CALL_PENDING responses
                     final List<ConfigurationData> fPromptConfigs = promptConfigs;
-                    final List<ToolDefinition> fTools = tools;
                     while (status.getResponse() != null
                             && AiResponse.STATUS_TOOL_CALL_PENDING.equals(status.getStatus())
                             && status.getResponse().getToolCalls() != null
@@ -938,11 +947,18 @@ public class AssistantChatPanel extends JDialog {
                         List<String> riskLevels = new ArrayList<>();
                         List<String> paramTooltips = new ArrayList<>();
                         List<Boolean> approvals = new ArrayList<>();
+                        List<Boolean> unknownTools = new ArrayList<>();
                         List<JPanel> toolPanels = new ArrayList<>();
 
                         for (ToolCall tc : toolCalls) {
-                            String toolSummary = toolRegistry.formatToolCallSummary(tc);
-                            final String riskLevel = toolRegistry.getRiskLevel(tc.getToolName());
+                            // a tool that does not exist cannot run - no approval dialog, the model gets an error instead
+                            final boolean knownTool = toolRegistry.isKnownTool(tc.getToolName());
+                            unknownTools.add(!knownTool);
+                            if (!knownTool) {
+                                log.warn("AI model called unknown tool '" + tc.getToolName() + "'");
+                            }
+                            String toolSummary = knownTool ? toolRegistry.formatToolCallSummary(tc) : "Unbekanntes Werkzeug: '" + tc.getToolName() + "'";
+                            final String riskLevel = knownTool ? toolRegistry.getRiskLevel(tc.getToolName()) : ToolDefinition.RISK_LOW;
                             final String paramTooltip = formatParamTooltip(tc.getArguments());
                             toolSummaries.add(toolSummary);
                             riskLevels.add(riskLevel);
@@ -950,7 +966,10 @@ public class AssistantChatPanel extends JDialog {
 
                             boolean approved;
                             String displayMsg;
-                            if (!toolRegistry.requiresApproval(tc.getToolName())) {
+                            if (!knownTool) {
+                                approved = false;
+                                displayMsg = toolSummary;
+                            } else if (!toolRegistry.requiresApproval(tc.getToolName())) {
                                 approved = true;
                                 displayMsg = toolSummary;
                             } else if (toolRegistry.isApproved(tc.getToolName())) {
@@ -1016,7 +1035,13 @@ public class AssistantChatPanel extends JDialog {
                             toolResultMsg.setToolCallId(tc.getId());
                             toolResultMsg.setToolName(tc.getToolName());
 
-                            if (approved) {
+                            if (unknownTools.get(i)) {
+                                toolResultMsg.setContent(ToolRegistry.unknownToolError(tc.getToolName(),
+                                        sendTools ? toolRegistry.getActiveToolDefinitions(capability.isLoadToolsOnDemand()) : null));
+                                final String displayUnknown = toolSummary + " — nicht ausgeführt";
+                                final JPanel tp = toolPanel;
+                                SwingUtilities.invokeAndWait(() -> activeToolGroup.updateCall(tp, displayUnknown));
+                            } else if (approved) {
                                 final JPanel runningPanel = toolPanel;
                                 final String runningSummary = toolSummary;
                                 SwingUtilities.invokeAndWait(() -> {
@@ -1032,6 +1057,7 @@ public class AssistantChatPanel extends JDialog {
                                     toolResult = "{\"error\": \"" + ex.getMessage() + "\"}";
                                 }
                                 toolResultMsg.setContent(toolResult);
+                                log.debug("AI tool " + tc.getToolName() + " returned " + (toolResult == null ? "null" : toolResult.length() + " chars"));
 
                                 final String displayResult = toolSummary + " — Ergebnis erhalten";
                                 final JPanel tp = toolPanel;
@@ -1060,7 +1086,17 @@ public class AssistantChatPanel extends JDialog {
                         SwingUtilities.invokeLater(() -> statusLine.setDetail(null));
 
                         // Send follow-up request with tool results
-                        status = locator.lookupIntegrationServiceRemote().submitAssistantRequest(config, capability.getRequestType(), capability.getActionId(), capability.getModelRef(), null, capability.getSystemPrompt(), capability.isAsyncRecommended(), fParams, null, messages, fPromptConfigs, fTools, anonymize, conversationId);
+                        List<ToolDefinition> roundTools = sendTools ? toolRegistry.getActiveToolDefinitions(capability.isLoadToolsOnDemand()) : null;
+                        logToolRequest("follow-up", roundTools);
+                        status = locator.lookupIntegrationServiceRemote().submitAssistantRequest(config, capability.getRequestType(), capability.getActionId(), capability.getModelRef(), null, capability.getSystemPrompt(), capability.isAsyncRecommended(), fParams, null, messages, fPromptConfigs, roundTools, anonymize, conversationId);
+                        logToolResponse("follow-up", status);
+                        if (sendTools && capability.isLoadToolsOnDemand() && isEmptyFinalAnswer(status) && toolRegistry.loadAllGroups()) {
+                            log.warn("Empty AI answer with tools loaded on demand - retrying with all tools");
+                            roundTools = toolRegistry.getActiveToolDefinitions(capability.isLoadToolsOnDemand());
+                            logToolRequest("follow-up-retry", roundTools);
+                            status = locator.lookupIntegrationServiceRemote().submitAssistantRequest(config, capability.getRequestType(), capability.getActionId(), capability.getModelRef(), null, capability.getSystemPrompt(), capability.isAsyncRecommended(), fParams, null, messages, fPromptConfigs, roundTools, anonymize, conversationId);
+                            logToolResponse("follow-up-retry", status);
+                        }
                     }
 
                     if (status.isAsync()) {
@@ -1129,6 +1165,7 @@ public class AssistantChatPanel extends JDialog {
             @Override
             protected void done() {
                 AiRequestStatus status = resultRef.get();
+                log.debug("AI chat request done: status=" + (status == null ? "null" : status.getStatus() + ", details=" + status.getStatusDetails()));
 
                 if (activeToolGroup != null) {
                     activeToolGroup.finish();
@@ -1354,6 +1391,7 @@ public class AssistantChatPanel extends JDialog {
         ref.chat = chat;
         this.storedChat = ref;
         this.messages = new ArrayList<>(storedMessages);
+        this.toolRegistry.restoreLoadedGroups(storedMessages);
         this.isFirstMessage = false;
         this.initialPrompt = "";
         this.taPrompt.setText("");
@@ -1482,6 +1520,7 @@ public class AssistantChatPanel extends JDialog {
         this.storedChat = new StoredChatRef();
         this.lblAnonymization.setup(this.config, this.capability.isAnonymize());
         this.messages = new ArrayList<>();
+        this.toolRegistry.resetLoadedGroups();
         this.pnlMessages.removeAll();
         this.pnlMessages.revalidate();
         this.pnlMessages.repaint();
@@ -1557,6 +1596,98 @@ public class AssistantChatPanel extends JDialog {
         if (pnlPlaceholder != null) {
             pnlMessages.removeAll();
             pnlPlaceholder = null;
+        }
+    }
+
+    /**
+     * @return true if the request finished synchronously without tool calls and without any answer text
+     */
+    private static boolean isEmptyFinalAnswer(AiRequestStatus status) {
+        if (status == null || status.isAsync() || status.getResponse() == null
+                || !AiResponse.STATUS_FINISHED.equals(status.getResponse().getStatus())) {
+            return false;
+        }
+        AiResponse r = status.getResponse();
+        if (r.getToolCalls() != null && !r.getToolCalls().isEmpty()) {
+            return false;
+        }
+        if (r.getOutputData() != null) {
+            for (OutputData o : r.getOutputData()) {
+                if (o.getStringData() != null && !o.getStringData().trim().isEmpty()) {
+                    return false;
+                }
+                if (o.getData() != null && o.getData().length > 0) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private void logToolRequest(String phase, List<ToolDefinition> tools) {
+        log.info("AI chat " + phase + " request with " + (tools == null ? 0 : tools.size()) + " tools, " + messages.size() + " messages");
+        if (!log.isDebugEnabled()) {
+            return;
+        }
+        if (tools != null) {
+            StringBuilder names = new StringBuilder();
+            for (ToolDefinition td : tools) {
+                if (names.length() > 0) {
+                    names.append(",");
+                }
+                names.append(td.getId());
+            }
+            log.debug("AI chat " + phase + " request tools: " + names);
+        }
+        StringBuilder roles = new StringBuilder();
+        for (Message m : messages) {
+            if (roles.length() > 0) {
+                roles.append(" | ");
+            }
+            roles.append(m.getRole());
+            if (m.getToolName() != null) {
+                roles.append("(").append(m.getToolName()).append(")");
+            }
+            roles.append(":").append(m.getContent() == null ? "null" : m.getContent().length());
+        }
+        log.debug("AI chat " + phase + " request messages (role:chars): " + roles);
+    }
+
+    private void logToolResponse(String phase, AiRequestStatus status) {
+        if (!log.isDebugEnabled()) {
+            return;
+        }
+        if (status == null) {
+            log.debug("AI chat " + phase + " response: null");
+            return;
+        }
+        StringBuilder calls = new StringBuilder();
+        if (status.getResponse() != null && status.getResponse().getToolCalls() != null) {
+            for (ToolCall tc : status.getResponse().getToolCalls()) {
+                if (calls.length() > 0) {
+                    calls.append(",");
+                }
+                calls.append(tc.getToolName());
+            }
+        }
+        log.debug("AI chat " + phase + " response: status=" + status.getStatus() + ", async=" + status.isAsync()
+                + ", httpStatus=" + status.getHttpStatus()
+                + ", details=" + status.getStatusDetails()
+                + ", responseStatus=" + (status.getResponse() == null ? "null" : status.getResponse().getStatus())
+                + ", toolCalls=[" + calls + "]");
+        if (status.getResponse() != null) {
+            AiResponse r = status.getResponse();
+            log.debug("AI chat " + phase + " response details: statusMessage=" + r.getStatusMessage()
+                    + ", executionMillis=" + r.getExecutionMillis()
+                    + ", outputData=" + (r.getOutputData() == null ? "null" : r.getOutputData().size())
+                    + ", messages=" + (r.getMessages() == null ? "null" : r.getMessages().size()));
+            if (r.getOutputData() != null) {
+                for (OutputData o : r.getOutputData()) {
+                    String text = o.getStringData();
+                    log.debug("AI chat " + phase + " output: type=" + o.getType() + ", chars=" + (text == null ? "null" : text.length())
+                            + ", text=" + (text == null ? "" : text.substring(0, Math.min(text.length(), 500)).replace('\n', ' ')));
+                }
+            }
         }
     }
 

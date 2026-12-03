@@ -48,6 +48,7 @@ public class AiCapability implements Serializable {
     private String systemPrompt;
     private String subMenu;
     private boolean anonymize=false;
+    private boolean loadToolsOnDemand=false;
 
     private Prompt defaultPrompt=null;
 
@@ -97,6 +98,7 @@ public class AiCapability implements Serializable {
         clone.systemPrompt=systemPrompt;
         clone.subMenu=subMenu;
         clone.anonymize=anonymize;
+        clone.loadToolsOnDemand=loadToolsOnDemand;
         return clone;
     }
     
@@ -370,6 +372,21 @@ public class AiCapability implements Serializable {
      */
     public void setAnonymize(boolean anonymize) {
         this.anonymize = anonymize;
+    }
+
+    /**
+     * @return true if a chat of this capability sends only the core AI tools and lets the model
+     * load further tool groups on demand. Only set for entries derived from a custom prompt.
+     */
+    public boolean isLoadToolsOnDemand() {
+        return loadToolsOnDemand;
+    }
+
+    /**
+     * @param loadToolsOnDemand whether a chat of this capability loads AI tool groups on demand
+     */
+    public void setLoadToolsOnDemand(boolean loadToolsOnDemand) {
+        this.loadToolsOnDemand = loadToolsOnDemand;
     }
 
     /**

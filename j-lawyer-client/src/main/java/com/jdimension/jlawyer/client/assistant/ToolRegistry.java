@@ -4,6 +4,7 @@
  */
 package com.jdimension.jlawyer.client.assistant;
 
+import com.jdimension.jlawyer.ai.Message;
 import com.jdimension.jlawyer.ai.ToolCall;
 import com.jdimension.jlawyer.ai.ToolDefinition;
 import com.jdimension.jlawyer.ai.ToolParameter;
@@ -74,6 +75,8 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.Collections;
@@ -128,7 +131,24 @@ public class ToolRegistry {
 
     private static final List<ToolDefinition> TOOLS = new ArrayList<>();
 
+    /** Meta tool that loads further tool groups when tools are loaded on demand. */
+    public static final String TOOL_LOAD_TOOLS = "load_tools";
+
+    /** Tool group that is always sent. */
+    public static final String GROUP_CORE = "core";
+
+    /** Tool groups in catalog order, with a short German description for the model. */
+    private static final Map<String, String> GROUP_DESCRIPTIONS = new LinkedHashMap<>();
+
+    /** Tool ID to tool group. */
+    private static final Map<String, String> TOOL_GROUPS = new LinkedHashMap<>();
+
+    private static ToolDefinition loadToolsDefinition;
+
     private final Set<String> sessionApprovedTools = new HashSet<>();
+
+    // tool groups loaded in the conversation this registry instance belongs to
+    private final Set<String> loadedGroups = new LinkedHashSet<>(Collections.singleton(GROUP_CORE));
 
     // Cached reference data (lazy-loaded)
     private List<CalendarSetup> cachedCalendars;
@@ -668,6 +688,78 @@ public class ToolRegistry {
                         new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte für die abgelegte E-Mail (optional, nur mit caseId)", false),
                         new ToolParameter("saveDraftOnly", "string", "true, um die E-Mail NICHT zu senden, sondern nur als Entwurf in der Akte abzulegen (Etikett 'Entwurf'); caseId ist dann Pflicht (Standard: false)", false)),
                 ToolDefinition.RISK_MEDIUM));
+
+        initToolGroups();
+    }
+
+    private static void addGroup(String group, String description, String... toolIds) {
+        GROUP_DESCRIPTIONS.put(group, description);
+        for (String toolId : toolIds) {
+            TOOL_GROUPS.put(toolId, group);
+        }
+    }
+
+    private static void initToolGroups() {
+        addGroup(GROUP_CORE, "Grundfunktionen, immer verfügbar",
+                "search_cases", "get_case", "search_contacts", "get_parties_for_case", "list_case_documents",
+                "get_document_text", "get_document_details", "get_current_date_time", "list_reference_data");
+        addGroup("documents", "Dokumente bearbeiten, umbenennen, löschen und verschieben, Aktenordner, Etiketten (auch für Akten und Kontakte), Dokumentvorlagen und Aktennotizen",
+                "update_document_metadata", "set_document_parent", "get_document_content", "rename_document",
+                "delete_document", "list_case_folders", "create_case_folder", "move_document_to_folder",
+                "move_document_to_case", "apply_folder_template", "set_tag", "search_templates",
+                "create_document_from_template", "create_note");
+        addGroup("cases_contacts", "Akten und Kontakte anlegen und ändern, Beteiligte hinzufügen, Aktenhistorie, Falldatenblätter und Sofortnachrichten/Verfügungen",
+                "create_case", "update_case", "create_contact", "create_or_get_contact", "update_contact",
+                "add_party_to_case", "get_history_for_case", "create_case_form", "search_instant_messages",
+                "create_instant_message");
+        addGroup("network", "Aktenverknüpfungen, Kontaktbeziehungen, Akten eines Kontakts, Netzwerke und Zusammenhänge zwischen Akten und Kontakten, Kollisionshinweise",
+                "get_case_links", "get_contact_relations", "get_cases_for_contact", "get_case_network",
+                "get_contact_network", "find_party_connections", "find_connection");
+        addGroup("calendar", "Kalender: Wiedervorlagen, Fristen und Termine lesen, anlegen und ändern, freie Zeitfenster finden",
+                "get_events_for_case", "get_open_events", "find_free_slots", "create_event", "update_event");
+        addGroup("finance", "Rechnungen und Rechnungspositionen, Zeiterfassung (Timesheets und Zeiteinträge)",
+                "search_invoices", "create_invoice", "create_invoice_position", "get_open_timesheets",
+                "get_timesheet_positions", "create_timesheet_position");
+        addGroup("mail", "E-Mails suchen, lesen, in Akten ablegen und senden",
+                "search_emails", "get_email", "save_email_to_case", "send_email");
+        addGroup("research", "Websuche, Webseiten abrufen, Gesetzestexte, Rechtsprechung und Gesetzgebung recherchieren",
+                "web_search", "fetch_url", "get_law_norm", "search_case_law", "get_court_decision", "search_legislation");
+
+        for (ToolDefinition td : TOOLS) {
+            if (!TOOL_GROUPS.containsKey(td.getId())) {
+                log.error("AI tool " + td.getId() + " is not assigned to a tool group - assigning it to " + GROUP_CORE);
+                TOOL_GROUPS.put(td.getId(), GROUP_CORE);
+            }
+        }
+
+        StringBuilder desc = new StringBuilder();
+        // the catalog deliberately names groups only, not the tools in them: models tend to call a named tool directly,
+        // and a call of a tool that is not part of the request is dropped, leaving an empty answer
+        desc.append("Lädt weitere Werkzeuggruppen. Zunächst sind nur die aktuell angebotenen Werkzeuge verfügbar; alle weiteren Werkzeuge ")
+                .append("sind erst aufrufbar, nachdem ihre Gruppe mit diesem Werkzeug geladen wurde, und stehen ab der nächsten Antwort zur Verfügung. ")
+                .append("Wird für eine Aufgabe eine Funktion benötigt, die keines der angebotenen Werkzeuge bietet, zuerst die passende Gruppe laden, ")
+                .append("statt die Aufgabe abzulehnen oder ein nicht angebotenes Werkzeug aufzurufen. ")
+                .append("Mehrere Gruppen können in einem Aufruf geladen werden; geladene Gruppen bleiben für den ganzen Chat verfügbar. Gruppen:");
+        for (Map.Entry<String, String> group : GROUP_DESCRIPTIONS.entrySet()) {
+            if (GROUP_CORE.equals(group.getKey())) {
+                continue;
+            }
+            desc.append(" ").append(group.getKey()).append(": ").append(group.getValue()).append(".");
+        }
+        loadToolsDefinition = new ToolDefinition(TOOL_LOAD_TOOLS, desc.toString(),
+                Arrays.asList(new ToolParameter("groups", "string", "Kommagetrennte Namen der zu ladenden Gruppen, z. B. calendar,mail", true)));
+        log.debug("Tools on demand: " + TOOLS.size() + " AI tools in " + GROUP_DESCRIPTIONS.size() + " groups, core group has "
+                + getToolIdsOfGroup(GROUP_CORE).size() + " tools, load_tools description has " + desc.length() + " chars");
+    }
+
+    private static List<String> getToolIdsOfGroup(String group) {
+        List<String> ids = new ArrayList<>();
+        for (Map.Entry<String, String> e : TOOL_GROUPS.entrySet()) {
+            if (group.equals(e.getValue())) {
+                ids.add(e.getKey());
+            }
+        }
+        return ids;
     }
 
     public boolean hasAiAgentRole() {
@@ -676,6 +768,9 @@ public class ToolRegistry {
         return roles.contains("aiAgentRole");
     }
 
+    /**
+     * Returns all tool definitions (without the load_tools meta tool), e.g. for the permission settings.
+     */
     public List<ToolDefinition> getToolDefinitions() {
         if (!hasAiAgentRole()) {
             return Collections.emptyList();
@@ -683,7 +778,227 @@ public class ToolRegistry {
         return TOOLS;
     }
 
+    /**
+     * Returns the tool definitions to send with the next request of this conversation: all tools, or - when tools are
+     * loaded on demand - the tools of the loaded groups plus the load_tools meta tool.
+     *
+     * @param loadOnDemand whether the prompt of the conversation loads tool groups on demand
+     */
+    public List<ToolDefinition> getActiveToolDefinitions(boolean loadOnDemand) {
+        if (!hasAiAgentRole()) {
+            return Collections.emptyList();
+        }
+        if (!loadOnDemand) {
+            return TOOLS;
+        }
+        List<ToolDefinition> active = new ArrayList<>();
+        synchronized (loadedGroups) {
+            for (ToolDefinition td : TOOLS) {
+                if (loadedGroups.contains(TOOL_GROUPS.get(td.getId()))) {
+                    active.add(td);
+                }
+            }
+            if (loadedGroups.size() < GROUP_DESCRIPTIONS.size()) {
+                active.add(loadToolsDefinition);
+            }
+            log.debug("Tools on demand: sending " + active.size() + " of " + TOOLS.size() + " AI tools, loaded groups: " + loadedGroups);
+        }
+        return active;
+    }
+
+    /**
+     * Loads all tool groups of this conversation, e.g. as a fallback when the model gave an empty answer.
+     *
+     * @return true if at least one group was not loaded before
+     */
+    public boolean loadAllGroups() {
+        synchronized (loadedGroups) {
+            boolean changed = loadedGroups.addAll(GROUP_DESCRIPTIONS.keySet());
+            if (changed) {
+                log.info("Tools on demand: all groups loaded");
+            }
+            return changed;
+        }
+    }
+
+    /**
+     * Resets the loaded tool groups to the core group, e.g. when a new chat is started.
+     */
+    public void resetLoadedGroups() {
+        synchronized (loadedGroups) {
+            loadedGroups.clear();
+            loadedGroups.add(GROUP_CORE);
+        }
+        log.debug("Tools on demand: loaded groups reset to " + GROUP_CORE);
+    }
+
+    /**
+     * Loads the groups of all tools used in the given (stored) conversation, so a continued chat never contains
+     * calls of tools that are not sent with the next request.
+     */
+    public void restoreLoadedGroups(List<Message> conversation) {
+        resetLoadedGroups();
+        if (conversation == null) {
+            return;
+        }
+        for (Message m : conversation) {
+            if (Message.ROLE_TOOL.equals(m.getRole()) && m.getToolName() != null) {
+                if (TOOL_LOAD_TOOLS.equals(m.getToolName())) {
+                    continue;
+                }
+                markGroupLoaded(m.getToolName());
+            }
+        }
+        synchronized (loadedGroups) {
+            log.debug("Tools on demand: restored loaded groups from stored chat (" + conversation.size() + " messages): " + loadedGroups);
+        }
+    }
+
+    private void markGroupLoaded(String toolId) {
+        String group = TOOL_GROUPS.get(toolId);
+        if (group != null) {
+            synchronized (loadedGroups) {
+                if (loadedGroups.add(group)) {
+                    log.debug("Tools on demand: group " + group + " loaded implicitly by tool " + toolId);
+                }
+            }
+        }
+    }
+
+    private String executeLoadTools(JsonObject args) {
+        Object raw = args.get("groups");
+        if (raw == null || String.valueOf(raw).trim().isEmpty()) {
+            return ToolJsonUtils.error("Keine Gruppe angegeben (groups). Gültige Gruppen: " + String.join(", ", loadableGroups()));
+        }
+        List<String> loaded = new ArrayList<>();
+        List<String> alreadyLoaded = new ArrayList<>();
+        List<String> unknown = new ArrayList<>();
+        synchronized (loadedGroups) {
+            for (String g : String.valueOf(raw).split("[,;\\s]+")) {
+                String group = g.trim().toLowerCase();
+                if (group.isEmpty()) {
+                    continue;
+                }
+                if (!GROUP_DESCRIPTIONS.containsKey(group)) {
+                    unknown.add(group);
+                } else if (loadedGroups.contains(group)) {
+                    alreadyLoaded.add(group);
+                } else {
+                    loadedGroups.add(group);
+                    loaded.add(group);
+                }
+            }
+        }
+        log.info("Tools on demand: load_tools(" + raw + ") -> loaded=" + loaded + ", alreadyLoaded=" + alreadyLoaded + ", unknown=" + unknown);
+        StringBuilder sb = new StringBuilder("{");
+        sb.append("\"loaded\": ").append(toJsonArray(loaded));
+        sb.append(", \"alreadyLoaded\": ").append(toJsonArray(alreadyLoaded));
+        if (!unknown.isEmpty()) {
+            sb.append(", \"unknown\": ").append(toJsonArray(unknown));
+            sb.append(", \"validGroups\": ").append(toJsonArray(loadableGroups()));
+        }
+        List<String> tools = new ArrayList<>();
+        for (String group : loaded) {
+            tools.addAll(getToolIdsOfGroup(group));
+        }
+        sb.append(", \"tools\": ").append(toJsonArray(tools));
+        sb.append(", \"message\": \"").append(ToolJsonUtils.escapeJson(loaded.isEmpty()
+                ? "Keine neue Gruppe geladen."
+                : "Die Werkzeuge sind ab der nächsten Antwort verfügbar.")).append("\"");
+        sb.append("}");
+        return sb.toString();
+    }
+
+    private static List<String> loadableGroups() {
+        List<String> groups = new ArrayList<>(GROUP_DESCRIPTIONS.keySet());
+        groups.remove(GROUP_CORE);
+        return groups;
+    }
+
+    private static String toJsonArray(List<String> values) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < values.size(); i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append("\"").append(ToolJsonUtils.escapeJson(values.get(i))).append("\"");
+        }
+        return sb.append("]").toString();
+    }
+
+    /**
+     * Maps a tool name as sent by the model to the registered tool id: models occasionally add surrounding
+     * whitespace, a "functions." prefix or deviate in case. Unknown names are returned trimmed.
+     *
+     * @param toolId tool name from a tool call
+     * @return the registered tool id, or the trimmed name if no tool matches
+     */
+    public static String normalizeToolName(String toolId) {
+        if (toolId == null) {
+            return null;
+        }
+        String name = toolId.trim();
+        if (name.startsWith("functions.")) {
+            name = name.substring("functions.".length()).trim();
+        }
+        if (TOOL_LOAD_TOOLS.equalsIgnoreCase(name)) {
+            return TOOL_LOAD_TOOLS;
+        }
+        for (ToolDefinition td : TOOLS) {
+            if (td.getId().equals(name)) {
+                return name;
+            }
+        }
+        for (ToolDefinition td : TOOLS) {
+            if (td.getId().equalsIgnoreCase(name)) {
+                return td.getId();
+            }
+        }
+        return name;
+    }
+
+    /**
+     * @param toolId tool name from a tool call
+     * @return true if the (normalized) name denotes a registered tool
+     */
+    public boolean isKnownTool(String toolId) {
+        String name = normalizeToolName(toolId);
+        if (TOOL_LOAD_TOOLS.equals(name)) {
+            return true;
+        }
+        for (ToolDefinition td : TOOLS) {
+            if (td.getId().equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Builds the tool result for a call of a tool that does not exist, listing the tools that are available.
+     *
+     * @param toolId tool name from the tool call
+     * @param availableTools the tools sent with the current request
+     * @return error JSON for the model
+     */
+    public static String unknownToolError(String toolId, List<ToolDefinition> availableTools) {
+        StringBuilder names = new StringBuilder();
+        if (availableTools != null) {
+            for (ToolDefinition td : availableTools) {
+                if (names.length() > 0) {
+                    names.append(", ");
+                }
+                names.append(td.getId());
+            }
+        }
+        return ToolJsonUtils.error("Unbekanntes Werkzeug: '" + toolId + "'. Es wurde nichts ausgeführt. Verfügbare Werkzeuge: " + names);
+    }
+
     public String getRiskLevel(String toolId) {
+        toolId = normalizeToolName(toolId);
+        if (TOOL_LOAD_TOOLS.equals(toolId)) {
+            return ToolDefinition.RISK_LOW;
+        }
         for (ToolDefinition td : TOOLS) {
             if (td.getId().equals(toolId)) {
                 return td.getRiskLevel();
@@ -698,12 +1013,20 @@ public class ToolRegistry {
     }
 
     public String execute(String toolId, String argumentsJson) {
+        toolId = normalizeToolName(toolId);
+        if (log.isDebugEnabled()) {
+            log.debug("Executing AI tool " + toolId + " with arguments " + argumentsJson);
+        }
         if (!hasAiAgentRole()) {
             return "{\"error\": \"Zugriff verweigert: Keine Berechtigung für KI-Agentenfunktionen.\"}";
         }
         try {
             JsonObject args = (JsonObject) Jsoner.deserialize(argumentsJson);
+            // a tool of a group that is not loaded yet (e.g. from an older chat) still runs and loads its group
+            markGroupLoaded(toolId);
             switch (toolId) {
+                case TOOL_LOAD_TOOLS:
+                    return executeLoadTools(args);
                 case "search_cases":
                     return executeSearchCases(args);
                 case "get_case":
@@ -1017,6 +1340,7 @@ public class ToolRegistry {
     }
 
     public boolean isApproved(String toolId) {
+        toolId = normalizeToolName(toolId);
         if (sessionApprovedTools.contains(toolId)) {
             return true;
         }
@@ -1025,11 +1349,11 @@ public class ToolRegistry {
     }
 
     public void approveForSession(String toolId) {
-        sessionApprovedTools.add(toolId);
+        sessionApprovedTools.add(normalizeToolName(toolId));
     }
 
     public void approveAlways(String toolId) {
-        UserSettings.getInstance().setSetting(SETTINGS_PREFIX + toolId, "true");
+        UserSettings.getInstance().setSetting(SETTINGS_PREFIX + normalizeToolName(toolId), "true");
     }
 
     /**
@@ -1037,7 +1361,7 @@ public class ToolRegistry {
      * @param toolId the tool identifier
      */
     public void revokeAlways(String toolId) {
-        UserSettings.getInstance().removeSetting(SETTINGS_PREFIX + toolId);
+        UserSettings.getInstance().removeSetting(SETTINGS_PREFIX + normalizeToolName(toolId));
     }
 
     /**
@@ -1046,11 +1370,12 @@ public class ToolRegistry {
      * @return true if the tool has been permanently approved
      */
     public boolean isAlwaysApproved(String toolId) {
-        String setting = UserSettings.getInstance().getSetting(SETTINGS_PREFIX + toolId, "false");
+        String setting = UserSettings.getInstance().getSetting(SETTINGS_PREFIX + normalizeToolName(toolId), "false");
         return "true".equalsIgnoreCase(setting);
     }
 
     public String getToolDisplayName(String toolId) {
+        toolId = normalizeToolName(toolId);
         for (ToolDefinition td : TOOLS) {
             if (td.getId().equals(toolId)) {
                 return td.getDescription();
@@ -1060,6 +1385,10 @@ public class ToolRegistry {
     }
 
     public ToolDefinition getToolDefinition(String toolId) {
+        toolId = normalizeToolName(toolId);
+        if (TOOL_LOAD_TOOLS.equals(toolId)) {
+            return loadToolsDefinition;
+        }
         for (ToolDefinition td : TOOLS) {
             if (td.getId().equals(toolId)) {
                 return td;
@@ -1085,7 +1414,9 @@ public class ToolRegistry {
     public String formatToolCallSummary(ToolCall tc) {
         try {
             JsonObject args = (JsonObject) Jsoner.deserialize(tc.getArguments());
-            switch (tc.getToolName()) {
+            switch (String.valueOf(normalizeToolName(tc.getToolName()))) {
+                case TOOL_LOAD_TOOLS:
+                    return "Werkzeuge laden: " + args.getOrDefault("groups", "");
                 case "search_cases":
                     return "Aktensuche: '" + args.getOrDefault("query", "") + "'";
                 case "get_case":
@@ -6740,7 +7071,7 @@ public class ToolRegistry {
 
     private MailboxSetup findAccessibleMailbox(String mailboxId) {
         for (MailboxSetup mb : getAccessibleMailboxes()) {
-            if (mailboxId.equals(mb.getId())) {
+            if (mailboxId.equals(mb.getId())|| mailboxId.equals(mb.getEmailAddress())) {
                 return mb;
             }
         }

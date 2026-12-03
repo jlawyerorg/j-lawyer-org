@@ -27,6 +27,8 @@ import com.jdimension.jlawyer.persistence.AssistantPrompt;
  * {@code configuration} carries opaque per-model parameters (JSON, round-tripped verbatim).
  * {@code anonymize} replaces personal data by placeholders before the request leaves for the AI
  * provider; omitted (null) on create/update keeps the stored value (default: off).
+ * {@code loadToolsOnDemand} (chats only) sends just the core AI tools and lets the model load
+ * further tool groups when needed; omitted (null) keeps the stored value (default: off).
  */
 public class RestfulAssistantPromptV8 {
 
@@ -38,6 +40,7 @@ public class RestfulAssistantPromptV8 {
     private String modelRef;
     private String configuration;
     private Boolean anonymize;
+    private Boolean loadToolsOnDemand;
 
     public RestfulAssistantPromptV8() {
     }
@@ -52,6 +55,7 @@ public class RestfulAssistantPromptV8 {
         dto.modelRef = ap.getModelRef();
         dto.configuration = ap.getConfiguration();
         dto.anonymize = ap.isAnonymize();
+        dto.loadToolsOnDemand = ap.isLoadToolsOnDemand();
         return dto;
     }
 
@@ -65,6 +69,9 @@ public class RestfulAssistantPromptV8 {
         ap.setConfiguration(this.configuration);
         if (this.anonymize != null) {
             ap.setAnonymize(this.anonymize);
+        }
+        if (this.loadToolsOnDemand != null) {
+            ap.setLoadToolsOnDemand(this.loadToolsOnDemand);
         }
     }
 
@@ -130,6 +137,14 @@ public class RestfulAssistantPromptV8 {
 
     public void setAnonymize(Boolean anonymize) {
         this.anonymize = anonymize;
+    }
+
+    public Boolean getLoadToolsOnDemand() {
+        return loadToolsOnDemand;
+    }
+
+    public void setLoadToolsOnDemand(Boolean loadToolsOnDemand) {
+        this.loadToolsOnDemand = loadToolsOnDemand;
     }
 
 }

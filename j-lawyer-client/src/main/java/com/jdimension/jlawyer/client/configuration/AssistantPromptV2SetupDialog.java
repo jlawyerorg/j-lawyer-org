@@ -70,6 +70,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
     private JLabel lblDeductTokens;
     private JLabel lblSupportsTools;
     private JCheckBox chkAnonymize;
+    private JCheckBox chkLoadToolsOnDemand;
     private JTextArea taModelDescription;
     private JButton cmdAdd;
     private JButton cmdRemove;
@@ -155,6 +156,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
 
         this.cmbRequestType.addActionListener(e -> {
             updateAnonymizeCheckBox();
+            updateLoadToolsOnDemandCheckBox();
             if (!updatingUI) {
                 updateModelComboBox();
             }
@@ -232,6 +234,21 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         return this.chkAnonymize.isSelected() && !isFileRequestType(this.cmbRequestType.getSelectedItem());
     }
 
+    /**
+     * AI tools are only sent with chats, so loading them on demand is only offered for chat prompts.
+     */
+    private void updateLoadToolsOnDemandCheckBox() {
+        boolean chat = AiCapability.REQUESTTYPE_CHAT.equals(this.cmbRequestType.getSelectedItem());
+        this.chkLoadToolsOnDemand.setEnabled(chat);
+        if (!chat) {
+            this.chkLoadToolsOnDemand.setSelected(false);
+        }
+    }
+
+    private boolean isLoadToolsOnDemandSelected() {
+        return this.chkLoadToolsOnDemand.isSelected() && AiCapability.REQUESTTYPE_CHAT.equals(this.cmbRequestType.getSelectedItem());
+    }
+
     private void resetDetails() {
         updatingUI = true;
         this.txtName.setText("");
@@ -245,6 +262,8 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         this.taSystemPrompt.setText("");
         this.chkAnonymize.setSelected(false);
         updateAnonymizeCheckBox();
+        this.chkLoadToolsOnDemand.setSelected(false);
+        updateLoadToolsOnDemandCheckBox();
         clearConfigPanel();
         updateDeductTokensLabel();
         updatingUI = false;
@@ -430,6 +449,8 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         this.taSystemPrompt.setText(ap.getSystemPrompt() != null ? ap.getSystemPrompt() : "");
         this.chkAnonymize.setSelected(ap.isAnonymize());
         updateAnonymizeCheckBox();
+        this.chkLoadToolsOnDemand.setSelected(ap.isLoadToolsOnDemand());
+        updateLoadToolsOnDemandCheckBox();
         updatingUI = false;
 
         // Update model combo for this request type
@@ -631,6 +652,9 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         chkAnonymize = new JCheckBox("Anonymisieren");
         chkAnonymize.setToolTipText("<html>Personenbezogene Daten werden vor dem Versand an das KI-Modell durch Platzhalter ersetzt<br/>und in der Antwort wiederhergestellt. Sinnvoll vor allem f\u00fcr externe Modelle;<br/>bei lokalen Modellen kostet die Option nur Laufzeit. Die Erkennung verbraucht Tokens.<br/>Nicht verf\u00fcgbar f\u00fcr Funktionen mit Dateien (Audio, Bild, PDF).</html>");
 
+        chkLoadToolsOnDemand = new JCheckBox("Werkzeuge bei Bedarf nachladen");
+        chkLoadToolsOnDemand.setToolTipText("<html>Nur f\u00fcr Chats: Es werden zun\u00e4chst nur die Grundwerkzeuge an das KI-Modell gesendet,<br/>weitere Werkzeuggruppen l\u00e4dt das Modell bei Bedarf selbst nach. Das spart Kontext,<br/>funktioniert aber nicht mit jedem Modell zuverl\u00e4ssig.</html>");
+
         JLabel jLabelModelDesc = new JLabel();
         taModelDescription = new JTextArea();
         taModelDescription.setColumns(20);
@@ -688,6 +712,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                                                                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
                                                                 .addComponent(lblSupportsTools))
                                                         .addComponent(chkAnonymize)
+                                                        .addComponent(chkLoadToolsOnDemand)
                                                         .addComponent(jScrollPaneModelDesc)))
                                         .addComponent(configScrollPane)
                                         .addGroup(layout.createSequentialGroup()
@@ -730,6 +755,8 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                                                         .addComponent(lblSupportsTools))
                                                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
                                                 .addComponent(chkAnonymize)
+                                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
+                                                .addComponent(chkLoadToolsOnDemand)
                                                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
                                                 .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
                                                         .addComponent(jScrollPaneModelDesc, GroupLayout.PREFERRED_SIZE, 80, GroupLayout.PREFERRED_SIZE)
@@ -806,6 +833,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             }
             ap.setConfiguration(collectConfigValues());
             ap.setAnonymize(isAnonymizeSelected());
+            ap.setLoadToolsOnDemand(isLoadToolsOnDemandSelected());
 
             AssistantPrompt savedPrompt = locator.lookupIntegrationServiceRemote().addAssistantPrompt(ap);
             AssistantAccess.getInstance().flushCustomPrompts();
@@ -846,6 +874,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             String configStr = collectConfigValues();
             ap.setConfiguration(configStr.isEmpty() ? null : configStr);
             ap.setAnonymize(isAnonymizeSelected());
+            ap.setLoadToolsOnDemand(isLoadToolsOnDemandSelected());
 
             ClientSettings settings = ClientSettings.getInstance();
             try {
@@ -909,6 +938,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             ap.setModelRef(source.getModelRef());
             ap.setConfiguration(source.getConfiguration());
             ap.setAnonymize(source.isAnonymize());
+            ap.setLoadToolsOnDemand(source.isLoadToolsOnDemand());
 
             AssistantPrompt savedPrompt = locator.lookupIntegrationServiceRemote().addAssistantPrompt(ap);
             AssistantAccess.getInstance().flushCustomPrompts();
@@ -942,6 +972,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         json.put("systemPrompt", ap.getSystemPrompt());
         json.put("modelRef", ap.getModelRef());
         json.put("anonymize", ap.isAnonymize());
+        json.put("loadToolsOnDemand", ap.isLoadToolsOnDemand());
 
         String configuration = ap.getConfiguration();
         if (configuration != null && !configuration.isEmpty()) {
@@ -1052,6 +1083,9 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
 
             Object anonymize = json.get("anonymize");
             ap.setAnonymize(Boolean.TRUE.equals(anonymize) && !isFileRequestType(requestType));
+
+            Object loadToolsOnDemand = json.get("loadToolsOnDemand");
+            ap.setLoadToolsOnDemand(Boolean.TRUE.equals(loadToolsOnDemand) && AiCapability.REQUESTTYPE_CHAT.equals(requestType));
 
             ClientSettings settings = ClientSettings.getInstance();
             JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());

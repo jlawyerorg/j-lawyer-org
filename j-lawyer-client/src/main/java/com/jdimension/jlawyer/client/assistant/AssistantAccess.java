@@ -997,6 +997,7 @@ public class AssistantAccess {
                         clone.setSubMenu(p.getSubMenu());
                         // files (audio, images, PDF) cannot be anonymized
                         clone.setAnonymize(p.isAnonymize() && !clone.hasFileInput());
+                        clone.setLoadToolsOnDemand(p.isLoadToolsOnDemand());
                         filtered.get(config).add(clone);
                     }
                 }
@@ -1200,6 +1201,7 @@ public class AssistantAccess {
             for (AssistantPrompt p : this.getCustomPrompts(chat.getRequestType())) {
                 if (chat.getCapabilityName().equals(p.getName())) {
                     resolved.setAnonymize(p.isAnonymize() && !resolved.hasFileInput());
+                    resolved.setLoadToolsOnDemand(p.isLoadToolsOnDemand());
                     break;
                 }
             }

@@ -699,6 +699,8 @@ public class AssistantPrompt implements Serializable {
     private String subMenu;
     @Column(name = "anonymize")
     private boolean anonymize = false;
+    @Column(name = "load_tools_on_demand")
+    private boolean loadToolsOnDemand = false;
 
     public AssistantPrompt() {
     }
@@ -854,6 +856,21 @@ public class AssistantPrompt implements Serializable {
      */
     public void setAnonymize(boolean anonymize) {
         this.anonymize = anonymize;
+    }
+
+    /**
+     * @return true if a chat of this prompt sends only the core AI tools and lets the model load
+     * further tool groups on demand
+     */
+    public boolean isLoadToolsOnDemand() {
+        return loadToolsOnDemand;
+    }
+
+    /**
+     * @param loadToolsOnDemand whether a chat of this prompt loads AI tool groups on demand
+     */
+    public void setLoadToolsOnDemand(boolean loadToolsOnDemand) {
+        this.loadToolsOnDemand = loadToolsOnDemand;
     }
 
 }
