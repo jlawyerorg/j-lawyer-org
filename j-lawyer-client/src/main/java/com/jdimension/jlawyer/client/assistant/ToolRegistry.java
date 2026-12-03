@@ -143,30 +143,26 @@ public class ToolRegistry {
         TOOLS.add(new ToolDefinition("search_cases", "Sucht nach Akten anhand eines Suchbegriffs. Gibt eine Liste von Akten mit Aktenzeichen, Kurzrubrum und Sachgebiet zurück.",
                 Arrays.asList(new ToolParameter("query", "string", "Suchbegriff für die Aktensuche", true))));
 
-        TOOLS.add(new ToolDefinition("get_case", "Ruft Details einer Akte ab, einschließlich Beteiligte und Aktennotiz.",
-                Arrays.asList(new ToolParameter("fileNumber", "string", "Aktenzeichen der Akte", true))));
+        TOOLS.add(new ToolDefinition("get_case", "Ruft Details einer Akte ab, einschließlich Beteiligte und Aktennotiz. Die Akte wird entweder über das Aktenzeichen (fileNumber) oder über die interne ID (caseId) bestimmt; genau einer der beiden Parameter ist anzugeben.",
+                Arrays.asList(
+                        new ToolParameter("fileNumber", "string", "Aktenzeichen der Akte (alternativ zu caseId)", false),
+                        new ToolParameter("caseId", "string", "Interne ID der Akte (alternativ zu fileNumber)", false))));
 
-        TOOLS.add(new ToolDefinition("search_contacts", "Sucht nach Kontakten/Adressen anhand eines Suchbegriffs.",
-                Arrays.asList(new ToolParameter("query", "string", "Suchbegriff für die Kontaktsuche", true))));
+        TOOLS.add(new ToolDefinition("search_contacts", "Sucht nach Kontakten/Adressen anhand eines Suchbegriffs. Mehrere durch Leerzeichen oder Komma getrennte Begriffe werden UND-verknüpft, jeder Begriff darf in einem anderen Feld stehen (Teilübereinstimmung, z. B. findet 'müll ott' den Kontakt Otto Müller). Durchsucht werden u. a. Name, Vorname, Firma, Abteilung, E-Mail, Telefon, Ort und PLZ.",
+                Arrays.asList(new ToolParameter("query", "string", "Suchbegriff für die Kontaktsuche; mehrere Begriffe durch Leerzeichen trennen", true))));
 
-        TOOLS.add(new ToolDefinition("list_case_documents", "Listet Dokumente einer Akte seitenweise auf (20 pro Seite). Je Dokument, soweit gesetzt: Bezeichnung (title), Schlagworte, Eingang (receivedDate), Von/An (correspondent mit direction in/out und contactId), Eltern-Dokument (parentId, parentTitle) und Anzahl Anlagen. Etiketten und Nachrichten liefert get_document_details. Gibt totalDocuments, page, totalPages und hasMore zurück.",
+        TOOLS.add(new ToolDefinition("list_case_documents", "Listet Dokumente einer Akte auf. Je Dokument, soweit gesetzt: Bezeichnung (title), Schlagworte, Eingang (receivedDate), Von/An (correspondent mit direction in/out und contactId), Eltern-Dokument (parentId, parentTitle) und Anzahl Anlagen. Etiketten und Nachrichten liefert get_document_details. "
+                + "Ohne Filter: alle Dokumente seitenweise (20 pro Seite); gibt totalDocuments, page, totalPages und hasMore zurück. "
+                + "Mit query: durchsucht die Dokumente in Dateiname, Bezeichnung, Schlagworten und Von/An (case-insensitive, Teilübereinstimmung); Ergebnisse sind seitenweise (20 pro Seite). "
+                + "Mit fromDate und toDate: Dokumente, deren Erstelldatum (Standard) oder Eingangsdatum (dateField) innerhalb des Zeitraums liegt, neueste zuerst. "
+                + "query und Zeitraum können nicht kombiniert werden.",
                 Arrays.asList(
                         new ToolParameter("fileNumber", "string", "Aktenzeichen der Akte", true),
-                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1)", false))));
-
-        TOOLS.add(new ToolDefinition("list_case_documents_by_date",
-                "Listet Dokumente einer Akte, deren Erstelldatum (Standard) oder Eingangsdatum innerhalb eines Zeitraums liegt, neueste zuerst. Je Dokument dieselben Metadaten wie list_case_documents.",
-                Arrays.asList(
-                        new ToolParameter("fileNumber", "string", "Aktenzeichen der Akte", true),
-                        new ToolParameter("fromDate", "string", "Startdatum im Format yyyy-MM-dd", true),
-                        new ToolParameter("toDate", "string", "Enddatum im Format yyyy-MM-dd", true),
-                        new ToolParameter("dateField", "string", "created (Erstelldatum, Standard) oder received (Eingangsdatum, z. B. für eingegangene Post)", false))));
-
-        TOOLS.add(new ToolDefinition("search_case_documents", "Durchsucht Dokumente einer Akte in Dateiname, Bezeichnung, Schlagworten und Von/An (case-insensitive, Teilübereinstimmung). Ergebnisse sind seitenweise (20 pro Seite), je Dokument mit denselben Metadaten wie list_case_documents.",
-                Arrays.asList(
-                        new ToolParameter("fileNumber", "string", "Aktenzeichen der Akte", true),
-                        new ToolParameter("query", "string", "Suchbegriff für Dateiname, Bezeichnung, Schlagworte oder Von/An", true),
-                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1)", false))));
+                        new ToolParameter("query", "string", "Suchbegriff für Dateiname, Bezeichnung, Schlagworte oder Von/An (optional, nicht mit fromDate/toDate kombinierbar)", false),
+                        new ToolParameter("fromDate", "string", "Startdatum im Format yyyy-MM-dd (optional, nur zusammen mit toDate)", false),
+                        new ToolParameter("toDate", "string", "Enddatum im Format yyyy-MM-dd (optional, nur zusammen mit fromDate)", false),
+                        new ToolParameter("dateField", "string", "Nur mit fromDate/toDate: created (Erstelldatum, Standard) oder received (Eingangsdatum, z. B. für eingegangene Post)", false),
+                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1); gilt ohne Filter und mit query", false))));
 
         TOOLS.add(new ToolDefinition("get_document_text", "Extrahiert den Textinhalt eines Dokuments (PDF oder Textdatei).",
                 Arrays.asList(
@@ -198,9 +194,6 @@ public class ToolRegistry {
                 ToolDefinition.RISK_MEDIUM));
 
         // New read-only tools
-        TOOLS.add(new ToolDefinition("get_case_by_id", "Ruft Details einer Akte anhand der internen ID ab.",
-                Arrays.asList(new ToolParameter("caseId", "string", "Interne ID der Akte", true))));
-
         TOOLS.add(new ToolDefinition("get_current_date_time", "Gibt das aktuelle Datum und die Uhrzeit zurück.",
                 Arrays.asList()));
 
@@ -262,21 +255,12 @@ public class ToolRegistry {
                         new ToolParameter("contactIdB", "string", "Interne ID des zweiten Kontakts", true),
                         new ToolParameter("maxDepth", "integer", "Maximale Anzahl Schritte des Pfads, 1 bis 4 (Standard: 3)", false))));
 
-        TOOLS.add(new ToolDefinition("get_all_open_events", "Gibt alle offenen Kalenderereignisse zurück. Optional nach Typ und/oder Verantwortlichem filterbar.",
+        TOOLS.add(new ToolDefinition("get_open_events", "Gibt alle offenen Kalenderereignisse zurück, mit fromDate und toDate nur die offenen Kalenderereignisse zwischen diesen beiden Daten. Optional nach Typ und/oder Verantwortlichem filterbar.",
                 Arrays.asList(
+                        new ToolParameter("fromDate", "string", "Startdatum im ISO-8601-Format (z.B. 2025-03-01T00:00:00); optional, nur zusammen mit toDate", false),
+                        new ToolParameter("toDate", "string", "Enddatum im ISO-8601-Format (z.B. 2025-03-31T23:59:59); optional, nur zusammen mit fromDate", false),
                         new ToolParameter("eventType", "string", "Ereignistyp zum Filtern: Wiedervorlage, Frist oder Termin (optional, Standard: alle)", false),
                         new ToolParameter("assignee", "string", "Benutzername des Verantwortlichen zum Filtern (optional, Standard: alle)", false))));
-
-        TOOLS.add(new ToolDefinition("get_all_open_events_between_dates", "Gibt alle offenen Kalenderereignisse zwischen zwei Daten zurück. Optional nach Typ und/oder Verantwortlichem filterbar.",
-                Arrays.asList(
-                        new ToolParameter("fromDate", "string", "Startdatum im ISO-8601-Format (z.B. 2025-03-01T00:00:00)", true),
-                        new ToolParameter("toDate", "string", "Enddatum im ISO-8601-Format (z.B. 2025-03-31T23:59:59)", true),
-                        new ToolParameter("eventType", "string", "Ereignistyp zum Filtern: Wiedervorlage, Frist oder Termin (optional, Standard: alle)", false),
-                        new ToolParameter("assignee", "string", "Benutzername des Verantwortlichen zum Filtern (optional, Standard: alle)", false))));
-
-        TOOLS.add(new ToolDefinition("list_event_types",
-                "Gibt die verfügbaren Kalenderereignis-Typen zurück (Wiedervorlage, Frist, Termin). Nützlich um den eventType-Parameter für get_all_open_events oder get_all_open_events_between_dates zu ermitteln.",
-                Arrays.asList()));
 
         TOOLS.add(new ToolDefinition("find_free_slots",
                 "Findet freie Zeitfenster im Kalender eines Benutzers. Gibt verfügbare Slots zurück, die für neue Termine genutzt werden können. Nur Typ 'Termin' (eventType=30) wird als blockierend betrachtet.",
@@ -288,19 +272,16 @@ public class ToolRegistry {
                         new ToolParameter("workStartHour", "integer", "Beginn der Arbeitszeit als Stunde (0-23, Standard: 8)", false),
                         new ToolParameter("workEndHour", "integer", "Ende der Arbeitszeit als Stunde (0-23, Standard: 18)", false))));
 
-        TOOLS.add(new ToolDefinition("get_all_open_invoices", "Gibt alle offenen Rechnungen seitenweise zurück (20 pro Seite). Gibt totalInvoices, page, totalPages und hasMore zurück.",
+        TOOLS.add(new ToolDefinition("search_invoices", "Gibt offene Rechnungen zurück. "
+                + "Ohne Filter: alle offenen Rechnungen seitenweise (20 pro Seite); gibt totalInvoices, page, totalPages und hasMore zurück. "
+                + "Mit query: Textsuche (case-insensitiv, contains) in Rechnungsnummer, Name, Vorname und Firma des Kontakts; Ergebnisse auf 50 begrenzt. "
+                + "Mit fromDate und toDate: offene Rechnungen, deren Erstellungsdatum in dem Zeitraum liegt, seitenweise (20 pro Seite); gibt totalInvoices, page, totalPages und hasMore zurück. "
+                + "query und Zeitraum können nicht kombiniert werden.",
                 Arrays.asList(
-                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1)", false))));
-
-        TOOLS.add(new ToolDefinition("search_invoices", "Sucht offene Rechnungen per Textsuche (case-insensitiv, contains) in Rechnungsnummer, Name, Vorname und Firma des Kontakts. Ergebnisse auf 50 begrenzt.",
-                Arrays.asList(
-                        new ToolParameter("query", "string", "Suchbegriff", true))));
-
-        TOOLS.add(new ToolDefinition("search_invoices_by_date", "Sucht offene Rechnungen, deren Erstellungsdatum in einem Zeitraum liegt. Seitenweise Ausgabe (20 pro Seite). Gibt totalInvoices, page, totalPages und hasMore zurück.",
-                Arrays.asList(
-                        new ToolParameter("fromDate", "string", "Startdatum im Format yyyy-MM-dd", true),
-                        new ToolParameter("toDate", "string", "Enddatum im Format yyyy-MM-dd", true),
-                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1)", false))));
+                        new ToolParameter("query", "string", "Suchbegriff (optional, nicht mit fromDate/toDate kombinierbar)", false),
+                        new ToolParameter("fromDate", "string", "Startdatum im Format yyyy-MM-dd (optional, nur zusammen mit toDate)", false),
+                        new ToolParameter("toDate", "string", "Enddatum im Format yyyy-MM-dd (optional, nur zusammen mit fromDate)", false),
+                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1); gilt ohne Filter und mit fromDate/toDate", false))));
 
         TOOLS.add(new ToolDefinition("get_document_content", "Gibt den Inhalt eines Dokuments als Base64-kodierten String zurück.",
                 Arrays.asList(new ToolParameter("documentId", "string", "ID des Dokuments", true))));
@@ -317,10 +298,6 @@ public class ToolRegistry {
                 Arrays.asList(
                         new ToolParameter("documentId", "string", "ID des Dokuments", true)),
                 ToolDefinition.RISK_HIGH));
-
-        TOOLS.add(new ToolDefinition("list_calendars",
-                "Listet alle verfügbaren Kalender auf. Nützlich um die Kalender-ID für create_event zu ermitteln.",
-                Arrays.asList()));
 
         // New write tools
         TOOLS.add(new ToolDefinition("create_event", "Erstellt ein Kalenderereignis (Wiedervorlage, Frist oder Termin) in einer Akte.",
@@ -380,10 +357,6 @@ public class ToolRegistry {
                         new ToolParameter("partyType", "string", "Beteiligtentyp (z.B. Mandant, Gegner)", true),
                         new ToolParameter("reference", "string", "Aktenzeichen des Beteiligten (optional)", false)),
                 ToolDefinition.RISK_MEDIUM));
-
-        TOOLS.add(new ToolDefinition("list_invoice_pools",
-                "Listet alle verfügbaren Rechnungsnummernkreise auf. Nützlich um die Pool-ID für create_invoice zu ermitteln.",
-                Arrays.asList()));
 
         TOOLS.add(new ToolDefinition("create_invoice", "Erstellt eine neue Rechnung in einer Akte.",
                 Arrays.asList(
@@ -477,11 +450,8 @@ public class ToolRegistry {
                 ToolDefinition.RISK_MEDIUM));
 
         // Timesheet tools
-        TOOLS.add(new ToolDefinition("get_all_open_timesheets", "Gibt alle offenen Timesheets zurück.",
-                Arrays.asList()));
-
-        TOOLS.add(new ToolDefinition("get_open_timesheets_for_case", "Gibt alle offenen Timesheets einer Akte zurück.",
-                Arrays.asList(new ToolParameter("caseId", "string", "Interne ID der Akte", true))));
+        TOOLS.add(new ToolDefinition("get_open_timesheets", "Gibt alle offenen Timesheets zurück, mit caseId nur die offenen Timesheets dieser Akte.",
+                Arrays.asList(new ToolParameter("caseId", "string", "Interne ID der Akte (optional, Standard: alle offenen Timesheets)", false))));
 
         TOOLS.add(new ToolDefinition("get_timesheet_positions", "Gibt alle erfassten Zeiteinträge eines Timesheets zurück.",
                 Arrays.asList(new ToolParameter("timesheetId", "string", "ID des Timesheets", true))));
@@ -497,14 +467,6 @@ public class ToolRegistry {
                         new ToolParameter("description", "string", "Beschreibung (optional)", false),
                         new ToolParameter("principal", "string", "Benutzername der buchenden Person (optional, Standard: angemeldeter Benutzer)", false)),
                 ToolDefinition.RISK_MEDIUM));
-
-        TOOLS.add(new ToolDefinition("list_users",
-                "Listet alle Benutzer der Installation auf. Gibt Benutzername, Anzeigename und E-Mail zurück.",
-                Arrays.asList()));
-
-        TOOLS.add(new ToolDefinition("get_my_groups",
-                "Gibt die Gruppen zurück, in denen der aktuell angemeldete Benutzer Mitglied ist. Diese Gruppen steuern z.B. die Berechtigungen an Akten.",
-                Arrays.asList()));
 
         TOOLS.add(new ToolDefinition("list_case_folders",
                 "Gibt die Ordnerstruktur einer Akte zurück. Jeder Ordner hat eine ID, einen Namen und ggf. Unterordner.",
@@ -536,10 +498,6 @@ public class ToolRegistry {
                         new ToolParameter("newFileName", "string", "Neuer Dateiname (optional, ohne Angabe wird der bisherige Name verwendet)", false)),
                 ToolDefinition.RISK_HIGH));
 
-        TOOLS.add(new ToolDefinition("list_folder_templates",
-                "Listet alle verfügbaren Ordnerstruktur-Vorlagen auf. Gibt die Namen und IDs der Vorlagen zurück.",
-                Arrays.asList()));
-
         TOOLS.add(new ToolDefinition("apply_folder_template",
                 "Wendet eine Ordnerstruktur-Vorlage auf eine Akte an. Die Ordner aus der Vorlage werden zur bestehenden Ordnerstruktur hinzugefügt.",
                 Arrays.asList(
@@ -547,40 +505,26 @@ public class ToolRegistry {
                         new ToolParameter("templateName", "string", "Name der Ordnervorlage", true)),
                 ToolDefinition.RISK_MEDIUM));
 
-        TOOLS.add(new ToolDefinition("list_document_tags",
-                "Gibt alle verfügbaren Etiketten (Tags) für Dokumente zurück, inkl. Listenetiketten mit ihren möglichen Werten.",
-                Arrays.asList()));
-
-        TOOLS.add(new ToolDefinition("list_case_tags",
-                "Gibt alle verfügbaren Etiketten (Tags) für Akten zurück, inkl. Listenetiketten mit ihren möglichen Werten.",
-                Arrays.asList()));
-
-        TOOLS.add(new ToolDefinition("set_document_tag",
-                "Setzt ein Etikett auf ein Dokument. Für Listenetiketten muss zusätzlich ein tagValue angegeben werden. Zum Entfernen active=false setzen.",
+        TOOLS.add(new ToolDefinition("list_reference_data",
+                "Listet Stammdaten der Installation auf; welche, bestimmt kind. "
+                + "calendars: alle verfügbaren Kalender, nützlich um die Kalender-ID für create_event zu ermitteln. "
+                + "event_types: die verfügbaren Kalenderereignis-Typen (Wiedervorlage, Frist, Termin), nützlich um den eventType-Parameter für get_open_events zu ermitteln. "
+                + "users: alle Benutzer der Installation mit Benutzername, Anzeigename und E-Mail. "
+                + "my_groups: die Gruppen, in denen der aktuell angemeldete Benutzer Mitglied ist; diese Gruppen steuern z.B. die Berechtigungen an Akten. "
+                + "invoice_pools: alle verfügbaren Rechnungsnummernkreise, nützlich um die Pool-ID für create_invoice zu ermitteln. "
+                + "folder_templates: alle verfügbaren Ordnerstruktur-Vorlagen mit Namen und IDs der Vorlagen. "
+                + "form_types: alle verfügbaren/installierten Falldatenblätter (Formulare) mit ID, Name, Platzhalterpräfix und Version. "
+                + "mailboxes: alle E-Mail-Postfächer, auf die der angemeldete Benutzer Zugriff hat, mit ID, Anzeigename und E-Mail-Adresse. "
+                + "letter_heads: alle verfügbaren Briefköpfe. "
+                + "document_tags, case_tags, contact_tags: alle verfügbaren Etiketten (Tags) für Dokumente, Akten bzw. Kontakte, inkl. Listenetiketten mit ihren möglichen Werten.",
                 Arrays.asList(
-                        new ToolParameter("documentId", "string", "ID des Dokuments", true),
-                        new ToolParameter("tagName", "string", "Name des Etiketts", true),
-                        new ToolParameter("tagValue", "string", "Wert bei Listenetiketten (optional, null für einfache Etiketten)", false),
-                        new ToolParameter("active", "string", "true zum Setzen, false zum Entfernen (Standard: true)", false)),
-                ToolDefinition.RISK_MEDIUM));
+                        new ToolParameter("kind", "string", "Art der Stammdaten: calendars, event_types, users, my_groups, invoice_pools, folder_templates, form_types, mailboxes, letter_heads, document_tags, case_tags oder contact_tags", true))));
 
-        TOOLS.add(new ToolDefinition("set_case_tag",
-                "Setzt ein Etikett auf eine Akte. Für Listenetiketten muss zusätzlich ein tagValue angegeben werden. Zum Entfernen active=false setzen.",
+        TOOLS.add(new ToolDefinition("set_tag",
+                "Setzt ein Etikett auf ein Dokument, eine Akte oder einen Kontakt (target). Für Listenetiketten muss zusätzlich ein tagValue angegeben werden. Zum Entfernen active=false setzen.",
                 Arrays.asList(
-                        new ToolParameter("caseId", "string", "ID der Akte", true),
-                        new ToolParameter("tagName", "string", "Name des Etiketts", true),
-                        new ToolParameter("tagValue", "string", "Wert bei Listenetiketten (optional, null für einfache Etiketten)", false),
-                        new ToolParameter("active", "string", "true zum Setzen, false zum Entfernen (Standard: true)", false)),
-                ToolDefinition.RISK_MEDIUM));
-
-        TOOLS.add(new ToolDefinition("list_contact_tags",
-                "Gibt alle verfügbaren Etiketten (Tags) für Kontakte zurück, inkl. Listenetiketten mit ihren möglichen Werten.",
-                Arrays.asList()));
-
-        TOOLS.add(new ToolDefinition("set_contact_tag",
-                "Setzt ein Etikett auf einen Kontakt. Für Listenetiketten muss zusätzlich ein tagValue angegeben werden. Zum Entfernen active=false setzen.",
-                Arrays.asList(
-                        new ToolParameter("contactId", "string", "Interne ID des Kontakts", true),
+                        new ToolParameter("target", "string", "Art des Objekts: document (Dokument), case (Akte) oder contact (Kontakt)", true),
+                        new ToolParameter("id", "string", "Je nach target die ID des Dokuments, die ID der Akte bzw. die interne ID des Kontakts", true),
                         new ToolParameter("tagName", "string", "Name des Etiketts", true),
                         new ToolParameter("tagValue", "string", "Wert bei Listenetiketten (optional, null für einfache Etiketten)", false),
                         new ToolParameter("active", "string", "true zum Setzen, false zum Entfernen (Standard: true)", false)),
@@ -593,11 +537,6 @@ public class ToolRegistry {
                 Arrays.asList(
                         new ToolParameter("query", "string", "Suchbegriff für den Vorlagennamen", true))));
 
-        TOOLS.add(new ToolDefinition("list_letter_heads",
-                "Listet alle verfügbaren Briefköpfe auf.",
-                Arrays.asList(),
-                ToolDefinition.RISK_LOW));
-
         TOOLS.add(new ToolDefinition("create_document_from_template",
                 "Erstellt ein Dokument in einer Akte aus einer Dokumentvorlage. Platzhalter werden automatisch aus den Aktendaten befüllt. Verwende zuerst search_templates um verfügbare Vorlagen zu sehen.",
                 Arrays.asList(
@@ -606,7 +545,7 @@ public class ToolRegistry {
                         new ToolParameter("templateName", "string", "Dateiname der Vorlage (z.B. Vollmacht.odt)", true),
                         new ToolParameter("fileName", "string", "Dateiname des neuen Dokuments ohne Erweiterung (z.B. Vollmacht Mueller)", true),
                         new ToolParameter("generatedText", "string", "Vom Assistenten generierter Text, der als Platzhalter {{INGO_TEXT}} in die Vorlage eingefügt wird (optional)", false),
-                        new ToolParameter("letterHead", "string", "Name des Briefkopfs (optional). Verwende list_letter_heads um verfügbare Briefköpfe zu sehen.", false),
+                        new ToolParameter("letterHead", "string", "Name des Briefkopfs (optional). Verwende list_reference_data (kind=letter_heads) um verfügbare Briefköpfe zu sehen.", false),
                         new ToolParameter("title", "string", "Bezeichnung des neuen Dokuments (optional)", false),
                         new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte (optional)", false)),
                 ToolDefinition.RISK_MEDIUM));
@@ -664,29 +603,21 @@ public class ToolRegistry {
                         new ToolParameter("toDate", "string", "Enddatum im ISO-Format yyyy-MM-dd (optional)", false)
                 )));
 
-        TOOLS.add(new ToolDefinition("list_form_types",
-                "Listet alle verfügbaren/installierten Falldatenblätter (Formulare) auf. Gibt ID, Name, Platzhalterpräfix und Version zurück.",
-                Arrays.asList()));
-
         TOOLS.add(new ToolDefinition("create_case_form",
                 "Erstellt ein Falldatenblatt in einer Akte. Der Platzhalterpräfix muss innerhalb der Akte eindeutig sein.",
                 Arrays.asList(
                         new ToolParameter("caseId", "string", "Interne ID der Akte", true),
-                        new ToolParameter("formTypeId", "string", "ID des Falldatenblatt-Typs (aus list_form_types)", true),
-                        new ToolParameter("placeHolder", "string", "Platzhalterpräfix für die Formularfelder (aus list_form_types, muss in der Akte eindeutig sein)", true),
+                        new ToolParameter("formTypeId", "string", "ID des Falldatenblatt-Typs (aus list_reference_data, kind=form_types)", true),
+                        new ToolParameter("placeHolder", "string", "Platzhalterpräfix für die Formularfelder (aus list_reference_data, kind=form_types, muss in der Akte eindeutig sein)", true),
                         new ToolParameter("description", "string", "Beschreibung des Falldatenblatts", false)
                 ),
                 ToolDefinition.RISK_MEDIUM));
-
-        TOOLS.add(new ToolDefinition("list_mailboxes",
-                "Listet alle E-Mail-Postfächer auf, auf die der angemeldete Benutzer Zugriff hat. Gibt ID, Anzeigename und E-Mail-Adresse zurück.",
-                Arrays.asList()));
 
         TOOLS.add(new ToolDefinition("search_emails",
                 "Durchsucht E-Mail-Postfächer. Der Suchbegriff wird in Betreff, Absender, Empfänger und Nachrichtentext gesucht. WICHTIG: Es wird ausschließlich wörtlich nach der übergebenen Zeichenfolge gesucht (Teilübereinstimmung, Groß-/Kleinschreibung wird ignoriert). Der Suchtext darf Leerzeichen enthalten und wird dann als zusammenhängende Zeichenfolge gesucht ('jens müller' findet 'Jens Müller'). Suchoperatoren wie OR/AND/NOT, Anführungszeichen und Platzhalter werden NICHT unterstützt, sondern als Teil des Suchtexts gesucht - 'rechnung OR invoice' liefert deshalb keine Treffer. Für Synonyme oder Wortvarianten sind mehrere getrennte Aufrufe nötig; ein kurzer Wortstamm ('Rechnung') findet auch längere Formen ('Rechnungen'). Ohne Suchbegriff (query weglassen) werden einfach die neuesten Nachrichten aufgelistet, z. B. für 'die neuesten 5 E-Mails' (maxResults=5). Mit fromDate/toDate lässt sich auf einen Zeitraum einschränken, beide Grenzen einschließlich - z. B. alle E-Mails aus Oktober 2026: fromDate=2026-10-01, toDate=2026-10-31. Standardmäßig wird nur der Posteingang aller zugänglichen Postfächer durchsucht. Gibt eine Trefferliste ohne Nachrichtentext zurück, neueste zuerst (max. 50 Treffer); den Volltext einer Nachricht liefert get_email.",
                 Arrays.asList(
                         new ToolParameter("query", "string", "Suchtext, der wörtlich in Betreff, Absender, Empfänger und Nachrichtentext gesucht wird. Darf Leerzeichen enthalten und wird dann als zusammenhängende Zeichenfolge gesucht. Keine Suchoperatoren, keine Platzhalter, keine Anführungszeichen. Optional: weglassen, um die neuesten Nachrichten aufzulisten.", false),
-                        new ToolParameter("mailboxId", "string", "ID des zu durchsuchenden Postfachs (aus list_mailboxes). Optional, Standard: alle zugänglichen Postfächer", false),
+                        new ToolParameter("mailboxId", "string", "ID des zu durchsuchenden Postfachs (aus list_reference_data, kind=mailboxes). Optional, Standard: alle zugänglichen Postfächer", false),
                         new ToolParameter("folder", "string", "Anzeigename des zu durchsuchenden Ordners, z. B. 'Gesendet'. Optional, Standard: Posteingang", false),
                         new ToolParameter("scope", "string", "'inbox' (Standard) oder 'all', um alle Ordner zu durchsuchen. 'all' ist deutlich langsamer.", false),
                         new ToolParameter("fromDate", "string", "Nur Nachrichten ab diesem Datum (einschließlich), Format yyyy-MM-dd (optional)", false),
@@ -714,15 +645,15 @@ public class ToolRegistry {
                         new ToolParameter("caseId", "string", "Interne ID der Akte", true),
                         new ToolParameter("fileName", "string", "Dateiname übersteuern (optional). Die Endung .eml wird immer erzwungen, die Dateinamensvorschrift wird trotzdem angewendet.", false),
                         new ToolParameter("folderId", "string", "ID des Zielordners in der Akte (optional, aus list_case_folders). Ohne Angabe landet die Datei im Wurzelordner der Akte.", false),
-                        new ToolParameter("tags", "string", "Kommagetrennte Dokument-Etiketten für die E-Mail (optional, aus list_document_tags). Nur einfache Etiketten ohne Wert; Mehrwert-Etiketten über set_document_tag setzen.", false),
+                        new ToolParameter("tags", "string", "Kommagetrennte Dokument-Etiketten für die E-Mail (optional, aus list_reference_data, kind=document_tags). Nur einfache Etiketten ohne Wert; Mehrwert-Etiketten über set_tag (target=document) setzen.", false),
                         new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte für die E-Mail (optional)", false),
                         new ToolParameter("saveAttachments", "string", "true, um die Anhänge (ohne eingebettete Bilder) zusätzlich als eigene Dokumente abzulegen, die der E-Mail als Anlagen zugeordnet sind (Standard: false)", false)),
                 ToolDefinition.RISK_MEDIUM));
 
         TOOLS.add(new ToolDefinition("send_email",
-                "Sendet eine neue E-Mail aus einem Postfach des Benutzers (keine Antwort auf eine vorhandene Nachricht). mailboxId stammt aus list_mailboxes. Die Signatur des Postfachs wird standardmäßig angehängt. Dokumente einer Akte können als Anhang mitgeschickt werden (attachmentDocumentIds). Mit caseId wird die versandte E-Mail als .eml-Datei in der Akte abgelegt - Bezeichnung = Betreff, Eingang = Sendezeitpunkt, An = erster Empfänger - und im Aktenverlauf vermerkt. Alle Angaben werden vor dem Versand geprüft; höchstens 20 Empfänger, Anhänge zusammen höchstens 20 MB. Eine versandte E-Mail kann nicht zurückgeholt werden: Bei sent=true und savedToCase=false wurde die E-Mail verschickt, aber nicht abgelegt - dann NICHT erneut senden, sondern den Benutzer informieren. Mit saveDraftOnly=true wird die E-Mail NICHT gesendet, sondern nur als Entwurf (.eml mit dem Etikett 'Entwurf') in der Akte abgelegt; caseId ist dann Pflicht. Ergebnis: sent=false, draft=true.",
+                "Sendet eine neue E-Mail aus einem Postfach des Benutzers (keine Antwort auf eine vorhandene Nachricht). mailboxId stammt aus list_reference_data (kind=mailboxes). Die Signatur des Postfachs wird standardmäßig angehängt. Dokumente einer Akte können als Anhang mitgeschickt werden (attachmentDocumentIds). Mit caseId wird die versandte E-Mail als .eml-Datei in der Akte abgelegt - Bezeichnung = Betreff, Eingang = Sendezeitpunkt, An = erster Empfänger - und im Aktenverlauf vermerkt. Alle Angaben werden vor dem Versand geprüft; höchstens 20 Empfänger, Anhänge zusammen höchstens 20 MB. Eine versandte E-Mail kann nicht zurückgeholt werden: Bei sent=true und savedToCase=false wurde die E-Mail verschickt, aber nicht abgelegt - dann NICHT erneut senden, sondern den Benutzer informieren. Mit saveDraftOnly=true wird die E-Mail NICHT gesendet, sondern nur als Entwurf (.eml mit dem Etikett 'Entwurf') in der Akte abgelegt; caseId ist dann Pflicht. Ergebnis: sent=false, draft=true.",
                 Arrays.asList(
-                        new ToolParameter("mailboxId", "string", "ID des Postfachs, aus dem gesendet wird (aus list_mailboxes)", true),
+                        new ToolParameter("mailboxId", "string", "ID des Postfachs, aus dem gesendet wird (aus list_reference_data, kind=mailboxes)", true),
                         new ToolParameter("to", "string", "Empfänger, kommagetrennt, z. B. 'Max Muster <max@example.de>, info@example.org'", true),
                         new ToolParameter("cc", "string", "Kopie-Empfänger, kommagetrennt (optional)", false),
                         new ToolParameter("bcc", "string", "Blindkopie-Empfänger, kommagetrennt (optional)", false),
@@ -733,7 +664,7 @@ public class ToolRegistry {
                         new ToolParameter("attachmentDocumentIds", "string", "Kommagetrennte IDs von Dokumenten aus Akten, die als Anhang mitgeschickt werden (optional)", false),
                         new ToolParameter("caseId", "string", "Interne ID der Akte, in der die versandte E-Mail abgelegt wird (optional, aus search_cases; Pflicht bei saveDraftOnly=true). Ohne Angabe wird nichts abgelegt.", false),
                         new ToolParameter("folderId", "string", "ID des Zielordners in der Akte (optional, nur mit caseId, aus list_case_folders)", false),
-                        new ToolParameter("tags", "string", "Kommagetrennte Dokument-Etiketten für die abgelegte E-Mail (optional, nur mit caseId, aus list_document_tags)", false),
+                        new ToolParameter("tags", "string", "Kommagetrennte Dokument-Etiketten für die abgelegte E-Mail (optional, nur mit caseId, aus list_reference_data, kind=document_tags)", false),
                         new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte für die abgelegte E-Mail (optional, nur mit caseId)", false),
                         new ToolParameter("saveDraftOnly", "string", "true, um die E-Mail NICHT zu senden, sondern nur als Entwurf in der Akte abzulegen (Etikett 'Entwurf'); caseId ist dann Pflicht (Standard: false)", false)),
                 ToolDefinition.RISK_MEDIUM));
@@ -776,15 +707,11 @@ public class ToolRegistry {
                 case "search_cases":
                     return executeSearchCases(args);
                 case "get_case":
-                    return executeGetCase(args);
+                    return executeGetCaseByKey(args);
                 case "search_contacts":
                     return executeSearchContacts(args);
                 case "list_case_documents":
-                    return executeListCaseDocuments(args);
-                case "list_case_documents_by_date":
-                    return executeListCaseDocumentsByDate(args);
-                case "search_case_documents":
-                    return executeSearchCaseDocuments(args);
+                    return executeListCaseDocumentsFiltered(args);
                 case "get_document_text":
                     return executeGetDocumentText(args);
                 case "get_document_details":
@@ -793,8 +720,6 @@ public class ToolRegistry {
                     return executeUpdateDocumentMetadata(args);
                 case "set_document_parent":
                     return executeSetDocumentParent(args);
-                case "get_case_by_id":
-                    return executeGetCaseById(args);
                 case "get_current_date_time":
                     return executeGetCurrentDateTime(args);
                 case "get_history_for_case":
@@ -817,28 +742,18 @@ public class ToolRegistry {
                     return executeFindPartyConnections(args);
                 case "find_connection":
                     return executeFindConnection(args);
-                case "get_all_open_events":
-                    return executeGetAllOpenEvents(args);
-                case "get_all_open_events_between_dates":
-                    return executeGetAllOpenEventsBetweenDates(args);
-                case "list_event_types":
-                    return executeListEventTypes(args);
+                case "get_open_events":
+                    return executeGetOpenEvents(args);
                 case "find_free_slots":
                     return executeFindFreeSlots(args);
-                case "get_all_open_invoices":
-                    return executeGetAllOpenInvoices(args);
                 case "search_invoices":
-                    return executeSearchInvoices(args);
-                case "search_invoices_by_date":
-                    return executeSearchInvoicesByDate(args);
+                    return executeSearchOpenInvoices(args);
                 case "get_document_content":
                     return executeGetDocumentContent(args);
                 case "rename_document":
                     return executeRenameDocument(args);
                 case "delete_document":
                     return executeDeleteDocument(args);
-                case "list_calendars":
-                    return executeListCalendars(args);
                 case "create_event":
                     return executeCreateEvent(args);
                 case "update_event":
@@ -849,8 +764,6 @@ public class ToolRegistry {
                     return executeCreateOrGetContact(args);
                 case "add_party_to_case":
                     return executeAddPartyToCase(args);
-                case "list_invoice_pools":
-                    return executeListInvoicePools(args);
                 case "create_invoice":
                     return executeCreateInvoice(args);
                 case "create_invoice_position":
@@ -865,18 +778,12 @@ public class ToolRegistry {
                     return executeUpdateCase(args);
                 case "update_contact":
                     return executeUpdateContact(args);
-                case "get_all_open_timesheets":
-                    return executeGetAllOpenTimesheets(args);
-                case "get_open_timesheets_for_case":
-                    return executeGetOpenTimesheetsForCase(args);
+                case "get_open_timesheets":
+                    return executeGetOpenTimesheets(args);
                 case "get_timesheet_positions":
                     return executeGetTimesheetPositions(args);
                 case "create_timesheet_position":
                     return executeCreateTimesheetPosition(args);
-                case "list_users":
-                    return executeListUsers(args);
-                case "get_my_groups":
-                    return executeGetMyGroups(args);
                 case "list_case_folders":
                     return executeListCaseFolders(args);
                 case "create_case_folder":
@@ -885,26 +792,14 @@ public class ToolRegistry {
                     return executeMoveDocumentToFolder(args);
                 case "move_document_to_case":
                     return executeMoveDocumentToCase(args);
-                case "list_folder_templates":
-                    return executeListFolderTemplates(args);
                 case "apply_folder_template":
                     return executeApplyFolderTemplate(args);
-                case "list_document_tags":
-                    return executeListDocumentTags(args);
-                case "list_case_tags":
-                    return executeListCaseTags(args);
-                case "set_document_tag":
-                    return executeSetDocumentTag(args);
-                case "set_case_tag":
-                    return executeSetCaseTag(args);
-                case "list_contact_tags":
-                    return executeListContactTags(args);
-                case "set_contact_tag":
-                    return executeSetContactTag(args);
+                case "list_reference_data":
+                    return executeListReferenceData(args);
+                case "set_tag":
+                    return executeSetTag(args);
                 case "search_templates":
                     return executeSearchTemplates(args);
-                case "list_letter_heads":
-                    return executeListLetterHeads(args);
                 case "create_document_from_template":
                     return executeCreateDocumentFromTemplate(args);
                 case "web_search":
@@ -921,12 +816,8 @@ public class ToolRegistry {
                     return LegalResearchToolSupport.executeSearchLegislation(args);
                 case "search_instant_messages":
                     return executeSearchInstantMessages(args);
-                case "list_form_types":
-                    return executeListFormTypes(args);
                 case "create_case_form":
                     return executeCreateCaseForm(args);
-                case "list_mailboxes":
-                    return executeListMailboxes(args);
                 case "search_emails":
                     return executeSearchEmails(args);
                 case "get_email":
@@ -941,6 +832,187 @@ public class ToolRegistry {
         } catch (Exception ex) {
             log.error("Error executing tool " + toolId, ex);
             return ToolJsonUtils.error(ex.getMessage());
+        }
+    }
+
+    private static final String REFERENCE_DATA_KINDS = "calendars, event_types, users, my_groups, invoice_pools, folder_templates, form_types, mailboxes, letter_heads, document_tags, case_tags, contact_tags";
+
+    private static boolean hasArg(JsonObject args, String key) {
+        Object value = args.get(key);
+        return value != null && !String.valueOf(value).trim().isEmpty();
+    }
+
+    /**
+     * Validates an optional date range: either both bounds are given or none.
+     *
+     * @return an error JSON if only one bound is given, otherwise null
+     */
+    private static String checkDateRange(JsonObject args) {
+        if (hasArg(args, "fromDate") != hasArg(args, "toDate")) {
+            return ToolJsonUtils.error("fromDate und toDate müssen gemeinsam angegeben werden");
+        }
+        return null;
+    }
+
+    private String executeGetCaseByKey(JsonObject args) throws Exception {
+        boolean byFileNumber = hasArg(args, "fileNumber");
+        boolean byId = hasArg(args, "caseId");
+        if (byFileNumber == byId) {
+            return ToolJsonUtils.error("Genau einer der Parameter fileNumber oder caseId muss angegeben werden");
+        }
+        return byId ? executeGetCaseById(args) : executeGetCase(args);
+    }
+
+    private String executeListCaseDocumentsFiltered(JsonObject args) throws Exception {
+        String rangeError = checkDateRange(args);
+        if (rangeError != null) {
+            return rangeError;
+        }
+        boolean byDate = hasArg(args, "fromDate");
+        boolean byQuery = hasArg(args, "query");
+        if (byDate && byQuery) {
+            return ToolJsonUtils.error("Entweder query oder fromDate/toDate angeben, nicht beides");
+        }
+        if (byDate) {
+            return executeListCaseDocumentsByDate(args);
+        }
+        if (byQuery) {
+            return executeSearchCaseDocuments(args);
+        }
+        return executeListCaseDocuments(args);
+    }
+
+    private String executeGetOpenEvents(JsonObject args) throws Exception {
+        String rangeError = checkDateRange(args);
+        if (rangeError != null) {
+            return rangeError;
+        }
+        if (hasArg(args, "fromDate")) {
+            return executeGetAllOpenEventsBetweenDates(args);
+        }
+        return executeGetAllOpenEvents(args);
+    }
+
+    private String executeSearchOpenInvoices(JsonObject args) throws Exception {
+        String rangeError = checkDateRange(args);
+        if (rangeError != null) {
+            return rangeError;
+        }
+        boolean byDate = hasArg(args, "fromDate");
+        boolean byQuery = hasArg(args, "query");
+        if (byDate && byQuery) {
+            return ToolJsonUtils.error("Entweder query oder fromDate/toDate angeben, nicht beides");
+        }
+        if (byDate) {
+            return executeSearchInvoicesByDate(args);
+        }
+        if (byQuery) {
+            return executeSearchInvoices(args);
+        }
+        return executeGetAllOpenInvoices(args);
+    }
+
+    private String executeGetOpenTimesheets(JsonObject args) throws Exception {
+        if (hasArg(args, "caseId")) {
+            return executeGetOpenTimesheetsForCase(args);
+        }
+        return executeGetAllOpenTimesheets(args);
+    }
+
+    private String executeSetTag(JsonObject args) throws Exception {
+        String target = hasArg(args, "target") ? String.valueOf(args.get("target")).trim().toLowerCase() : "";
+        if (!hasArg(args, "id")) {
+            return ToolJsonUtils.error("ID des Objekts (id) fehlt");
+        }
+        JsonObject mapped = new JsonObject(args);
+        switch (target) {
+            case "document":
+                mapped.put("documentId", String.valueOf(args.get("id")));
+                return executeSetDocumentTag(mapped);
+            case "case":
+                mapped.put("caseId", String.valueOf(args.get("id")));
+                return executeSetCaseTag(mapped);
+            case "contact":
+                mapped.put("contactId", String.valueOf(args.get("id")));
+                return executeSetContactTag(mapped);
+            default:
+                return ToolJsonUtils.error("Unbekanntes target: " + target + ". Erlaubt: document, case, contact");
+        }
+    }
+
+    private String executeListReferenceData(JsonObject args) throws Exception {
+        String kind = hasArg(args, "kind") ? String.valueOf(args.get("kind")).trim().toLowerCase() : "";
+        switch (kind) {
+            case "calendars":
+                return executeListCalendars(args);
+            case "event_types":
+                return executeListEventTypes(args);
+            case "users":
+                return executeListUsers(args);
+            case "my_groups":
+                return executeGetMyGroups(args);
+            case "invoice_pools":
+                return executeListInvoicePools(args);
+            case "folder_templates":
+                return executeListFolderTemplates(args);
+            case "form_types":
+                return executeListFormTypes(args);
+            case "mailboxes":
+                return executeListMailboxes(args);
+            case "letter_heads":
+                return executeListLetterHeads(args);
+            case "document_tags":
+                return executeListDocumentTags(args);
+            case "case_tags":
+                return executeListCaseTags(args);
+            case "contact_tags":
+                return executeListContactTags(args);
+            default:
+                return ToolJsonUtils.error("Unbekanntes kind: " + kind + ". Erlaubt: " + REFERENCE_DATA_KINDS);
+        }
+    }
+
+    private static String formatReferenceDataSummary(String kind) {
+        switch (kind.trim().toLowerCase()) {
+            case "calendars":
+                return "Verfügbare Kalender auflisten";
+            case "event_types":
+                return "Verfügbare Ereignistypen auflisten";
+            case "users":
+                return "Benutzer auflisten";
+            case "my_groups":
+                return "Meine Gruppen auflisten";
+            case "invoice_pools":
+                return "Rechnungsnummernkreise auflisten";
+            case "folder_templates":
+                return "Verfügbare Ordnervorlagen auflisten";
+            case "form_types":
+                return "Verfügbare Falldatenblätter auflisten";
+            case "mailboxes":
+                return "E-Mail-Postfächer auflisten";
+            case "letter_heads":
+                return "Verfügbare Briefköpfe auflisten";
+            case "document_tags":
+                return "Verfügbare Dokument-Etiketten auflisten";
+            case "case_tags":
+                return "Verfügbare Akten-Etiketten auflisten";
+            case "contact_tags":
+                return "Verfügbare Kontakt-Etiketten auflisten";
+            default:
+                return "Stammdaten auflisten: " + kind;
+        }
+    }
+
+    private static String formatSetTagSummary(String target) {
+        switch (target.trim().toLowerCase()) {
+            case "document":
+                return "Dokument-Etikett setzen";
+            case "case":
+                return "Akten-Etikett setzen";
+            case "contact":
+                return "Kontakt-Etikett setzen";
+            default:
+                return "Etikett setzen";
         }
     }
 
@@ -1017,15 +1089,20 @@ public class ToolRegistry {
                 case "search_cases":
                     return "Aktensuche: '" + args.getOrDefault("query", "") + "'";
                 case "get_case":
+                    if (hasArg(args, "caseId")) {
+                        return "Aktendetails (ID): " + args.get("caseId");
+                    }
                     return "Aktendetails: " + args.getOrDefault("fileNumber", "");
                 case "search_contacts":
                     return "Kontaktsuche: '" + args.getOrDefault("query", "") + "'";
                 case "list_case_documents":
+                    if (hasArg(args, "query")) {
+                        return "Dokumentensuche: '" + args.get("query") + "' in " + args.getOrDefault("fileNumber", "") + " (Seite " + args.getOrDefault("page", "1") + ")";
+                    }
+                    if (hasArg(args, "fromDate") || hasArg(args, "toDate")) {
+                        return "Dokumentenliste: " + args.getOrDefault("fileNumber", "") + " (" + args.getOrDefault("fromDate", "") + " bis " + args.getOrDefault("toDate", "") + ")";
+                    }
                     return "Dokumentenliste: " + args.getOrDefault("fileNumber", "") + " (Seite " + args.getOrDefault("page", "1") + ")";
-                case "list_case_documents_by_date":
-                    return "Dokumentenliste: " + args.getOrDefault("fileNumber", "") + " (" + args.getOrDefault("fromDate", "") + " bis " + args.getOrDefault("toDate", "") + ")";
-                case "search_case_documents":
-                    return "Dokumentensuche: '" + args.getOrDefault("query", "") + "' in " + args.getOrDefault("fileNumber", "") + " (Seite " + args.getOrDefault("page", "1") + ")";
                 case "get_document_text":
                     return "Dokumenttext: " + args.getOrDefault("documentId", "");
                 case "get_document_details":
@@ -1038,8 +1115,6 @@ public class ToolRegistry {
                             ? "Anlagen-Zuordnung aufheben: " + args.getOrDefault("documentId", "")
                             : "Dokument als Anlage zuordnen: " + args.getOrDefault("documentId", "") + " zu " + parent;
                 }
-                case "get_case_by_id":
-                    return "Aktendetails (ID): " + args.getOrDefault("caseId", "");
                 case "get_current_date_time":
                     return "Aktuelles Datum/Uhrzeit";
                 case "get_history_for_case":
@@ -1062,28 +1137,27 @@ public class ToolRegistry {
                     return "Verbindungen der Beteiligten: " + args.getOrDefault("caseId", "");
                 case "find_connection":
                     return "Zusammenhang: " + args.getOrDefault("contactIdA", "") + " / " + args.getOrDefault("contactIdB", "");
-                case "get_all_open_events":
+                case "get_open_events":
+                    if (hasArg(args, "fromDate") || hasArg(args, "toDate")) {
+                        return "Termine: " + args.getOrDefault("fromDate", "") + " - " + args.getOrDefault("toDate", "");
+                    }
                     return "Alle offenen Termine";
-                case "get_all_open_events_between_dates":
-                    return "Termine: " + args.getOrDefault("fromDate", "") + " - " + args.getOrDefault("toDate", "");
-                case "list_event_types":
-                    return "Verfügbare Ereignistypen auflisten";
                 case "find_free_slots":
                     return "Freie Termine suchen: " + args.getOrDefault("fromDate", "") + " - " + args.getOrDefault("toDate", "");
-                case "get_all_open_invoices":
-                    return "Offene Rechnungen (Seite " + args.getOrDefault("page", "1") + ")";
                 case "search_invoices":
-                    return "Rechnungssuche: '" + args.getOrDefault("query", "") + "'";
-                case "search_invoices_by_date":
-                    return "Rechnungssuche: " + args.getOrDefault("fromDate", "") + " - " + args.getOrDefault("toDate", "") + " (Seite " + args.getOrDefault("page", "1") + ")";
+                    if (hasArg(args, "query")) {
+                        return "Rechnungssuche: '" + args.get("query") + "'";
+                    }
+                    if (hasArg(args, "fromDate") || hasArg(args, "toDate")) {
+                        return "Rechnungssuche: " + args.getOrDefault("fromDate", "") + " - " + args.getOrDefault("toDate", "") + " (Seite " + args.getOrDefault("page", "1") + ")";
+                    }
+                    return "Offene Rechnungen (Seite " + args.getOrDefault("page", "1") + ")";
                 case "get_document_content":
                     return "Dokumentinhalt (Base64): " + args.getOrDefault("documentId", "");
                 case "rename_document":
                     return "Dokument umbenennen: " + args.getOrDefault("newName", "");
                 case "delete_document":
                     return "Dokument löschen: " + args.getOrDefault("documentId", "");
-                case "list_calendars":
-                    return "Verfügbare Kalender auflisten";
                 case "create_event":
                     return "Termin erstellen: " + args.getOrDefault("summary", "") + formatReminderSummary(args.get("reminderMinutes"));
                 case "update_event":
@@ -1094,8 +1168,6 @@ public class ToolRegistry {
                     return "Kontakt erstellen/suchen: " + args.getOrDefault("name", args.getOrDefault("company", ""));
                 case "add_party_to_case":
                     return "Beteiligten hinzufügen: " + args.getOrDefault("partyType", "");
-                case "list_invoice_pools":
-                    return "Rechnungsnummernkreise auflisten";
                 case "create_invoice":
                     return "Rechnung erstellen: " + args.getOrDefault("invoiceType", "");
                 case "create_invoice_position":
@@ -1110,18 +1182,15 @@ public class ToolRegistry {
                     return "Akte aktualisieren: " + args.getOrDefault("caseId", "");
                 case "update_contact":
                     return "Kontakt aktualisieren: " + args.getOrDefault("contactId", "");
-                case "get_all_open_timesheets":
+                case "get_open_timesheets":
+                    if (hasArg(args, "caseId")) {
+                        return "Offene Timesheets der Akte: " + args.get("caseId");
+                    }
                     return "Alle offenen Timesheets";
-                case "get_open_timesheets_for_case":
-                    return "Offene Timesheets der Akte: " + args.getOrDefault("caseId", "");
                 case "get_timesheet_positions":
                     return "Zeiteinträge: " + args.getOrDefault("timesheetId", "");
                 case "create_timesheet_position":
                     return "Zeiteintrag erstellen: " + args.getOrDefault("name", "");
-                case "list_users":
-                    return "Benutzer auflisten";
-                case "get_my_groups":
-                    return "Meine Gruppen auflisten";
                 case "list_case_folders":
                     return "Ordner der Akte: " + args.getOrDefault("caseId", "");
                 case "create_case_folder":
@@ -1133,26 +1202,14 @@ public class ToolRegistry {
                     String what = moveIds.size() > 1 ? moveIds.size() + " Dokumente" : "Dokument " + args.getOrDefault("documentId", moveIds.isEmpty() ? "" : moveIds.get(0));
                     return what + " in andere Akte verschieben nach Akte " + args.getOrDefault("targetCaseId", "");
                 }
-                case "list_folder_templates":
-                    return "Verfügbare Ordnervorlagen auflisten";
                 case "apply_folder_template":
                     return "Ordnervorlage anwenden: " + args.getOrDefault("templateName", "");
-                case "list_document_tags":
-                    return "Verfügbare Dokument-Etiketten auflisten";
-                case "list_case_tags":
-                    return "Verfügbare Akten-Etiketten auflisten";
-                case "set_document_tag":
-                    return "Dokument-Etikett setzen: " + args.getOrDefault("tagName", "");
-                case "set_case_tag":
-                    return "Akten-Etikett setzen: " + args.getOrDefault("tagName", "");
-                case "list_contact_tags":
-                    return "Verfügbare Kontakt-Etiketten auflisten";
-                case "set_contact_tag":
-                    return "Kontakt-Etikett setzen: " + args.getOrDefault("tagName", "");
+                case "list_reference_data":
+                    return formatReferenceDataSummary(String.valueOf(args.getOrDefault("kind", "")));
+                case "set_tag":
+                    return formatSetTagSummary(String.valueOf(args.getOrDefault("target", ""))) + ": " + args.getOrDefault("tagName", "");
                 case "search_templates":
                     return "Vorlagensuche: '" + args.getOrDefault("query", "") + "'";
-                case "list_letter_heads":
-                    return "Verfügbare Briefköpfe auflisten";
                 case "create_document_from_template":
                     return "Dokument aus Vorlage erstellen: " + args.getOrDefault("templateName", "");
                 case "web_search":
@@ -1170,12 +1227,8 @@ public class ToolRegistry {
                     return "Gesetze suchen: '" + args.getOrDefault("query", "") + "'";
                 case "search_instant_messages":
                     return "Sofortnachrichten suchen" + (args.containsKey("caseId") ? " (Akte: " + args.get("caseId") + ")" : "") + (args.containsKey("sender") ? " (Absender: " + args.get("sender") + ")" : "");
-                case "list_form_types":
-                    return "Verfügbare Falldatenblätter auflisten";
                 case "create_case_form":
                     return "Falldatenblatt erstellen: " + args.getOrDefault("placeHolder", "");
-                case "list_mailboxes":
-                    return "E-Mail-Postfächer auflisten";
                 case "search_emails":
                     String mailQuery = String.valueOf(args.getOrDefault("query", "")).trim();
                     return (mailQuery.isEmpty() ? "Neueste E-Mails auflisten" : "E-Mails durchsuchen: '" + mailQuery + "'")
@@ -2077,7 +2130,8 @@ public class ToolRegistry {
 
         JLawyerServiceLocator locator = ToolJsonUtils.getLocator();
         AddressServiceRemote svc = locator.lookupAddressServiceRemote();
-        AddressBean[] results = svc.searchSimple(query);
+        // same multi-term search as the quick address search: terms are AND-combined, each may match any field
+        AddressBean[] results = svc.searchEnhanced(query, new String[0]);
 
         StringBuilder sb = new StringBuilder();
         sb.append("{\"results\": [");

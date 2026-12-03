@@ -1572,7 +1572,7 @@ public class AssistantChatPanel extends JDialog {
         try {
             org.json.simple.JsonObject json = (org.json.simple.JsonObject) org.json.simple.Jsoner.deserialize(toolResult);
 
-            // Array format: list_case_documents, list_case_documents_by_date, search_case_documents
+            // Array format: list_case_documents (with or without query/date filter)
             Object documentsObj = json.get("documents");
             if (documentsObj instanceof org.json.simple.JsonArray) {
                 org.json.simple.JsonArray arr = (org.json.simple.JsonArray) documentsObj;
