@@ -1530,9 +1530,23 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
 
         lblCaseNumber.setFont(lblCaseNumber.getFont());
         lblCaseNumber.setText("<AZ>");
+        lblCaseNumber.setToolTipText("Klicken, um das Aktenzeichen in die Zwischenablage zu kopieren");
+        lblCaseNumber.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        lblCaseNumber.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                lblCaseNumberMouseClicked(evt);
+            }
+        });
 
         lblReferenceJustice.setFont(lblReferenceJustice.getFont());
         lblReferenceJustice.setText("<AZ Justiz>");
+        lblReferenceJustice.setToolTipText("Klicken, um das Aktenzeichen in die Zwischenablage zu kopieren");
+        lblReferenceJustice.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        lblReferenceJustice.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                lblReferenceJusticeMouseClicked(evt);
+            }
+        });
 
         javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
         jPanel1.setLayout(jPanel1Layout);
@@ -2195,6 +2209,27 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
     private void lstAttachmentsTechnicalMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lstAttachmentsTechnicalMouseClicked
         attachmentsMouseClicked(evt, lstAttachmentsTechnical);
     }//GEN-LAST:event_lstAttachmentsTechnicalMouseClicked
+
+    private void lblCaseNumberMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblCaseNumberMouseClicked
+        if (javax.swing.SwingUtilities.isLeftMouseButton(evt)) {
+            this.copyReferenceToClipboard(this.lblCaseNumber.getText());
+        }
+    }//GEN-LAST:event_lblCaseNumberMouseClicked
+
+    private void lblReferenceJusticeMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblReferenceJusticeMouseClicked
+        if (javax.swing.SwingUtilities.isLeftMouseButton(evt)) {
+            this.copyReferenceToClipboard(this.lblReferenceJustice.getText());
+        }
+    }//GEN-LAST:event_lblReferenceJusticeMouseClicked
+
+    private void copyReferenceToClipboard(String ref) {
+        if (ref == null || ref.trim().isEmpty()) {
+            return;
+        }
+        String trimmed = ref.trim();
+        java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(trimmed), null);
+        EditorsRegistry.getInstance().updateStatus("Aktenzeichen '" + trimmed + "' in die Zwischenablage kopiert.", 3000);
+    }
 
     private void lstAttachmentsTechnicalMousePressed(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lstAttachmentsTechnicalMousePressed
         this.lstAttachmentsTechnicalMouseReleased(evt);
