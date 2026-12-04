@@ -1037,7 +1037,7 @@ public class ImportBankStatementFrame extends javax.swing.JFrame {
                         log.error("invalid CSV line for configuration " + csvConfig.getConfigurationName(), ex);
                         JOptionPane.showMessageDialog(this, "Ungültige Zeile: " + ex.getMessage(), "Ungültige Zeile in Importdatei", JOptionPane.ERROR_MESSAGE);
                         int response = JOptionPane.showConfirmDialog(this, "Ungültige Zeile gefunden - mit nächster Zeile fortfahren?", "Ungültige Zeile in Importdatei", JOptionPane.YES_NO_OPTION);
-                        if (response == JOptionPane.NO_OPTION) {
+                        if (response != JOptionPane.YES_OPTION) {
                             break;
                         }
                     }

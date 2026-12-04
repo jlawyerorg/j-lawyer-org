@@ -2764,7 +2764,7 @@ public class InvoiceDialog extends javax.swing.JDialog implements EventConsumer 
 
     private void cmdRemoveAllPositionsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdRemoveAllPositionsActionPerformed
         int response = JOptionPane.showConfirmDialog(this, "Alle Positionen aus dem Beleg entfernen?", "Belegpositionen löschen", JOptionPane.YES_NO_OPTION);
-        if (response == JOptionPane.NO_OPTION) {
+        if (response != JOptionPane.YES_OPTION) {
             return;
         }
 

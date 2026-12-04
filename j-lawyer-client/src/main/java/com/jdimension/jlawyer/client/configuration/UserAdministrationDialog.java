@@ -2194,7 +2194,7 @@ public class UserAdministrationDialog extends javax.swing.JDialog {
         if (this.lstUsers.getSelectedValues().length > 0) {
 
             int response = JOptionPane.showConfirmDialog(this, "Wenn Nutzer noch in Aktenhistorien vermerkt sind, ist statt eines Löschens ein Entzug des Loginrechts sinnvoller (d.h. der Nutzer wird deaktiviert).\r\nSoll der Nutzer wirklich gelöscht werden?", "Nutzer löschen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
 
@@ -2988,7 +2988,7 @@ public class UserAdministrationDialog extends javax.swing.JDialog {
 
             if (principalId.equals(UserSettings.getInstance().getCurrentUser().getPrincipalId())) {
                 int response = JOptionPane.showConfirmDialog(this, "Nach Passwortänderung muss die Anwendung neu gestartet werden. Stellen Sie sicher dass alle Dokumente / Akten geschlossen sind. Fortfahren?", "Passwort ändern", JOptionPane.YES_NO_OPTION);
-                if (response == JOptionPane.NO_OPTION) {
+                if (response != JOptionPane.YES_OPTION) {
                     return;
                 }
             }

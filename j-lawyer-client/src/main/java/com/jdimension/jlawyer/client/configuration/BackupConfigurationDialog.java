@@ -1241,7 +1241,7 @@ public class BackupConfigurationDialog extends javax.swing.JDialog {
 
         if (this.optBackupOn.isSelected() && this.txtDbPwd.getText().length() == 0 && !this.dbPasswordSet) {
             int response = JOptionPane.showConfirmDialog(this, "Es wurde ein leeres Datenbankpasswort vergeben - trotzdem fortfahren?", "Leeres Datenbankpasswort", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
         }

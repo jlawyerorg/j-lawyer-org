@@ -1295,7 +1295,7 @@ public class AddNoteFrame extends javax.swing.JFrame implements AssistantFlowAda
         log.debug("AddNoteFrame: Cancel clicked, current editor content length: " + currentContent.length() + " chars");
         if (currentContent.length() > 200) {
             int response = JOptionPane.showConfirmDialog(this, "Notiz verwerfen und Dialog schliessen?", "Notiz verwerfen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
         }

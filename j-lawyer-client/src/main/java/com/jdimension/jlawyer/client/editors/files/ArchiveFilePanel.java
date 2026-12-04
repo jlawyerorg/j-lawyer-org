@@ -3072,7 +3072,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 }
                 question = question + "</ul></html>";
                 int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-                if (response == JOptionPane.NO_OPTION) {
+                if (response != JOptionPane.YES_OPTION) {
                     return;
                 }
             }
@@ -7892,7 +7892,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
             question = question + "</ul></html>";
             int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
         }
@@ -7956,7 +7956,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
             question = question + "</ul></html>";
             int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
         }
@@ -8068,7 +8068,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     question = question + "<li>" + doc.getName() + "</li>";
                     question = question + "</ul></html>";
                     int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-                    if (response == JOptionPane.NO_OPTION) {
+                    if (response != JOptionPane.YES_OPTION) {
                         return;
                     }
                 }
@@ -8212,7 +8212,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 msg.append(System.getProperty("line.separator"));
                 msg.append("Trotzdem fortfahren?");
                 int response = JOptionPane.showConfirmDialog(this, msg.toString(), "Direktdruck", JOptionPane.YES_NO_OPTION);
-                if (response == JOptionPane.NO_OPTION) {
+                if (response != JOptionPane.YES_OPTION) {
                     return;
                 }
             }
@@ -8521,7 +8521,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 }
                 question = question + "</ul></html>";
                 int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-                if (response == JOptionPane.NO_OPTION) {
+                if (response != JOptionPane.YES_OPTION) {
                     return;
                 }
             }
@@ -8631,7 +8631,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
             question = question + "</ul></html>";
             int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
         }
@@ -8691,7 +8691,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
             question = question + "</ul></html>";
             int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
         }
@@ -9390,7 +9390,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 }
                 question = question + "</ul></html>";
                 int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-                if (response == JOptionPane.NO_OPTION) {
+                if (response != JOptionPane.YES_OPTION) {
                     return;
                 }
             }
@@ -9848,7 +9848,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
             question = question + "</ul></html>";
             int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
         }
@@ -10365,7 +10365,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
             question = question + "</ul></html>";
             int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
         }
@@ -10670,7 +10670,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
             question = question + "</ul></html>";
             int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
         }
@@ -10775,7 +10775,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
             question = question + "</ul></html>";
             int response = JOptionPane.showConfirmDialog(this, question, "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
         }
@@ -11041,7 +11041,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
             question.append("</ul></html>");
             int response = JOptionPane.showConfirmDialog(this, question.toString(), "Aktion auf offene Dokumente ausführen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
         }

@@ -1001,7 +1001,7 @@ public class FolderListCell extends javax.swing.JPanel implements DropTargetList
 
     private void mnuDeleteActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuDeleteActionPerformed
         int response = JOptionPane.showConfirmDialog(this, "Der Ordner wird mit seinen Unterordnern und Dokumenten gelöscht. Fortfahren?", "Ordner löschen", JOptionPane.YES_NO_OPTION);
-        if (response == JOptionPane.NO_OPTION) {
+        if (response != JOptionPane.YES_OPTION) {
             return;
         }
 

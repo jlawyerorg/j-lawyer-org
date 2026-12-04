@@ -1300,7 +1300,7 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
         GenericNode gn = (GenericNode) tn.getUserObject();
 
         int response = JOptionPane.showConfirmDialog(this, "Ordner '" + gn.getName() + "' löschen?", "Löschen", JOptionPane.YES_NO_OPTION);
-        if (response == JOptionPane.NO_OPTION) {
+        if (response != JOptionPane.YES_OPTION) {
             return;
         }
 
@@ -1492,7 +1492,7 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
             }
             
             int response = JOptionPane.showConfirmDialog(this, this.lstTemplates.getSelectedValuesList().size() + " Vorlage(n) löschen?", "Löschen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return;
             }
             

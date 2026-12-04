@@ -2898,7 +2898,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
 
         if (StringUtils.isEmpty(this.txtSubject.getText())) {
             int response = JOptionPane.showConfirmDialog(this, "Nachricht ohne Betreff senden?", "leerer Betreff", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 this.txtSubject.requestFocus();
                 return;
             }
@@ -3032,7 +3032,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
                 }
                 if (crypto < mails.size()) {
                     int response = JOptionPane.showConfirmDialog(this, "Verschlüsselung für " + crypto + " von " + mails.size() + " Empfängern - fortfahren?", "Verschlüsselung", JOptionPane.YES_NO_OPTION);
-                    if (response == JOptionPane.NO_OPTION) {
+                    if (response != JOptionPane.YES_OPTION) {
                         return;
                     }
                 }
@@ -3052,7 +3052,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
             }
             if (crypto < mails.size()) {
                 int response = JOptionPane.showConfirmDialog(this, "Verschlüsselung für " + crypto + " von " + mails.size() + " Empfängern - fortfahren?", "Verschlüsselung", JOptionPane.YES_NO_OPTION);
-                if (response == JOptionPane.NO_OPTION) {
+                if (response != JOptionPane.YES_OPTION) {
                     return;
                 }
             }

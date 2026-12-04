@@ -1400,7 +1400,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                     scrollPane.setPreferredSize(new java.awt.Dimension(500, Math.min(label.getPreferredSize().height + 10, 400)));
                     scrollPane.setBorder(null);
                     int simResponse = JOptionPane.showConfirmDialog(this, scrollPane, "Ähnlichkeitssuche", JOptionPane.YES_NO_OPTION);
-                    if (simResponse == JOptionPane.NO_OPTION) {
+                    if (simResponse != JOptionPane.YES_OPTION) {
                         return false;
                     }
                 }
@@ -5929,7 +5929,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                     scrollPane2.setPreferredSize(new java.awt.Dimension(500, Math.min(label2.getPreferredSize().height + 10, 400)));
                     scrollPane2.setBorder(null);
                     int response = JOptionPane.showConfirmDialog(this, scrollPane2, "Ähnlichkeitssuche", JOptionPane.YES_NO_OPTION);
-                    if (response == JOptionPane.NO_OPTION) {
+                    if (response != JOptionPane.YES_OPTION) {
                         return true;
                     }
                 }

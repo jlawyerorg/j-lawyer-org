@@ -2316,7 +2316,7 @@ public class LoginDialog extends javax.swing.JFrame {
 
     private void cmdRestoreActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdRestoreActionPerformed
         int response = JOptionPane.showConfirmDialog(this, "Hierdurch werden alle Daten der Box gelöscht und eine Datensicherung im Backupverzeichnis der Box eingespielt. Fortfahren?", "Daten wiederherstellen", JOptionPane.YES_NO_OPTION);
-        if (response == JOptionPane.NO_OPTION) {
+        if (response != JOptionPane.YES_OPTION) {
             return;
         }
         Object dbPassword = JOptionPane.showInputDialog(this, "root-Passwort der MySQL-Datenbank: ", "Datenbankpasswort", JOptionPane.QUESTION_MESSAGE, null, null, "");
@@ -2590,7 +2590,7 @@ public class LoginDialog extends javax.swing.JFrame {
         log.info("login: checking client-server compatibility");
         if (!VersionUtils.isCompatible(serverVersion, currentClientVersion)) {
             int response = JOptionPane.showConfirmDialog(this, java.text.MessageFormat.format(java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/LoginDialog").getString("msg.compatibilitycheck.failed"), new Object[]{currentClientVersion, serverVersion, System.getProperty("line.separator")}), java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/LoginDialog").getString("msg.compatibilitycheck"), JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 this.cmdLogin.setEnabled(true);
                 this.txtUser.setEnabled(true);
                 this.pwPassword.setEnabled(true);

@@ -970,7 +970,7 @@ public class OptionGroupConfigurationDialog extends javax.swing.JDialog {
 
                 if (this.renameHandler != null) {
                     int response = JOptionPane.showConfirmDialog(this, "Sollen vorhandene Werte an Akten/Adressen/Dokumenten ebenfalls umbenannt werden?", "Umbenennen", JOptionPane.YES_NO_OPTION);
-                    if (response == JOptionPane.NO_OPTION) {
+                    if (response != JOptionPane.YES_OPTION) {
                         return;
                     }
                     this.renameHandler.setParent(this);

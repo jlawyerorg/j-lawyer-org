@@ -1131,7 +1131,7 @@ public class ReviewDueEntryPanelTransparent extends javax.swing.JPanel implement
         if (this.chkDescription.isSelected()) {
             if (this.e.getType() == ArchiveFileConstants.REVIEWTYPE_RESPITE) {
                 int response = JOptionPane.showConfirmDialog(this, java.text.MessageFormat.format(java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/desktop/ReviewDueEntryPanel").getString("dialog.confirm.setdone"), new Object[]{this.e.getReviewReason()}), java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/desktop/ReviewDueEntryPanel").getString("dialog.confirm.setdone.title"), JOptionPane.YES_NO_OPTION);
-                if (response == JOptionPane.NO_OPTION) {
+                if (response != JOptionPane.YES_OPTION) {
                     this.chkDescription.setSelected(false);
                     return;
 
@@ -1161,7 +1161,7 @@ public class ReviewDueEntryPanelTransparent extends javax.swing.JPanel implement
                         String msg = java.text.MessageFormat.format(java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/desktop/ReviewDueEntryPanel").getString("dialog.confirm.lastopen"), new Object[]{caseNumber, caseName});
                         String title = java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/desktop/ReviewDueEntryPanel").getString("dialog.confirm.lastopen.title");
                         int r = JOptionPane.showConfirmDialog(this, msg, title, JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-                        if (r == JOptionPane.NO_OPTION) {
+                        if (r != JOptionPane.YES_OPTION) {
                             this.chkDescription.setSelected(false);
                             return;
                         }

@@ -1007,7 +1007,7 @@ public class DocumentsBinDialog extends javax.swing.JDialog {
 
     private void cmdEmptyBinActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdEmptyBinActionPerformed
         int response = JOptionPane.showConfirmDialog(this, "Alle Dokumente im Papierkorb unwiderruflich löschen?", "Papierkorb leeren", JOptionPane.YES_NO_OPTION);
-        if (response == JOptionPane.NO_OPTION) {
+        if (response != JOptionPane.YES_OPTION) {
             return;
         }
 

@@ -921,7 +921,7 @@ public class CaseUtils {
         boolean forceOpen=false;
         if (open) {
             int response = JOptionPane.showConfirmDialog(parent, "Dokument " + doc.getName() + " ist bereits geöffnet. Trotzdem fortfahren?", "Dokument öffnen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return false;
             }
             // user answered "yes, open anyway"
@@ -953,7 +953,7 @@ public class CaseUtils {
         
         if(currentlyLocked && !readOnly && !forceOpen && !monitoringMode) {
             int response = JOptionPane.showConfirmDialog(parent, "Dokument " + doc.getName() + " ist gesperrt (" + lockedBy + ", " + DateUtils.getHumanReadableTime(lockedDate) + "). Trotzdem fortfahren?", "Dokument öffnen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.NO_OPTION) {
+            if (response != JOptionPane.YES_OPTION) {
                 return false;
             }
         }

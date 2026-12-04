@@ -1371,7 +1371,7 @@ public class QuickCreateAddressDialog extends javax.swing.JDialog {
                     scrollPane.setPreferredSize(new java.awt.Dimension(500, Math.min(label.getPreferredSize().height + 10, 400)));
                     scrollPane.setBorder(null);
                     int simResponse = JOptionPane.showConfirmDialog(this, scrollPane, "Ähnlichkeitssuche", JOptionPane.YES_NO_OPTION);
-                    if (simResponse == JOptionPane.NO_OPTION) {
+                    if (simResponse != JOptionPane.YES_OPTION) {
                         this.result=null;
                     }
                 }

@@ -907,7 +907,7 @@ public class DocumentFolderTemplatesDialog extends javax.swing.JDialog {
         
         String name = this.cmbTemplates.getSelectedItem().toString();
         int response = JOptionPane.showConfirmDialog(this, "Ordnerstruktur '" + name + "' wird gelöscht. Fortfahren?", "Dokumentordner löschen", JOptionPane.YES_NO_OPTION);
-        if (response == JOptionPane.NO_OPTION) {
+        if (response != JOptionPane.YES_OPTION) {
             return;
         }
         

@@ -1258,7 +1258,7 @@ public class MailingStatusPanel extends javax.swing.JPanel implements ThemeableE
     private void cmdDeleteActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdDeleteActionPerformed
 
         int response = JOptionPane.showConfirmDialog(this, "Status bestätigen ohne Bericht zu speichern?", "Status bestätigen", JOptionPane.YES_NO_OPTION, JOptionPane.YES_OPTION);
-        if (response == JOptionPane.NO_OPTION) {
+        if (response != JOptionPane.YES_OPTION) {
             return;
         }
 
