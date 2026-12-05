@@ -696,7 +696,6 @@ import java.util.Map;
 import java.util.Set;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
-import javax.swing.ImageIcon;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -729,6 +728,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
     public static final String SORTKEY_DICTATESIGN = "dictatesign";
     public static final String SORTKEY_MESSAGES = "messages";
     public static final String SORTKEY_TAGS = "tags";
+    public static final String SORTKEY_DIRECTION = "direction";
 
     private boolean readonly = false;
     // all documents within this view
@@ -741,8 +741,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
     private JPopupMenu documentsPopup = null;
     private ArchiveFileBean selectedCase = null;
 
-    // sort order shared by the sort buttons of the list view and the column headers of the table
-    // view; the buttons win when one of them is active
+    // sort order shared by the sort chooser and the column headers of the table view
     private String sortKey = SORTKEY_CREATIONDATE;
     private boolean sortAscending = false;
 
@@ -780,19 +779,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         if (this.cmdExpandAll != null) this.cmdExpandAll.setBackground(this.jPanel2.getBackground());
         if (this.cmdCollapseAll != null) this.cmdCollapseAll.setBackground(this.jPanel2.getBackground());
 
-        ImageIcon sortDateNoneIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_query_builder_white_18dp.png"));
-        sortChangeDate.setNoneIcon(sortDateNoneIcon);
-        sortCreationDate.setNoneIcon(sortDateNoneIcon);
-        ImageIcon sortNameNoneIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_insert_drive_file_white_18dp.png"));
-        sortName.setNoneIcon(sortNameNoneIcon);
-        ImageIcon sortFavoriteNoneIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_star_white_18dp.png"));
-        sortFavorite.setNoneIcon(sortFavoriteNoneIcon);
-        ImageIcon sortSizeNoneIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_pie_chart_white_18dp.png"));
-        sortSize.setNoneIcon(sortSizeNoneIcon);
-        ImageIcon sortFolderNoneIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_folder_open_white_18dp.png"));
-        sortFolder.setNoneIcon(sortFolderNoneIcon);
-        ImageIcon sortFileTypeIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_file_present_black_48dp.png"));
-        sortFileType.setNoneIcon(sortFileTypeIcon);
+        this.sortChooser.addSortListener(this::setSort);
 
         EventBroker b = EventBroker.getInstance();
         b.subscribeConsumer(this, Event.TYPE_DOCUMENTLOCK);
@@ -834,19 +821,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         if (this.cmdExpandAll != null) this.cmdExpandAll.setBackground(this.jPanel2.getBackground());
         if (this.cmdCollapseAll != null) this.cmdCollapseAll.setBackground(this.jPanel2.getBackground());
 
-        ImageIcon sortDateNoneIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_query_builder_white_18dp.png"));
-        sortChangeDate.setNoneIcon(sortDateNoneIcon);
-        sortCreationDate.setNoneIcon(sortDateNoneIcon);
-        ImageIcon sortNameNoneIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_insert_drive_file_white_18dp.png"));
-        sortName.setNoneIcon(sortNameNoneIcon);
-        ImageIcon sortFavoriteNoneIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_star_white_18dp.png"));
-        sortFavorite.setNoneIcon(sortFavoriteNoneIcon);
-        ImageIcon sortSizeNoneIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_pie_chart_white_18dp.png"));
-        sortSize.setNoneIcon(sortSizeNoneIcon);
-        ImageIcon sortFolderNoneIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_folder_open_white_18dp.png"));
-        sortFolder.setNoneIcon(sortFolderNoneIcon);
-        ImageIcon sortFileTypeIcon = new ImageIcon(CaseFolderPanel.class.getResource("/com/jdimension/jlawyer/ui/folders/baseline_file_present_black_48dp.png"));
-        sortFileType.setNoneIcon(sortFileTypeIcon);
+        this.sortChooser.addSortListener(this::setSort);
 
         EventBroker b = EventBroker.getInstance();
         b.subscribeConsumer(this, Event.TYPE_DOCUMENTLOCK);
@@ -947,66 +922,21 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
     }
 
     public void sort() {
-        this.resolveSortFromButtons();
         Collections.sort(documents, this.comparatorFor(this.sortKey, this.sortAscending));
         this.setDocuments(documents, linkedInvoices);
     }
 
-    // the sort buttons of the list view win over a sort chosen via the table header
-    private void resolveSortFromButtons() {
-        SortButton[] buttons = new SortButton[]{sortChangeDate, sortCreationDate, sortSize, sortName, sortFavorite, sortFolder, sortFileType};
-        String[] keys = new String[]{SORTKEY_CHANGEDATE, SORTKEY_CREATIONDATE, SORTKEY_SIZE, SORTKEY_NAME, SORTKEY_FAVORITE, SORTKEY_FOLDER, SORTKEY_FILETYPE};
-        for (int i = 0; i < buttons.length; i++) {
-            if (buttons[i].getSortState() == SortButton.SORT_ASC) {
-                this.sortKey = keys[i];
-                this.sortAscending = true;
-                return;
-            } else if (buttons[i].getSortState() == SortButton.SORT_DESC) {
-                this.sortKey = keys[i];
-                this.sortAscending = false;
-                return;
-            }
-        }
-    }
-
-    private SortButton sortButtonFor(String key) {
-        switch (key) {
-            case SORTKEY_CHANGEDATE:
-                return sortChangeDate;
-            case SORTKEY_CREATIONDATE:
-                return sortCreationDate;
-            case SORTKEY_SIZE:
-                return sortSize;
-            case SORTKEY_NAME:
-                return sortName;
-            case SORTKEY_FAVORITE:
-                return sortFavorite;
-            case SORTKEY_FOLDER:
-                return sortFolder;
-            case SORTKEY_FILETYPE:
-                return sortFileType;
-            default:
-                return null;
-        }
-    }
-
     /**
-     * Sorts the documents, e.g. when a column header of the table view is clicked. Keys that
-     * have a sort button in the list view are reflected there.
+     * Sorts the documents, e.g. when a criterion is picked in the sort chooser or a column header
+     * of the table view is clicked. The sort chooser is kept in sync and the choice is stored.
      *
      * @param key one of the SORTKEY_* constants
      * @param ascending the direction
      */
     public void setSort(String key, boolean ascending) {
-        for (SortButton b : new SortButton[]{sortChangeDate, sortCreationDate, sortSize, sortName, sortFavorite, sortFolder, sortFileType}) {
-            b.setSortState(SortButton.SORT_NONE);
-        }
-        SortButton b = this.sortButtonFor(key);
-        if (b != null) {
-            b.setSortState(ascending ? SortButton.SORT_ASC : SortButton.SORT_DESC);
-        }
         this.sortKey = key;
         this.sortAscending = ascending;
+        this.sortChooser.setSort(key, ascending);
         this.saveSortState();
         this.sort();
     }
@@ -1062,6 +992,11 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
             case SORTKEY_TAGS:
                 c = Comparator.comparing(d -> lower(String.join(",", this.documentTags.getOrDefault(d.getId(), new ArrayList<>()))));
                 break;
+            case SORTKEY_DIRECTION:
+                // incoming first, then outgoing, then documents without a direction; by title within each
+                c = Comparator.comparingInt((ArchiveFileDocumentsBean d) -> directionRank(d.getCorrespondentDirection()))
+                        .thenComparing(d -> lower(d.getDisplayTitle()));
+                break;
             case SORTKEY_CREATIONDATE:
             default:
                 c = Comparator.comparing(ArchiveFileDocumentsBean::getCreationDate, Comparator.nullsFirst(Comparator.naturalOrder()));
@@ -1070,13 +1005,26 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         return ascending ? c : c.reversed();
     }
 
+    private static int directionRank(int direction) {
+        if (direction == ArchiveFileDocumentsBean.CORRESPONDENT_IN) {
+            return 0;
+        } else if (direction == ArchiveFileDocumentsBean.CORRESPONDENT_OUT) {
+            return 1;
+        }
+        return 2;
+    }
+
     private static String lower(String s) {
         return s == null ? "" : s.toLowerCase();
     }
 
     private void saveSortState() {
-        this.resolveSortFromButtons();
-        UserSettings.getInstance().setSetting(UserSettings.CONF_DOCUMENTS_LASTSORTMODE, this.sortKey + (this.sortAscending ? ".asc" : ".desc"));
+        try {
+            UserSettings.getInstance().setSetting(UserSettings.CONF_DOCUMENTS_LASTSORTMODE, this.sortKey + (this.sortAscending ? ".asc" : ".desc"));
+            UserSettings.getInstance().setSetting(UserSettings.CONF_DOCUMENTS_RECENTSORTS, String.join(",", this.sortChooser.getRecentKeys()));
+        } catch (Throwable t) {
+            log.error("Unable to store sort state", t);
+        }
     }
 
     private void restoreSortState() {
@@ -1089,17 +1037,18 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                 key = lastSort.substring(0, dot);
                 ascending = lastSort.endsWith(".asc");
             }
-            this.sortKey = key;
+            this.sortChooser.setSort(key, ascending);
+            // the chooser falls back to the creation date for unknown keys
+            this.sortKey = this.sortChooser.getSortKey();
             this.sortAscending = ascending;
-            SortButton b = this.sortButtonFor(key);
-            if (b != null) {
-                b.setSortState(ascending ? SortButton.SORT_ASC : SortButton.SORT_DESC);
-            }
+
+            String recent = UserSettings.getInstance().getSetting(UserSettings.CONF_DOCUMENTS_RECENTSORTS, "");
+            this.sortChooser.setRecentKeys(recent.isEmpty() ? new ArrayList<>() : java.util.Arrays.asList(recent.split(",")));
         } catch (Throwable t) {
             log.error("Unable to restore sort state", t);
             this.sortKey = SORTKEY_CREATIONDATE;
             this.sortAscending = false;
-            sortCreationDate.setSortState(SortButton.SORT_DESC);
+            this.sortChooser.setSort(SORTKEY_CREATIONDATE, false);
         }
     }
 
@@ -1171,10 +1120,6 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         ((java.awt.CardLayout) this.pnlViews.getLayout()).show(this.pnlViews, table ? "table" : "list");
         this.togViewTable.setSelected(table);
         this.togViewList.setSelected(!table);
-        // in the table, the column headers sort
-        for (SortButton b : new SortButton[]{sortChangeDate, sortCreationDate, sortSize, sortName, sortFavorite, sortFolder, sortFileType}) {
-            b.setVisible(!table);
-        }
     }
 
     /**
@@ -1237,19 +1182,13 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         cmdExpandAll = new javax.swing.JButton();
         cmdCollapseAll = new javax.swing.JButton();
         jPanel2 = new javax.swing.JPanel();
-        sortChangeDate = new com.jdimension.jlawyer.ui.folders.SortButton();
-        sortName = new com.jdimension.jlawyer.ui.folders.SortButton();
-        sortFavorite = new com.jdimension.jlawyer.ui.folders.SortButton();
-        sortSize = new com.jdimension.jlawyer.ui.folders.SortButton();
         cmdActions = new javax.swing.JButton();
-        sortFolder = new com.jdimension.jlawyer.ui.folders.SortButton();
         cmdMoveToFolder = new javax.swing.JButton();
         cmdSelectAll1 = new javax.swing.JButton();
         cmdSelectNone1 = new javax.swing.JButton();
-        sortFileType = new com.jdimension.jlawyer.ui.folders.SortButton();
-        sortCreationDate = new com.jdimension.jlawyer.ui.folders.SortButton();
+        sortChooser = new com.jdimension.jlawyer.ui.folders.SortChooser();
         cmdExportSelectedAsPdf = new javax.swing.JButton();
-        lblDocumentCount = new javax.swing.JLabel();
+        lblDocumentCount = new com.jdimension.jlawyer.ui.folders.CountBadge();
         togViewList = new javax.swing.JToggleButton();
         togViewTable = new javax.swing.JToggleButton();
         pnlViews = new javax.swing.JPanel();
@@ -1337,56 +1276,10 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                     .addComponent(cmdSelectAll, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
         );
 
-        sortChangeDate.setText("geändert");
-        sortChangeDate.setToolTipText("nach Änderungsdatum sortieren");
-        sortChangeDate.setIconTextGap(2);
-        sortChangeDate.setInheritsPopupMenu(true);
-        sortChangeDate.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                sortChangeDateMouseClicked(evt);
-            }
-        });
-
-        sortName.setText("Name");
-        sortName.setToolTipText("nach Dateiname sortieren");
-        sortName.setIconTextGap(2);
-        sortName.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                sortNameMouseClicked(evt);
-            }
-        });
-
-        sortFavorite.setText("Favorit");
-        sortFavorite.setToolTipText("nach Favoritenstatus sortieren");
-        sortFavorite.setIconTextGap(2);
-        sortFavorite.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                sortFavoriteMouseClicked(evt);
-            }
-        });
-
-        sortSize.setText("Größe");
-        sortSize.setToolTipText("nach Dateigröße sortieren");
-        sortSize.setIconTextGap(2);
-        sortSize.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                sortSizeMouseClicked(evt);
-            }
-        });
-
         cmdActions.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/14_layer_lowerlayer.png"))); // NOI18N
         cmdActions.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseReleased(java.awt.event.MouseEvent evt) {
                 cmdActionsMouseReleased(evt);
-            }
-        });
-
-        sortFolder.setText("Ordner");
-        sortFolder.setToolTipText("nach Ordnernamen sortieren");
-        sortFolder.setIconTextGap(2);
-        sortFolder.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                sortFolderMouseClicked(evt);
             }
         });
 
@@ -1418,24 +1311,6 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
             }
         });
 
-        sortFileType.setText("Dateityp");
-        sortFileType.setToolTipText("nach Dateityp sortieren");
-        sortFileType.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                sortFileTypeMouseClicked(evt);
-            }
-        });
-
-        sortCreationDate.setText("erstellt");
-        sortCreationDate.setToolTipText("nach Erstellungsdatum sortieren");
-        sortCreationDate.setIconTextGap(2);
-        sortCreationDate.setInheritsPopupMenu(true);
-        sortCreationDate.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                sortCreationDateMouseClicked(evt);
-            }
-        });
-
         cmdExportSelectedAsPdf.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/pdf.png"))); // NOI18N
         cmdExportSelectedAsPdf.setToolTipText("alle selektierten Dokumente in ein PDF exportieren");
         cmdExportSelectedAsPdf.addActionListener(new java.awt.event.ActionListener() {
@@ -1445,7 +1320,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         });
 
         lblDocumentCount.setFont(lblDocumentCount.getFont());
-        lblDocumentCount.setText("0");
+        lblDocumentCount.setText(" ");
 
         grpViewMode.add(togViewList);
         togViewList.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/preview_24dp_0E72B5.png"))); // NOI18N
@@ -1481,22 +1356,10 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(cmdSelectNone1)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(sortChangeDate, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(2, 2, 2)
-                .addComponent(sortCreationDate, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(2, 2, 2)
-                .addComponent(sortName, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(2, 2, 2)
-                .addComponent(sortFavorite, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(2, 2, 2)
-                .addComponent(sortSize, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(2, 2, 2)
-                .addComponent(sortFolder, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(2, 2, 2)
-                .addComponent(sortFileType, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(lblDocumentCount)
+                .addComponent(sortChooser, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .addComponent(lblDocumentCount)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(togViewList)
                 .addGap(0, 0, 0)
                 .addComponent(togViewTable)
@@ -1508,17 +1371,9 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                 .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
                     .addComponent(cmdSelectAll1, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(cmdActions, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addGroup(javax.swing.GroupLayout.Alignment.LEADING, jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(sortChangeDate, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addComponent(cmdMoveToFolder))
+                    .addComponent(cmdMoveToFolder, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(cmdSelectNone1, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addGroup(javax.swing.GroupLayout.Alignment.LEADING, jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(sortFolder, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addComponent(sortName, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addComponent(sortFavorite, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addComponent(sortSize, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addComponent(sortFileType, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(sortCreationDate, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(sortChooser, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(cmdExportSelectedAsPdf, javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(togViewList, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(togViewTable, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
@@ -1652,92 +1507,10 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
 
     }
 
-    private void sortChangeDateMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_sortChangeDateMouseClicked
-        if (this.sortChangeDate.getSortState() != SortButton.SORT_NONE) {
-            this.sortCreationDate.setSortState(SortButton.SORT_NONE);
-            this.sortFavorite.setSortState(SortButton.SORT_NONE);
-            this.sortName.setSortState(SortButton.SORT_NONE);
-            this.sortSize.setSortState(SortButton.SORT_NONE);
-            this.sortFolder.setSortState(SortButton.SORT_NONE);
-            this.sortFileType.setSortState(SortButton.SORT_NONE);
-        }
-        if (this.sortCreationDate.getSortState() == SortButton.SORT_NONE && this.sortFileType.getSortState() == SortButton.SORT_NONE && this.sortFolder.getSortState() == SortButton.SORT_NONE && this.sortChangeDate.getSortState() == SortButton.SORT_NONE && this.sortFavorite.getSortState() == SortButton.SORT_NONE && this.sortName.getSortState() == SortButton.SORT_NONE && this.sortSize.getSortState() == SortButton.SORT_NONE) {
-            if (this.sortChangeDate.getSortState() == SortButton.SORT_NONE) {
-                this.sortChangeDate.setSortState(SortButton.SORT_ASC);
-            }
-        }
 
-        this.saveSortState();
-        this.sort();
-    }//GEN-LAST:event_sortChangeDateMouseClicked
 
-    private void sortNameMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_sortNameMouseClicked
-        if (this.sortName.getSortState() != SortButton.SORT_NONE) {
-            this.sortCreationDate.setSortState(SortButton.SORT_NONE);
-            this.sortFavorite.setSortState(SortButton.SORT_NONE);
-            this.sortChangeDate.setSortState(SortButton.SORT_NONE);
-            this.sortSize.setSortState(SortButton.SORT_NONE);
-            this.sortFolder.setSortState(SortButton.SORT_NONE);
-            this.sortFileType.setSortState(SortButton.SORT_NONE);
-        }
-        if (this.sortCreationDate.getSortState() == SortButton.SORT_NONE && this.sortFileType.getSortState() == SortButton.SORT_NONE && this.sortFolder.getSortState() == SortButton.SORT_NONE && this.sortChangeDate.getSortState() == SortButton.SORT_NONE && this.sortFavorite.getSortState() == SortButton.SORT_NONE && this.sortName.getSortState() == SortButton.SORT_NONE && this.sortSize.getSortState() == SortButton.SORT_NONE) {
-            this.sortChangeDate.setSortState(SortButton.SORT_DESC);
-        }
 
-        this.saveSortState();
-        this.sort();
-    }//GEN-LAST:event_sortNameMouseClicked
 
-    private void sortFavoriteMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_sortFavoriteMouseClicked
-        if (this.sortFavorite.getSortState() != SortButton.SORT_NONE) {
-            this.sortCreationDate.setSortState(SortButton.SORT_NONE);
-            this.sortChangeDate.setSortState(SortButton.SORT_NONE);
-            this.sortName.setSortState(SortButton.SORT_NONE);
-            this.sortSize.setSortState(SortButton.SORT_NONE);
-            this.sortFolder.setSortState(SortButton.SORT_NONE);
-            this.sortFileType.setSortState(SortButton.SORT_NONE);
-        }
-        if (this.sortCreationDate.getSortState() == SortButton.SORT_NONE && this.sortFileType.getSortState() == SortButton.SORT_NONE && this.sortFolder.getSortState() == SortButton.SORT_NONE && this.sortChangeDate.getSortState() == SortButton.SORT_NONE && this.sortFavorite.getSortState() == SortButton.SORT_NONE && this.sortName.getSortState() == SortButton.SORT_NONE && this.sortSize.getSortState() == SortButton.SORT_NONE) {
-            this.sortChangeDate.setSortState(SortButton.SORT_DESC);
-        }
-
-        this.saveSortState();
-        this.sort();
-    }//GEN-LAST:event_sortFavoriteMouseClicked
-
-    private void sortSizeMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_sortSizeMouseClicked
-        if (this.sortSize.getSortState() != SortButton.SORT_NONE) {
-            this.sortCreationDate.setSortState(SortButton.SORT_NONE);
-            this.sortChangeDate.setSortState(SortButton.SORT_NONE);
-            this.sortName.setSortState(SortButton.SORT_NONE);
-            this.sortFavorite.setSortState(SortButton.SORT_NONE);
-            this.sortFolder.setSortState(SortButton.SORT_NONE);
-            this.sortFileType.setSortState(SortButton.SORT_NONE);
-        }
-        if (this.sortCreationDate.getSortState() == SortButton.SORT_NONE && this.sortFileType.getSortState() == SortButton.SORT_NONE && this.sortFolder.getSortState() == SortButton.SORT_NONE && this.sortChangeDate.getSortState() == SortButton.SORT_NONE && this.sortFavorite.getSortState() == SortButton.SORT_NONE && this.sortName.getSortState() == SortButton.SORT_NONE && this.sortSize.getSortState() == SortButton.SORT_NONE) {
-            this.sortChangeDate.setSortState(SortButton.SORT_DESC);
-        }
-
-        this.saveSortState();
-        this.sort();
-    }//GEN-LAST:event_sortSizeMouseClicked
-
-    private void sortFolderMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_sortFolderMouseClicked
-        if (this.sortFolder.getSortState() != SortButton.SORT_NONE) {
-            this.sortCreationDate.setSortState(SortButton.SORT_NONE);
-            this.sortSize.setSortState(SortButton.SORT_NONE);
-            this.sortChangeDate.setSortState(SortButton.SORT_NONE);
-            this.sortName.setSortState(SortButton.SORT_NONE);
-            this.sortFavorite.setSortState(SortButton.SORT_NONE);
-            this.sortFileType.setSortState(SortButton.SORT_NONE);
-        }
-        if (this.sortCreationDate.getSortState() == SortButton.SORT_NONE && this.sortFileType.getSortState() == SortButton.SORT_NONE && this.sortFolder.getSortState() == SortButton.SORT_NONE && this.sortChangeDate.getSortState() == SortButton.SORT_NONE && this.sortFavorite.getSortState() == SortButton.SORT_NONE && this.sortName.getSortState() == SortButton.SORT_NONE && this.sortSize.getSortState() == SortButton.SORT_NONE) {
-            this.sortChangeDate.setSortState(SortButton.SORT_DESC);
-        }
-
-        this.saveSortState();
-        this.sort();
-    }//GEN-LAST:event_sortFolderMouseClicked
 
     private void cmdActionsMouseReleased(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_cmdActionsMouseReleased
         this.caseContainer.showDocumentsPopup(evt);
@@ -1773,41 +1546,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         this.popFolderTemplates.show(this.cmdOptions, evt.getX(), evt.getY());
     }//GEN-LAST:event_cmdOptionsMouseReleased
 
-    private void sortFileTypeMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_sortFileTypeMouseClicked
-        if (this.sortFileType.getSortState() != SortButton.SORT_NONE) {
-            this.sortCreationDate.setSortState(SortButton.SORT_NONE);
-            this.sortSize.setSortState(SortButton.SORT_NONE);
-            this.sortChangeDate.setSortState(SortButton.SORT_NONE);
-            this.sortName.setSortState(SortButton.SORT_NONE);
-            this.sortFavorite.setSortState(SortButton.SORT_NONE);
-            this.sortFolder.setSortState(SortButton.SORT_NONE);
-        }
-        if (this.sortFileType.getSortState() == SortButton.SORT_NONE && this.sortFolder.getSortState() == SortButton.SORT_NONE && this.sortChangeDate.getSortState() == SortButton.SORT_NONE && this.sortFavorite.getSortState() == SortButton.SORT_NONE && this.sortName.getSortState() == SortButton.SORT_NONE && this.sortSize.getSortState() == SortButton.SORT_NONE) {
-            this.sortFileType.setSortState(SortButton.SORT_DESC);
-        }
 
-        this.saveSortState();
-        this.sort();
-    }//GEN-LAST:event_sortFileTypeMouseClicked
-
-    private void sortCreationDateMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_sortCreationDateMouseClicked
-        if (this.sortCreationDate.getSortState() != SortButton.SORT_NONE) {
-            this.sortChangeDate.setSortState(SortButton.SORT_NONE);
-            this.sortFavorite.setSortState(SortButton.SORT_NONE);
-            this.sortName.setSortState(SortButton.SORT_NONE);
-            this.sortSize.setSortState(SortButton.SORT_NONE);
-            this.sortFolder.setSortState(SortButton.SORT_NONE);
-            this.sortFileType.setSortState(SortButton.SORT_NONE);
-        }
-        if (this.sortCreationDate.getSortState() == SortButton.SORT_NONE && this.sortFileType.getSortState() == SortButton.SORT_NONE && this.sortFolder.getSortState() == SortButton.SORT_NONE && this.sortChangeDate.getSortState() == SortButton.SORT_NONE && this.sortFavorite.getSortState() == SortButton.SORT_NONE && this.sortName.getSortState() == SortButton.SORT_NONE && this.sortSize.getSortState() == SortButton.SORT_NONE) {
-            if (this.sortChangeDate.getSortState() == SortButton.SORT_NONE) {
-                this.sortChangeDate.setSortState(SortButton.SORT_ASC);
-            }
-        }
-
-        this.saveSortState();
-        this.sort();
-    }//GEN-LAST:event_sortCreationDateMouseClicked
 
     private void cmdExportSelectedAsPdfActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdExportSelectedAsPdfActionPerformed
         if (this.getSelectedDocuments().isEmpty()) {
@@ -1863,18 +1602,12 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
     private javax.swing.JPanel jPanel2;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JScrollPane jScrollPane2;
-    private javax.swing.JLabel lblDocumentCount;
+    private com.jdimension.jlawyer.ui.folders.CountBadge lblDocumentCount;
     private javax.swing.JPanel pnlDocumentEntries;
     private javax.swing.JPanel pnlViews;
     private javax.swing.JPopupMenu popFolderTemplates;
     private javax.swing.JPopupMenu popMoveToFolder;
-    private com.jdimension.jlawyer.ui.folders.SortButton sortChangeDate;
-    private com.jdimension.jlawyer.ui.folders.SortButton sortCreationDate;
-    private com.jdimension.jlawyer.ui.folders.SortButton sortFavorite;
-    private com.jdimension.jlawyer.ui.folders.SortButton sortFileType;
-    private com.jdimension.jlawyer.ui.folders.SortButton sortFolder;
-    private com.jdimension.jlawyer.ui.folders.SortButton sortName;
-    private com.jdimension.jlawyer.ui.folders.SortButton sortSize;
+    private com.jdimension.jlawyer.ui.folders.SortChooser sortChooser;
     private javax.swing.JToggleButton togViewList;
     private javax.swing.JToggleButton togViewTable;
     // End of variables declaration//GEN-END:variables
@@ -1966,17 +1699,27 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
     }
     
     private void updateDocumentCount() {
-        int count=this.tableMode ? this.visibleRows.size() : Math.max(0, this.pnlDocumentEntries.getComponentCount()-1);
-        
-        if(count==0) {
+        int total = this.documents == null ? 0 : this.documents.size();
+        if (total == 0) {
             this.lblDocumentCount.setText("");
-            this.lblDocumentCount.setToolTipText("");
-        } else if(count==1) {
-            this.lblDocumentCount.setText("1");
-            this.lblDocumentCount.setToolTipText("1 Dokument");
+            this.lblDocumentCount.setToolTipText(null);
+            this.lblDocumentCount.setFiltered(false);
+            return;
+        }
+        int shown = total;
+        try {
+            shown = this.getDocumentsPassingFilter().size();
+        } catch (Throwable t) {
+            log.warn("Unable to determine the number of filtered documents", t);
+        }
+        if (shown < total) {
+            this.lblDocumentCount.setText(shown + " / " + total);
+            this.lblDocumentCount.setToolTipText(shown + " von " + total + " Dokumenten angezeigt (Suche / Ordnerauswahl)");
+            this.lblDocumentCount.setFiltered(true);
         } else {
-            this.lblDocumentCount.setText("" + count);
-            this.lblDocumentCount.setToolTipText(count + " Dokumente");
+            this.lblDocumentCount.setText("" + total);
+            this.lblDocumentCount.setToolTipText(total == 1 ? "1 Dokument" : total + " Dokumente");
+            this.lblDocumentCount.setFiltered(false);
         }
     }
 
@@ -1987,7 +1730,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
     public void setDocuments(ArrayList<ArchiveFileDocumentsBean> documents, HashMap<String, Invoice> invoices) {
 
         int dateDisplayMode = DocumentEntryPanel.DATE_DISPLAY_MODE_CHANGEDATE;
-        if (sortCreationDate.getSortState() == SortButton.SORT_ASC || sortCreationDate.getSortState() == SortButton.SORT_DESC) {
+        if (SORTKEY_CREATIONDATE.equals(this.sortKey)) {
             dateDisplayMode = DocumentEntryPanel.DATE_DISPLAY_MODE_CREATIONDATE;
         }
 
@@ -2042,7 +1785,8 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
      * in their sort order, each parent followed by its attachments (which are sorted the same
      * way). An attachment whose parent is not shown becomes a top-level row with a hint.
      */
-    private List<DocumentRow> buildRows() {
+    // documents in the selected folders that match the current search, in sort order, not yet arranged by hierarchy
+    private ArrayList<ArchiveFileDocumentsBean> getDocumentsPassingFilter() {
         ArrayList<CaseFolder> selectedFolders = this.foldersListPanel.getSelectedFolders();
         ArrayList<String> selectedFolderIds = new ArrayList<>();
         boolean rootSelected = false;
@@ -2064,6 +1808,11 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                 docsInSelectedFolders.add(d);
             }
         }
+        return docsInSelectedFolders;
+    }
+
+    private List<DocumentRow> buildRows() {
+        ArrayList<ArchiveFileDocumentsBean> docsInSelectedFolders = this.getDocumentsPassingFilter();
 
         HashMap<String, ArchiveFileDocumentsBean> allById = new HashMap<>();
         for (ArchiveFileDocumentsBean d : this.documents) {
@@ -2432,7 +2181,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         }
 
         int dateDisplayMode = DocumentEntryPanel.DATE_DISPLAY_MODE_CHANGEDATE;
-        if (sortCreationDate.getSortState() == SortButton.SORT_ASC || sortCreationDate.getSortState() == SortButton.SORT_DESC) {
+        if (SORTKEY_CREATIONDATE.equals(this.sortKey)) {
             dateDisplayMode = DocumentEntryPanel.DATE_DISPLAY_MODE_CREATIONDATE;
         }
 

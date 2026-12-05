@@ -199,22 +199,10 @@
                   <EmptySpace max="-2" attributes="0"/>
                   <Component id="cmdSelectNone1" min="-2" max="-2" attributes="0"/>
                   <EmptySpace type="unrelated" max="-2" attributes="0"/>
-                  <Component id="sortChangeDate" min="-2" max="-2" attributes="0"/>
-                  <EmptySpace min="-2" pref="2" max="-2" attributes="0"/>
-                  <Component id="sortCreationDate" min="-2" max="-2" attributes="0"/>
-                  <EmptySpace min="-2" pref="2" max="-2" attributes="0"/>
-                  <Component id="sortName" min="-2" max="-2" attributes="0"/>
-                  <EmptySpace min="-2" pref="2" max="-2" attributes="0"/>
-                  <Component id="sortFavorite" min="-2" max="-2" attributes="0"/>
-                  <EmptySpace min="-2" pref="2" max="-2" attributes="0"/>
-                  <Component id="sortSize" min="-2" max="-2" attributes="0"/>
-                  <EmptySpace min="-2" pref="2" max="-2" attributes="0"/>
-                  <Component id="sortFolder" min="-2" max="-2" attributes="0"/>
-                  <EmptySpace min="-2" pref="2" max="-2" attributes="0"/>
-                  <Component id="sortFileType" min="-2" max="-2" attributes="0"/>
-                  <EmptySpace max="-2" attributes="0"/>
-                  <Component id="lblDocumentCount" min="-2" max="-2" attributes="0"/>
+                  <Component id="sortChooser" min="-2" max="-2" attributes="0"/>
                   <EmptySpace max="32767" attributes="0"/>
+                  <Component id="lblDocumentCount" min="-2" max="-2" attributes="0"/>
+                  <EmptySpace max="-2" attributes="0"/>
                   <Component id="togViewList" min="-2" max="-2" attributes="0"/>
                   <EmptySpace min="-2" pref="0" max="-2" attributes="0"/>
                   <Component id="togViewTable" min="-2" max="-2" attributes="0"/>
@@ -228,19 +216,9 @@
                   <Group type="103" groupAlignment="1" max="-2" attributes="0">
                       <Component id="cmdSelectAll1" alignment="0" max="32767" attributes="0"/>
                       <Component id="cmdActions" alignment="0" max="32767" attributes="0"/>
-                      <Group type="103" alignment="0" groupAlignment="3" attributes="0">
-                          <Component id="sortChangeDate" alignment="3" min="-2" max="-2" attributes="0"/>
-                          <Component id="cmdMoveToFolder" alignment="3" min="-2" max="-2" attributes="0"/>
-                      </Group>
+                      <Component id="cmdMoveToFolder" alignment="0" max="32767" attributes="0"/>
                       <Component id="cmdSelectNone1" alignment="0" max="32767" attributes="0"/>
-                      <Group type="103" alignment="0" groupAlignment="3" attributes="0">
-                          <Component id="sortFolder" alignment="3" min="-2" max="-2" attributes="0"/>
-                          <Component id="sortName" alignment="3" min="-2" max="-2" attributes="0"/>
-                          <Component id="sortFavorite" alignment="3" min="-2" max="-2" attributes="0"/>
-                          <Component id="sortSize" alignment="3" min="-2" max="-2" attributes="0"/>
-                      </Group>
-                      <Component id="sortFileType" alignment="0" max="32767" attributes="0"/>
-                      <Component id="sortCreationDate" alignment="0" max="32767" attributes="0"/>
+                      <Component id="sortChooser" alignment="0" max="32767" attributes="0"/>
                       <Component id="cmdExportSelectedAsPdf" alignment="0" min="-2" max="-2" attributes="0"/>
                       <Component id="togViewList" alignment="0" max="32767" attributes="0"/>
                       <Component id="togViewTable" alignment="0" max="32767" attributes="0"/>
@@ -252,47 +230,6 @@
         </DimensionLayout>
       </Layout>
       <SubComponents>
-        <Component class="com.jdimension.jlawyer.ui.folders.SortButton" name="sortChangeDate">
-          <Properties>
-            <Property name="text" type="java.lang.String" value="ge&#xe4;ndert"/>
-            <Property name="toolTipText" type="java.lang.String" value="nach &#xc4;nderungsdatum sortieren"/>
-            <Property name="iconTextGap" type="int" value="2"/>
-            <Property name="inheritsPopupMenu" type="boolean" value="true"/>
-          </Properties>
-          <Events>
-            <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="sortChangeDateMouseClicked"/>
-          </Events>
-        </Component>
-        <Component class="com.jdimension.jlawyer.ui.folders.SortButton" name="sortName">
-          <Properties>
-            <Property name="text" type="java.lang.String" value="Name"/>
-            <Property name="toolTipText" type="java.lang.String" value="nach Dateiname sortieren"/>
-            <Property name="iconTextGap" type="int" value="2"/>
-          </Properties>
-          <Events>
-            <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="sortNameMouseClicked"/>
-          </Events>
-        </Component>
-        <Component class="com.jdimension.jlawyer.ui.folders.SortButton" name="sortFavorite">
-          <Properties>
-            <Property name="text" type="java.lang.String" value="Favorit"/>
-            <Property name="toolTipText" type="java.lang.String" value="nach Favoritenstatus sortieren"/>
-            <Property name="iconTextGap" type="int" value="2"/>
-          </Properties>
-          <Events>
-            <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="sortFavoriteMouseClicked"/>
-          </Events>
-        </Component>
-        <Component class="com.jdimension.jlawyer.ui.folders.SortButton" name="sortSize">
-          <Properties>
-            <Property name="text" type="java.lang.String" value="Gr&#xf6;&#xdf;e"/>
-            <Property name="toolTipText" type="java.lang.String" value="nach Dateigr&#xf6;&#xdf;e sortieren"/>
-            <Property name="iconTextGap" type="int" value="2"/>
-          </Properties>
-          <Events>
-            <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="sortSizeMouseClicked"/>
-          </Events>
-        </Component>
         <Component class="javax.swing.JButton" name="cmdActions">
           <Properties>
             <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
@@ -301,16 +238,6 @@
           </Properties>
           <Events>
             <EventHandler event="mouseReleased" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="cmdActionsMouseReleased"/>
-          </Events>
-        </Component>
-        <Component class="com.jdimension.jlawyer.ui.folders.SortButton" name="sortFolder">
-          <Properties>
-            <Property name="text" type="java.lang.String" value="Ordner"/>
-            <Property name="toolTipText" type="java.lang.String" value="nach Ordnernamen sortieren"/>
-            <Property name="iconTextGap" type="int" value="2"/>
-          </Properties>
-          <Events>
-            <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="sortFolderMouseClicked"/>
           </Events>
         </Component>
         <Component class="javax.swing.JButton" name="cmdMoveToFolder">
@@ -358,25 +285,7 @@
             <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdSelectNone1ActionPerformed"/>
           </Events>
         </Component>
-        <Component class="com.jdimension.jlawyer.ui.folders.SortButton" name="sortFileType">
-          <Properties>
-            <Property name="text" type="java.lang.String" value="Dateityp"/>
-            <Property name="toolTipText" type="java.lang.String" value="nach Dateityp sortieren"/>
-          </Properties>
-          <Events>
-            <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="sortFileTypeMouseClicked"/>
-          </Events>
-        </Component>
-        <Component class="com.jdimension.jlawyer.ui.folders.SortButton" name="sortCreationDate">
-          <Properties>
-            <Property name="text" type="java.lang.String" value="erstellt"/>
-            <Property name="toolTipText" type="java.lang.String" value="nach Erstellungsdatum sortieren"/>
-            <Property name="iconTextGap" type="int" value="2"/>
-            <Property name="inheritsPopupMenu" type="boolean" value="true"/>
-          </Properties>
-          <Events>
-            <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="sortCreationDateMouseClicked"/>
-          </Events>
+        <Component class="com.jdimension.jlawyer.ui.folders.SortChooser" name="sortChooser">
         </Component>
         <Component class="javax.swing.JButton" name="cmdExportSelectedAsPdf">
           <Properties>
@@ -389,14 +298,14 @@
             <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdExportSelectedAsPdfActionPerformed"/>
           </Events>
         </Component>
-        <Component class="javax.swing.JLabel" name="lblDocumentCount">
+        <Component class="com.jdimension.jlawyer.ui.folders.CountBadge" name="lblDocumentCount">
           <Properties>
             <Property name="font" type="java.awt.Font" editor="org.netbeans.modules.form.editors2.FontEditor">
               <FontInfo relative="true">
                 <Font component="lblDocumentCount" property="font" relativeSize="true" size="0"/>
               </FontInfo>
             </Property>
-            <Property name="text" type="java.lang.String" value="0"/>
+            <Property name="text" type="java.lang.String" value=" "/>
           </Properties>
         </Component>
         <Component class="javax.swing.JToggleButton" name="togViewList">

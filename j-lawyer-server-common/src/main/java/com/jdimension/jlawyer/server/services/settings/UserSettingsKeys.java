@@ -751,6 +751,8 @@ public class UserSettingsKeys {
     public static final String CONF_BEA_POSTBOXORDER = "user.bea.postboxorder";
     
     public static final String CONF_DOCUMENTS_LASTSORTMODE="client.documents.lastsortmode";
+    // most recently used sort keys of the case documents (quick chips), comma separated, most recent first
+    public static final String CONF_DOCUMENTS_RECENTSORTS="client.documents.recentsorts";
     // view of the case documents: "list" (list with preview) or "table"
     public static final String CONF_DOCUMENTS_VIEWMODE="client.documents.viewmode";
     // columns of the case documents table: "id:visible:width" per column, in display order
