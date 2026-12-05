@@ -665,7 +665,9 @@ package com.jdimension.jlawyer.client;
 
 import java.awt.Frame;
 import java.awt.Rectangle;
-import java.util.List;
+import java.util.Collection;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /** Computes the placement of the main window in desktop coordinates. */
 final class MainWindowPlacement {
@@ -673,7 +675,77 @@ final class MainWindowPlacement {
     private static final int MIN_VISIBLE_TITLE_WIDTH = 64;
     private static final int TOP_EDGE_TOLERANCE = 8;
 
-    private MainWindowPlacement() {
+    // During native Mac zoom, AppKit delivers a burst of resizes before AWT reports maximization.
+    private static final long MAC_SETTLE_NANOS = TimeUnit.MILLISECONDS.toNanos(150);
+
+    private Rectangle pendingMacBounds;
+    private long macBoundsChangedAt;
+    private Rectangle normalBounds;
+    private String lastVisibleDisplay = "";
+
+    void observe(Rectangle window, String display, int state) {
+        if (display == null || (state & Frame.ICONIFIED) != 0) {
+            return;
+        }
+        lastVisibleDisplay = display;
+        if (state == Frame.NORMAL) {
+            normalBounds = new Rectangle(window);
+            pendingMacBounds = null;
+        }
+    }
+
+    void observeMac(Rectangle window, String display, int state, long now) {
+        if (display == null || (state & Frame.ICONIFIED) != 0) {
+            return;
+        }
+        lastVisibleDisplay = display;
+        // A quiet interval separates the normal frame from the first animated frame.
+        // Compare distinct samples: moving and resizing can report the same frame twice.
+        if (pendingMacBounds != null && now - macBoundsChangedAt >= MAC_SETTLE_NANOS) {
+            normalBounds = pendingMacBounds;
+        }
+        if (state == Frame.NORMAL) {
+            if (!window.equals(pendingMacBounds)) {
+                pendingMacBounds = new Rectangle(window);
+                macBoundsChangedAt = now;
+            }
+        } else {
+            pendingMacBounds = null;
+        }
+    }
+
+    Rectangle normalBounds(boolean maximized) {
+        // Closing a normal window (also after minimizing it) needs its latest dimensions immediately.
+        Rectangle bounds = !maximized && pendingMacBounds != null ? pendingMacBounds : normalBounds;
+        return bounds == null ? null : new Rectangle(bounds);
+    }
+
+    /** A detached copy that can be read after the Swing event thread has stopped. */
+    static final class SavedState {
+        private final Rectangle bounds;
+        final boolean maximized;
+        final String maximizedDisplay;
+
+        private SavedState(Rectangle bounds, boolean maximized, String display) {
+            this.bounds = bounds;
+            this.maximized = maximized;
+            this.maximizedDisplay = maximized ? display : "";
+        }
+
+        String encodedBounds() {
+            if (bounds == null) {
+                return null;
+            }
+            return bounds.x + "," + bounds.y + "," + bounds.width + "," + bounds.height;
+        }
+    }
+
+    SavedState savedState(boolean maximized) {
+        return new SavedState(normalBounds(maximized), maximized, lastVisibleDisplay);
+    }
+
+    String lastVisibleDisplay() {
+        return lastVisibleDisplay;
     }
 
     static Rectangle parseBounds(String value) {
@@ -690,8 +762,42 @@ final class MainWindowPlacement {
         }
     }
 
-    static Rectangle restoreBounds(Rectangle savedBounds, List<Rectangle> workAreas,
-            int titleBarHeight, boolean maximized) {
+    // AWT display IDs can be reassigned when a monitor is disconnected.
+    // Include the desktop origin, independently of resolution and taskbar insets.
+    static String displayKey(String deviceId, Rectangle screen) {
+        return deviceId + "@" + screen.x + "," + screen.y;
+    }
+
+    static String visibleDisplay(Rectangle window, Map<String, Rectangle> screens) {
+        long largest = 0;
+        String display = null;
+        for (Map.Entry<String, Rectangle> entry : screens.entrySet()) {
+            Rectangle overlap = window.intersection(entry.getValue());
+            if (!overlap.isEmpty()) {
+                long size = (long) overlap.width * overlap.height;
+                if (size > largest) {
+                    display = entry.getKey();
+                    largest = size;
+                }
+            }
+        }
+        return display;
+    }
+
+    static Rectangle restoreBounds(Rectangle savedBounds, Map<String, Rectangle> workAreas,
+            int titleBarHeight, String maximizedDisplay) {
+        if (maximizedDisplay.isEmpty()) {
+            return restoreBounds(savedBounds, workAreas.values(), titleBarHeight);
+        }
+        Rectangle target = workAreas.get(maximizedDisplay);
+        if (target == null || target.isEmpty() || savedBounds == null || savedBounds.isEmpty()) {
+            return null;
+        }
+        return fitToArea(savedBounds, target);
+    }
+
+    static Rectangle restoreBounds(Rectangle savedBounds, Collection<Rectangle> workAreas,
+            int titleBarHeight) {
         if (savedBounds == null || savedBounds.isEmpty()) {
             return null;
         }
@@ -722,12 +828,20 @@ final class MainWindowPlacement {
                 bounds = fitted;
             }
         }
-        if (maximized && bounds != null) {
-            // Keep the initial window on the selected display so the OS maximizes there.
-            bounds.x = Math.max(target.x, Math.min(bounds.x, target.x + target.width - bounds.width));
-            bounds.y = Math.max(target.y, Math.min(bounds.y, target.y + target.height - bounds.height));
+        return bounds == null ? null : fitToArea(bounds, target);
+    }
+
+    private static Rectangle fitToArea(Rectangle bounds, Rectangle target) {
+        int width = Math.min(bounds.width, target.width);
+        int height = Math.min(bounds.height, target.height);
+        if (!bounds.intersects(target)) {
+            // Moving an already maximized window need not change its normal bounds.
+            return new Rectangle(target.x + (target.width - width) / 2,
+                    target.y + (target.height - height) / 2, width, height);
         }
-        return bounds;
+        int x = (int) Math.max(target.x, Math.min(bounds.x, (long) target.x + target.width - width));
+        int y = (int) Math.max(target.y, Math.min(bounds.y, (long) target.y + target.height - height));
+        return new Rectangle(x, y, width, height);
     }
 
     // Older settings may contain the zoomed area instead of a distinct normal frame.

@@ -713,7 +713,6 @@ import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.server.modules.ModuleMetadata;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import java.awt.Color;
-import java.awt.Desktop;
 import java.awt.Frame;
 import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsDevice;
@@ -728,7 +727,9 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Timer;
 import java.util.TimerTask;
 import javax.swing.Icon;
@@ -757,9 +758,11 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
 
     private static final List<JFrame> openFrames = new ArrayList<>();
 
+    // Published by Swing for the existing macOS settings shutdown hook.
+    private volatile MainWindowPlacement.SavedState macWindowState;
     private boolean windowStateRestored;
     private boolean maximizedBeforeMinimizing;
-    private Rectangle normalWindowBounds;
+    private final MainWindowPlacement windowPlacement = new MainWindowPlacement();
 
     /**
      * Creates new form JKanzleiGUI
@@ -773,9 +776,16 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
             if ((event.getNewState() & Frame.ICONIFIED) != 0
                     && (event.getOldState() & Frame.ICONIFIED) == 0) {
                 maximizedBeforeMinimizing = MainWindowPlacement.isMaximized(event.getOldState(), false);
+                if (windowStateRestored && SystemUtils.isMacOs()) {
+                    macWindowState = windowPlacement.savedState(maximizedBeforeMinimizing);
+                }
             }
             if (event.getNewState() == Frame.NORMAL && getMaximizedBounds() != null) {
                 setMaximizedBounds(null);
+            }
+            if (event.getNewState() == getExtendedState()
+                    && (SystemUtils.isMacOs() || event.getNewState() == Frame.MAXIMIZED_BOTH)) {
+                rememberWindowPlacement();
             }
         });
 
@@ -892,17 +902,15 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
             this.mnuCalculations.add(mi);
         }
 
-        if (SystemUtils.isMacOs() && Desktop.isDesktopSupported()
-                && Desktop.getDesktop().isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
-            Desktop.getDesktop().setQuitHandler((event, response) -> {
-                response.cancelQuit();
-                SwingUtilities.invokeLater(this::exitApplication);
-            });
-        } else if (SystemUtils.isMacOs()) {
-            // Keep saving settings on platforms without the native quit handler.
+        if (SystemUtils.isMacOs()) {
+            // Native Quit may bypass windowClosing. Use the last Swing snapshot during shutdown.
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 try {
                     ClientSettings settings1 = ClientSettings.getInstance();
+                    MainWindowPlacement.SavedState state = macWindowState;
+                    if (state != null) {
+                        applyWindowState(settings1, state);
+                    }
                     settings1.saveConfiguration();
                 } catch (Throwable t) {
                     log.error("Error storing client settings", t);
@@ -929,9 +937,10 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
         boolean maximized = Boolean.parseBoolean(
                 settings.getConfiguration(ClientSettings.CONF_FRAME_MAXIMIZED, "false"));
         GraphicsEnvironment environment = GraphicsEnvironment.getLocalGraphicsEnvironment();
-        List<Rectangle> workAreas = new ArrayList<>();
+        Map<String, Rectangle> workAreas = new LinkedHashMap<>();
         for (GraphicsDevice device : environment.getScreenDevices()) {
-            workAreas.add(getWorkArea(device.getDefaultConfiguration()));
+            GraphicsConfiguration config = device.getDefaultConfiguration();
+            workAreas.put(displayKey(config), getWorkArea(config));
         }
 
         // Read the decoration insets after the frame has been shown.
@@ -939,7 +948,9 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
         if (titleBarHeight <= 0) {
             titleBarHeight = 32;
         }
-        Rectangle bounds = MainWindowPlacement.restoreBounds(savedBounds, workAreas, titleBarHeight, maximized);
+        String savedDisplay = maximized
+                ? settings.getConfiguration(ClientSettings.CONF_FRAME_MAXIMIZED_DISPLAY, "") : "";
+        Rectangle bounds = MainWindowPlacement.restoreBounds(savedBounds, workAreas, titleBarHeight, savedDisplay);
         if (bounds == null) {
             Rectangle primary = getWorkArea(environment.getDefaultScreenDevice().getDefaultConfiguration());
             bounds = new Rectangle(primary.x, primary.y,
@@ -947,9 +958,10 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
             maximized = true;
         }
 
+        String initialDisplay = MainWindowPlacement.visibleDisplay(bounds, workAreas);
         Rectangle zoomArea = null;
         if (maximized && SystemUtils.isMacOs()) {
-            for (Rectangle area : workAreas) {
+            for (Rectangle area : workAreas.values()) {
                 if (area.contains(bounds)) {
                     zoomArea = area;
                     bounds = MainWindowPlacement.normalBoundsForMacZoom(bounds, area);
@@ -961,12 +973,15 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
         // Place the normal window on the target display before asking the OS to maximize it.
         setExtendedState(Frame.NORMAL);
         setBounds(bounds);
-        normalWindowBounds = bounds;
+        windowPlacement.observe(bounds, initialDisplay, Frame.NORMAL);
         if (maximized) {
             if (zoomArea != null) {
                 setMaximizedBounds(zoomArea);
             }
             setExtendedState(Frame.MAXIMIZED_BOTH);
+        }
+        if (SystemUtils.isMacOs()) {
+            macWindowState = windowPlacement.savedState(maximized);
         }
         windowStateRestored = true;
     }
@@ -978,24 +993,63 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
                 screen.width - insets.left - insets.right, screen.height - insets.top - insets.bottom);
     }
 
-    private void rememberNormalWindowBounds() {
-        if (windowStateRestored && getExtendedState() == Frame.NORMAL) {
-            normalWindowBounds = getBounds();
+    private static String displayKey(GraphicsConfiguration config) {
+        return MainWindowPlacement.displayKey(config.getDevice().getIDstring(), config.getBounds());
+    }
+
+    private void rememberWindowPlacement() {
+        int state = getExtendedState();
+        if (!windowStateRestored || (state & Frame.ICONIFIED) != 0) {
+            return;
+        }
+        Rectangle window = getBounds();
+        GraphicsConfiguration config = getGraphicsConfiguration();
+        String display;
+        if (config != null && !window.isEmpty() && config.getBounds().contains(window)) {
+            display = displayKey(config);
+        } else {
+            // Decorations can extend past the screen, and the graphics configuration
+            // can still refer to the previous device during a move.
+            Map<String, Rectangle> screens = new LinkedHashMap<>();
+            for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+                GraphicsConfiguration screen = device.getDefaultConfiguration();
+                screens.put(displayKey(screen), screen.getBounds());
+            }
+            display = MainWindowPlacement.visibleDisplay(window, screens);
+        }
+        if (SystemUtils.isMacOs()) {
+            windowPlacement.observeMac(window, display, state, System.nanoTime());
+            macWindowState = windowPlacement.savedState(MainWindowPlacement.isMaximized(state, false));
+        } else {
+            windowPlacement.observe(window, display, state);
         }
     }
 
-    private void saveWindowState(ClientSettings settings) {
+    /** Capture the current frame state immediately before writing the settings on exit. */
+    public void saveWindowState(ClientSettings settings) {
         if (!windowStateRestored) {
             return;
         }
-        rememberNormalWindowBounds();
-        if (normalWindowBounds != null) {
-            Rectangle bounds = normalWindowBounds;
-            settings.setConfiguration(ClientSettings.CONF_FRAME_BOUNDS,
-                    bounds.x + "," + bounds.y + "," + bounds.width + "," + bounds.height);
+        rememberWindowPlacement();
+        boolean maximized = MainWindowPlacement.isMaximized(getExtendedState(), maximizedBeforeMinimizing);
+        MainWindowPlacement.SavedState state = windowPlacement.savedState(maximized);
+        if (SystemUtils.isMacOs()) {
+            macWindowState = state;
         }
-        settings.setConfiguration(ClientSettings.CONF_FRAME_MAXIMIZED, Boolean.toString(
-                MainWindowPlacement.isMaximized(getExtendedState(), maximizedBeforeMinimizing)));
+        applyWindowState(settings, state);
+    }
+
+    private static void applyWindowState(ClientSettings settings, MainWindowPlacement.SavedState state) {
+        String bounds = state.encodedBounds();
+        if (bounds != null) {
+            settings.setConfiguration(ClientSettings.CONF_FRAME_BOUNDS, bounds);
+        }
+        settings.setConfiguration(ClientSettings.CONF_FRAME_MAXIMIZED, Boolean.toString(state.maximized));
+        if (!state.maximizedDisplay.isEmpty()) {
+            settings.setConfiguration(ClientSettings.CONF_FRAME_MAXIMIZED_DISPLAY, state.maximizedDisplay);
+        } else {
+            settings.removeConfiguration(ClientSettings.CONF_FRAME_MAXIMIZED_DISPLAY);
+        }
     }
 
     private void updateWindowMenu() {
@@ -2539,6 +2593,8 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
                 JOptionPane.showMessageDialog(this, java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/JKanzleiGUI").getString("error.savingsettings") + ex.getMessage(), java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/JKanzleiGUI").getString("msg.title.error"), JOptionPane.ERROR_MESSAGE);
             }
 
+            // Ignore window events from disposal once the final state has been captured.
+            windowStateRestored = false;
             this.setVisible(false);
             this.dispose();
             System.exit(0);
@@ -2590,7 +2646,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     }//GEN-LAST:event_mnuAdminConsoleActionPerformed
 
     private void formComponentResized(java.awt.event.ComponentEvent evt) {//GEN-FIRST:event_formComponentResized
-        rememberNormalWindowBounds();
+        rememberWindowPlacement();
     }//GEN-LAST:event_formComponentResized
 
     private void mnuAboutActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuAboutActionPerformed
@@ -3156,7 +3212,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     }//GEN-LAST:event_mnuInvoiceCurrenciesActionPerformed
 
     private void formComponentMoved(java.awt.event.ComponentEvent evt) {//GEN-FIRST:event_formComponentMoved
-        rememberNormalWindowBounds();
+        rememberWindowPlacement();
     }//GEN-LAST:event_formComponentMoved
 
     private void mnuInvoiceTaxRatesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuInvoiceTaxRatesActionPerformed

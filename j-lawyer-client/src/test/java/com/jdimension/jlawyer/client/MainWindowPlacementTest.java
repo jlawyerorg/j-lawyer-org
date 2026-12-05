@@ -666,6 +666,7 @@ package com.jdimension.jlawyer.client;
 import java.awt.Frame;
 import java.awt.Rectangle;
 import java.util.List;
+import java.util.Map;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -679,15 +680,13 @@ public class MainWindowPlacementTest {
     public void restoresExistingBoundsOnTheSecondaryDisplay() {
         Rectangle saved = MainWindowPlacement.parseBounds("-1000,120,800,1100");
         assertEquals(saved, MainWindowPlacement.restoreBounds(
-                saved, List.of(PRIMARY, SECONDARY), TITLE_HEIGHT, false));
-        assertEquals(saved, MainWindowPlacement.restoreBounds(
-                saved, List.of(PRIMARY, SECONDARY), TITLE_HEIGHT, true));
+                saved, List.of(PRIMARY, SECONDARY), TITLE_HEIGHT));
     }
 
     @Test
     public void fallsBackWhenSecondaryDisplayWasRemoved() {
         Rectangle saved = new Rectangle(-1000, 120, 800, 1100);
-        assertNull(MainWindowPlacement.restoreBounds(saved, List.of(PRIMARY), TITLE_HEIGHT, true));
+        assertNull(MainWindowPlacement.restoreBounds(saved, List.of(PRIMARY), TITLE_HEIGHT));
     }
 
     @Test
@@ -696,37 +695,159 @@ public class MainWindowPlacementTest {
         Rectangle laptopDisplay = new Rectangle(-1920, 0, 1536, 912);
         Rectangle saved = new Rectangle(-1927, -7, 1213, 640);
         assertEquals(new Rectangle(-1920, 0, 1213, 640), MainWindowPlacement.restoreBounds(
-                saved, List.of(externalDisplay, laptopDisplay), TITLE_HEIGHT, true));
-        assertEquals(new Rectangle(-1927, 0, 1213, 640), MainWindowPlacement.restoreBounds(
-                saved, List.of(externalDisplay, laptopDisplay), TITLE_HEIGHT, false));
-        assertNull(MainWindowPlacement.restoreBounds(saved, List.of(externalDisplay), TITLE_HEIGHT, true));
+                saved, List.of(externalDisplay, laptopDisplay), TITLE_HEIGHT));
+        assertNull(MainWindowPlacement.restoreBounds(saved, List.of(externalDisplay), TITLE_HEIGHT));
     }
 
     @Test
     public void limitsOversizedWindowToTargetWorkArea() {
         Rectangle saved = new Rectangle(-1000, 90, 1300, 1900);
         assertEquals(SECONDARY, MainWindowPlacement.restoreBounds(
-                saved, List.of(PRIMARY, SECONDARY), TITLE_HEIGHT, true));
+                saved, List.of(PRIMARY, SECONDARY), TITLE_HEIGHT));
     }
 
     @Test
     public void choosesDisplayWithLargestOverlap() {
         Rectangle saved = new Rectangle(-200, 100, 1000, 500);
         assertEquals(new Rectangle(0, 100, 1000, 500), MainWindowPlacement.restoreBounds(
-                saved, List.of(SECONDARY, PRIMARY), TITLE_HEIGHT, true));
+                saved, List.of(SECONDARY, PRIMARY), TITLE_HEIGHT));
     }
 
     @Test
     public void requiresFullTitleHeightAndAtLeast64PixelsWidth() {
         assertNull(MainWindowPlacement.restoreBounds(
-                new Rectangle(1857, 80, 400, 300), List.of(PRIMARY), TITLE_HEIGHT, false));
+                new Rectangle(1857, 80, 400, 300), List.of(PRIMARY), TITLE_HEIGHT));
         assertNull(MainWindowPlacement.restoreBounds(
-                new Rectangle(100, -9, 400, 300), List.of(PRIMARY), TITLE_HEIGHT, false));
+                new Rectangle(100, -9, 400, 300), List.of(PRIMARY), TITLE_HEIGHT));
         assertNull(MainWindowPlacement.restoreBounds(
-                new Rectangle(1857, -7, 400, 300), List.of(PRIMARY), TITLE_HEIGHT, false));
+                new Rectangle(1857, -7, 400, 300), List.of(PRIMARY), TITLE_HEIGHT));
         Rectangle barelyVisible = new Rectangle(1856, 80, 400, 300);
-        assertEquals(barelyVisible, MainWindowPlacement.restoreBounds(
-                barelyVisible, List.of(PRIMARY), TITLE_HEIGHT, false));
+        assertEquals(new Rectangle(1520, 80, 400, 300), MainWindowPlacement.restoreBounds(
+                barelyVisible, List.of(PRIMARY), TITLE_HEIGHT));
+    }
+
+    @Test
+    public void fitsPartiallyVisibleNormalWindowIntoRemainingWorkArea() {
+        Rectangle saved = new Rectangle(1820, 100, 1600, 800);
+        assertEquals(new Rectangle(320, 100, 1600, 800), MainWindowPlacement.restoreBounds(
+                saved, List.of(PRIMARY), TITLE_HEIGHT));
+    }
+
+    @Test
+    public void fitsNormalWindowWithThreeDisplaysAndKeepsItOnTheTarget() {
+        Rectangle right = new Rectangle(1920, -200, 1080, 1700);
+        Rectangle saved = new Rectangle(2800, 1100, 1200, 900);
+        assertEquals(new Rectangle(1920, 600, 1080, 900), MainWindowPlacement.restoreBounds(
+                saved, List.of(SECONDARY, PRIMARY, right), TITLE_HEIGHT));
+    }
+
+    @Test
+    public void usesVisibleMaximizedDisplayAfterMovingWithWindowsShortcut() {
+        Rectangle landscape = new Rectangle(0, 0, 2560, 1392);
+        Rectangle portrait = new Rectangle(3840, 0, 1080, 1872);
+        Rectangle right = new Rectangle(4920, 0, 1080, 1872);
+        Map<String, Rectangle> areas = Map.of("main", landscape, "middle", portrait, "right", right);
+        Rectangle normal = new Rectangle(101, 163, 895, 614);
+        String display = MainWindowPlacement.visibleDisplay(new Rectangle(3833, -7, 1094, 1886), areas);
+        assertEquals("middle", display);
+        assertEquals(new Rectangle(3932, 629, 895, 614),
+                MainWindowPlacement.restoreBounds(normal, areas, TITLE_HEIGHT, display));
+        assertEquals(normal, MainWindowPlacement.restoreBounds(normal, areas, TITLE_HEIGHT, ""));
+    }
+
+    @Test
+    public void fitsNormalBoundsAboveVisibleMaximizedDisplayAfterMinimize() {
+        Rectangle normal = new Rectangle(3737, -18, 1000, 700);
+        Map<String, Rectangle> areas = Map.of("middle", new Rectangle(3840, 0, 1080, 1872));
+        assertEquals(new Rectangle(3840, 0, 1000, 700),
+                MainWindowPlacement.restoreBounds(normal, areas, TITLE_HEIGHT, "middle"));
+        assertNull(MainWindowPlacement.restoreBounds(normal, areas, TITLE_HEIGHT, ""));
+        assertNull(MainWindowPlacement.visibleDisplay(new Rectangle(-32000, -32000, 160, 30), areas));
+    }
+
+    @Test
+    public void remembersLastVisibleDisplayThroughMoveAndMinimize() {
+        MainWindowPlacement placement = new MainWindowPlacement();
+        Rectangle normal = new Rectangle(101, 163, 895, 614);
+        Rectangle middle = new Rectangle(3833, -7, 1094, 1886);
+        placement.observe(normal, "main", Frame.NORMAL);
+        placement.observe(new Rectangle(0, 0, 2560, 1392), "main", Frame.MAXIMIZED_BOTH);
+        placement.observe(middle, "middle", Frame.MAXIMIZED_BOTH);
+        placement.observe(new Rectangle(-32000, -32000, 160, 30), null, Frame.NORMAL);
+        placement.observe(normal, "main", Frame.ICONIFIED);
+        placement.observe(normal, "main", Frame.ICONIFIED | Frame.MAXIMIZED_BOTH);
+        assertEquals("middle", placement.lastVisibleDisplay());
+        assertEquals(normal, placement.normalBounds(true));
+
+        Rectangle restored = new Rectangle(3994, 645, 846, 640);
+        placement.observe(restored, "middle", Frame.NORMAL);
+        placement.observe(restored, "right", Frame.ICONIFIED);
+        assertEquals("middle", placement.lastVisibleDisplay());
+        assertEquals(restored, placement.normalBounds(false));
+    }
+
+    @Test
+    public void macZoomAnimationKeepsTheLastSettledNormalBoundsOnSave() {
+        MainWindowPlacement placement = new MainWindowPlacement();
+        String display = "secondary";
+        Rectangle normal = new Rectangle(-1020, 237, 835, 623);
+        placement.observe(new Rectangle(0, 0, 1000, 700), "primary", Frame.NORMAL);
+        placement.observeMac(normal, display, Frame.NORMAL, 0L);
+        int[][] samples = {
+            {1060, -1013, 224, 898, 628}, {1070, -1052, 216, 942, 645},
+            {1081, -1092, 207, 987, 665}, {1101, -1177, 189, 1083, 704},
+            {1146, -1386, 144, 1318, 802}, {1173, -1515, 117, 1464, 861},
+            {1201, -1641, 90, 1606, 920}, {1230, -1750, 66, 1729, 971},
+            {1255, -1831, 49, 1820, 1009}, {1288, -1896, 35, 1893, 1039}
+        };
+        for (int[] sample : samples) {
+            Rectangle frame = new Rectangle(sample[1], sample[2], sample[3], sample[4]);
+            placement.observeMac(frame, display, Frame.NORMAL, sample[0] * 1_000_000L);
+            placement.observeMac(frame, display, Frame.NORMAL, sample[0] * 1_000_000L);
+        }
+        placement.observeMac(new Rectangle(-1896, 35, 1893, 1039), display, Frame.MAXIMIZED_BOTH, 1301_000_000L);
+        placement.observeMac(new Rectangle(-1920, 30, 1920, 1050), display, Frame.MAXIMIZED_BOTH, 4363_000_000L);
+        assertEquals(normal, placement.normalBounds(true));
+        assertEquals(display, placement.lastVisibleDisplay());
+    }
+
+    @Test
+    public void macImmediateNormalCloseAndMinimizeUseLatestResize() {
+        MainWindowPlacement placement = new MainWindowPlacement();
+        Rectangle original = new Rectangle(70, 40, 1000, 600);
+        Rectangle resized = new Rectangle(110, 80, 790, 550);
+        placement.observe(original, "main", Frame.NORMAL);
+        placement.observeMac(resized, "main", Frame.NORMAL, 0L);
+        assertEquals(resized, placement.normalBounds(false));
+        placement.observeMac(new Rectangle(), null, Frame.ICONIFIED, 10_000_000L);
+        assertEquals(resized, placement.normalBounds(false));
+    }
+
+    @Test
+    public void macShutdownSnapshotKeepsNormalBoundsAndDisplayTogether() {
+        MainWindowPlacement placement = new MainWindowPlacement();
+        placement.observe(new Rectangle(110, 140, 740, 520), "main", Frame.NORMAL);
+        placement.observeMac(new Rectangle(0, 0, 1920, 1040), "main", Frame.MAXIMIZED_BOTH, 0);
+        MainWindowPlacement.SavedState zoomed = placement.savedState(true);
+
+        placement.observeMac(new Rectangle(350, 1220, 820, 570), "lower", Frame.NORMAL, 1_000_000L);
+        MainWindowPlacement.SavedState normal = placement.savedState(false);
+        placement.observeMac(new Rectangle(0, 0, 160, 30), "main", Frame.ICONIFIED, 2_000_000L);
+
+        assertEquals("110,140,740,520", zoomed.encodedBounds());
+        assertTrue(zoomed.maximized);
+        assertEquals("main", zoomed.maximizedDisplay);
+        assertEquals("350,1220,820,570", normal.encodedBounds());
+        assertFalse(normal.maximized);
+        assertEquals("", normal.maximizedDisplay);
+    }
+
+    @Test
+    public void missingMaximizedDisplayFallsBackEvenIfNormalBoundsStillFit() {
+        Rectangle normal = new Rectangle(101, 163, 895, 614);
+        String oldKey = MainWindowPlacement.displayKey("Display1", SECONDARY);
+        String reusedId = MainWindowPlacement.displayKey("Display1", PRIMARY);
+        assertNull(MainWindowPlacement.restoreBounds(normal, Map.of(reusedId, PRIMARY), TITLE_HEIGHT, oldKey));
     }
 
     @Test
@@ -741,7 +862,7 @@ public class MainWindowPlacementTest {
     public void recoversDistinctNormalBoundsFromLegacyMacZoomArea() {
         Rectangle area = new Rectangle(-1920, 30, 1920, 1050);
         Rectangle saved = new Rectangle(-1905, 38, 1920, 1050);
-        Rectangle restored = MainWindowPlacement.restoreBounds(saved, List.of(area), TITLE_HEIGHT, true);
+        Rectangle restored = MainWindowPlacement.restoreBounds(saved, List.of(area), TITLE_HEIGHT);
         Rectangle normal = MainWindowPlacement.normalBoundsForMacZoom(restored, area);
         assertEquals(new Rectangle(-1680, 161, 1440, 788), normal);
         assertEquals(normal, MainWindowPlacement.normalBoundsForMacZoom(normal, area));
