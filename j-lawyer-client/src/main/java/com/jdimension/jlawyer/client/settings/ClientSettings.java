@@ -714,6 +714,8 @@ public class ClientSettings {
     
     public static final String CONF_THEME="client.theme";
     public static final String CONF_FRAME_BOUNDS = "client.framebounds";
+    public static final String CONF_FRAME_MAXIMIZED = "client.framemaximized";
+    public static final String CONF_FRAME_MAXIMIZED_DISPLAY = "client.framemaximizeddisplay";
     
     public static final String CONF_UI_SCALING="client.ui.scaling";
     public static final String CONF_UI_FONTSIZEOFFSET="client.ui.fontsizeoffset";

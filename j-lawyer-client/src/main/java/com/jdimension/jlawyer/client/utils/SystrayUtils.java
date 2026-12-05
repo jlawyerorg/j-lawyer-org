@@ -663,6 +663,7 @@
  */
 package com.jdimension.jlawyer.client.utils;
 
+import com.jdimension.jlawyer.client.JKanzleiGUI;
 import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import java.awt.AWTException;
@@ -676,6 +677,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
+import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import org.apache.log4j.Logger;
 
@@ -729,6 +731,10 @@ public class SystrayUtils {
                     ClientSettings settings = ClientSettings.getInstance();
                     try {
                         log.debug("storing client configuration");
+                        JFrame mainWindow = EditorsRegistry.getInstance().getMainWindow();
+                        if (mainWindow instanceof JKanzleiGUI) {
+                            ((JKanzleiGUI) mainWindow).saveWindowState(settings);
+                        }
                         settings.saveConfiguration();
                     } catch (Exception ex) {
                         log.error("Error saving client configuration", ex);
