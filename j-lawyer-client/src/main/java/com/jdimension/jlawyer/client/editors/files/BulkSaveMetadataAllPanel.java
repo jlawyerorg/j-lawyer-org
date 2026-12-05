@@ -675,7 +675,6 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import org.apache.log4j.Logger;
@@ -724,14 +723,10 @@ public class BulkSaveMetadataAllPanel extends JPanel {
         this.cmdCorrespondent.setToolTipText("Absender / Empfänger aller zum Speichern markierten Dateien setzen");
         this.cmdCorrespondent.addActionListener(e -> this.correspondentForAll());
         this.cmdSuggest.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/j-lawyer-ai.png")));
-        this.cmdSuggest.setToolTipText("Einen Prompt für jede zum Speichern markierte Datei ausführen und die vorgeschlagenen Schlagworte eintragen");
-        this.cmdSuggest.addActionListener(e -> this.showSuggestMenu(this.cmdSuggest, false));
+        this.cmdSuggest.addActionListener(e -> this.fillAll(false));
         this.cmdSuggestTitles.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/j-lawyer-ai.png")));
-        this.cmdSuggestTitles.setToolTipText("Einen Prompt für jede zum Speichern markierte Datei ausführen und die vorgeschlagene Bezeichnung eintragen");
-        this.cmdSuggestTitles.addActionListener(e -> this.showSuggestMenu(this.cmdSuggestTitles, true));
-        boolean prompts = MetadataSuggester.hasPrompts();
-        this.cmdSuggest.setEnabled(prompts);
-        this.cmdSuggestTitles.setEnabled(prompts);
+        this.cmdSuggestTitles.addActionListener(e -> this.fillAll(true));
+        this.updateSuggestButtons();
         buttons.add(this.cmdKeywords);
         buttons.add(this.cmdCorrespondent);
         buttons.add(this.cmdSuggest);
@@ -779,15 +774,26 @@ public class BulkSaveMetadataAllPanel extends JPanel {
         }
     }
 
-    private void showSuggestMenu(JButton invoker, boolean titles) {
-        try {
-            JPopupMenu menu = new JPopupMenu();
-            MetadataSuggester.populateMenu(menu, prompt -> this.fillAll(prompt, titles));
-            menu.show(invoker, 0, invoker.getHeight());
-        } catch (Exception ex) {
-            log.error("Error loading assistant prompts", ex);
-            ThreadUtils.showErrorDialog(SwingUtilities.getWindowAncestor(this), "Fehler beim Laden der Prompts: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+    // enables the suggestion buttons if a default prompt is flagged for the purpose
+    private void updateSuggestButtons() {
+        AssistantPrompt keywordsPrompt = MetadataSuggester.getKeywordsPrompt();
+        AssistantPrompt titlePrompt = MetadataSuggester.getTitlePrompt();
+        this.cmdSuggest.setEnabled(keywordsPrompt != null);
+        this.cmdSuggest.setToolTipText(keywordsPrompt == null ? MetadataSuggester.HINT_NO_KEYWORDS_PROMPT
+                : "Standard-Prompt \"" + keywordsPrompt.getName() + "\" für jede zum Speichern markierte Datei ausführen und die vorgeschlagenen Schlagworte eintragen");
+        this.cmdSuggestTitles.setEnabled(titlePrompt != null);
+        this.cmdSuggestTitles.setToolTipText(titlePrompt == null ? MetadataSuggester.HINT_NO_TITLE_PROMPT
+                : "Standard-Prompt \"" + titlePrompt.getName() + "\" für jede zum Speichern markierte Datei ausführen und die vorgeschlagene Bezeichnung eintragen");
+    }
+
+    private void fillAll(boolean titles) {
+        AssistantPrompt prompt = titles ? MetadataSuggester.getTitlePrompt() : MetadataSuggester.getKeywordsPrompt();
+        if (prompt == null) {
+            this.updateSuggestButtons();
+            ThreadUtils.showErrorDialog(SwingUtilities.getWindowAncestor(this), titles ? MetadataSuggester.HINT_NO_TITLE_PROMPT : MetadataSuggester.HINT_NO_KEYWORDS_PROMPT, com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+            return;
         }
+        this.fillAll(prompt, titles);
     }
 
     // one file after the other, each result is entered as soon as it arrives; files without
@@ -847,9 +853,7 @@ public class BulkSaveMetadataAllPanel extends JPanel {
 
             @Override
             protected void done() {
-                boolean prompts = MetadataSuggester.hasPrompts();
-                cmdSuggest.setEnabled(prompts);
-                cmdSuggestTitles.setEnabled(prompts);
+                updateSuggestButtons();
                 try {
                     List<String> skipped = get();
                     if (skipped.isEmpty()) {

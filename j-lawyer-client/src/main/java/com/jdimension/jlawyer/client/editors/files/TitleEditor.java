@@ -671,7 +671,6 @@ import java.awt.Cursor;
 import javax.swing.JButton;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -690,7 +689,6 @@ public class TitleEditor extends JPanel {
 
     private final JTextField txtTitle = new JTextField(1);
     private final JButton cmdAssistant = new JButton();
-    private final JPopupMenu popPrompts = new JPopupMenu();
     private MetadataSuggester.TextSource source = null;
     private String caption = null;
     private String noSourceHint = "Vorschläge sind nur für ein einzelnes Dokument möglich";
@@ -700,21 +698,22 @@ public class TitleEditor extends JPanel {
         this.setOpaque(false);
         this.cmdAssistant.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/j-lawyer-ai.png")));
         this.cmdAssistant.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        this.cmdAssistant.addActionListener(e -> this.showPromptMenu());
+        this.cmdAssistant.addActionListener(e -> this.runDefaultPrompt());
         this.add(this.txtTitle, BorderLayout.CENTER);
         this.add(this.cmdAssistant, BorderLayout.EAST);
         this.updateAssistantButton();
     }
 
     private void updateAssistantButton() {
-        boolean prompts = MetadataSuggester.hasPrompts();
+        AssistantPrompt prompt = MetadataSuggester.getTitlePrompt();
+        boolean prompts = prompt != null;
         this.cmdAssistant.setEnabled(prompts && this.source != null && this.txtTitle.isEditable());
         if (!prompts) {
-            this.cmdAssistant.setToolTipText("Keine Assistenten-Prompts der Typen Chat oder Extraktion konfiguriert");
+            this.cmdAssistant.setToolTipText(MetadataSuggester.HINT_NO_TITLE_PROMPT);
         } else if (this.source == null) {
             this.cmdAssistant.setToolTipText(this.noSourceHint);
         } else {
-            this.cmdAssistant.setToolTipText("Bezeichnung von einem Assistenten vorschlagen lassen");
+            this.cmdAssistant.setToolTipText("Bezeichnung von einem Assistenten vorschlagen lassen (Prompt: " + prompt.getName() + ")");
         }
     }
 
@@ -761,17 +760,18 @@ public class TitleEditor extends JPanel {
         this.updateAssistantButton();
     }
 
-    private void showPromptMenu() {
+    // runs the prompt flagged as default for document titles - no choice of prompt for the user
+    private void runDefaultPrompt() {
         if (this.source == null) {
             return;
         }
-        try {
-            MetadataSuggester.populateMenu(this.popPrompts, this::runPrompt);
-            this.popPrompts.show(this.cmdAssistant, 0, this.cmdAssistant.getHeight());
-        } catch (Exception ex) {
-            log.error("Error loading assistant prompts", ex);
-            ThreadUtils.showErrorDialog(SwingUtilities.getWindowAncestor(this), "Fehler beim Laden der Prompts: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+        AssistantPrompt prompt = MetadataSuggester.getTitlePrompt();
+        if (prompt == null) {
+            this.updateAssistantButton();
+            ThreadUtils.showErrorDialog(SwingUtilities.getWindowAncestor(this), MetadataSuggester.HINT_NO_TITLE_PROMPT, com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+            return;
         }
+        this.runPrompt(prompt);
     }
 
     private void runPrompt(AssistantPrompt prompt) {

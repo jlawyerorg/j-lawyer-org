@@ -696,7 +696,6 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
@@ -793,9 +792,11 @@ public class DocumentPropertiesDialog extends JDialog {
             this.chkReceived.setSelected(true);
         });
         this.cmdSuggest.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/j-lawyer-ai.png")));
-        this.cmdSuggest.setToolTipText("Einen Prompt für jedes ausgewählte Dokument ausführen und die Vorschläge je Dokument übernehmen");
-        this.cmdSuggest.setEnabled(!readOnly && MetadataSuggester.hasPrompts());
-        this.cmdSuggest.addActionListener(e -> this.showSuggestMenu());
+        AssistantPrompt keywordsPrompt = MetadataSuggester.getKeywordsPrompt();
+        this.cmdSuggest.setToolTipText(keywordsPrompt == null ? MetadataSuggester.HINT_NO_KEYWORDS_PROMPT
+                : "Standard-Prompt \"" + keywordsPrompt.getName() + "\" für jedes ausgewählte Dokument ausführen und die Vorschläge je Dokument übernehmen");
+        this.cmdSuggest.setEnabled(!readOnly && keywordsPrompt != null);
+        this.cmdSuggest.addActionListener(e -> this.suggestWithDefaultPrompt());
 
         // activate a field as soon as it is used
         this.txtTitle.getDocument().addDocumentListener(new SimpleChange(() -> this.chkTitle.setSelected(true)));
@@ -869,15 +870,14 @@ public class DocumentPropertiesDialog extends JDialog {
         p.add(field, fc);
     }
 
-    private void showSuggestMenu() {
-        try {
-            JPopupMenu menu = new JPopupMenu();
-            MetadataSuggester.populateMenu(menu, this::suggestForAll);
-            menu.show(this.cmdSuggest, 0, this.cmdSuggest.getHeight());
-        } catch (Exception ex) {
-            log.error("Error loading assistant prompts", ex);
-            ThreadUtils.showErrorDialog(this, "Fehler beim Laden der Prompts: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+    // runs the prompt flagged as default for document keywords - no choice of prompt for the user
+    private void suggestWithDefaultPrompt() {
+        AssistantPrompt prompt = MetadataSuggester.getKeywordsPrompt();
+        if (prompt == null) {
+            ThreadUtils.showErrorDialog(this, MetadataSuggester.HINT_NO_KEYWORDS_PROMPT, com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+            return;
         }
+        this.suggestForAll(prompt);
     }
 
     // runs the prompt for one document after the other, then lets the user pick per document

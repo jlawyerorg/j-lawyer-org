@@ -904,8 +904,26 @@ public interface IntegrationServiceRemote {
     
     List<AssistantPrompt> getAllAssistantPrompts() throws Exception;
 
+    /**
+     * Adds a custom assistant prompt. If the prompt is flagged as default for document titles or
+     * keywords, the flag is removed from all other prompts, so that at most one prompt carries
+     * each flag. The flags are only kept for prompts of request type chat or extract.
+     *
+     * @param ap the prompt to add; its id is generated
+     * @return the stored prompt
+     * @throws Exception if the prompt cannot be stored
+     */
     AssistantPrompt addAssistantPrompt(AssistantPrompt ap) throws Exception;
 
+    /**
+     * Updates a custom assistant prompt. If the prompt is flagged as default for document titles
+     * or keywords, the flag is removed from all other prompts, so that at most one prompt carries
+     * each flag. The flags are only kept for prompts of request type chat or extract.
+     *
+     * @param ap the prompt to update
+     * @return the updated prompt
+     * @throws Exception if the prompt cannot be stored
+     */
     AssistantPrompt updateAssistantPrompt(AssistantPrompt ap) throws Exception;
 
     void removeAssistantPrompt(AssistantPrompt ap) throws Exception;

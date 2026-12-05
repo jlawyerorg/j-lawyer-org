@@ -1886,8 +1886,41 @@ public class IntegrationService implements IntegrationServiceRemote, Integration
         StringGenerator idGen = new StringGenerator();
         String id = idGen.getID().toString();
         ap.setId(id);
+        this.makeDefaultFlagsUnique(ap);
         this.assistantPromptFacade.create(ap);
         return this.assistantPromptFacade.find(id);
+    }
+
+    // a prompt that is saved as default for document titles / keywords takes the flag from any
+    // other prompt - there is at most one default per purpose. Only chat and extract prompts can
+    // carry the flags, as only those are used for metadata suggestions.
+    private void makeDefaultFlagsUnique(AssistantPrompt ap) {
+        boolean supported = "chat".equals(ap.getRequestType()) || "extract".equals(ap.getRequestType());
+        if (!supported) {
+            ap.setDefaultDocTitle(false);
+            ap.setDefaultDocKeywords(false);
+            return;
+        }
+        if (!ap.isDefaultDocTitle() && !ap.isDefaultDocKeywords()) {
+            return;
+        }
+        for (AssistantPrompt other : this.assistantPromptFacade.findAll()) {
+            if (other.getId() == null || other.getId().equals(ap.getId())) {
+                continue;
+            }
+            boolean changed = false;
+            if (ap.isDefaultDocTitle() && other.isDefaultDocTitle()) {
+                other.setDefaultDocTitle(false);
+                changed = true;
+            }
+            if (ap.isDefaultDocKeywords() && other.isDefaultDocKeywords()) {
+                other.setDefaultDocKeywords(false);
+                changed = true;
+            }
+            if (changed) {
+                this.assistantPromptFacade.edit(other);
+            }
+        }
     }
 
     @Override
@@ -1904,6 +1937,7 @@ public class IntegrationService implements IntegrationServiceRemote, Integration
     @Override
     @RolesAllowed(value = {"loginRole"})
     public AssistantPrompt updateAssistantPrompt(AssistantPrompt ap) throws Exception {
+        this.makeDefaultFlagsUnique(ap);
         this.assistantPromptFacade.edit(ap);
         return ap;
     }

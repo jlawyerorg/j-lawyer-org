@@ -687,7 +687,15 @@ public class AssistantPromptTableCellRenderer extends DefaultTableCellRenderer {
 
         switch (column) {
             case 0:
-                ((JLabel) ((Component) returnRenderer)).setText(ap.getName());
+                String label = ap.getName();
+                if (ap.isDefaultDocTitle() && ap.isDefaultDocKeywords()) {
+                    label = label + " (Standard: Bezeichnung, Schlagworte)";
+                } else if (ap.isDefaultDocTitle()) {
+                    label = label + " (Standard: Bezeichnung)";
+                } else if (ap.isDefaultDocKeywords()) {
+                    label = label + " (Standard: Schlagworte)";
+                }
+                ((JLabel) ((Component) returnRenderer)).setText(label);
                 break;
             case 1:
                 ((JLabel) ((Component) returnRenderer)).setText(ap.getRequestType());

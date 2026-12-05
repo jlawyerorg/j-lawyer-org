@@ -666,6 +666,7 @@ package com.jdimension.jlawyer.client.editors.files;
 import com.jdimension.jlawyer.client.utils.ThreadUtils;
 import com.jdimension.jlawyer.documents.DocumentKeywords;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
+import com.jdimension.jlawyer.persistence.AssistantPrompt;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.event.KeyAdapter;
@@ -696,7 +697,6 @@ public class KeywordsEditor extends JPanel {
 
     private final JTextField txtKeywords = new JTextField(1);
     private final JButton cmdAssistant = new JButton();
-    private final JPopupMenu popPrompts = new JPopupMenu();
     private final JPopupMenu popCompletion = new JPopupMenu();
 
     private List<String> caseKeywords = new ArrayList<>();
@@ -712,7 +712,7 @@ public class KeywordsEditor extends JPanel {
         this.cmdAssistant.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/j-lawyer-ai.png")));
         this.cmdAssistant.setToolTipText("Schlagworte von einem Assistenten vorschlagen lassen");
         this.cmdAssistant.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        this.cmdAssistant.addActionListener(e -> this.showPromptMenu());
+        this.cmdAssistant.addActionListener(e -> this.runDefaultPrompt());
         this.popCompletion.setFocusable(false);
 
         this.txtKeywords.addKeyListener(new KeyAdapter() {
@@ -737,14 +737,15 @@ public class KeywordsEditor extends JPanel {
     }
 
     private void updateAssistantButton() {
-        boolean prompts = MetadataSuggester.hasPrompts();
+        AssistantPrompt prompt = MetadataSuggester.getKeywordsPrompt();
+        boolean prompts = prompt != null;
         this.cmdAssistant.setEnabled(prompts && this.source != null && this.txtKeywords.isEditable());
         if (!prompts) {
-            this.cmdAssistant.setToolTipText("Keine Assistenten-Prompts der Typen Chat oder Extraktion konfiguriert");
+            this.cmdAssistant.setToolTipText(MetadataSuggester.HINT_NO_KEYWORDS_PROMPT);
         } else if (this.source == null) {
             this.cmdAssistant.setToolTipText(this.noSourceHint);
         } else {
-            this.cmdAssistant.setToolTipText("Schlagworte von einem Assistenten vorschlagen lassen");
+            this.cmdAssistant.setToolTipText("Schlagworte von einem Assistenten vorschlagen lassen (Prompt: " + prompt.getName() + ")");
         }
     }
 
@@ -858,20 +859,21 @@ public class KeywordsEditor extends JPanel {
         }
     }
 
-    private void showPromptMenu() {
+    // runs the prompt flagged as default for document keywords - no choice of prompt for the user
+    private void runDefaultPrompt() {
         if (this.source == null) {
             return;
         }
-        try {
-            MetadataSuggester.populateMenu(this.popPrompts, prompt -> this.runPrompt(prompt));
-            this.popPrompts.show(this.cmdAssistant, 0, this.cmdAssistant.getHeight());
-        } catch (Exception ex) {
-            log.error("Error loading assistant prompts", ex);
-            ThreadUtils.showErrorDialog(SwingUtilities.getWindowAncestor(this), "Fehler beim Laden der Prompts: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+        AssistantPrompt prompt = MetadataSuggester.getKeywordsPrompt();
+        if (prompt == null) {
+            this.updateAssistantButton();
+            ThreadUtils.showErrorDialog(SwingUtilities.getWindowAncestor(this), MetadataSuggester.HINT_NO_KEYWORDS_PROMPT, com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+            return;
         }
+        this.runPrompt(prompt);
     }
 
-    private void runPrompt(com.jdimension.jlawyer.persistence.AssistantPrompt prompt) {
+    private void runPrompt(AssistantPrompt prompt) {
         final MetadataSuggester.TextSource src = this.source;
         final String dialogCaption = this.caption;
         final String current = this.txtKeywords.getText();

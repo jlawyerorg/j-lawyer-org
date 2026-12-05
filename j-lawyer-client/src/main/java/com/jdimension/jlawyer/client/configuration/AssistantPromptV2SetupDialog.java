@@ -71,6 +71,8 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
     private JLabel lblSupportsTools;
     private JCheckBox chkAnonymize;
     private JCheckBox chkLoadToolsOnDemand;
+    private JCheckBox chkDefaultDocTitle;
+    private JCheckBox chkDefaultDocKeywords;
     private JTextArea taModelDescription;
     private JButton cmdAdd;
     private JButton cmdRemove;
@@ -157,6 +159,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         this.cmbRequestType.addActionListener(e -> {
             updateAnonymizeCheckBox();
             updateLoadToolsOnDemandCheckBox();
+            updateDefaultDocCheckBoxes();
             if (!updatingUI) {
                 updateModelComboBox();
             }
@@ -249,6 +252,55 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         return this.chkLoadToolsOnDemand.isSelected() && AiCapability.REQUESTTYPE_CHAT.equals(this.cmbRequestType.getSelectedItem());
     }
 
+    // only chat and extract prompts are used for title / keyword suggestions
+    private static boolean isMetadataRequestType(Object requestType) {
+        return AiCapability.REQUESTTYPE_CHAT.equals(requestType) || AiCapability.REQUESTTYPE_EXTRACT.equals(requestType);
+    }
+
+    private void updateDefaultDocCheckBoxes() {
+        boolean supported = isMetadataRequestType(this.cmbRequestType.getSelectedItem());
+        this.chkDefaultDocTitle.setEnabled(supported);
+        this.chkDefaultDocKeywords.setEnabled(supported);
+        if (!supported) {
+            this.chkDefaultDocTitle.setSelected(false);
+            this.chkDefaultDocKeywords.setSelected(false);
+        }
+    }
+
+    private boolean isDefaultDocTitleSelected() {
+        return this.chkDefaultDocTitle.isSelected() && isMetadataRequestType(this.cmbRequestType.getSelectedItem());
+    }
+
+    private boolean isDefaultDocKeywordsSelected() {
+        return this.chkDefaultDocKeywords.isSelected() && isMetadataRequestType(this.cmbRequestType.getSelectedItem());
+    }
+
+    // the server takes the default flags from all other prompts when a prompt is saved with them -
+    // mirror that on the prompts shown in the table
+    private void syncDefaultFlags(AssistantPrompt saved) {
+        if (saved == null || (!saved.isDefaultDocTitle() && !saved.isDefaultDocKeywords())) {
+            return;
+        }
+        TableModel model = this.tblPrompts.getModel();
+        for (int i = 0; i < model.getRowCount(); i++) {
+            Object o = model.getValueAt(i, 0);
+            if (!(o instanceof AssistantPrompt) || o == saved) {
+                continue;
+            }
+            AssistantPrompt other = (AssistantPrompt) o;
+            if (other.getId() != null && other.getId().equals(saved.getId())) {
+                continue;
+            }
+            if (saved.isDefaultDocTitle()) {
+                other.setDefaultDocTitle(false);
+            }
+            if (saved.isDefaultDocKeywords()) {
+                other.setDefaultDocKeywords(false);
+            }
+        }
+        this.tblPrompts.repaint();
+    }
+
     private void resetDetails() {
         updatingUI = true;
         this.txtName.setText("");
@@ -264,6 +316,9 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         updateAnonymizeCheckBox();
         this.chkLoadToolsOnDemand.setSelected(false);
         updateLoadToolsOnDemandCheckBox();
+        this.chkDefaultDocTitle.setSelected(false);
+        this.chkDefaultDocKeywords.setSelected(false);
+        updateDefaultDocCheckBoxes();
         clearConfigPanel();
         updateDeductTokensLabel();
         updatingUI = false;
@@ -451,6 +506,9 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         updateAnonymizeCheckBox();
         this.chkLoadToolsOnDemand.setSelected(ap.isLoadToolsOnDemand());
         updateLoadToolsOnDemandCheckBox();
+        this.chkDefaultDocTitle.setSelected(ap.isDefaultDocTitle());
+        this.chkDefaultDocKeywords.setSelected(ap.isDefaultDocKeywords());
+        updateDefaultDocCheckBoxes();
         updatingUI = false;
 
         // Update model combo for this request type
@@ -655,6 +713,12 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         chkLoadToolsOnDemand = new JCheckBox("Werkzeuge bei Bedarf nachladen");
         chkLoadToolsOnDemand.setToolTipText("<html>Nur f\u00fcr Chats: Es werden zun\u00e4chst nur die Grundwerkzeuge an das KI-Modell gesendet,<br/>weitere Werkzeuggruppen l\u00e4dt das Modell bei Bedarf selbst nach. Das spart Kontext,<br/>funktioniert aber nicht mit jedem Modell zuverl\u00e4ssig.</html>");
 
+        chkDefaultDocTitle = new JCheckBox("Standard f\u00fcr Dokumentbezeichnung");
+        chkDefaultDocTitle.setToolTipText("<html>Dieser Prompt wird ausgef\u00fchrt, wenn eine Dokumentbezeichnung per KI vorgeschlagen werden soll.<br/>Nur ein Prompt kann Standard sein - beim Speichern wird die Markierung anderer Prompts entfernt.<br/>Nur f\u00fcr Chat- und Extraktions-Prompts.</html>");
+
+        chkDefaultDocKeywords = new JCheckBox("Standard f\u00fcr Schlagworte");
+        chkDefaultDocKeywords.setToolTipText("<html>Dieser Prompt wird ausgef\u00fchrt, wenn Schlagworte f\u00fcr Dokumente per KI vorgeschlagen werden sollen.<br/>Nur ein Prompt kann Standard sein - beim Speichern wird die Markierung anderer Prompts entfernt.<br/>Nur f\u00fcr Chat- und Extraktions-Prompts.</html>");
+
         JLabel jLabelModelDesc = new JLabel();
         taModelDescription = new JTextArea();
         taModelDescription.setColumns(20);
@@ -713,6 +777,10 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                                                                 .addComponent(lblSupportsTools))
                                                         .addComponent(chkAnonymize)
                                                         .addComponent(chkLoadToolsOnDemand)
+                                                        .addGroup(layout.createSequentialGroup()
+                                                                .addComponent(chkDefaultDocTitle)
+                                                                .addPreferredGap(LayoutStyle.ComponentPlacement.UNRELATED)
+                                                                .addComponent(chkDefaultDocKeywords))
                                                         .addComponent(jScrollPaneModelDesc)))
                                         .addComponent(configScrollPane)
                                         .addGroup(layout.createSequentialGroup()
@@ -757,6 +825,10 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                                                 .addComponent(chkAnonymize)
                                                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
                                                 .addComponent(chkLoadToolsOnDemand)
+                                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
+                                                .addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
+                                                        .addComponent(chkDefaultDocTitle)
+                                                        .addComponent(chkDefaultDocKeywords))
                                                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
                                                 .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
                                                         .addComponent(jScrollPaneModelDesc, GroupLayout.PREFERRED_SIZE, 80, GroupLayout.PREFERRED_SIZE)
@@ -834,9 +906,12 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             ap.setConfiguration(collectConfigValues());
             ap.setAnonymize(isAnonymizeSelected());
             ap.setLoadToolsOnDemand(isLoadToolsOnDemandSelected());
+            ap.setDefaultDocTitle(isDefaultDocTitleSelected());
+            ap.setDefaultDocKeywords(isDefaultDocKeywordsSelected());
 
             AssistantPrompt savedPrompt = locator.lookupIntegrationServiceRemote().addAssistantPrompt(ap);
             AssistantAccess.getInstance().flushCustomPrompts();
+            this.syncDefaultFlags(savedPrompt);
 
             ((DefaultTableModel) this.tblPrompts.getModel()).addRow(new Object[]{savedPrompt, savedPrompt.getRequestType()});
             this.tblPrompts.getSelectionModel().setSelectionInterval(this.tblPrompts.getRowCount() - 1, this.tblPrompts.getRowCount() - 1);
@@ -875,6 +950,8 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             ap.setConfiguration(configStr.isEmpty() ? null : configStr);
             ap.setAnonymize(isAnonymizeSelected());
             ap.setLoadToolsOnDemand(isLoadToolsOnDemandSelected());
+            ap.setDefaultDocTitle(isDefaultDocTitleSelected());
+            ap.setDefaultDocKeywords(isDefaultDocKeywordsSelected());
 
             ClientSettings settings = ClientSettings.getInstance();
             try {
@@ -885,6 +962,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                 row = this.tblPrompts.convertRowIndexToModel(row);
                 ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(savedPrompt, row, 0);
                 ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(savedPrompt.getRequestType(), row, 1);
+                this.syncDefaultFlags(savedPrompt);
                 this.refreshSubMenuModel();
 
             } catch (Exception ex) {
@@ -939,6 +1017,9 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             ap.setConfiguration(source.getConfiguration());
             ap.setAnonymize(source.isAnonymize());
             ap.setLoadToolsOnDemand(source.isLoadToolsOnDemand());
+            // a copy does not take over the default for titles / keywords
+            ap.setDefaultDocTitle(false);
+            ap.setDefaultDocKeywords(false);
 
             AssistantPrompt savedPrompt = locator.lookupIntegrationServiceRemote().addAssistantPrompt(ap);
             AssistantAccess.getInstance().flushCustomPrompts();
@@ -973,6 +1054,8 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         json.put("modelRef", ap.getModelRef());
         json.put("anonymize", ap.isAnonymize());
         json.put("loadToolsOnDemand", ap.isLoadToolsOnDemand());
+        json.put("defaultDocTitle", ap.isDefaultDocTitle());
+        json.put("defaultDocKeywords", ap.isDefaultDocKeywords());
 
         String configuration = ap.getConfiguration();
         if (configuration != null && !configuration.isEmpty()) {
@@ -1087,10 +1170,14 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             Object loadToolsOnDemand = json.get("loadToolsOnDemand");
             ap.setLoadToolsOnDemand(Boolean.TRUE.equals(loadToolsOnDemand) && AiCapability.REQUESTTYPE_CHAT.equals(requestType));
 
+            ap.setDefaultDocTitle(Boolean.TRUE.equals(json.get("defaultDocTitle")) && isMetadataRequestType(requestType));
+            ap.setDefaultDocKeywords(Boolean.TRUE.equals(json.get("defaultDocKeywords")) && isMetadataRequestType(requestType));
+
             ClientSettings settings = ClientSettings.getInstance();
             JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
             AssistantPrompt savedPrompt = locator.lookupIntegrationServiceRemote().addAssistantPrompt(ap);
             AssistantAccess.getInstance().flushCustomPrompts();
+            this.syncDefaultFlags(savedPrompt);
 
             ((DefaultTableModel) this.tblPrompts.getModel()).addRow(new Object[]{savedPrompt, savedPrompt.getRequestType()});
             int modelRow = this.tblPrompts.getModel().getRowCount() - 1;

@@ -681,18 +681,15 @@ import com.jdimension.jlawyer.persistence.AssistantConfig;
 import com.jdimension.jlawyer.persistence.AssistantPrompt;
 import com.jdimension.jlawyer.services.IntegrationServiceRemote;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
-import java.awt.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
-import javax.swing.JMenuItem;
-import javax.swing.JPopupMenu;
-import javax.swing.JSeparator;
 
 /**
- * Suggests keywords or a title for a document by running one of the user's assistant prompts of
- * the request types "chat" or "extract" on the document's text.
+ * Suggests keywords or a title for a document by running an assistant prompt of the request types
+ * "chat" or "extract" on the document's text. Per purpose, one custom prompt is flagged as the
+ * default (see {@link AssistantPrompt#isDefaultDocTitle()} and
+ * {@link AssistantPrompt#isDefaultDocKeywords()}); the suggestion buttons run that prompt directly.
  *
  * @author jens
  */
@@ -764,42 +761,82 @@ public class MetadataSuggester {
         };
     }
 
+    /** hint for disabled title buttons when no prompt is flagged as default */
+    public static final String HINT_NO_TITLE_PROMPT = "Kein Standard-Prompt f\u00fcr Dokumentbezeichnungen festgelegt (Einstellungen \u203a Ingo \u203a Prompts)";
+    /** hint for disabled keyword buttons when no prompt is flagged as default */
+    public static final String HINT_NO_KEYWORDS_PROMPT = "Kein Standard-Prompt f\u00fcr Schlagworte festgelegt (Einstellungen \u203a Ingo \u203a Prompts)";
+
     /**
-     * @return true if at least one prompt of type chat or extract is configured
+     * @return the prompt flagged as default for document title suggestions, null if there is none
      */
-    public static boolean hasPrompts() {
+    public static AssistantPrompt getTitlePrompt() {
+        return findDefault(true);
+    }
+
+    /**
+     * @return the prompt flagged as default for document keyword suggestions, null if there is
+     * none
+     */
+    public static AssistantPrompt getKeywordsPrompt() {
+        return findDefault(false);
+    }
+
+    /**
+     * @return true if a prompt is flagged as default for document title suggestions
+     */
+    public static boolean hasTitlePrompt() {
+        return getTitlePrompt() != null;
+    }
+
+    /**
+     * @return true if a prompt is flagged as default for document keyword suggestions
+     */
+    public static boolean hasKeywordsPrompt() {
+        return getKeywordsPrompt() != null;
+    }
+
+    private static AssistantPrompt findDefault(boolean title) {
         try {
             AssistantAccess ingo = AssistantAccess.getInstance();
-            return !ingo.getCustomPrompts(AiCapability.REQUESTTYPE_CHAT).isEmpty() || !ingo.getCustomPrompts(AiCapability.REQUESTTYPE_EXTRACT).isEmpty();
+            List<AssistantPrompt> prompts = new ArrayList<>(ingo.getCustomPrompts(AiCapability.REQUESTTYPE_CHAT));
+            prompts.addAll(ingo.getCustomPrompts(AiCapability.REQUESTTYPE_EXTRACT));
+            return findDefault(prompts, title);
         } catch (Throwable t) {
-            return false;
+            return null;
         }
     }
 
     /**
-     * Fills a popup with all prompts of type chat, followed by all prompts of type extract.
-     *
-     * @param menu the popup to fill, cleared first
-     * @param onSelect called with the prompt the user picks
-     * @throws Exception if the prompts cannot be loaded
+     * @param prompts the custom prompts to look at
+     * @param title true for the title default, false for the keywords default
+     * @return the first prompt carrying the flag, null if there is none
      */
-    public static void populateMenu(JPopupMenu menu, Consumer<AssistantPrompt> onSelect) throws Exception {
-        AssistantAccess ingo = AssistantAccess.getInstance();
-        ingo.populatePromptMenu(menu, AiCapability.REQUESTTYPE_CHAT, onSelect);
-        JPopupMenu extract = new JPopupMenu();
-        ingo.populatePromptMenu(extract, AiCapability.REQUESTTYPE_EXTRACT, onSelect);
-        Component[] extractItems = extract.getComponents();
-        if (menu.getComponentCount() > 0 && extractItems.length > 0) {
-            menu.add(new JSeparator());
+    static AssistantPrompt findDefault(List<AssistantPrompt> prompts, boolean title) {
+        if (prompts == null) {
+            return null;
         }
-        for (Component c : extractItems) {
-            menu.add(c);
+        for (AssistantPrompt p : prompts) {
+            if (p != null && (title ? p.isDefaultDocTitle() : p.isDefaultDocKeywords())) {
+                return p;
+            }
         }
-        if (menu.getComponentCount() == 0) {
-            JMenuItem none = new JMenuItem("keine Prompts der Typen Chat / Extraktion konfiguriert");
-            none.setEnabled(false);
-            menu.add(none);
+        return null;
+    }
+
+    private static AssistantPrompt requireTitlePrompt() throws Exception {
+        AssistantPrompt p = getTitlePrompt();
+        if (p == null) {
+            throw new Exception(HINT_NO_TITLE_PROMPT);
         }
+        return p;
+    }
+
+    private static AssistantPrompt requireKeywordsPrompt() throws Exception {
+        AssistantPrompt p = getKeywordsPrompt();
+        if (p == null) {
+            throw new Exception(HINT_NO_KEYWORDS_PROMPT);
+        }
+        return p;
     }
 
     /**
@@ -879,6 +916,46 @@ public class MetadataSuggester {
      */
     public static String suggestTitle(AssistantPrompt prompt, TextSource source, String currentTitle) throws Exception {
         return parseTitle(runPrompt(prompt, source, currentTitle, source.getCurrentKeywords(), MAX_TEXT_WORDS_TITLE));
+    }
+
+    /**
+     * Runs the default keywords prompt on the text of a source. Blocks until the assistant has
+     * answered - call it from a background thread.
+     *
+     * @param source the text and context
+     * @param currentKeywords the keywords currently entered
+     * @return the suggested keywords, normalized
+     * @throws Exception if no default prompt is configured, there is no text or the assistant
+     * reports an error
+     */
+    public static List<String> suggest(TextSource source, String currentKeywords) throws Exception {
+        return suggest(requireKeywordsPrompt(), source, currentKeywords);
+    }
+
+    /**
+     * Runs the default keywords prompt on a document. Blocks until the assistant has answered.
+     *
+     * @param doc the document
+     * @param currentKeywords the keywords currently entered
+     * @return the suggested keywords, normalized
+     * @throws Exception if no default prompt is configured or the assistant reports an error
+     */
+    public static List<String> suggest(ArchiveFileDocumentsBean doc, String currentKeywords) throws Exception {
+        return suggest(requireKeywordsPrompt(), forCaseDocument(doc), currentKeywords);
+    }
+
+    /**
+     * Runs the default title prompt on the text of a source. Blocks until the assistant has
+     * answered - call it from a background thread.
+     *
+     * @param source the text and context
+     * @param currentTitle the title currently entered
+     * @return the suggested title, empty if the answer has none
+     * @throws Exception if no default prompt is configured, there is no text or the assistant
+     * reports an error
+     */
+    public static String suggestTitle(TextSource source, String currentTitle) throws Exception {
+        return suggestTitle(requireTitlePrompt(), source, currentTitle);
     }
 
     /**

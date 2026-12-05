@@ -41,6 +41,8 @@ public class RestfulAssistantPromptV8 {
     private String configuration;
     private Boolean anonymize;
     private Boolean loadToolsOnDemand;
+    private Boolean defaultDocTitle;
+    private Boolean defaultDocKeywords;
 
     public RestfulAssistantPromptV8() {
     }
@@ -56,6 +58,8 @@ public class RestfulAssistantPromptV8 {
         dto.configuration = ap.getConfiguration();
         dto.anonymize = ap.isAnonymize();
         dto.loadToolsOnDemand = ap.isLoadToolsOnDemand();
+        dto.defaultDocTitle = ap.isDefaultDocTitle();
+        dto.defaultDocKeywords = ap.isDefaultDocKeywords();
         return dto;
     }
 
@@ -72,6 +76,12 @@ public class RestfulAssistantPromptV8 {
         }
         if (this.loadToolsOnDemand != null) {
             ap.setLoadToolsOnDemand(this.loadToolsOnDemand);
+        }
+        if (this.defaultDocTitle != null) {
+            ap.setDefaultDocTitle(this.defaultDocTitle);
+        }
+        if (this.defaultDocKeywords != null) {
+            ap.setDefaultDocKeywords(this.defaultDocKeywords);
         }
     }
 
@@ -145,6 +155,28 @@ public class RestfulAssistantPromptV8 {
 
     public void setLoadToolsOnDemand(Boolean loadToolsOnDemand) {
         this.loadToolsOnDemand = loadToolsOnDemand;
+    }
+
+    /**
+     * @return true if this prompt runs for AI suggestions of document titles (at most one prompt)
+     */
+    public Boolean getDefaultDocTitle() {
+        return defaultDocTitle;
+    }
+
+    public void setDefaultDocTitle(Boolean defaultDocTitle) {
+        this.defaultDocTitle = defaultDocTitle;
+    }
+
+    /**
+     * @return true if this prompt runs for AI suggestions of document keywords (at most one prompt)
+     */
+    public Boolean getDefaultDocKeywords() {
+        return defaultDocKeywords;
+    }
+
+    public void setDefaultDocKeywords(Boolean defaultDocKeywords) {
+        this.defaultDocKeywords = defaultDocKeywords;
     }
 
 }

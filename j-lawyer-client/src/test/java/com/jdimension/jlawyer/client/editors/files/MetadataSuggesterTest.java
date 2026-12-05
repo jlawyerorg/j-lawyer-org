@@ -663,8 +663,13 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.client.editors.files;
 
+import com.jdimension.jlawyer.persistence.AssistantPrompt;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 /**
  *
@@ -700,5 +705,34 @@ public class MetadataSuggesterTest {
         assertEquals("Mahnung", MetadataSuggester.parseTitle("# Mahnung"));
         assertEquals("", MetadataSuggester.parseTitle(null));
         assertEquals("", MetadataSuggester.parseTitle("  \n "));
+    }
+
+    private static AssistantPrompt prompt(String name, boolean title, boolean keywords) {
+        AssistantPrompt p = new AssistantPrompt(name);
+        p.setName(name);
+        p.setDefaultDocTitle(title);
+        p.setDefaultDocKeywords(keywords);
+        return p;
+    }
+
+    @Test
+    public void flaggedPromptIsTheDefault() {
+        List<AssistantPrompt> prompts = Arrays.asList(prompt("a", false, false), prompt("b", true, false), prompt("c", false, true));
+        assertEquals("b", MetadataSuggester.findDefault(prompts, true).getName());
+        assertEquals("c", MetadataSuggester.findDefault(prompts, false).getName());
+    }
+
+    @Test
+    public void onePromptCanBeDefaultForBoth() {
+        List<AssistantPrompt> prompts = Arrays.asList(prompt("a", false, false), prompt("both", true, true));
+        assertEquals("both", MetadataSuggester.findDefault(prompts, true).getName());
+        assertEquals("both", MetadataSuggester.findDefault(prompts, false).getName());
+    }
+
+    @Test
+    public void noDefaultWithoutFlag() {
+        assertNull(MetadataSuggester.findDefault(Arrays.asList(prompt("a", false, false)), true));
+        assertNull(MetadataSuggester.findDefault(new ArrayList<>(), false));
+        assertNull(MetadataSuggester.findDefault(null, true));
     }
 }

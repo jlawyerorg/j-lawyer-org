@@ -701,6 +701,10 @@ public class AssistantPrompt implements Serializable {
     private boolean anonymize = false;
     @Column(name = "load_tools_on_demand")
     private boolean loadToolsOnDemand = false;
+    @Column(name = "default_doc_title")
+    private boolean defaultDocTitle = false;
+    @Column(name = "default_doc_keywords")
+    private boolean defaultDocKeywords = false;
 
     public AssistantPrompt() {
     }
@@ -871,6 +875,36 @@ public class AssistantPrompt implements Serializable {
      */
     public void setLoadToolsOnDemand(boolean loadToolsOnDemand) {
         this.loadToolsOnDemand = loadToolsOnDemand;
+    }
+
+    /**
+     * @return true if this is the prompt that runs when a user asks for an AI suggestion of a
+     * document title; at most one prompt carries this flag
+     */
+    public boolean isDefaultDocTitle() {
+        return defaultDocTitle;
+    }
+
+    /**
+     * @param defaultDocTitle whether this is the prompt for document title suggestions
+     */
+    public void setDefaultDocTitle(boolean defaultDocTitle) {
+        this.defaultDocTitle = defaultDocTitle;
+    }
+
+    /**
+     * @return true if this is the prompt that runs when a user asks for AI suggestions of
+     * document keywords; at most one prompt carries this flag
+     */
+    public boolean isDefaultDocKeywords() {
+        return defaultDocKeywords;
+    }
+
+    /**
+     * @param defaultDocKeywords whether this is the prompt for document keyword suggestions
+     */
+    public void setDefaultDocKeywords(boolean defaultDocKeywords) {
+        this.defaultDocKeywords = defaultDocKeywords;
     }
 
 }
