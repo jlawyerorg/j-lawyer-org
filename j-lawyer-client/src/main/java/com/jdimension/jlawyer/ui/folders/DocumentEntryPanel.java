@@ -1347,6 +1347,16 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
      * @param parentHint for an attachment whose parent is not shown: the parent's title, else
      * null
      */
+    /**
+     * Shows or hides the two color highlight slots of this entry. Hidden slots take no space.
+     *
+     * @param visible true to show the highlight slots
+     */
+    public void setHighlightsVisible(boolean visible) {
+        this.cmdHighlight1.setVisible(visible);
+        this.cmdHighlight2.setVisible(visible);
+    }
+
     public void setHierarchy(int depth, int childCount, boolean expanded, String parentHint) {
         this.depth = depth;
         this.childCount = childCount;

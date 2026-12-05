@@ -754,6 +754,8 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
     private List<DocumentRow> visibleRows = new ArrayList<>();
     // true: table view, false: list view with preview
     private boolean tableMode = false;
+    // whether the two color highlight slots are shown per document in the list view
+    private boolean showHighlights = true;
 
     // changes of the documents, folders and tags made in this client, see getChangeCount()
     private volatile int changeCount = 0;
@@ -785,6 +787,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         b.subscribeConsumer(this, Event.TYPE_DOCUMENTLOCK);
 
         this.restoreViewMode();
+        this.restoreShowHighlights();
 
     }
 
@@ -827,6 +830,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         b.subscribeConsumer(this, Event.TYPE_DOCUMENTLOCK);
 
         this.restoreViewMode();
+        this.restoreShowHighlights();
     }
 
     public void setRootFolder(CaseFolder rootFolder, ArrayList<String> unselectedFolderIds) {
@@ -1120,6 +1124,49 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         ((java.awt.CardLayout) this.pnlViews.getLayout()).show(this.pnlViews, table ? "table" : "list");
         this.togViewTable.setSelected(table);
         this.togViewList.setSelected(!table);
+        // the highlights toggle only affects the list view; the table has its own column chooser
+        this.togHighlights.setVisible(!table);
+    }
+
+    private void restoreShowHighlights() {
+        boolean show = true;
+        try {
+            show = !"0".equals(UserSettings.getInstance().getSetting(UserSettings.CONF_DOCUMENTS_SHOWHIGHLIGHTS, "1"));
+        } catch (Throwable t) {
+            log.error("Unable to restore the documents highlights visibility", t);
+        }
+        this.showHighlights = show;
+        this.togHighlights.setSelected(show);
+    }
+
+    /**
+     * @return true if the color highlight slots are shown for each document in the list view
+     */
+    public boolean isShowHighlights() {
+        return this.showHighlights;
+    }
+
+    /**
+     * Shows or hides the color highlight slots of all documents in the list view. The choice is
+     * stored as a user setting.
+     *
+     * @param show true to show the highlight slots
+     */
+    public void setShowHighlights(boolean show) {
+        this.showHighlights = show;
+        this.togHighlights.setSelected(show);
+        for (Component c : this.pnlDocumentEntries.getComponents()) {
+            if (c instanceof DocumentEntryPanel) {
+                ((DocumentEntryPanel) c).setHighlightsVisible(show);
+            }
+        }
+        this.pnlDocumentEntries.revalidate();
+        this.pnlDocumentEntries.repaint();
+        try {
+            UserSettings.getInstance().setSetting(UserSettings.CONF_DOCUMENTS_SHOWHIGHLIGHTS, show ? "1" : "0");
+        } catch (Throwable t) {
+            log.error("Unable to store the documents highlights visibility", t);
+        }
     }
 
     /**
@@ -1191,6 +1238,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         lblDocumentCount = new com.jdimension.jlawyer.ui.folders.CountBadge();
         togViewList = new javax.swing.JToggleButton();
         togViewTable = new javax.swing.JToggleButton();
+        togHighlights = new javax.swing.JToggleButton();
         pnlViews = new javax.swing.JPanel();
         jScrollPane2 = new javax.swing.JScrollPane();
         pnlDocumentEntries = new javax.swing.JPanel();
@@ -1341,6 +1389,15 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
             }
         });
 
+        togHighlights.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/baseline_palette_black_48dp.png"))); // NOI18N
+        togHighlights.setSelected(true);
+        togHighlights.setToolTipText("Farbmarkierungen ein-/ausblenden");
+        togHighlights.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                togHighlightsActionPerformed(evt);
+            }
+        });
+
         javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
         jPanel2.setLayout(jPanel2Layout);
         jPanel2Layout.setHorizontalGroup(
@@ -1356,6 +1413,8 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(cmdSelectNone1)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addComponent(togHighlights)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(sortChooser, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addComponent(lblDocumentCount)
@@ -1377,6 +1436,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                     .addComponent(cmdExportSelectedAsPdf, javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(togViewList, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(togViewTable, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(togHighlights, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(lblDocumentCount, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
@@ -1567,6 +1627,10 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         this.setViewMode(true);
     }//GEN-LAST:event_togViewTableActionPerformed
 
+    private void togHighlightsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_togHighlightsActionPerformed
+        this.setShowHighlights(this.togHighlights.isSelected());
+    }//GEN-LAST:event_togHighlightsActionPerformed
+
     public void setFolderTemplateNames(ArrayList<String> templateNames) {
         this.popFolderTemplates.removeAll();
         StringUtils.sortIgnoreCase(templateNames);
@@ -1608,6 +1672,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
     private javax.swing.JPopupMenu popFolderTemplates;
     private javax.swing.JPopupMenu popMoveToFolder;
     private com.jdimension.jlawyer.ui.folders.SortChooser sortChooser;
+    private javax.swing.JToggleButton togHighlights;
     private javax.swing.JToggleButton togViewList;
     private javax.swing.JToggleButton togViewTable;
     // End of variables declaration//GEN-END:variables
@@ -1754,6 +1819,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                 p.setBackground(DefaultColorTheme.COLOR_LIGHT_GREY);
             }
             p.setHierarchy(row.getDepth(), row.getChildCount(), row.isExpanded(), row.getParentHint());
+            p.setHighlightsVisible(this.showHighlights);
             p.setExtras(this.messageCounts.getOrDefault(d.getId(), 0), this.documentTags.get(d.getId()));
             if (selectedDocs.contains(d)) {
                 p.setSelected(true);
@@ -2186,6 +2252,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         }
 
         DocumentEntryPanel p = new DocumentEntryPanel(this.caseContainer, this, newDoc, invoice, this.readonly, dateDisplayMode);
+        p.setHighlightsVisible(this.showHighlights);
         if (this.documents.size() % 2 == 0) {
             p.setBackground(javax.swing.UIManager.getDefaults().getColor("Panel.background"));
         } else {

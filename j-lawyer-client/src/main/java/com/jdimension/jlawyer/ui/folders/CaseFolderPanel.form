@@ -199,6 +199,8 @@
                   <EmptySpace max="-2" attributes="0"/>
                   <Component id="cmdSelectNone1" min="-2" max="-2" attributes="0"/>
                   <EmptySpace type="unrelated" max="-2" attributes="0"/>
+                  <Component id="togHighlights" min="-2" max="-2" attributes="0"/>
+                  <EmptySpace max="-2" attributes="0"/>
                   <Component id="sortChooser" min="-2" max="-2" attributes="0"/>
                   <EmptySpace max="32767" attributes="0"/>
                   <Component id="lblDocumentCount" min="-2" max="-2" attributes="0"/>
@@ -222,6 +224,7 @@
                       <Component id="cmdExportSelectedAsPdf" alignment="0" min="-2" max="-2" attributes="0"/>
                       <Component id="togViewList" alignment="0" max="32767" attributes="0"/>
                       <Component id="togViewTable" alignment="0" max="32767" attributes="0"/>
+                      <Component id="togHighlights" alignment="0" max="32767" attributes="0"/>
                       <Component id="lblDocumentCount" max="32767" attributes="0"/>
                   </Group>
                   <EmptySpace max="32767" attributes="0"/>
@@ -335,6 +338,18 @@
           </Properties>
           <Events>
             <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="togViewTableActionPerformed"/>
+          </Events>
+        </Component>
+        <Component class="javax.swing.JToggleButton" name="togHighlights">
+          <Properties>
+            <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+              <Image iconType="3" name="/icons16/baseline_palette_black_48dp.png"/>
+            </Property>
+            <Property name="selected" type="boolean" value="true"/>
+            <Property name="toolTipText" type="java.lang.String" value="Farbmarkierungen ein-/ausblenden"/>
+          </Properties>
+          <Events>
+            <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="togHighlightsActionPerformed"/>
           </Events>
         </Component>
       </SubComponents>
