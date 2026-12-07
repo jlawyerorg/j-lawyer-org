@@ -878,6 +878,24 @@ public class AssistantAccess {
         return new ArrayList<>();
     }
     
+    /**
+     * The custom prompts of a request type that may be started manually, i.e. without those that
+     * are flagged to run only from a schedule. Use this for everything a user can pick or trigger.
+     *
+     * @param requestType the request type
+     * @return the prompts, never null
+     * @throws Exception if the prompts cannot be loaded
+     */
+    public List<AssistantPrompt> getInteractivePrompts(String requestType) throws Exception {
+        List<AssistantPrompt> result = new ArrayList<>();
+        for (AssistantPrompt p : this.getCustomPrompts(requestType)) {
+            if (!p.isScheduledOnly()) {
+                result.add(p);
+            }
+        }
+        return result;
+    }
+
     private Map<String, List<AssistantPrompt>> getCustomPrompts() throws Exception {
         synchronized (customPrompts) {
             if (customPrompts.isEmpty()) {
@@ -977,6 +995,10 @@ public class AssistantAccess {
                 if(!customPromptsAdded && prompts.containsKey(requestType) && c.isCustomPrompts()) {
                     customPromptsAdded = true;
                     for(AssistantPrompt p: prompts.get(requestType)) {
+                        if (p.isScheduledOnly()) {
+                            // runs only from a schedule, never offered for manual start
+                            continue;
+                        }
                         AiCapability clone=(AiCapability)c.clone();
                         clone.setName(p.getName());
                         Prompt cp=new Prompt();
@@ -1433,6 +1455,18 @@ public class AssistantAccess {
      * @param invoker component the popup is shown below, also used as parent for messages
      */
     public void showNewToolChatMenu(Component invoker) {
+        this.showNewToolChatMenu(invoker, false);
+    }
+
+    /**
+     * Shows the menu for a new tool chat without case context.
+     *
+     * @param invoker the component the menu opens at
+     * @param offerScheduling true to add the entry for scheduled prompts without context (only
+     * shown to users with the AI agent role)
+     */
+    public void showNewToolChatMenu(Component invoker, boolean offerScheduling) {
+        boolean scheduling = offerScheduling && AiScheduleDialog.hasAiAgentRole();
         try {
             Map<AssistantConfig, List<AiCapability>> chatCapabilities = this.filterCapabilities(AiCapability.REQUESTTYPE_CHAT, AiCapability.INPUTTYPE_NONE);
 
@@ -1459,7 +1493,8 @@ public class AssistantAccess {
                 }
             }
 
-            if (toolCapabilities.isEmpty()) {
+            // with the AI agent role the menu still offers scheduling, even without tool-capable chats
+            if (toolCapabilities.isEmpty() && !scheduling) {
                 JOptionPane.showMessageDialog(invoker, "Es sind keine Chat-Aktionen mit Tool-Unterstützung konfiguriert.", "Ingo", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
@@ -1473,6 +1508,15 @@ public class AssistantAccess {
 
             JPopupMenu popup = new JPopupMenu();
             this.populateMenu(popup, toolCapabilities, emptyAdapter, null, EditorsRegistry.getInstance().getMainWindow(), false);
+            if (scheduling) {
+                if (popup.getComponentCount() > 0) {
+                    popup.add(new javax.swing.JSeparator());
+                }
+                JMenuItem miSchedule = new JMenuItem("Prompt zeitgesteuert ausführen...");
+                miSchedule.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_timer_black_48dp.png")));
+                miSchedule.addActionListener((ActionEvent e) -> AiScheduleDialog.openWithoutContext(EditorsRegistry.getInstance().getMainWindow()));
+                popup.add(miSchedule);
+            }
             popup.show(invoker, 0, invoker.getHeight());
 
         } catch (Exception ex) {
@@ -1512,7 +1556,7 @@ public class AssistantAccess {
         menu.removeAll();
         MenuTarget target = targetOf(menu);
 
-        List<AssistantPrompt> prompts = this.getCustomPrompts(requestType);
+        List<AssistantPrompt> prompts = this.getInteractivePrompts(requestType);
         List<String> labels = new ArrayList<>();
         for (AssistantPrompt p : prompts) {
             List<String> subMenus = parseSubMenus(p.getSubMenu());

@@ -705,6 +705,8 @@ public class AssistantPrompt implements Serializable {
     private boolean defaultDocTitle = false;
     @Column(name = "default_doc_keywords")
     private boolean defaultDocKeywords = false;
+    @Column(name = "scheduled_only")
+    private boolean scheduledOnly = false;
 
     public AssistantPrompt() {
     }
@@ -905,6 +907,21 @@ public class AssistantPrompt implements Serializable {
      */
     public void setDefaultDocKeywords(boolean defaultDocKeywords) {
         this.defaultDocKeywords = defaultDocKeywords;
+    }
+
+    /**
+     * @return true if this prompt may only run from a schedule; the client does not offer it for
+     * manual start in its menus
+     */
+    public boolean isScheduledOnly() {
+        return scheduledOnly;
+    }
+
+    /**
+     * @param scheduledOnly whether this prompt may only run from a schedule
+     */
+    public void setScheduledOnly(boolean scheduledOnly) {
+        this.scheduledOnly = scheduledOnly;
     }
 
 }

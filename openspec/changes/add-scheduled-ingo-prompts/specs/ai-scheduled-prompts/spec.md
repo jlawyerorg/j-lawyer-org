@@ -20,12 +20,26 @@ the user SHALL NOT be offered.
 - **WHEN** a prompt requires parameters entered by the user at run time
 - **THEN** the prompt SHALL NOT be selectable for a schedule
 
+### Requirement: Scheduled-Only Prompts
+A prompt SHALL carry a flag "nur zeitgesteuert ausführbar" (scheduled only), disabled by default
+and editable in the prompt management. The desktop client SHALL NOT offer prompts with this flag
+for manual start in its menus (Ingo menus, context menus, prompt popups) and SHALL NOT use them as
+default prompt for document title or keyword suggestions. Such prompts SHALL remain selectable for
+schedules, and stored chats created from them SHALL remain usable.
+
+#### Scenario: Scheduled-only prompt hidden from menus
+- **WHEN** a prompt is flagged "nur zeitgesteuert ausführbar"
+- **THEN** it SHALL NOT appear in the client's menus for manual start
+- **AND** it SHALL be selectable when a schedule is created
+
 ### Requirement: Schedule Triggers
 A schedule SHALL support the trigger types: once at a date and time; daily at a time of day on a
 selected set of weekdays; monthly on a day of the month at a time of day; and every N hours.
 Times SHALL be interpreted in the server's default time zone. The system SHALL check for due
 schedules every 5 minutes, so a run SHALL be queued no later than about 5 minutes after its due
-time; times of day SHALL be selectable in 5-minute steps. After a run is queued, the next due time
+time. The check SHALL run at an offset within the 5-minute interval that is chosen at random when
+the server starts, so that installations do not send their requests to the assistant backend at
+the same moment; times of day SHALL be selectable in 5-minute steps. After a run is queued, the next due time
 SHALL be the next regular due time of the trigger after the current time, so that the check
 interval does not shift later due times. A one-time schedule SHALL be deactivated after
 it has been dispatched.
@@ -34,6 +48,11 @@ it has been dispatched.
 - **WHEN** a schedule is set to daily at 07:00 on Monday to Friday
 - **THEN** it SHALL be due at 07:00 on each of these days and SHALL NOT be due on Saturday or Sunday
 - **AND** its run SHALL be queued between 07:00 and about 07:05
+
+#### Scenario: Installations check at different moments
+- **WHEN** two servers start and both have a schedule due daily at 07:00
+- **THEN** each server SHALL check for due schedules every 5 minutes at its own random offset
+- **AND** each server SHALL queue the run between 07:00 and about 07:05
 
 #### Scenario: Interval does not drift
 - **WHEN** a schedule runs every 2 hours starting at 08:00 and the check finds it due at 08:04
@@ -104,6 +123,11 @@ SHALL drive the tool-calling loop itself using the server-side tools.
 - **WHEN** a prompt runs with a document target
 - **THEN** the document SHALL be passed to the assistant as input
 - **AND** the first user message SHALL name the document and its case with their ids
+
+#### Scenario: Owner named in the context
+- **WHEN** a chat prompt runs on a schedule
+- **THEN** the first user message SHALL name the schedule owner by user name and display name
+- **AND** SHALL state that the prompt runs on a schedule on the owner's behalf and with the owner's permissions
 
 ### Requirement: Owner Identity And Permissions
 Every run SHALL be executed with the identity and permissions of the schedule owner. Tools SHALL
@@ -177,13 +201,20 @@ disabled by default, and no schedule SHALL run while it is disabled.
 ### Requirement: Run History And Failure Handling
 The system SHALL record each processed target as a run entry with queue, start and end time, status
 (`QUEUED`, `RUNNING`, `SUCCESS`, `FAILED`, `SKIPPED`), target, resulting chat, number of tool
-calls and error message. It SHALL keep at least the last 100 entries per schedule. After three
+calls and error message. Finished runs and their target entries SHALL be deleted automatically
+14 days after they finished, independent of how many runs a schedule has; queued and running runs
+SHALL NOT be deleted. After three
 consecutive failed runs the schedule SHALL be paused automatically and the owner SHALL be
 notified by an instant message.
 
 #### Scenario: Run is recorded
 - **WHEN** a scheduled run for a case completes successfully
 - **THEN** a run entry with status `SUCCESS` and a reference to the created chat SHALL be stored
+
+#### Scenario: Old runs are cleaned up
+- **WHEN** a run finished more than 14 days ago
+- **THEN** the run and its target entries SHALL be deleted from the run history
+- **AND** the chats created by the run SHALL be kept
 
 #### Scenario: Automatic pause after failures
 - **WHEN** a schedule fails three times in a row

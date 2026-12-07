@@ -760,6 +760,8 @@ public class IntegrationService implements IntegrationServiceRemote, Integration
     @Resource
     private SessionContext context;
     @EJB
+    private AiScheduleServiceLocal aiScheduleService;
+    @EJB
     private ArchiveFileServiceRemote archiveFileService;
     @EJB
     private SingletonServiceLocal singleton;
@@ -1954,6 +1956,10 @@ public class IntegrationService implements IntegrationServiceRemote, Integration
     @RolesAllowed(value = {"adminRole"})
     public void removeAssistantPrompt(AssistantPrompt ap) throws Exception {
         this.assistantPromptFacade.remove(ap);
+        if (ap != null && ap.getId() != null) {
+            // scheduled prompts using it are paused, their owners are notified
+            this.aiScheduleService.pauseSchedulesForPrompt(ap.getId(), ap.getName());
+        }
     }
 
     @Override

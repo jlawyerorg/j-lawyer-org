@@ -825,6 +825,15 @@ public class JLawyerServiceLocator {
         }
     }
 
+    public AiScheduleServiceRemote lookupAiScheduleServiceRemote() {
+        try {
+            return (AiScheduleServiceRemote) ic.lookup("ejb:j-lawyer-server/j-lawyer-server-ejb//AiScheduleService!com.jdimension.jlawyer.services.AiScheduleServiceRemote");
+        } catch (NamingException ne) {
+            Logger.getLogger(JLawyerServiceLocator.class.getName()).log(Level.SEVERE, "exception caught", ne);
+            throw new RuntimeException(ne);
+        }
+    }
+
     public DataBucketLoaderRemote lookupDataBucketLoaderRemote() {
         try {
             return (DataBucketLoaderRemote) ic.lookup("ejb:j-lawyer-server/j-lawyer-server-ejb//DataBucketLoader!com.jdimension.jlawyer.services.DataBucketLoaderRemote");

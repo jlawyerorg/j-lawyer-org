@@ -764,6 +764,26 @@ public class AiChatService implements AiChatServiceRemote, AiChatServiceLocal {
         return new AiChatSaveResult(this.chatFacade.findSummary(stored.getId()), false);
     }
 
+    @Override
+    @RolesAllowed({"loginRole"})
+    public String createScheduledChat(String caseId, String scheduleId, String title, AiChatSummary meta, List<Message> messages) throws Exception {
+        if (messages == null) {
+            messages = new ArrayList<>();
+        }
+        if (meta == null) {
+            meta = new AiChatSummary();
+        }
+        AiChat c = this.createChat(caseId, meta, messages, null);
+        c.setScheduleId(scheduleId);
+        String t = AiChat.normaliseCustomTitle(title);
+        if (t != null) {
+            c.setTitle(t);
+            c.setTitleCustom(true);
+        }
+        this.chatFacade.edit(c);
+        return c.getId();
+    }
+
     /**
      * Creates a chat for the caller and stores its messages.
      *

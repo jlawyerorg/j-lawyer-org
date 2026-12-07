@@ -663,6 +663,7 @@
  */
 package com.jdimension.jlawyer.client;
 
+import com.jdimension.jlawyer.client.assistant.AiScheduleDialog;
 import com.jdimension.jlawyer.client.bea.BeaAccess;
 import com.jdimension.jlawyer.client.cloud.CloudInstance;
 import com.jdimension.jlawyer.client.editors.files.CaseExportDialog;
@@ -770,6 +771,8 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
      */
     public JKanzleiGUI() {
         initComponents();
+        // scheduled prompts require the AI agent role
+        this.mnuAssistantSchedules.setVisible(AiScheduleDialog.hasAiAgentRole());
         this.initStatusChips();
         PrinterServiceRegistry.getInstance().refreshAsync(null);
 
@@ -1377,6 +1380,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
         mnuAssistants = new javax.swing.JMenu();
         mnuAssistantConfigs = new javax.swing.JMenuItem();
         mnuAssistantPrompts = new javax.swing.JMenuItem();
+        mnuAssistantSchedules = new javax.swing.JMenuItem();
         mnuAssistantReplacements = new javax.swing.JMenuItem();
         mnuVoipSoftphoneSettings = new javax.swing.JMenuItem();
         mnuBeaSettings = new javax.swing.JMenuItem();
@@ -2260,6 +2264,15 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
             }
         });
         mnuAssistants.add(mnuAssistantPrompts);
+
+        mnuAssistantSchedules.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_timer_black_48dp.png"))); // NOI18N
+        mnuAssistantSchedules.setText("zeitgesteuerte Prompts...");
+        mnuAssistantSchedules.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                mnuAssistantSchedulesActionPerformed(evt);
+            }
+        });
+        mnuAssistants.add(mnuAssistantSchedules);
 
         mnuAssistantReplacements.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_mic_black_48dp.png"))); // NOI18N
         mnuAssistantReplacements.setText("automatische Ersetzungen");
@@ -3345,6 +3358,14 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
         
     }//GEN-LAST:event_mnuAssistantPromptsActionPerformed
 
+    private void mnuAssistantSchedulesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuAssistantSchedulesActionPerformed
+        if (!AiScheduleDialog.hasAiAgentRole()) {
+            JOptionPane.showMessageDialog(this, "Zeitgesteuerte Prompts erfordern die Berechtigung für KI-Agenten (Werkzeuge).", "Zeitgesteuerte Prompts", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        AiScheduleDialog.open(this);
+    }//GEN-LAST:event_mnuAssistantSchedulesActionPerformed
+
     private void mnuDocumentNameTemplatesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuDocumentNameTemplatesActionPerformed
         if (checkAdmin()) {
             DocumentNameTemplatesSetupDialog dlg = new DocumentNameTemplatesSetupDialog(this, true);
@@ -3561,6 +3582,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     private javax.swing.JMenuItem mnuArchiveFileTagsMV;
     private javax.swing.JMenuItem mnuAssistantConfigs;
     private javax.swing.JMenuItem mnuAssistantPrompts;
+    private javax.swing.JMenuItem mnuAssistantSchedules;
     private javax.swing.JMenuItem mnuAssistantReplacements;
     private javax.swing.JMenu mnuAssistants;
     private javax.swing.JMenuItem mnuBackupConfiguration;

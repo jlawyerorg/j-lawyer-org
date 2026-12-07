@@ -917,6 +917,16 @@ public class ServerSettingsKeys {
     @SettingAccess(read = SettingRole.SYSADMIN, write = SettingRole.SYSADMIN)
     public static final String SERVERCONF_DROPSCAN_POLLINGINTERVAL="jlawyer.server.dropscan.pollinginterval";
 
+    // scheduled Ingo prompts: global switch (default off) and limits
+    @SettingAccess(read = SettingRole.LOGIN, write = SettingRole.ADMIN)
+    public static final String SERVERCONF_AI_SCHEDULES_ENABLED="jlawyer.server.ai.schedules.enabled";
+    @SettingAccess(read = SettingRole.LOGIN, write = SettingRole.ADMIN)
+    public static final String SERVERCONF_AI_SCHEDULES_MAXTARGETS="jlawyer.server.ai.schedules.maxtargets";
+    @SettingAccess(read = SettingRole.LOGIN, write = SettingRole.ADMIN)
+    public static final String SERVERCONF_AI_SCHEDULES_MAXTOOLROUNDS="jlawyer.server.ai.schedules.maxtoolrounds";
+    @SettingAccess(read = SettingRole.LOGIN, write = SettingRole.ADMIN)
+    public static final String SERVERCONF_AI_SCHEDULES_MAXRUNTIME_MINUTES="jlawyer.server.ai.schedules.maxruntime.minutes";
+
     // In-browser Office editing (OpenSpec add-web-client, Decision 6): connection to the external
     // document server (Collabora / OnlyOffice). provider = none|collabora|onlyoffice.
     @SettingAccess(read = SettingRole.LOGIN, write = SettingRole.SYSADMIN)

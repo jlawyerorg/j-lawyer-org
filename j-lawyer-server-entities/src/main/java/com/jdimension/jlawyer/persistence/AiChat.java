@@ -762,6 +762,13 @@ public class AiChat implements Serializable {
     private Date lastActivity;
 
     /**
+     * id of the prompt schedule that produced this chat, null for interactive chats. Deliberately
+     * not a foreign key: the chat stays when the schedule is deleted.
+     */
+    @Column(name = "schedule_id", length = 50)
+    private String scheduleId;
+
+    /**
      * Derives a chat title from its first user message: whitespace runs (including line breaks)
      * are collapsed to single blanks, the result is trimmed and cut to
      * {@link #DERIVED_TITLE_LENGTH} characters.
@@ -1009,4 +1016,19 @@ public class AiChat implements Serializable {
     public String toString() {
         return "AiChat[id=" + this.id + "]";
     }
+
+    /**
+     * @return id of the prompt schedule that produced this chat, or null
+     */
+    public String getScheduleId() {
+        return scheduleId;
+    }
+
+    /**
+     * @param scheduleId id of the prompt schedule that produced this chat, or null
+     */
+    public void setScheduleId(String scheduleId) {
+        this.scheduleId = scheduleId;
+    }
+
 }

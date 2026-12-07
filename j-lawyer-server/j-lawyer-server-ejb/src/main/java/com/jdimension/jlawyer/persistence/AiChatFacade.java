@@ -681,7 +681,7 @@ public class AiChatFacade extends AbstractFacade<AiChat> implements AiChatFacade
      */
     private static final String SUMMARY_SELECT = "SELECT NEW com.jdimension.jlawyer.services.AiChatSummary("
             + "c.id, c.caseId, c.owner, c.title, c.titleCustom, c.wordCount, c.messageVersion, "
-            + "c.assistantConfigId, c.requestType, c.actionId, c.modelRef, c.capabilityName, c.systemPrompt, c.configurationValues, c.created, c.lastActivity) "
+            + "c.assistantConfigId, c.requestType, c.actionId, c.modelRef, c.capabilityName, c.systemPrompt, c.configurationValues, c.created, c.lastActivity, c.scheduleId) "
             + "FROM AiChat c ";
 
     @PersistenceContext(unitName = "j-lawyer-server-ejbPU")

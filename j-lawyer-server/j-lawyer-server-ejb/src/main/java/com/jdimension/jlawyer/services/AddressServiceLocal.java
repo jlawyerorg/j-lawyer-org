@@ -749,4 +749,7 @@ public interface AddressServiceLocal {
 
     Map<String, Integer> getRelationCounts(List<String> contactIds);
 
+    // used by the server-side AI tools
+    AddressBean[] searchEnhanced(String query, String[] tagName);
+
 }

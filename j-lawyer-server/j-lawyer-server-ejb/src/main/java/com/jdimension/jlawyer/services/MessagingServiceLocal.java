@@ -690,4 +690,8 @@ public interface MessagingServiceLocal {
     
     boolean markMentionDone(String mentionId, boolean done) throws Exception;
     
+
+    // used by the server-side AI tools
+    List<InstantMessage> getMessagesSince(Date since) throws Exception;
+
 }

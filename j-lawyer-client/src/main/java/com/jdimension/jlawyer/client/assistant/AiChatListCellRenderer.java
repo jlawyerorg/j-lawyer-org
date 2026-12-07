@@ -687,7 +687,7 @@ import themes.colors.DefaultColorTheme;
 /**
  * Renders a stored AI chat as a two-line list entry: the title on top, below it the time of the
  * last activity and the word count, and - for case chats - the icon of the user who started the
- * chat. The selected entry is highlighted by a tinted background and an accent bar on the left.
+ * chat. Chats produced by a scheduled prompt carry a "geplant" marker. The selected entry is highlighted by a tinted background and an accent bar on the left.
  *
  * @author jens
  */
@@ -709,6 +709,7 @@ public class AiChatListCellRenderer extends JPanel implements ListCellRenderer<A
     private final JLabel lblTitle = new JLabel();
     private final JLabel lblMeta = new JLabel();
     private final JLabel lblOwner = new JLabel();
+    private final JLabel lblScheduled = new JLabel("geplant");
 
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm");
     private final SimpleDateFormat dateTimeFormat = new SimpleDateFormat("dd.MM.yyyy, HH:mm");
@@ -728,8 +729,15 @@ public class AiChatListCellRenderer extends JPanel implements ListCellRenderer<A
 
         this.lblOwner.setHorizontalAlignment(JLabel.RIGHT);
 
+        // marker for chats produced by a scheduled prompt
+        this.lblScheduled.setFont(this.lblMeta.getFont().deriveFont(Font.BOLD));
+        this.lblScheduled.setForeground(DefaultColorTheme.COLOR_LOGO_BLUE);
+        this.lblScheduled.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_timer_black_48dp.png")));
+        this.lblScheduled.setIconTextGap(2);
+
         JPanel secondLine = new JPanel(new BorderLayout(6, 0));
         secondLine.setOpaque(false);
+        secondLine.add(this.lblScheduled, BorderLayout.WEST);
         secondLine.add(this.lblMeta, BorderLayout.CENTER);
         secondLine.add(this.lblOwner, BorderLayout.EAST);
 
@@ -758,6 +766,7 @@ public class AiChatListCellRenderer extends JPanel implements ListCellRenderer<A
         }
         meta.append(this.numberFormat.format(chat.getWordCount())).append(" Wörter");
         this.lblMeta.setText(meta.toString());
+        this.lblScheduled.setVisible(chat.isScheduled());
 
         this.lblOwner.setVisible(this.showOwner);
         if (this.showOwner) {

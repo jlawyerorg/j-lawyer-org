@@ -733,5 +733,8 @@ public interface CalendarServiceLocal {
     ArchiveFileReviewsBean updateReview(String archiveFileId, ArchiveFileReviewsBean review) throws Exception;
 
     void sendDailyAgenda() throws Exception;
-    
+
+    // used by the server-side AI tools
+    Collection<ArchiveFileReviewsBean> searchReviews(int status, int type, Date fromDate, Date toDate);
+
 }

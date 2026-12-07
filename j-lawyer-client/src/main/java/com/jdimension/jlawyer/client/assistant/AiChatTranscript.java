@@ -911,6 +911,8 @@ public class AiChatTranscript {
 
     // the case reference sentence the client prepends to chats started from a case
     private static final java.util.regex.Pattern CASE_REFERENCE = java.util.regex.Pattern.compile("Nutze für die folgende Konversation die Akte mit ID [^\\r\\n]*");
+    // the user reference sentence the server prepends to chats of scheduled prompts
+    private static final java.util.regex.Pattern USER_REFERENCE = java.util.regex.Pattern.compile("Nutze für die folgende Konversation den Benutzer mit Benutzername [^\\r\\n]*");
     // header of a document text the client passes to the assistant
     private static final java.util.regex.Pattern DOCUMENT_HEADER = java.util.regex.Pattern.compile("(?m)^Dokument \".*\" \\(ID [^)]*\\) vom ");
     // user messages of resumed chats may still contain context unknown to this session
@@ -1041,6 +1043,7 @@ public class AiChatTranscript {
             }
         }
         cleaned = CASE_REFERENCE.matcher(cleaned).replaceAll("").trim();
+        cleaned = USER_REFERENCE.matcher(cleaned).replaceAll("").trim();
         if (cleaned.length() > EXPORT_USER_MSG_MAX_LENGTH) {
             cleaned = cleaned.substring(0, EXPORT_USER_MSG_MAX_LENGTH).trim() + " … *(gekürzt)*";
         }

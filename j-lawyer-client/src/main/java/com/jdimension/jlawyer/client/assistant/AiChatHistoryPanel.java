@@ -1180,11 +1180,27 @@ public class AiChatHistoryPanel extends javax.swing.JPanel implements EventConsu
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
-    private static String toTooltipHtml(String text) {
-        if (text == null || text.isEmpty()) {
+    /**
+     * @param text first message of the chat
+     * @param scheduled true if the chat was produced by a scheduled prompt; adds a hint line
+     * @return tooltip HTML, or null if there is nothing to show
+     */
+    private static String toTooltipHtml(String text, boolean scheduled) {
+        boolean hasText = text != null && !text.isEmpty();
+        if (!hasText && !scheduled) {
             return null;
         }
-        return "<html><div style='width:500px'>" + escape(text).replace("\r\n", "<br/>").replace("\n", "<br/>") + "</div></html>";
+        StringBuilder sb = new StringBuilder("<html><div style='width:500px'>");
+        if (scheduled) {
+            sb.append("<b>Erstellt durch einen zeitgesteuerten Prompt</b>");
+            if (hasText) {
+                sb.append("<br/><br/>");
+            }
+        }
+        if (hasText) {
+            sb.append(escape(text).replace("\r\n", "<br/>").replace("\n", "<br/>"));
+        }
+        return sb.append("</div></html>").toString();
     }
 
     /**
@@ -1221,11 +1237,12 @@ public class AiChatHistoryPanel extends javax.swing.JPanel implements EventConsu
             return;
         }
         final String chatId = this.rows.get(index).getId();
+        final boolean scheduled = this.rows.get(index).isScheduled();
         if (this.firstMessageCache.containsKey(chatId)) {
-            this.lstChats.setToolTipText(toTooltipHtml(this.firstMessageCache.get(chatId)));
+            this.lstChats.setToolTipText(toTooltipHtml(this.firstMessageCache.get(chatId), scheduled));
             return;
         }
-        this.lstChats.setToolTipText(null);
+        this.lstChats.setToolTipText(scheduled ? toTooltipHtml(null, true) : null);
         final String expectedKey = key;
         new SwingWorker<String, Void>() {
             @Override
@@ -1239,7 +1256,7 @@ public class AiChatHistoryPanel extends javax.swing.JPanel implements EventConsu
                     String first = get();
                     firstMessageCache.put(chatId, first == null ? "" : first);
                     if (expectedKey.equals(tooltipKey)) {
-                        lstChats.setToolTipText(toTooltipHtml(first));
+                        lstChats.setToolTipText(toTooltipHtml(first, scheduled));
                     }
                 } catch (Exception ex) {
                     log.warn("Could not load first message of AI chat " + chatId, ex);

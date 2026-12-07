@@ -697,6 +697,7 @@ public class AiChatSummary implements Serializable {
     private String configurationValues;
     private Date created;
     private Date lastActivity;
+    private String scheduleId;
 
     public AiChatSummary() {
     }
@@ -738,6 +739,32 @@ public class AiChatSummary implements Serializable {
         this.configurationValues = configurationValues;
         this.created = created;
         this.lastActivity = lastActivity;
+    }
+
+    /**
+     * Constructor used by the projection queries, including the schedule that produced the chat.
+     *
+     * @param id id of the chat
+     * @param caseId id of the case, or null
+     * @param owner principal id of the creator
+     * @param title the title
+     * @param titleCustom whether the title was set by a user
+     * @param wordCount number of words over all messages
+     * @param messageVersion version of the stored messages
+     * @param assistantConfigId id of the assistant configuration
+     * @param requestType request type of the capability
+     * @param actionId action id of the capability
+     * @param modelRef model reference of the capability
+     * @param capabilityName display name of the capability
+     * @param systemPrompt system prompt sent with every request
+     * @param configurationValues prompt configuration sent with every request
+     * @param created creation time
+     * @param lastActivity time of the last message save
+     * @param scheduleId id of the prompt schedule that produced the chat, or null
+     */
+    public AiChatSummary(String id, String caseId, String owner, String title, boolean titleCustom, int wordCount, int messageVersion, String assistantConfigId, String requestType, String actionId, String modelRef, String capabilityName, String systemPrompt, String configurationValues, Date created, Date lastActivity, String scheduleId) {
+        this(id, caseId, owner, title, titleCustom, wordCount, messageVersion, assistantConfigId, requestType, actionId, modelRef, capabilityName, systemPrompt, configurationValues, created, lastActivity);
+        this.scheduleId = scheduleId;
     }
 
     /**
@@ -917,4 +944,22 @@ public class AiChatSummary implements Serializable {
     public void setLastActivity(Date lastActivity) {
         this.lastActivity = lastActivity;
     }
+    /**
+     * @return id of the prompt schedule that produced the chat, or null for an interactive chat
+     */
+    public String getScheduleId() {
+        return scheduleId;
+    }
+
+    public void setScheduleId(String scheduleId) {
+        this.scheduleId = scheduleId;
+    }
+
+    /**
+     * @return true if the chat was produced by a scheduled prompt
+     */
+    public boolean isScheduled() {
+        return scheduleId != null;
+    }
+
 }

@@ -7,11 +7,17 @@ SHALL expose a tool definition (name, description, parameters) and a risk level.
 descriptions and parameters SHALL match the corresponding tools of the client-side
 `ToolRegistry`. The first version SHALL contain every read-only tool of `ToolRegistry` except
 `web_search` and `fetch_url`, plus every write tool of `ToolRegistry` with risk level `RISK_MEDIUM` except `send_email`,
-`create_invoice`, `create_invoice_position` and `create_timesheet_position`.
+`create_invoice`, `create_invoice_position` and `create_timesheet_position`. In addition it SHALL
+contain the server-only write tool `save_email_draft_to_case`, which has no counterpart in
+`ToolRegistry`.
 
 #### Scenario: Parity of tool definitions
 - **WHEN** the parity test compares server tools with the client `ToolRegistry`
 - **THEN** every server tool SHALL exist in `ToolRegistry` with the same name and parameter names
+
+#### Scenario: Server-only tools are exempt from parity
+- **WHEN** the parity test compares server tools with the client `ToolRegistry`
+- **THEN** `save_email_draft_to_case` SHALL be skipped and SHALL NOT exist in `ToolRegistry`
 
 #### Scenario: Invoicing and time tracking are absent
 - **WHEN** the server tool registry is listed
@@ -46,6 +52,24 @@ the tool result and SHALL NOT abort the run.
 #### Scenario: Tool error is reported to the model
 - **WHEN** a tool throws an exception because the referenced case does not exist
 - **THEN** the error message SHALL be returned to the model as the tool result and the loop SHALL continue
+
+### Requirement: E-Mail Draft Tool
+The server SHALL provide the write tool `save_email_draft_to_case`, the draft mode of the client's
+`send_email` as a tool of its own. It SHALL build the message from a mailbox the owner may access,
+with the mailbox signature unless disabled and with case documents as attachments, and SHALL file
+it as an `.eml` document in the given case, named with the client's draft prefix, tagged `Entwurf`
+plus optional further tags, with the first recipient as correspondent and a case history entry in
+the owner's name. The tool SHALL NOT send any message and SHALL offer no parameter to do so. It
+SHALL apply the limits of `send_email` (at most 20 recipients, attachments at most 20 MB in total).
+
+#### Scenario: Draft is filed, nothing is sent
+- **WHEN** a scheduled run calls `save_email_draft_to_case` for case X
+- **THEN** a draft `.eml` tagged `Entwurf` SHALL be stored in case X
+- **AND** no e-mail SHALL be sent
+
+#### Scenario: Draft tool is not allowed by default
+- **WHEN** a new schedule is created
+- **THEN** `save_email_draft_to_case` SHALL NOT be preselected in its allow-list
 
 ### Requirement: Tool Execution With Owner Permissions
 Server tools SHALL execute with the identity of the schedule owner. They SHALL NOT return or modify

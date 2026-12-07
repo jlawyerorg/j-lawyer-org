@@ -671,6 +671,7 @@ import com.jdimension.jlawyer.ai.InputData;
 import com.jdimension.jlawyer.ai.Message;
 import com.jdimension.jlawyer.ai.OutputData;
 import com.jdimension.jlawyer.ai.ParameterData;
+import com.jdimension.jlawyer.client.assistant.AiScheduleDialog;
 import com.jdimension.jlawyer.client.assistant.AssistantAccess;
 import com.jdimension.jlawyer.client.assistant.AssistantFlowAdapter;
 import com.jdimension.jlawyer.client.assistant.AssistantGenerateDialog;
@@ -6818,6 +6819,15 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             this.mnuAssistant.add(new JSeparator());
             Map<AssistantConfig, List<AiCapability>> capabilities5 = ingo.filterCapabilities(AiCapability.REQUESTTYPE_EXTRACT, AiCapability.INPUTTYPE_STRING);
             ingo.populateMenu(this.mnuAssistant, capabilities5, (AssistantInputAdapter) this, this.dto);
+            if (selectedDocs.size() == 1 && this.dto != null && AiScheduleDialog.hasAiAgentRole()) {
+                this.mnuAssistant.add(new JSeparator());
+                final ArchiveFileDocumentsBean scheduleDoc = selectedDocs.get(0);
+                final ArchiveFileBean scheduleCase = this.dto;
+                JMenuItem miSchedule = new JMenuItem("Prompt zeitgesteuert ausführen...");
+                miSchedule.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_timer_black_48dp.png")));
+                miSchedule.addActionListener((ActionEvent e) -> AiScheduleDialog.openForDocument(EditorsRegistry.getInstance().getMainWindow(), scheduleCase, scheduleDoc));
+                this.mnuAssistant.add(miSchedule);
+            }
         } catch (Exception ex) {
             log.error(ex);
         }
@@ -10248,6 +10258,15 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             Map<AssistantConfig, List<AiCapability>> capabilities3 = ingo.filterCapabilities(AiCapability.REQUESTTYPE_CHAT, AiCapability.INPUTTYPE_NONE);
             ingo.populateMenu(this.popAssistantNoContext, capabilities3, (AssistantInputAdapter) this, this.dto, EditorsRegistry.getInstance().getMainWindow(), true);
 
+            if (this.dto != null && this.dto.getId() != null && AiScheduleDialog.hasAiAgentRole()) {
+                this.popAssistantNoContext.add(new JSeparator());
+                final ArchiveFileBean scheduleCase = this.dto;
+                JMenuItem miSchedule = new JMenuItem("Prompt zeitgesteuert ausführen...");
+                miSchedule.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_timer_black_48dp.png")));
+                miSchedule.addActionListener((ActionEvent e) -> AiScheduleDialog.openForCase(EditorsRegistry.getInstance().getMainWindow(), scheduleCase));
+                this.popAssistantNoContext.add(miSchedule);
+            }
+
             this.popAssistantNoContext.show(this.cmdAssistantGenerate, evt.getX(), evt.getY());
 
         } catch (Exception ex) {
@@ -10881,7 +10900,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             AssistantAccess ingo = AssistantAccess.getInstance();
             Map<AssistantConfig, List<AiCapability>> toolCapabilities = ingo.filterToolChatCapabilities();
 
-            if (toolCapabilities.isEmpty()) {
+            // with the AI agent role the popup still offers scheduling, even without tool-capable chats
+            if (toolCapabilities.isEmpty() && !AiScheduleDialog.hasAiAgentRole()) {
                 JOptionPane.showMessageDialog(this, "Es sind keine Chat-Aktionen mit Tool-Unterstützung konfiguriert.", "Ingo", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
@@ -10916,6 +10936,18 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
             JPopupMenu popup = new JPopupMenu();
             ingo.populateMenu(popup, toolCapabilities, contextAdapter, this.dto, EditorsRegistry.getInstance().getMainWindow(), false);
+
+            if (this.dto != null && this.dto.getId() != null && AiScheduleDialog.hasAiAgentRole()) {
+                if (popup.getComponentCount() > 0) {
+                    popup.add(new JSeparator());
+                }
+                final ArchiveFileBean scheduleCase = this.dto;
+                JMenuItem miSchedule = new JMenuItem("Prompt zeitgesteuert ausführen...");
+                miSchedule.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_timer_black_48dp.png")));
+                miSchedule.addActionListener((ActionEvent e) -> AiScheduleDialog.openForCase(EditorsRegistry.getInstance().getMainWindow(), scheduleCase));
+                popup.add(miSchedule);
+            }
+
             popup.show(cmdIngoChat, 0, cmdIngoChat.getHeight());
 
         } catch (Exception ex) {

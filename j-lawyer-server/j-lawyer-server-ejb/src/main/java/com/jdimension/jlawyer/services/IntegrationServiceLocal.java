@@ -663,7 +663,15 @@
  */
 package com.jdimension.jlawyer.services;
 
+import com.jdimension.jlawyer.ai.AiCapability;
 import com.jdimension.jlawyer.ai.AiModel;
+import com.jdimension.jlawyer.ai.AiRequestStatus;
+import com.jdimension.jlawyer.ai.AiResponse;
+import com.jdimension.jlawyer.ai.ConfigurationData;
+import com.jdimension.jlawyer.ai.InputData;
+import com.jdimension.jlawyer.ai.Message;
+import com.jdimension.jlawyer.ai.ParameterData;
+import com.jdimension.jlawyer.ai.ToolDefinition;
 import com.jdimension.jlawyer.ai.AiRequestLog;
 import com.jdimension.jlawyer.ai.AiUser;
 import com.jdimension.jlawyer.email.EmailTemplate;
@@ -713,6 +721,12 @@ public interface IntegrationServiceLocal {
     AssistantReplacement updateAssistantReplacement(AssistantReplacement ap) throws Exception;
     void removeAssistantReplacement(AssistantReplacement ap) throws Exception;
 
+    // --- AI requests, used by scheduled prompts (com.jdimension.jlawyer.ai.schedule) ---
+
+    Map<AssistantConfig, List<AiCapability>> getAssistantCapabilities() throws Exception;
+    AiRequestStatus submitAssistantRequest(AssistantConfig config, String requestType, String actionId, String model, String prompt, String systemPrompt, boolean asyncRecommended, List<ParameterData> params, List<InputData> inputs, List<Message> messages, List<ConfigurationData> promptConfigurations, List<ToolDefinition> tools, boolean anonymize, String conversationId) throws Exception;
+    AiResponse getAssistantRequestStatus(AssistantConfig config, String requestId) throws Exception;
+
     // --- integration hooks (webhooks) ---
     // Already implemented on IntegrationService (remote); exposed on the local interface so the
     // webhooks REST endpoint can offer CRUD. Listing types needs loginRole; CRUD needs adminRole.
@@ -722,5 +736,8 @@ public interface IntegrationServiceLocal {
     IntegrationHook addIntegrationHook(IntegrationHook hook) throws Exception;
     IntegrationHook updateIntegrationHook(IntegrationHook hook) throws Exception;
     void removeIntegrationHook(IntegrationHook hook) throws Exception;
+
+    // used by the server-side AI tools
+    String extractText(byte[] data, String fileName, int maxChars) throws Exception;
 
 }

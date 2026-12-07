@@ -102,6 +102,8 @@
     <class>com.jdimension.jlawyer.persistence.ContactRelation</class>
     <class>com.jdimension.jlawyer.persistence.AiChat</class>
     <class>com.jdimension.jlawyer.persistence.AiChatMessage</class>
+    <class>com.jdimension.jlawyer.persistence.AiPromptSchedule</class>
+    <class>com.jdimension.jlawyer.persistence.AiPromptScheduleRun</class>
     <class>com.jdimension.jlawyer.persistence.TextBlock</class>
     <exclude-unlisted-classes>true</exclude-unlisted-classes>
     <properties>

@@ -697,6 +697,7 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
      * @param modal
      */
     private boolean loadingPreSaveLimit = false;
+    private boolean loadingScheduleSettings = false;
 
     public AssistantSetupDialog(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
@@ -711,6 +712,8 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
         } finally {
             this.loadingPreSaveLimit = false;
         }
+
+        this.loadScheduleSettings();
 
         this.resetDetails();
 
@@ -760,6 +763,7 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
+        java.awt.GridBagConstraints gridBagConstraints;
 
         jPanel1 = new javax.swing.JPanel();
         jScrollPane1 = new javax.swing.JScrollPane();
@@ -770,9 +774,6 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
         jLabel1 = new javax.swing.JLabel();
         txtName = new javax.swing.JTextField();
         cmdSave = new javax.swing.JButton();
-        jLabel4 = new javax.swing.JLabel();
-        jLabel5 = new javax.swing.JLabel();
-        jSeparator1 = new javax.swing.JSeparator();
         txtUrl = new javax.swing.JTextField();
         jLabel3 = new javax.swing.JLabel();
         txtUser = new javax.swing.JTextField();
@@ -791,6 +792,16 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
         txtConfigurations = new javax.swing.JTextField();
         jLabel2 = new javax.swing.JLabel();
         cmdRequestLog = new javax.swing.JButton();
+        pnlConfig = new javax.swing.JPanel();
+        pnlAuth = new javax.swing.JPanel();
+        pnlSchedules = new javax.swing.JPanel();
+        chkSchedulesEnabled = new javax.swing.JCheckBox();
+        lblSchedulesMaxTargets = new javax.swing.JLabel();
+        spnSchedulesMaxTargets = new javax.swing.JSpinner();
+        lblSchedulesMaxToolRounds = new javax.swing.JLabel();
+        spnSchedulesMaxToolRounds = new javax.swing.JSpinner();
+        lblSchedulesMaxRuntime = new javax.swing.JLabel();
+        spnSchedulesMaxRuntime = new javax.swing.JSpinner();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("Assistent Ingo");
@@ -886,14 +897,6 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
             }
         });
 
-        jLabel4.setFont(jLabel4.getFont().deriveFont(jLabel4.getFont().getStyle() | java.awt.Font.BOLD, jLabel4.getFont().getSize()-2));
-        jLabel4.setForeground(new java.awt.Color(153, 153, 153));
-        jLabel4.setText("HTTP Basic - Authentifizierung (optional)");
-
-        jLabel5.setFont(jLabel5.getFont().deriveFont(jLabel5.getFont().getStyle() | java.awt.Font.BOLD, jLabel5.getFont().getSize()-2));
-        jLabel5.setForeground(new java.awt.Color(153, 153, 153));
-        jLabel5.setText("Assistenten - Konfiguration");
-
         jLabel3.setText("URL:");
 
         jLabel7.setText("Nutzer:");
@@ -936,6 +939,189 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
             }
         });
 
+        pnlConfig.setBorder(javax.swing.BorderFactory.createTitledBorder("Assistenten - Konfiguration"));
+
+        javax.swing.GroupLayout pnlConfigLayout = new javax.swing.GroupLayout(pnlConfig);
+        pnlConfig.setLayout(pnlConfigLayout);
+        pnlConfigLayout.setHorizontalGroup(
+            pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(pnlConfigLayout.createSequentialGroup()
+                .addContainerGap()
+                .addGroup(pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(jLabel1)
+                    .addComponent(jLabel3, javax.swing.GroupLayout.PREFERRED_SIZE, 44, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jLabel11)
+                    .addComponent(jLabel2))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
+                    .addComponent(txtConfigurations, javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(javax.swing.GroupLayout.Alignment.LEADING, pnlConfigLayout.createSequentialGroup()
+                        .addGroup(pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(jLabel9)
+                            .addComponent(jLabel10, javax.swing.GroupLayout.PREFERRED_SIZE, 51, javax.swing.GroupLayout.PREFERRED_SIZE))
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addGroup(pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                            .addGroup(pnlConfigLayout.createSequentialGroup()
+                                .addComponent(spnReadTimeout, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addComponent(jLabel13, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                            .addGroup(pnlConfigLayout.createSequentialGroup()
+                                .addComponent(spnConnectTimeout, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addComponent(jLabel12)))
+                        .addGap(0, 185, Short.MAX_VALUE))
+                    .addGroup(pnlConfigLayout.createSequentialGroup()
+                        .addGroup(pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(txtName)
+                            .addComponent(txtUrl))
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(cmdRequestLog)))
+                .addContainerGap())
+        );
+        pnlConfigLayout.setVerticalGroup(
+            pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(pnlConfigLayout.createSequentialGroup()
+                .addContainerGap()
+                .addGroup(pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                        .addComponent(txtName, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addComponent(jLabel1))
+                    .addComponent(cmdRequestLog))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(txtUrl, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jLabel3))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel9)
+                    .addComponent(spnConnectTimeout, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jLabel11)
+                    .addComponent(jLabel12))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(spnReadTimeout, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jLabel10)
+                    .addComponent(jLabel13))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(pnlConfigLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(txtConfigurations, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jLabel2))
+                .addContainerGap())
+        );
+
+        pnlAuth.setBorder(javax.swing.BorderFactory.createTitledBorder("HTTP Basic - Authentifizierung (optional)"));
+
+        javax.swing.GroupLayout pnlAuthLayout = new javax.swing.GroupLayout(pnlAuth);
+        pnlAuth.setLayout(pnlAuthLayout);
+        pnlAuthLayout.setHorizontalGroup(
+            pnlAuthLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(pnlAuthLayout.createSequentialGroup()
+                .addContainerGap()
+                .addGroup(pnlAuthLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(jLabel7)
+                    .addComponent(jLabel8))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(pnlAuthLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(txtUser)
+                    .addComponent(txtPwd))
+                .addContainerGap())
+        );
+        pnlAuthLayout.setVerticalGroup(
+            pnlAuthLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(pnlAuthLayout.createSequentialGroup()
+                .addContainerGap()
+                .addGroup(pnlAuthLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(txtUser, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(jLabel7))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(pnlAuthLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel8)
+                    .addComponent(txtPwd, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addContainerGap())
+        );
+
+        pnlSchedules.setBorder(javax.swing.BorderFactory.createTitledBorder("Zeitgesteuerte Prompts"));
+        pnlSchedules.setLayout(new java.awt.GridBagLayout());
+        chkSchedulesEnabled.setText("Zeitgesteuerte Prompts aktivieren");
+        chkSchedulesEnabled.setToolTipText("Erlaubt Nutzern mit KI-Agenten-Berechtigung, Prompts zeitgesteuert auf dem Server ausführen zu lassen");
+        chkSchedulesEnabled.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                chkSchedulesEnabledActionPerformed(evt);
+            }
+        });
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.gridwidth = 4;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlSchedules.add(chkSchedulesEnabled, gridBagConstraints);
+        lblSchedulesMaxTargets.setText("max. Ziele pro Lauf:");
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlSchedules.add(lblSchedulesMaxTargets, gridBagConstraints);
+        spnSchedulesMaxTargets.setModel(new javax.swing.SpinnerNumberModel(50, 1, 1000, 1));
+        spnSchedulesMaxTargets.addChangeListener(new javax.swing.event.ChangeListener() {
+            public void stateChanged(javax.swing.event.ChangeEvent evt) {
+                spnSchedulesMaxTargetsStateChanged(evt);
+            }
+        });
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlSchedules.add(spnSchedulesMaxTargets, gridBagConstraints);
+        lblSchedulesMaxToolRounds.setText("max. Werkzeugrunden:");
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 15, 3, 3);
+        pnlSchedules.add(lblSchedulesMaxToolRounds, gridBagConstraints);
+        spnSchedulesMaxToolRounds.setModel(new javax.swing.SpinnerNumberModel(15, 1, 100, 1));
+        spnSchedulesMaxToolRounds.addChangeListener(new javax.swing.event.ChangeListener() {
+            public void stateChanged(javax.swing.event.ChangeEvent evt) {
+                spnSchedulesMaxToolRoundsStateChanged(evt);
+            }
+        });
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlSchedules.add(spnSchedulesMaxToolRounds, gridBagConstraints);
+        lblSchedulesMaxRuntime.setText("max. Laufzeit (Minuten):");
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlSchedules.add(lblSchedulesMaxRuntime, gridBagConstraints);
+        spnSchedulesMaxRuntime.setModel(new javax.swing.SpinnerNumberModel(30, 1, 600, 1));
+        spnSchedulesMaxRuntime.addChangeListener(new javax.swing.event.ChangeListener() {
+            public void stateChanged(javax.swing.event.ChangeEvent evt) {
+                spnSchedulesMaxRuntimeStateChanged(evt);
+            }
+        });
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlSchedules.add(spnSchedulesMaxRuntime, gridBagConstraints);
+
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
         layout.setHorizontalGroup(
@@ -951,53 +1137,12 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
                         .addComponent(spnPreSaveLimit, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addComponent(cmdClose))
+                    .addComponent(pnlConfig, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(pnlAuth, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addGroup(layout.createSequentialGroup()
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addComponent(jLabel1)
-                            .addComponent(jLabel3, javax.swing.GroupLayout.PREFERRED_SIZE, 44, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(jLabel11)
-                            .addComponent(jLabel2))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-                            .addComponent(txtConfigurations, javax.swing.GroupLayout.Alignment.LEADING)
-                            .addGroup(javax.swing.GroupLayout.Alignment.LEADING, layout.createSequentialGroup()
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabel9)
-                                    .addComponent(jLabel10, javax.swing.GroupLayout.PREFERRED_SIZE, 51, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                                    .addGroup(layout.createSequentialGroup()
-                                        .addComponent(spnReadTimeout, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                        .addComponent(jLabel13, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                                    .addGroup(layout.createSequentialGroup()
-                                        .addComponent(spnConnectTimeout, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                        .addComponent(jLabel12)))
-                                .addGap(0, 200, Short.MAX_VALUE))
-                            .addGroup(layout.createSequentialGroup()
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(txtName)
-                                    .addComponent(txtUrl))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addComponent(cmdRequestLog))))
-                    .addComponent(jSeparator1)
-                    .addGroup(layout.createSequentialGroup()
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addComponent(jLabel7)
-                            .addComponent(jLabel8))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addGroup(layout.createSequentialGroup()
-                                .addComponent(cmdSave)
-                                .addGap(0, 0, Short.MAX_VALUE))
-                            .addComponent(txtPwd)
-                            .addComponent(txtUser)))
-                    .addGroup(layout.createSequentialGroup()
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addComponent(jLabel5)
-                            .addComponent(jLabel4))
-                        .addGap(0, 0, Short.MAX_VALUE)))
+                        .addComponent(cmdSave)
+                        .addGap(0, 0, Short.MAX_VALUE))
+                    .addComponent(pnlSchedules, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
         layout.setVerticalGroup(
@@ -1007,46 +1152,13 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(jPanel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addGroup(layout.createSequentialGroup()
-                        .addComponent(jLabel5)
+                        .addComponent(pnlConfig, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                                .addComponent(txtName, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addComponent(jLabel1))
-                            .addComponent(cmdRequestLog))
+                        .addComponent(pnlAuth, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(txtUrl, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(jLabel3))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(jLabel9)
-                            .addComponent(spnConnectTimeout, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(jLabel11)
-                            .addComponent(jLabel12))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(spnReadTimeout, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(jLabel10)
-                            .addComponent(jLabel13))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(txtConfigurations, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(jLabel2))
-                        .addGap(18, 18, 18)
-                        .addComponent(jSeparator1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                        .addComponent(jLabel4)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(txtUser, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(jLabel7))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(jLabel8)
-                            .addComponent(txtPwd, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                        .addGap(18, 18, 18)
                         .addComponent(cmdSave)
+                        .addGap(18, 18, 18)
+                        .addComponent(pnlSchedules, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                             .addComponent(lblPreSaveLimit)
@@ -1068,6 +1180,69 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
             log.error("Unable to store the size limit for assistant suggestions", t);
         }
     }//GEN-LAST:event_spnPreSaveLimitStateChanged
+
+    private void chkSchedulesEnabledActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chkSchedulesEnabledActionPerformed
+        if (this.loadingScheduleSettings) {
+            return;
+        }
+        try {
+            ServerSettings.getInstance().setSettingAsBoolean(ServerSettings.SERVERCONF_AI_SCHEDULES_ENABLED, this.chkSchedulesEnabled.isSelected());
+        } catch (Throwable t) {
+            log.error("Unable to store the switch for scheduled prompts", t);
+            JOptionPane.showMessageDialog(this, "Einstellung kann nicht gespeichert werden: " + t.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+        }
+    }//GEN-LAST:event_chkSchedulesEnabledActionPerformed
+
+    private void spnSchedulesMaxTargetsStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_spnSchedulesMaxTargetsStateChanged
+        this.storeScheduleLimit(ServerSettings.SERVERCONF_AI_SCHEDULES_MAXTARGETS, this.spnSchedulesMaxTargets);
+    }//GEN-LAST:event_spnSchedulesMaxTargetsStateChanged
+
+    private void spnSchedulesMaxToolRoundsStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_spnSchedulesMaxToolRoundsStateChanged
+        this.storeScheduleLimit(ServerSettings.SERVERCONF_AI_SCHEDULES_MAXTOOLROUNDS, this.spnSchedulesMaxToolRounds);
+    }//GEN-LAST:event_spnSchedulesMaxToolRoundsStateChanged
+
+    private void spnSchedulesMaxRuntimeStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_spnSchedulesMaxRuntimeStateChanged
+        this.storeScheduleLimit(ServerSettings.SERVERCONF_AI_SCHEDULES_MAXRUNTIME_MINUTES, this.spnSchedulesMaxRuntime);
+    }//GEN-LAST:event_spnSchedulesMaxRuntimeStateChanged
+
+    /**
+     * Loads the global settings for scheduled prompts into the dialog.
+     */
+    private void loadScheduleSettings() {
+        this.loadingScheduleSettings = true;
+        try {
+            ServerSettings ss = ServerSettings.getInstance();
+            this.chkSchedulesEnabled.setSelected(ss.getSettingAsBoolean(ServerSettings.SERVERCONF_AI_SCHEDULES_ENABLED, false));
+            this.spnSchedulesMaxTargets.setValue(clampSetting(ss, ServerSettings.SERVERCONF_AI_SCHEDULES_MAXTARGETS, 50, 1, 1000));
+            this.spnSchedulesMaxToolRounds.setValue(clampSetting(ss, ServerSettings.SERVERCONF_AI_SCHEDULES_MAXTOOLROUNDS, 15, 1, 100));
+            this.spnSchedulesMaxRuntime.setValue(clampSetting(ss, ServerSettings.SERVERCONF_AI_SCHEDULES_MAXRUNTIME_MINUTES, 30, 1, 600));
+        } catch (Throwable t) {
+            log.warn("Unable to load the settings for scheduled prompts", t);
+        } finally {
+            this.loadingScheduleSettings = false;
+        }
+    }
+
+    private static int clampSetting(ServerSettings ss, String key, int defaultValue, int min, int max) {
+        int value = defaultValue;
+        try {
+            value = Integer.parseInt(ss.getSetting(key, "" + defaultValue).trim());
+        } catch (NumberFormatException nfe) {
+            log.warn("invalid value for server setting " + key);
+        }
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private void storeScheduleLimit(String key, javax.swing.JSpinner spinner) {
+        if (this.loadingScheduleSettings) {
+            return;
+        }
+        try {
+            ServerSettings.getInstance().setSetting(key, "" + spinner.getValue());
+        } catch (Throwable t) {
+            log.error("Unable to store server setting " + key, t);
+        }
+    }
 
     private void cmdCloseActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdCloseActionPerformed
         this.setVisible(false);
@@ -1294,18 +1469,25 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
     private javax.swing.JLabel jLabel13;
     private javax.swing.JLabel jLabel2;
     private javax.swing.JLabel jLabel3;
-    private javax.swing.JLabel jLabel4;
-    private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel7;
     private javax.swing.JLabel jLabel8;
     private javax.swing.JLabel jLabel9;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JScrollPane jScrollPane1;
-    private javax.swing.JSeparator jSeparator1;
     private javax.swing.JSpinner spnConnectTimeout;
     private javax.swing.JLabel lblPreSaveLimit;
     private javax.swing.JSpinner spnPreSaveLimit;
     private javax.swing.JSpinner spnReadTimeout;
+    private javax.swing.JCheckBox chkSchedulesEnabled;
+    private javax.swing.JLabel lblSchedulesMaxRuntime;
+    private javax.swing.JLabel lblSchedulesMaxTargets;
+    private javax.swing.JLabel lblSchedulesMaxToolRounds;
+    private javax.swing.JPanel pnlAuth;
+    private javax.swing.JPanel pnlConfig;
+    private javax.swing.JPanel pnlSchedules;
+    private javax.swing.JSpinner spnSchedulesMaxRuntime;
+    private javax.swing.JSpinner spnSchedulesMaxTargets;
+    private javax.swing.JSpinner spnSchedulesMaxToolRounds;
     private javax.swing.JTable tblAssistants;
     private javax.swing.JTextField txtConfigurations;
     private javax.swing.JTextField txtName;

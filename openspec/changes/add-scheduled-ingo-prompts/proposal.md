@@ -37,6 +37,8 @@ at times when no client is running.
   tool-calling loop against j-lawyer-ai. The first version covers:
   - every read-only tool of `ToolRegistry` except `web_search` and `fetch_url`
   - all write tools of `ToolRegistry` except invoicing and time tracking: `create_note`, `create_event`, `update_event`, `set_tag`, `create_instant_message`; documents: `update_document_metadata`, `rename_document`, `set_document_parent`, `move_document_to_folder`, `create_case_folder`, `apply_folder_template`, `create_document_from_template`, `create_case_form`, `save_email_to_case`; cases and contacts: `create_case`, `update_case`, `add_party_to_case`, `create_contact`, `create_or_get_contact`, `update_contact`
+  - server-only: `save_email_draft_to_case`, the draft mode of `send_email` as a tool of its own,
+    so that an unattended run can file a mail draft into a case but can never send a mail
   - not included for now: `create_invoice`, `create_invoice_position`,
     `create_timesheet_position` (relevant for billing)
   - `RISK_HIGH` tools (`delete_document`, `move_document_to_case`) and `send_email` are

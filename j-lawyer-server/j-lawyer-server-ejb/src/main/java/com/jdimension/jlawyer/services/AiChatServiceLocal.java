@@ -662,6 +662,8 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.services;
 
+import com.jdimension.jlawyer.ai.Message;
+import java.util.List;
 import javax.ejb.Local;
 
 /**
@@ -680,4 +682,20 @@ public interface AiChatServiceLocal {
      * @return the number of deleted chats
      */
     int removePrivateChatsOfUser(String principalId);
+
+    /**
+     * Stores the conversation of a scheduled prompt run as a new chat of the caller, who is the
+     * schedule owner during the run. All messages are attributed to the caller. The title is set as
+     * a custom title so that it is not derived from the first message.
+     *
+     * @param caseId the case the chat belongs to, or null for a private chat
+     * @param scheduleId id of the schedule that produced the chat
+     * @param title title of the chat
+     * @param meta capability fields of the chat (assistant configuration, request type, action,
+     * model, capability name, system prompt, configuration values)
+     * @param messages the conversation
+     * @return id of the created chat
+     * @throws Exception if the case does not exist or the caller may not access it
+     */
+    String createScheduledChat(String caseId, String scheduleId, String title, AiChatSummary meta, List<Message> messages) throws Exception;
 }

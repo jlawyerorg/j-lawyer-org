@@ -798,8 +798,8 @@ public class MetadataSuggester {
     private static AssistantPrompt findDefault(boolean title) {
         try {
             AssistantAccess ingo = AssistantAccess.getInstance();
-            List<AssistantPrompt> prompts = new ArrayList<>(ingo.getCustomPrompts(AiCapability.REQUESTTYPE_CHAT));
-            prompts.addAll(ingo.getCustomPrompts(AiCapability.REQUESTTYPE_EXTRACT));
+            List<AssistantPrompt> prompts = new ArrayList<>(ingo.getInteractivePrompts(AiCapability.REQUESTTYPE_CHAT));
+            prompts.addAll(ingo.getInteractivePrompts(AiCapability.REQUESTTYPE_EXTRACT));
             return findDefault(prompts, title);
         } catch (Throwable t) {
             return null;

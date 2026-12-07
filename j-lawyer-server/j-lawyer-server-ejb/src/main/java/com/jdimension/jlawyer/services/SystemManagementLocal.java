@@ -924,4 +924,9 @@ public interface SystemManagementLocal {
      */
     void setUserSettings(AppUserBean user, Properties settings);
 
+    // used by the server-side AI tools (DocumentTools)
+    List<String> getTemplatesInFolder(int templateType, GenericNode folder) throws Exception;
+
+    List<String> getPlaceHoldersForTemplate(int templateType, GenericNode folder, String templateName, java.util.Collection<String> formsPlaceHolders) throws Exception;
+
 }

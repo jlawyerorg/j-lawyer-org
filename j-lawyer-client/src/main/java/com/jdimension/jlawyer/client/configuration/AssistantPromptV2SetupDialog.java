@@ -71,6 +71,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
     private JLabel lblSupportsTools;
     private JCheckBox chkAnonymize;
     private JCheckBox chkLoadToolsOnDemand;
+    private JCheckBox chkScheduledOnly;
     private JCheckBox chkDefaultDocTitle;
     private JCheckBox chkDefaultDocKeywords;
     private JTextArea taModelDescription;
@@ -316,6 +317,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         updateAnonymizeCheckBox();
         this.chkLoadToolsOnDemand.setSelected(false);
         updateLoadToolsOnDemandCheckBox();
+        this.chkScheduledOnly.setSelected(false);
         this.chkDefaultDocTitle.setSelected(false);
         this.chkDefaultDocKeywords.setSelected(false);
         updateDefaultDocCheckBoxes();
@@ -506,6 +508,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         updateAnonymizeCheckBox();
         this.chkLoadToolsOnDemand.setSelected(ap.isLoadToolsOnDemand());
         updateLoadToolsOnDemandCheckBox();
+        this.chkScheduledOnly.setSelected(ap.isScheduledOnly());
         this.chkDefaultDocTitle.setSelected(ap.isDefaultDocTitle());
         this.chkDefaultDocKeywords.setSelected(ap.isDefaultDocKeywords());
         updateDefaultDocCheckBoxes();
@@ -713,6 +716,9 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         chkLoadToolsOnDemand = new JCheckBox("Werkzeuge bei Bedarf nachladen");
         chkLoadToolsOnDemand.setToolTipText("<html>Nur f\u00fcr Chats: Es werden zun\u00e4chst nur die Grundwerkzeuge an das KI-Modell gesendet,<br/>weitere Werkzeuggruppen l\u00e4dt das Modell bei Bedarf selbst nach. Das spart Kontext,<br/>funktioniert aber nicht mit jedem Modell zuverl\u00e4ssig.</html>");
 
+        chkScheduledOnly = new JCheckBox("Nur zeitgesteuert ausf\u00fchrbar");
+        chkScheduledOnly.setToolTipText("<html>Der Prompt wird nicht in den Men\u00fcs zum manuellen Start angeboten,<br/>sondern kann nur von zeitgesteuerten Prompts ausgef\u00fchrt werden.<br/>Er ist dann auch nicht als Standard f\u00fcr Dokumentbezeichnung oder Schlagworte wirksam.</html>");
+
         chkDefaultDocTitle = new JCheckBox("Standard f\u00fcr Dokumentbezeichnung");
         chkDefaultDocTitle.setToolTipText("<html>Dieser Prompt wird ausgef\u00fchrt, wenn eine Dokumentbezeichnung per KI vorgeschlagen werden soll.<br/>Nur ein Prompt kann Standard sein - beim Speichern wird die Markierung anderer Prompts entfernt.<br/>Nur f\u00fcr Chat- und Extraktions-Prompts.</html>");
 
@@ -777,6 +783,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                                                                 .addComponent(lblSupportsTools))
                                                         .addComponent(chkAnonymize)
                                                         .addComponent(chkLoadToolsOnDemand)
+                                                        .addComponent(chkScheduledOnly)
                                                         .addGroup(layout.createSequentialGroup()
                                                                 .addComponent(chkDefaultDocTitle)
                                                                 .addPreferredGap(LayoutStyle.ComponentPlacement.UNRELATED)
@@ -825,6 +832,8 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                                                 .addComponent(chkAnonymize)
                                                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
                                                 .addComponent(chkLoadToolsOnDemand)
+                                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
+                                                .addComponent(chkScheduledOnly)
                                                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
                                                 .addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
                                                         .addComponent(chkDefaultDocTitle)
@@ -906,6 +915,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             ap.setConfiguration(collectConfigValues());
             ap.setAnonymize(isAnonymizeSelected());
             ap.setLoadToolsOnDemand(isLoadToolsOnDemandSelected());
+            ap.setScheduledOnly(this.chkScheduledOnly.isSelected());
             ap.setDefaultDocTitle(isDefaultDocTitleSelected());
             ap.setDefaultDocKeywords(isDefaultDocKeywordsSelected());
 
@@ -950,6 +960,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             ap.setConfiguration(configStr.isEmpty() ? null : configStr);
             ap.setAnonymize(isAnonymizeSelected());
             ap.setLoadToolsOnDemand(isLoadToolsOnDemandSelected());
+            ap.setScheduledOnly(this.chkScheduledOnly.isSelected());
             ap.setDefaultDocTitle(isDefaultDocTitleSelected());
             ap.setDefaultDocKeywords(isDefaultDocKeywordsSelected());
 
@@ -1017,6 +1028,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             ap.setConfiguration(source.getConfiguration());
             ap.setAnonymize(source.isAnonymize());
             ap.setLoadToolsOnDemand(source.isLoadToolsOnDemand());
+            ap.setScheduledOnly(source.isScheduledOnly());
             // a copy does not take over the default for titles / keywords
             ap.setDefaultDocTitle(false);
             ap.setDefaultDocKeywords(false);
@@ -1054,6 +1066,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         json.put("modelRef", ap.getModelRef());
         json.put("anonymize", ap.isAnonymize());
         json.put("loadToolsOnDemand", ap.isLoadToolsOnDemand());
+        json.put("scheduledOnly", ap.isScheduledOnly());
         json.put("defaultDocTitle", ap.isDefaultDocTitle());
         json.put("defaultDocKeywords", ap.isDefaultDocKeywords());
 
@@ -1170,6 +1183,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             Object loadToolsOnDemand = json.get("loadToolsOnDemand");
             ap.setLoadToolsOnDemand(Boolean.TRUE.equals(loadToolsOnDemand) && AiCapability.REQUESTTYPE_CHAT.equals(requestType));
 
+            ap.setScheduledOnly(Boolean.TRUE.equals(json.get("scheduledOnly")));
             ap.setDefaultDocTitle(Boolean.TRUE.equals(json.get("defaultDocTitle")) && isMetadataRequestType(requestType));
             ap.setDefaultDocKeywords(Boolean.TRUE.equals(json.get("defaultDocKeywords")) && isMetadataRequestType(requestType));
 

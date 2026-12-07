@@ -11,4 +11,11 @@
         </dependencies>
         
     </deployment>
+    <!-- scheduled Ingo prompts run as their owner via an Elytron run-as identity
+         (com.jdimension.jlawyer.ai.schedule.ScheduleIdentity) -->
+    <sub-deployment name="j-lawyer-server-ejb.jar">
+        <dependencies>
+            <module name="org.wildfly.security.elytron"/>
+        </dependencies>
+    </sub-deployment>
 </jboss-deployment-structure>

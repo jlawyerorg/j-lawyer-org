@@ -762,6 +762,8 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
     @EJB
     private AiChatServiceLocal aiChatService;
     @EJB
+    private AiScheduleServiceLocal aiScheduleService;
+    @EJB
     private BankDataBeanFacadeLocal bankDataBeanFacade;
     @EJB
     private CityDataBeanFacadeLocal cityDataBeanFacade;
@@ -1254,6 +1256,7 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
 
         // private AI chats leave with their user, case chats stay with their case
         this.aiChatService.removePrivateChatsOfUser(principalId);
+        this.aiScheduleService.removeSchedulesOfUser(principalId);
 
         AppUserBean u = this.userBeanFacade.findByPrincipalId(principalId);
         this.userBeanFacade.remove(u);

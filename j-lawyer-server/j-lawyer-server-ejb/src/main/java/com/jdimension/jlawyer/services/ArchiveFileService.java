@@ -764,6 +764,8 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     @Resource
     private SessionContext context;
     @EJB
+    private AiScheduleServiceLocal aiScheduleService;
+    @EJB
     private ArchiveFileBeanFacadeLocal archiveFileFacade;
     @EJB
     private ArchiveFileAddressesBeanFacadeLocal archiveFileAddressesFacade;
@@ -1185,6 +1187,8 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         }
 
         //String fileNumber=b.getFileNumber();
+        // scheduled prompts that target this case are deleted with it
+        this.aiScheduleService.removeSchedulesForCase(id);
         this.archiveFileFacade.remove(b);
 
         try {
@@ -6344,6 +6348,8 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             this.addCaseHistory(idGen.getID().toString(), aFile, "Dokument aus dem Papierkorb gelöscht: " + db.getName());
         }
 
+        // scheduled prompts that target this document are deleted with it
+        this.aiScheduleService.removeSchedulesForDocument(docId);
         this.archiveFileDocumentsFacade.remove(db);
     }
 

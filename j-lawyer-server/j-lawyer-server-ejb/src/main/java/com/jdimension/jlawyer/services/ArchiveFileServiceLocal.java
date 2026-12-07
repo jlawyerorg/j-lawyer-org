@@ -964,4 +964,7 @@ public interface ArchiveFileServiceLocal {
 
     ClaimLedgerTotals calculateClaimLedgerTotals(String ledgerId, java.util.Date forDate) throws Exception;
 
+    // used by the server-side AI tools (DocumentTools)
+    ArchiveFileDocumentsBean addDocumentFromTemplate(String archiveFileId, String fileName, String letterHead, org.jlawyer.data.tree.GenericNode templateFolder, String templateName, HashMap<String,Object> placeHolderValues, String dictateSign, String externalId) throws Exception;
+
 }

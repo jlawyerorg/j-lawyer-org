@@ -2479,7 +2479,8 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
     }//GEN-LAST:event_cmdGlobalSearchMouseClicked
 
     private void cmdIngoChatActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdIngoChatActionPerformed
-        AssistantAccess.getInstance().showNewToolChatMenu(this.cmdIngoChat);
+        // the desktop has no case or document: scheduling starts without context
+        AssistantAccess.getInstance().showNewToolChatMenu(this.cmdIngoChat, true);
     }//GEN-LAST:event_cmdIngoChatActionPerformed
 
 

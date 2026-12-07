@@ -31,8 +31,13 @@ outside, so the EAR still has no tool layer of its own that it could call.
 ## Decisions
 
 ### D1 -- Polling scheduler on top of a `next_run` column, no persistent EJB timers
-A singleton bean with one non-persistent `@Schedule(minute="*/5", second="15")`, so it runs
-**every 5 minutes**, reads all active schedules where `next_run <= now`. For each one it
+A singleton bean with one non-persistent interval timer runs **every 5 minutes** and reads all
+active schedules where `next_run <= now`. The timer is created programmatically at server start
+(`TimerService.createIntervalTimer`, not persistent) at an offset within the five-minute grid that
+is chosen at random per server start (0-299 s). A fixed `@Schedule(minute="*/5")` would make every
+installation poll at the same second, so popular due times (e.g. 07:00) would reach the assistant
+backend from all installations at once; the random offset spreads them over the five minutes while
+the interval stays exactly five minutes. For each one it
 calculates the following `next_run` as the next regular due time **after now** on the trigger's
 grid (not "now plus interval", so the poll delay does not shift the times), saves it and queues
 the run (D2). The trigger is stored as structured columns (`trigger_type`,
@@ -49,6 +54,9 @@ is the only thing the poller looks at.
   interval only affects when due schedules are detected and when hanging runs are found.
 - No timer state in WildFly, nothing to migrate; this matches `ScheduledTasksService`.
 - Time zone: the server's default time zone, as for every other scheduled task.
+
+*Rejected:* a random interval (e.g. 4-6 minutes per tick): it spreads the load as well, but the
+delay after a due time could grow to 6 minutes and would vary from run to run.
 
 *Rejected:* programmatic persistent `TimerService` timers (one per schedule): state lives
 outside the database, hard to inspect, and fragile on redeployments.
@@ -179,13 +187,20 @@ processes the same documents again. Documents that already ran successfully are 
 schedule was created, so the run does not reprocess the whole existing stock.
 
 ### D9 -- Persistence
-- `ai_prompt_schedules`: id, owner, name, prompt_id, active, trigger_type and trigger fields,
-  next_run, target_type, target_case_id, target_document_id, case_tag_filter,
+- `ai_prompt_schedules`: id, owner, name, prompt_id, assistant_config_id, active, trigger_type
+  and trigger fields (run_once_at, time_of_day, weekdays, day_of_month, interval_hours,
+  interval_anchor), next_run, target_type, target_case_id, target_document_id, case_tag_filter,
   document_tag_filter, exclude_archived, allowed_tools, notify_on_success, last_success_watermark,
-  consecutive_failures, created, last_modified
-- `ai_prompt_schedule_runs`: id, schedule_id, started, finished, status
-  (`QUEUED|RUNNING|SUCCESS|FAILED|SKIPPED`), target_type, target_id, chat_id, tool_calls,
-  error_message (TEXT). Retention: the last 100 runs per schedule.
+  consecutive_failures, created, last_modified. `interval_anchor` is the grid origin of the
+  "every N hours" trigger (default: the next full 5 minutes when the schedule is saved).
+- `ai_prompt_schedule_runs` is queue and history at once: id, schedule_id (FK, cascade), parent_id,
+  queued, started, finished, status (`QUEUED|RUNNING|SUCCESS|FAILED|SKIPPED`), target_type,
+  target_id, target_label, chat_id, tool_calls, error_message (TEXT). A row without `parent_id` is
+  a run of the schedule (the queue entry); every processed target gets a row with the run as
+  `parent_id`. `target_label` keeps a readable target name (file number, document name) for the
+  history even after the target is gone. Retention: finished runs are deleted with their target
+  rows 14 days after they finished, independent of their number (the poller cleans up at most once
+  per hour, also while the feature is disabled); queued and running runs are kept.
 - `ai_chats.schedule_id` (nullable, no FK, so that deleting a schedule keeps its chats)
 - Settings in `ServerSettings`: `jlawyer.server.ai.schedules.enabled` (default `false`),
   `…maxtargets` (50), `…maxtoolrounds` (15), `…maxruntime.minutes` (30)
