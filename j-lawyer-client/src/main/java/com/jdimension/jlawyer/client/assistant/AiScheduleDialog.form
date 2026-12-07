@@ -153,7 +153,7 @@
                 <Component class="javax.swing.JButton" name="cmdRunNow">
                   <Properties>
                     <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
-                      <Image iconType="3" name="/icons16/material/j-lawyer-ai.png"/>
+                      <Image iconType="3" name="/icons16/material/baseline_slideshow_black_48dp.png"/>
                     </Property>
                     <Property name="text" type="java.lang.String" value="Jetzt ausführen"/>
                     <Property name="toolTipText" type="java.lang.String" value="Zeitgesteuerten Prompt sofort in die Warteschlange stellen"/>

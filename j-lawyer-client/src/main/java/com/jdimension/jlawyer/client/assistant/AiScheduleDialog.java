@@ -1502,7 +1502,7 @@ public class AiScheduleDialog extends javax.swing.JDialog {
         });
 
         pnlScheduleButtons.add(cmdToggleActive);
-        cmdRunNow.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/j-lawyer-ai.png"))); // NOI18N
+        cmdRunNow.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_slideshow_black_48dp.png"))); // NOI18N
         cmdRunNow.setText("Jetzt ausführen");
         cmdRunNow.setToolTipText("Zeitgesteuerten Prompt sofort in die Warteschlange stellen");
         cmdRunNow.addActionListener(new java.awt.event.ActionListener() {
