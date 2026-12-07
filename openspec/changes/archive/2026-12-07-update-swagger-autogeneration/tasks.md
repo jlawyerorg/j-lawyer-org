@@ -20,6 +20,6 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Build `j-lawyer-io` and confirm `j-lawyer-io.war` contains a fresh
+- [x] 4.1 Build `j-lawyer-io` and confirm `j-lawyer-io.war` contains a fresh
   `swagger-ui/swagger.json` reflecting current annotations (incl. the new contact fields).
-- [ ] 4.2 Confirm a no-op rebuild leaves the git working tree clean (no committed spec to churn).
+- [x] 4.2 Confirm a no-op rebuild leaves the git working tree clean (no committed spec to churn).
