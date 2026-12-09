@@ -664,8 +664,10 @@ package org.jlawyer.test.server.ejb;
 
 import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.ClaimComponentType;
+import com.jdimension.jlawyer.persistence.AttachedClaimType;
 import com.jdimension.jlawyer.persistence.ClaimLedgerParty;
 import com.jdimension.jlawyer.persistence.EnforcementMeasure;
+import com.jdimension.jlawyer.persistence.EnforcementThirdPartyDebtor;
 import com.jdimension.jlawyer.persistence.EnforcementTitle;
 import com.jdimension.jlawyer.persistence.EnforcementTitleType;
 import com.jdimension.jlawyer.pojo.ContinuingInterest;
@@ -678,6 +680,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import static org.junit.Assert.assertEquals;
@@ -1069,4 +1072,83 @@ public class EnforcementFormDataSourceTest {
         assertEquals("10.03.2026", values.get("titel.datum"));
         assertEquals("20.03.2026", values.get("titel.zustellung"));
     }
+    // --- Drittschuldner: drei Bloecke im Entwurf des Pfaendungsbeschlusses ---
+
+    private EnforcementThirdPartyDebtor thirdParty(String name, AttachedClaimType claim) {
+        AddressBean a = new AddressBean();
+        a.setCompany(name);
+        a.setStreet("Marktplatz");
+        a.setStreetNumber("1");
+        a.setZipCode("70173");
+        a.setCity("Stuttgart");
+        EnforcementThirdPartyDebtor d = new EnforcementThirdPartyDebtor();
+        d.setId(name);
+        // so wie er in den Beschluss geht; der Anzeigename des Kontakts folgt eigenen Regeln
+        d.setDesignation(name);
+        d.setContact(a);
+        d.setAttachedClaim(claim);
+        return d;
+    }
+
+    private Map<String, String> withThirdParties(List<EnforcementThirdPartyDebtor> thirdParties) {
+        return source.valuesOf(null, null, null, null, null, null, null, null, null, null,
+                thirdParties);
+    }
+
+    @Test
+    public void asingleThirdPartyDebtorLeavesTheFurtherBlocksEmpty() {
+        Map<String, String> values = withThirdParties(Arrays.asList(
+                thirdParty("Volksbank Stuttgart eG", AttachedClaimType.BANK_ACCOUNT)));
+
+        assertEquals("Volksbank Stuttgart eG", values.get("drittschuldner.name"));
+        assertEquals("true", values.get("drittschuldner.ist_konto"));
+        assertEquals("", values.get("drittschuldner2.name"));
+        assertEquals("", values.get("drittschuldner2.ist_unternehmen"));
+        assertEquals("", values.get("drittschuldner3.name"));
+        assertEquals("", values.get("drittschuldner.ist_weitere"));
+    }
+
+    @Test
+    public void thesecondAndThirdThirdPartyDebtorFillTheirOwnBlocks() {
+        Map<String, String> values = withThirdParties(Arrays.asList(
+                thirdParty("Arbeitgeber GmbH", AttachedClaimType.EMPLOYMENT_INCOME),
+                thirdParty("Sparkasse Stuttgart", AttachedClaimType.BANK_ACCOUNT),
+                thirdParty("Vermieter KG", AttachedClaimType.RENT)));
+
+        assertEquals("Arbeitgeber GmbH", values.get("drittschuldner.name"));
+        assertEquals("Sparkasse Stuttgart", values.get("drittschuldner2.name"));
+        assertEquals("true", values.get("drittschuldner2.ist_unternehmen"));
+        assertEquals("Marktplatz", values.get("drittschuldner2.strasse"));
+        assertEquals("70173", values.get("drittschuldner2.plz"));
+        assertEquals("Vermieter KG", values.get("drittschuldner3.name"));
+        assertEquals("Stuttgart", values.get("drittschuldner3.ort"));
+        assertEquals("true", values.get("drittschuldner.ist_weitere"));
+        // die Forderungsart steht nur beim ersten; die Module der weiteren ordnet der Einreichende zu
+        assertEquals("true", values.get("drittschuldner.ist_arbeitseinkommen"));
+        assertEquals("", values.get("drittschuldner.ist_konto"));
+    }
+
+    @Test
+    public void afourthThirdPartyDebtorHasNoBlockButIsNamedAsFurther() {
+        Map<String, String> values = withThirdParties(Arrays.asList(
+                thirdParty("A GmbH", AttachedClaimType.OTHER),
+                thirdParty("B GmbH", AttachedClaimType.OTHER),
+                thirdParty("C GmbH", AttachedClaimType.OTHER),
+                thirdParty("D GmbH", AttachedClaimType.OTHER)));
+
+        assertEquals("C GmbH", values.get("drittschuldner3.name"));
+        assertEquals("B GmbH, C GmbH, D GmbH", values.get("drittschuldner.weitere"));
+        assertEquals("true", values.get("drittschuldner.ist_weitere"));
+    }
+
+    @Test
+    public void thefurtherBlocksAreKnownToTheVocabulary() {
+        // sonst lehnte die Verwaltung die Zuordnung ab und der Profiltest meldete unbekannte Schluessel
+        Set<String> keys = source.knownKeys();
+
+        assertTrue(keys.contains("drittschuldner2.name"));
+        assertTrue(keys.contains("drittschuldner3.ist_herr"));
+        assertTrue(keys.contains("drittschuldner3.land"));
+    }
+
 }

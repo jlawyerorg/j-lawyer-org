@@ -148,6 +148,23 @@ debtor recorded as the payer.
 - **THEN** the amount is booked as a payment and allocated by the ledger's allocation mode
 - **AND** the booking records the third-party debtor as payer
 
+#### Scenario: Several third-party debtors in the draft order
+
+- **GIVEN** an attachment measure names four third-party debtors
+- **WHEN** the draft attachment order (Anlage 5) is generated
+- **THEN** the first three are entered into the three third-party debtor blocks of the form with
+  salutation, name and address, and the tick "weitere Drittschuldner" is set
+- **AND** the module letters of the blocks stay empty, because assigning a module decides what is
+  attached
+- **AND** a separate document listing every third-party debtor after the first - with address,
+  attached claim and whether the form has a block for him - is stored next to the form
+
+#### Scenario: A single third-party debtor
+
+- **WHEN** the draft attachment order is generated for a measure with one third-party debtor
+- **THEN** only the first block is filled, "weitere Drittschuldner" stays unticked and no list is
+  created
+
 ### Requirement: Enforcement Cost Handling
 
 Costs caused by an enforcement measure SHALL be bookable into the claim ledger as costs of

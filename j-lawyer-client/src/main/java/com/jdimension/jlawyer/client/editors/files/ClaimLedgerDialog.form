@@ -836,6 +836,8 @@
                           <Component id="jScrollPane5" pref="858" max="32767" attributes="0"/>
                           <Group type="102" attributes="0">
                               <EmptySpace min="0" pref="0" max="32767" attributes="0"/>
+                              <Component id="cmdClaimStatement" min="-2" max="-2" attributes="0"/>
+                              <EmptySpace max="-2" attributes="0"/>
                               <Component id="cmdCopySummaryToClipboard" min="-2" max="-2" attributes="0"/>
                               <EmptySpace max="-2" attributes="0"/>
                               <Component id="cmdExportSummary" min="-2" max="-2" attributes="0"/>
@@ -852,6 +854,7 @@
                       <Group type="103" groupAlignment="0" max="-2" attributes="0">
                           <Component id="cmdExportSummary" max="32767" attributes="0"/>
                           <Component id="cmdCopySummaryToClipboard" max="32767" attributes="0"/>
+                          <Component id="cmdClaimStatement" max="32767" attributes="0"/>
                       </Group>
                       <EmptySpace max="-2" attributes="0"/>
                       <Component id="jScrollPane5" min="-2" max="-2" attributes="0"/>
@@ -879,6 +882,17 @@
               </Properties>
               <Events>
                 <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdCopySummaryToClipboardActionPerformed"/>
+              </Events>
+            </Component>
+            <Component class="javax.swing.JButton" name="cmdClaimStatement">
+              <Properties>
+                <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+                  <Image iconType="3" name="/icons16/webexport.png"/>
+                </Property>
+                <Property name="toolTipText" type="java.lang.String" value="Forderungsaufstellung"/>
+              </Properties>
+              <Events>
+                <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdClaimStatementActionPerformed"/>
               </Events>
             </Component>
             <Container class="javax.swing.JScrollPane" name="jScrollPane5">

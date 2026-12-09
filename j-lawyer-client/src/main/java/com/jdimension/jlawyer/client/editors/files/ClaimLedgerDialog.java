@@ -670,6 +670,7 @@ import com.jdimension.jlawyer.client.plugins.form.FormPluginCallback;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.settings.ServerSettings;
 import com.jdimension.jlawyer.client.utils.ComponentUtils;
+import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.client.utils.TableUtils;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
@@ -1207,6 +1208,7 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
         jPanel7 = new javax.swing.JPanel();
         cmdExportSummary = new javax.swing.JButton();
         cmdCopySummaryToClipboard = new javax.swing.JButton();
+        cmdClaimStatement = new javax.swing.JButton();
         jScrollPane5 = new javax.swing.JScrollPane();
         tblSummary = new javax.swing.JTable();
         jPanel6 = new javax.swing.JPanel();
@@ -1647,6 +1649,14 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
             }
         });
 
+        cmdClaimStatement.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/webexport.png"))); // NOI18N
+        cmdClaimStatement.setToolTipText("Forderungsaufstellung");
+        cmdClaimStatement.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdClaimStatementActionPerformed(evt);
+            }
+        });
+
         tblSummary.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
                 {null, null, null, null},
@@ -1670,6 +1680,8 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
                     .addComponent(jScrollPane5, javax.swing.GroupLayout.DEFAULT_SIZE, 858, Short.MAX_VALUE)
                     .addGroup(jPanel7Layout.createSequentialGroup()
                         .addGap(0, 0, Short.MAX_VALUE)
+                        .addComponent(cmdClaimStatement)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(cmdCopySummaryToClipboard)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(cmdExportSummary)))
@@ -1681,7 +1693,8 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
                 .addContainerGap()
                 .addGroup(jPanel7Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                     .addComponent(cmdExportSummary, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(cmdCopySummaryToClipboard, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                    .addComponent(cmdCopySummaryToClipboard, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(cmdClaimStatement, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jScrollPane5, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap(9, Short.MAX_VALUE))
@@ -2315,6 +2328,19 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
         }
     }//GEN-LAST:event_cmdExportSummaryActionPerformed
 
+    private void cmdClaimStatementActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdClaimStatementActionPerformed
+        // dieselbe Forderungsaufstellung wie im Reiter "Forderungskonto" der Akte
+        if (this.currentEntry == null || this.currentEntry.getId() == null) {
+            JOptionPane.showMessageDialog(this, "Das Forderungskonto muss zuerst gespeichert werden.",
+                    "Forderungsaufstellung", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        ClaimStatementDialog dlg = new ClaimStatementDialog(EditorsRegistry.getInstance().getMainWindow(), true);
+        dlg.setLedger(this.currentEntry);
+        FrameUtils.centerDialog(dlg, this);
+        dlg.setVisible(true);
+    }//GEN-LAST:event_cmdClaimStatementActionPerformed
+
     private void cmdCopySummaryToClipboardActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdCopySummaryToClipboardActionPerformed
         StyledCalculationTable ct = new StyledCalculationTable();
         ct.addHeaders("Datum", "Bezeichnung", "Zahlung", "unverz. Kosten", "verz. Kosten", "Zinsen", "Forderung");
@@ -2415,6 +2441,7 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
     private javax.swing.JButton cmdCancel;
     private javax.swing.JButton cmdCopyLedgerToClipboard;
     private javax.swing.JButton cmdCopySummaryToClipboard;
+    private javax.swing.JButton cmdClaimStatement;
     private javax.swing.JButton cmdDeleteEntry;
     private javax.swing.JButton cmdEditComponent;
     private javax.swing.JButton cmdEditEntry;

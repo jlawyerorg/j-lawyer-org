@@ -666,6 +666,7 @@ import com.jdimension.jlawyer.documents.AcroFormFieldDescription;
 import com.jdimension.jlawyer.documents.AcroFormFillResult;
 import com.jdimension.jlawyer.documents.AcroFormFieldComparison;
 import com.jdimension.jlawyer.documents.AcroFormFiller;
+import com.jdimension.jlawyer.documents.ThirdPartyDebtorListPdfWriter;
 import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.AppUserBeanFacadeLocal;
@@ -1563,6 +1564,21 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
             templates.add(template);
         }
 
+        // Der Entwurf des Pfaendungsbeschlusses hat Platz fuer drei Drittschuldner. Gibt es mehr als
+        // einen, liegt eine Liste aller weiteren neben dem Formular - fuer die Zuordnung der Module
+        // und fuer die, die im Formular keinen Platz finden. Sie wird vor dem ersten Dokument
+        // geschrieben: scheitert sie, soll kein halbes Paket in der Akte liegen.
+        byte[] furtherThirdParties = null;
+        if (containsDraftOrder(forms)) {
+            List<EnforcementThirdPartyDebtor> thirdParties =
+                    this.thirdPartyDebtorsFacade.findByMeasure(measure);
+            if (ThirdPartyDebtorListPdfWriter.isNeeded(thirdParties)) {
+                furtherThirdParties = new ThirdPartyDebtorListPdfWriter().write(thirdParties,
+                        measure.getMeasureType() == null ? null : measure.getMeasureType().getName(),
+                        ledger.getArchiveFileKey().getFileNumber(), day);
+            }
+        }
+
         List<ArchiveFileDocumentsBean> documents = new ArrayList<>();
         EnforcementFormTemplate used = null;
 
@@ -1580,6 +1596,15 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
             }
         }
 
+        if (furtherThirdParties != null) {
+            String name = this.formPreparation.documentName(measure, null, null);
+            name = name.substring(0, name.length() - ".pdf".length()) + " - weitere Drittschuldner.pdf";
+            ArchiveFileDocumentsBean list = this.archiveFileService.addDocument(
+                    ledger.getArchiveFileKey().getId(), name, furtherThirdParties, null, null);
+            documents.add(list);
+            link(measure, list, null, null);
+        }
+
         // Welche Fassung benutzt wurde, gehört an die Maßnahme: nach einer Ablösung des Formulars
         // muss eine Einreichung nachvollziehbar bleiben.
         measure.setFormTemplate(used);
@@ -1587,6 +1612,19 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
         this.measuresFacade.edit(measure);
 
         return documents;
+    }
+
+    /**
+     * Whether the forms of a measure include the draft attachment order (Anlage 5), the one form
+     * that names third-party debtors.
+     */
+    private static boolean containsDraftOrder(List<EnforcementMeasureTypeForm> forms) {
+        for (EnforcementMeasureTypeForm form : forms) {
+            if ("ANLAGE_5".equals(form.getFormKey())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

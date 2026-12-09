@@ -823,6 +823,19 @@
       *Beantwortet am 02.10.2026 mit den Profilen:* Anlage 5 fuehrt die weiteren Drittschuldner in
       Modulen, deren Zuordnung zur Forderungsart von Hand zu treffen ist. Gesetzt wird deshalb der
       erste samt dem Haken "weitere Drittschuldner"; die Module bleiben dem Einreichenden.
+      *Erweitert am 09.12.2026:* Anlage 5 hat drei vollstaendige Drittschuldner-Bloecke (Seite 4,
+      Felder 366.../948... fuer den ersten, 450.../1151... und 454.../1165... fuer die weiteren).
+      Gesetzt werden jetzt alle drei mit Anrede, Name und Anschrift (`drittschuldner2.*`,
+      `drittschuldner3.*`); "Modulbuchstaben" und die Ziffern bleiben leer, die Forderungsart steht
+      nur beim ersten. Gibt es mehr als einen Drittschuldner, erzeugt `generateForms` neben dem
+      Formular das Dokument "... - weitere Drittschuldner.pdf" (`ThirdPartyDebtorListPdfWriter`):
+      alle ab dem zweiten mit Anschrift, gepfaendeter Forderung, Angaben dazu und dem Vermerk, ob
+      das Formular einen Block fuer ihn hat ("kein Platz im Formular - als Anlage beifuegen" ab dem
+      vierten). Die Liste wird vor dem ersten Formular geschrieben, damit ein Fehler kein halbes
+      Paket in der Akte hinterlaesst. Die Reihenfolge ist die der Liste im Client (alphabetisch nach
+      Bezeichnung, `findByMeasure`). Bestehende Installationen bekommen die neuen Zeilen der
+      Feldzuordnung nur ueber "Zuordnung übernehmen" in der Formularverwaltung - der Import ergaenzt
+      eine vorhandene Zuordnung bewusst nicht.
       The client keeps them in a window of their own (`ThirdPartyDebtorDialog`), reached from the
       enforcement tab: several of them belong to one order, each carries his own period, and the
       overdue ones say so beside the date. The contact is picked from the parties of the case where

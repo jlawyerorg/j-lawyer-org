@@ -677,6 +677,7 @@ import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -1090,37 +1091,31 @@ public class EnforcementFormDataSource {
     }
 
     /**
-     * The third-party debtor an attachment is addressed to.
+     * The third-party debtors an attachment is addressed to.
      *
-     * The order names him, his address and what is attached at him - the wage, the account, the
-     * rent. What exactly the official forms make of a second and third one is a question for their
-     * profiles; until those are written, the first one has the block and the others are named, so
-     * that nothing goes out that says there is only one.
+     * The order names each of them, his address and what is attached at him - the wage, the
+     * account, the rent. The draft order (Anlage 5) has room for three: the first block under
+     * "drittschuldner", two more under "drittschuldner2" and "drittschuldner3". The kind of claim is
+     * stated for the first one only; for the others the form asks which modules apply to them, and
+     * that assignment decides what is attached - it stays with whoever files the order.
+     *
+     * Whoever comes beyond the third has no room in the form. "drittschuldner.ist_weitere" says that
+     * there are further ones at all, and the list of them goes into a document of its own next to
+     * the form, so that nothing goes out that says there are fewer than there are.
+     *
+     * @param values the values to add to
+     * @param thirdPartyDebtors the third-party debtors in the order the form names them
      */
     private void thirdParty(Map<String, String> values,
             List<EnforcementThirdPartyDebtor> thirdPartyDebtors) {
 
-        EnforcementThirdPartyDebtor first = thirdPartyDebtors == null || thirdPartyDebtors.isEmpty()
-                ? null : thirdPartyDebtors.get(0);
-        AddressBean contact = first == null ? null : first.getContact();
-        ContactSalutation anrede = new ContactSalutation();
+        List<EnforcementThirdPartyDebtor> all = thirdPartyDebtors == null
+                ? new ArrayList<>() : thirdPartyDebtors;
+        EnforcementThirdPartyDebtor first = all.isEmpty() ? null : all.get(0);
 
-        values.put("drittschuldner.ist_herr", tick(anrede.isMale(contact)));
-        values.put("drittschuldner.ist_frau", tick(anrede.isFemale(contact)));
-        values.put("drittschuldner.ist_unternehmen", tick(anrede.isCompany(contact)));
-        values.put("drittschuldner.ist_sonstige", tick(first != null && contact == null));
-
-        values.put("drittschuldner.name", first == null ? EMPTY : first.getEffectiveDesignation());
-        values.put("drittschuldner.vorname", contact == null || anrede.isCompany(contact)
-                ? EMPTY : nonNull(contact.getFirstName()));
-        // Die Anschrift steht am Drittschuldner als Text, wie sie in den Beschluss ging; nur wenn
-        // dort nichts steht, wird der Kontakt gefragt.
-        values.put("drittschuldner.anschrift", first == null ? EMPTY : nonNull(first.getAddress()));
-        values.put("drittschuldner.strasse", contact == null ? EMPTY : nonNull(contact.getStreet()));
-        values.put("drittschuldner.hausnummer", contact == null ? EMPTY : nonNull(contact.getStreetNumber()));
-        values.put("drittschuldner.plz", contact == null ? EMPTY : nonNull(contact.getZipCode()));
-        values.put("drittschuldner.ort", contact == null ? EMPTY : nonNull(contact.getCity()));
-        values.put("drittschuldner.land", foreignCountry(contact));
+        thirdPartyBlock(values, "drittschuldner", first);
+        thirdPartyBlock(values, "drittschuldner2", all.size() > 1 ? all.get(1) : null);
+        thirdPartyBlock(values, "drittschuldner3", all.size() > 2 ? all.get(2) : null);
 
         values.put("drittschuldner.forderungsart", first == null || first.getAttachedClaim() == null
                 ? EMPTY : first.getAttachedClaim().getLabel());
@@ -1134,14 +1129,42 @@ public class EnforcementFormDataSource {
                 && first.getAttachedClaim() == AttachedClaimType.RENT));
 
         StringBuilder further = new StringBuilder();
-        if (thirdPartyDebtors != null) {
-            for (int i = 1; i < thirdPartyDebtors.size(); i++) {
-                further.append(further.length() == 0 ? "" : ", ")
-                        .append(thirdPartyDebtors.get(i).getEffectiveDesignation());
-            }
+        for (int i = 1; i < all.size(); i++) {
+            further.append(further.length() == 0 ? "" : ", ")
+                    .append(all.get(i).getEffectiveDesignation());
         }
         values.put("drittschuldner.weitere", further.toString());
-        values.put("drittschuldner.ist_weitere", tick(further.length() > 0));
+        values.put("drittschuldner.ist_weitere", tick(all.size() > 1));
+    }
+
+    /**
+     * Who one third-party debtor is and where he is to be served.
+     *
+     * Every key is answered also where there is no debtor for the block, so that a profile never
+     * names a key the vocabulary does not know.
+     */
+    private void thirdPartyBlock(Map<String, String> values, String prefix,
+            EnforcementThirdPartyDebtor debtor) {
+
+        AddressBean contact = debtor == null ? null : debtor.getContact();
+        ContactSalutation anrede = new ContactSalutation();
+
+        values.put(prefix + ".ist_herr", tick(anrede.isMale(contact)));
+        values.put(prefix + ".ist_frau", tick(anrede.isFemale(contact)));
+        values.put(prefix + ".ist_unternehmen", tick(anrede.isCompany(contact)));
+        values.put(prefix + ".ist_sonstige", tick(debtor != null && contact == null));
+
+        values.put(prefix + ".name", debtor == null ? EMPTY : debtor.getEffectiveDesignation());
+        values.put(prefix + ".vorname", contact == null || anrede.isCompany(contact)
+                ? EMPTY : nonNull(contact.getFirstName()));
+        // Die Anschrift steht am Drittschuldner als Text, wie sie in den Beschluss ging; nur wenn
+        // dort nichts steht, wird der Kontakt gefragt.
+        values.put(prefix + ".anschrift", debtor == null ? EMPTY : nonNull(debtor.getAddress()));
+        values.put(prefix + ".strasse", contact == null ? EMPTY : nonNull(contact.getStreet()));
+        values.put(prefix + ".hausnummer", contact == null ? EMPTY : nonNull(contact.getStreetNumber()));
+        values.put(prefix + ".plz", contact == null ? EMPTY : nonNull(contact.getZipCode()));
+        values.put(prefix + ".ort", contact == null ? EMPTY : nonNull(contact.getCity()));
+        values.put(prefix + ".land", foreignCountry(contact));
     }
 
     /**

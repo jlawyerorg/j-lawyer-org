@@ -24,9 +24,12 @@
 # Die Bloecke fuer gesetzliche Vertreter und Betreuer, aus demselben Grund wie in Anlage 3: das
 # Konto fuehrt die Vertretungskette nicht.
 #
-# Der zweite und dritte Drittschuldner. Das Konto kennt mehrere, das Formular auch - aber in
-# Modulen, deren Zuordnung zur Forderungsart von Hand zu treffen ist. Der erste wird gesetzt, und
-# "weitere Drittschuldner" bleibt dem Einreichenden.
+# Bei den Drittschuldnern die Modulbuchstaben und die Ziffern. Das Formular nimmt drei
+# Drittschuldner auf, und alle drei werden mit Anrede, Name und Anschrift gesetzt; welche Module
+# (welche gepfaendete Forderung) zu welchem gehoeren, entscheidet der Einreichende - eine
+# Zuordnung hier pfaendete etwas. Die Forderungsart wird nur beim ersten genannt. Wer ueber den
+# dritten hinausgeht, steht in einem eigenen Dokument neben dem Formular, und "weitere
+# Drittschuldner" ist angekreuzt, sobald es mehr als einen gibt.
 #
 # Geprueft an einer Probe, in der jedes Feld seinen eigenen Namen trug.
 
@@ -80,3 +83,25 @@ Textfeld 944	drittschuldner.plz	0	Postleitzahl
 Textfeld 943	drittschuldner.ort	0	Ort
 Textfeld 942	drittschuldner.land	0	Land (wenn nicht Deutschland)
 Kontrollkästchen 1084	drittschuldner.ist_weitere	0	weitere Drittschuldner
+Kontrollkästchen 450	drittschuldner2.ist_herr	0	Herr
+Kontrollkästchen 449	drittschuldner2.ist_frau	0	Frau
+Kontrollkästchen 448	drittschuldner2.ist_unternehmen	0	Unternehmen
+Kontrollkästchen 447	drittschuldner2.ist_sonstige	0	Sonstige
+Textfeld 1151	drittschuldner2.name	0	Name/Firma
+Textfeld 1150	drittschuldner2.vorname	0	ggf. Vorname(n)
+Textfeld 1149	drittschuldner2.strasse	0	Straße
+Textfeld 1148	drittschuldner2.hausnummer	0	Hausnummer
+Textfeld 1147	drittschuldner2.plz	0	Postleitzahl
+Textfeld 1146	drittschuldner2.ort	0	Ort
+Textfeld 1145	drittschuldner2.land	0	Land (wenn nicht Deutschland)
+Kontrollkästchen 454	drittschuldner3.ist_herr	0	Herr
+Kontrollkästchen 453	drittschuldner3.ist_frau	0	Frau
+Kontrollkästchen 452	drittschuldner3.ist_unternehmen	0	Unternehmen
+Kontrollkästchen 451	drittschuldner3.ist_sonstige	0	Sonstige
+Textfeld 1165	drittschuldner3.name	0	Name/Firma
+Textfeld 1164	drittschuldner3.vorname	0	ggf. Vorname(n)
+Textfeld 1163	drittschuldner3.strasse	0	Straße
+Textfeld 1162	drittschuldner3.hausnummer	0	Hausnummer
+Textfeld 1161	drittschuldner3.plz	0	Postleitzahl
+Textfeld 1160	drittschuldner3.ort	0	Ort
+Textfeld 1159	drittschuldner3.land	0	Land (wenn nicht Deutschland)
