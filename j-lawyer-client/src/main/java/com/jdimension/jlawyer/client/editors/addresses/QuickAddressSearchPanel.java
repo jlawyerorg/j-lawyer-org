@@ -694,9 +694,11 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Vector;
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
@@ -1044,15 +1046,21 @@ public class QuickAddressSearchPanel extends javax.swing.JPanel implements Theme
             @Override
             public void actionFinished() {
                 List<String> failedIds = action.getFailedIds();
-                Set<String> failedSet = new HashSet<>(failedIds);
+                Set<String> removedIds = new HashSet<>(ids);
+                removedIds.removeAll(failedIds);
+                // remove all deleted rows from the data vector without firing an event per row and
+                // notify the table once: removeRow per row costs a full row sorter / selection
+                // update each time and blocks the UI for minutes when many contacts are deleted
                 QuickAddressSearchTableModel model = (QuickAddressSearchTableModel) tblResults.getModel();
-                for (int i = model.getRowCount() - 1; i >= 0; i--) {
-                    QuickAddressSearchRowIdentifier rowId = (QuickAddressSearchRowIdentifier) model.getValueAt(i, 0);
-                    String addressId = rowId.getAddressDTO().getId();
-                    if (ids.contains(addressId) && !failedSet.contains(addressId)) {
-                        model.removeRow(i);
+                tblResults.clearSelection();
+                Iterator<Vector> rows = model.getDataVector().iterator();
+                while (rows.hasNext()) {
+                    QuickAddressSearchRowIdentifier rowId = (QuickAddressSearchRowIdentifier) rows.next().get(0);
+                    if (removedIds.contains(rowId.getAddressDTO().getId())) {
+                        rows.remove();
                     }
                 }
+                model.fireTableDataChanged();
                 if (!failedIds.isEmpty()) {
                     showDeleteFailures(failedIds, action.getFailureReasons(), namesById);
                 }
