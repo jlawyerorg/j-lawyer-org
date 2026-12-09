@@ -750,10 +750,24 @@ public class FrameUtils {
     public static void focusFrame(JFrame frame) {
         // Timer needed because some window managers ignore toFront() calls during window creation
         javax.swing.Timer timer = new javax.swing.Timer(100, e -> {
-            frame.setAlwaysOnTop(true);
-            frame.toFront();
-            frame.requestFocus();
-            frame.setAlwaysOnTop(false);
+            if (!frame.isDisplayable() || !frame.isVisible()) {
+                // closed again within the delay - nothing to bring to the front
+                return;
+            }
+            // only toggle "always on top" if the frame was not already permanently on top,
+            // and always reset it, so the frame can go behind other windows afterwards
+            boolean wasOnTop = frame.isAlwaysOnTop();
+            try {
+                if (!wasOnTop) {
+                    frame.setAlwaysOnTop(true);
+                }
+                frame.toFront();
+                frame.requestFocus();
+            } finally {
+                if (!wasOnTop) {
+                    frame.setAlwaysOnTop(false);
+                }
+            }
         });
         timer.setRepeats(false);
         timer.start();

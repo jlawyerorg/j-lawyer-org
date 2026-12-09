@@ -1162,6 +1162,14 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
             public void windowClosing(java.awt.event.WindowEvent e) {
                 handleWindowClosing();
             }
+
+            @Override
+            public void windowOpened(java.awt.event.WindowEvent e) {
+                // bring the new mail window to the front once when it is first shown (some window
+                // managers and focus-stealing prevention would otherwise open it behind the main
+                // window); afterwards it is a normal window that can go behind the main window
+                FrameUtils.focusFrame(SendEmailFrame.this);
+            }
         });
 
         updateInsertSignatureEnabledState();
