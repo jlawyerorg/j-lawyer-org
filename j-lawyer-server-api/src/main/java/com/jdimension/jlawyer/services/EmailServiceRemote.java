@@ -800,9 +800,13 @@ public interface EmailServiceRemote {
      * @param deliveryReceipt whether to request a delivery receipt (DSN)
      * @param inReplyTo Message-ID of the message being replied to
      * @param references References header for threading
+     * @return null if the message was sent and, where applicable, filed into the mailbox's 'Sent'
+     * folder; otherwise a user-facing (German) warning: the message HAS been sent, but could not be
+     * copied into the IMAP 'Sent' folder (e.g. no 'Sent' folder found, quota exceeded, IMAP login
+     * failed). Exchange (Microsoft Graph) mailboxes always return null, Exchange files the message itself.
      * @throws Exception if sending fails
      */
-    void sendMail(String mailboxId, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments, String priority, boolean readReceipt, boolean deliveryReceipt, String inReplyTo, String references) throws Exception;
+    String sendMail(String mailboxId, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments, String priority, boolean readReceipt, boolean deliveryReceipt, String inReplyTo, String references) throws Exception;
 
     /**
      * Sends an email exactly like {@link #sendMail} - same backends, permissions and Sent folder

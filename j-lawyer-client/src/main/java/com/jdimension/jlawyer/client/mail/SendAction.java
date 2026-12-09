@@ -1239,9 +1239,16 @@ public class SendAction extends ProgressableAction {
             ClientSettings settings = ClientSettings.getInstance();
             com.jdimension.jlawyer.services.JLawyerServiceLocator locator =
                 com.jdimension.jlawyer.services.JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            locator.lookupEmailServiceRemote().sendMail(
+            String sentFolderWarning = locator.lookupEmailServiceRemote().sendMail(
                 ms.getId(), this.to, this.cc, this.bcc, this.subject, this.body,
                 this.contentType, attDTOs, this.priority, this.readReceipt, this.deliveryReceipt, null, null);
+            if (sentFolderWarning != null) {
+                // the message has been sent - only filing it into the mailbox's 'Sent' folder failed
+                log.warn(sentFolderWarning);
+                com.jdimension.jlawyer.client.utils.ThreadUtils.showWarningDialog(
+                        com.jdimension.jlawyer.client.editors.EditorsRegistry.getInstance().getMainWindow(),
+                        sentFolderWarning, com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_WARNING);
+            }
 
             MailDocumentOrigins.markDocumentsSent(this.sentDocumentIds, this.to);
 

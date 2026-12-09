@@ -829,6 +829,9 @@ public class SendEncryptedAction extends ProgressableAction {
             JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
 
             Throwable storeException = null;
+            // recipients whose message could not be filed into the mailbox's 'Sent' folder
+            ArrayList<String> sentFolderWarnings = new ArrayList<>();
+            String lastSentFolderWarning = null;
             for (String currentRecipientMail : mails) {
                 this.progress("Verschlüsseln der Anhänge für " + currentRecipientMail + "...");
                 ArrayList<String> encryptedAttachments = new ArrayList<>();
@@ -875,9 +878,15 @@ public class SendEncryptedAction extends ProgressableAction {
                 String fullRecipient = this.mailToRecipientMap.getOrDefault(currentRecipientMail, currentRecipientMail);
 
                 this.progress("Sende an " + currentRecipientMail + "...");
-                locator.lookupEmailServiceRemote().sendMail(
+                String sentFolderWarning = locator.lookupEmailServiceRemote().sendMail(
                     ms.getId(), fullRecipient, null, null, subject, body,
                     this.contentType, attDTOs, serverPriority, this.readReceipt, this.deliveryReceipt, null, null);
+                if (sentFolderWarning != null) {
+                    // the message has been sent - only filing it into the mailbox's 'Sent' folder failed
+                    log.warn(sentFolderWarning);
+                    sentFolderWarnings.add(currentRecipientMail);
+                    lastSentFolderWarning = sentFolderWarning;
+                }
 
                 // Save to case
                 try {
@@ -970,6 +979,16 @@ public class SendEncryptedAction extends ProgressableAction {
             }
 
             MailDocumentOrigins.markDocumentsSent(this.sentDocumentIds, this.to);
+
+            if (lastSentFolderWarning != null) {
+                String warning = lastSentFolderWarning;
+                if (sentFolderWarnings.size() > 1) {
+                    warning = warning + System.lineSeparator() + System.lineSeparator() + "Betroffene Empfänger: " + String.join(", ", sentFolderWarnings);
+                }
+                com.jdimension.jlawyer.client.utils.ThreadUtils.showWarningDialog(
+                        com.jdimension.jlawyer.client.editors.EditorsRegistry.getInstance().getMainWindow(),
+                        warning, com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_WARNING);
+            }
 
             // Delete draft document after all emails have been sent successfully -
             // independent of whether the sent mail is stored as a document in the

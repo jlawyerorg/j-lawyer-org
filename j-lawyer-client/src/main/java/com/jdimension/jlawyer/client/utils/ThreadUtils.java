@@ -694,6 +694,12 @@ public class ThreadUtils {
         });
     }
     
+    public static void showWarningDialog(final Component owner, final String msg, final String title) {
+        SwingUtilities.invokeLater(() -> {
+            JOptionPane.showMessageDialog(owner, msg, title, JOptionPane.WARNING_MESSAGE);
+        });
+    }
+
     public static void showInformationDialog(final Component owner, final String msg, final String title) {
         SwingUtilities.invokeLater(() -> {
             JOptionPane.showMessageDialog(owner, msg, title, JOptionPane.INFORMATION_MESSAGE);

@@ -702,6 +702,7 @@ import javax.ejb.Schedule;
 import javax.ejb.SessionContext;
 import javax.ejb.Stateless;
 import javax.mail.Address;
+import com.sun.mail.imap.IMAPFolder;
 import javax.mail.Authenticator;
 import javax.mail.BodyPart;
 import javax.mail.Flags;
@@ -1413,16 +1414,20 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
 
     @Override
     @RolesAllowed({"loginRole"})
-    public void sendMail(String mailboxId, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments, String priority, boolean readReceipt, boolean deliveryReceipt, String inReplyTo, String references) throws Exception {
+    public String sendMail(String mailboxId, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments, String priority, boolean readReceipt, boolean deliveryReceipt, String inReplyTo, String references) throws Exception {
         this.checkMailboxAccess(mailboxId);
         MailboxSetup ms = getMailboxOrThrow(mailboxId);
+        String sentFolderWarning = null;
         if (ms.isMsExchange()) {
+            // Exchange files the message into 'Sent Items' itself (saveToSentItems)
             graphSendMail(ms, to, cc, bcc, subject, body, contentType, attachments, priority, readReceipt, deliveryReceipt, inReplyTo, references);
         } else {
-            smtpSendMail(ms, to, cc, bcc, subject, body, contentType, attachments, priority, readReceipt, deliveryReceipt, inReplyTo, references);
+            MimeMessage sent = smtpSendMail(ms, to, cc, bcc, subject, body, contentType, attachments, priority, readReceipt, deliveryReceipt, inReplyTo, references);
+            sentFolderWarning = imapCopyToSentFolder(ms, sent);
         }
         // Invalidate sent folder cache
         invalidateAllFolderCaches(mailboxId);
+        return sentFolderWarning;
     }
 
     @Override
@@ -1439,6 +1444,8 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
             sent.saveChanges();
         } else {
             sent = smtpSendMail(ms, to, cc, bcc, subject, body, contentType, attachments, priority, readReceipt, deliveryReceipt, inReplyTo, references);
+            // a failure is logged by imapCopyToSentFolder - this method has no channel to report it
+            imapCopyToSentFolder(ms, sent);
         }
         invalidateAllFolderCaches(mailboxId);
 
@@ -2020,10 +2027,6 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         return ref.substring(secondColon + 1);
     }
 
-    private List<MailFolderDTO> imapListFolders(MailboxSetup ms) throws Exception {
-        return imapListFolders(ms, true);
-    }
-
     /**
      * Lists the mailbox folders. When {@code includeCounts} is false the per-folder message/unread
      * counts are NOT computed (avoids one IMAP SELECT round-trip per folder) and are returned as
@@ -2033,6 +2036,9 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         Store store = imapConnect(ms);
         try {
             List<MailFolderDTO> result = new ArrayList<>();
+            // best candidate per well-known type (inbox, sent, trash, drafts) and its rank - lower is better
+            Map<String, MailFolderDTO> wellKnownFolders = new HashMap<>();
+            Map<String, Integer> wellKnownRanks = new HashMap<>();
             Folder[] folders = store.getDefaultFolder().list("*");
             // Determine folder separator from first folder
             char separator = '.';
@@ -2062,24 +2068,106 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                     if (lastSep > 0) {
                         dto.setParentFolderId(fullName.substring(0, lastSep));
                     }
-                    // Set well-known name based on IMAP folder name using CommonMailUtils aliases
-                    String folderDisplayName = f.getName();
-                    if (CommonMailUtils.isInbox(folderDisplayName)) {
-                        dto.setWellKnownName(MailFolderDTO.WELL_KNOWN_INBOX);
-                    } else if (CommonMailUtils.isSent(folderDisplayName)) {
-                        dto.setWellKnownName(MailFolderDTO.WELL_KNOWN_SENT);
-                    } else if (CommonMailUtils.isTrash(folderDisplayName)) {
-                        dto.setWellKnownName(MailFolderDTO.WELL_KNOWN_TRASH);
-                    } else if (CommonMailUtils.isDrafts(folderDisplayName)) {
-                        dto.setWellKnownName(MailFolderDTO.WELL_KNOWN_DRAFTS);
+                    // Well-known folder candidate: the SPECIAL-USE attribute (RFC 6154) is
+                    // authoritative, the folder name (CommonMailUtils aliases) is the fallback
+                    String specialUse = imapSpecialUse(f);
+                    String wellKnown = specialUse != null ? specialUse : imapWellKnownByName(f.getName());
+                    if (wellKnown != null) {
+                        int rank = specialUse != null ? 0 : 1 + imapFolderDepth(fullName, separator);
+                        Integer currentRank = wellKnownRanks.get(wellKnown);
+                        // strict comparison: on a tie the folder listed first wins
+                        if (currentRank == null || rank < currentRank) {
+                            wellKnownRanks.put(wellKnown, rank);
+                            wellKnownFolders.put(wellKnown, dto);
+                        }
                     }
                     result.add(dto);
                 }
+            }
+            // Exactly one folder per well-known type, so that sending, the client UI and the
+            // assistant tools all agree on e.g. the one 'Sent' folder
+            for (Map.Entry<String, MailFolderDTO> e : wellKnownFolders.entrySet()) {
+                e.getValue().setWellKnownName(e.getKey());
             }
             return result;
         } finally {
             // store kept open in cache for reuse
         }
+    }
+
+    /**
+     * Well-known folder type from the folder's IMAP SPECIAL-USE attribute (RFC 6154), or null.
+     * The attributes come with the LIST response the folder was created from, so this costs no
+     * additional server round-trip.
+     */
+    static String imapSpecialUse(Folder f) {
+        if (!(f instanceof IMAPFolder)) {
+            return null;
+        }
+        String[] attributes;
+        try {
+            attributes = ((IMAPFolder) f).getAttributes();
+        } catch (Exception ex) {
+            log.debug("Could not read IMAP attributes of folder " + f.getFullName(), ex);
+            return null;
+        }
+        return imapSpecialUse(attributes);
+    }
+
+    /** Well-known folder type for the given IMAP LIST attributes, or null. */
+    static String imapSpecialUse(String[] attributes) {
+        if (attributes == null) {
+            return null;
+        }
+        for (String a : attributes) {
+            if ("\\Sent".equalsIgnoreCase(a)) {
+                return MailFolderDTO.WELL_KNOWN_SENT;
+            } else if ("\\Trash".equalsIgnoreCase(a)) {
+                return MailFolderDTO.WELL_KNOWN_TRASH;
+            } else if ("\\Drafts".equalsIgnoreCase(a)) {
+                return MailFolderDTO.WELL_KNOWN_DRAFTS;
+            }
+        }
+        return null;
+    }
+
+    /** Well-known folder type derived from the folder's (leaf) name via the CommonMailUtils aliases, or null. */
+    static String imapWellKnownByName(String folderName) {
+        if (folderName == null) {
+            return null;
+        }
+        if (CommonMailUtils.isInbox(folderName)) {
+            return MailFolderDTO.WELL_KNOWN_INBOX;
+        } else if (CommonMailUtils.isSent(folderName)) {
+            return MailFolderDTO.WELL_KNOWN_SENT;
+        } else if (CommonMailUtils.isTrash(folderName)) {
+            return MailFolderDTO.WELL_KNOWN_TRASH;
+        } else if (CommonMailUtils.isDrafts(folderName)) {
+            return MailFolderDTO.WELL_KNOWN_DRAFTS;
+        }
+        return null;
+    }
+
+    /**
+     * Nesting depth of a folder, 0 for a top-level folder. A leading "INBOX" + separator is not
+     * counted, since servers with an INBOX namespace prefix (e.g. "INBOX.Sent") nest all folders there.
+     */
+    static int imapFolderDepth(String fullName, char separator) {
+        if (fullName == null) {
+            return 0;
+        }
+        String name = fullName;
+        String inboxPrefix = "INBOX" + separator;
+        if (name.length() > inboxPrefix.length() && name.regionMatches(true, 0, inboxPrefix, 0, inboxPrefix.length())) {
+            name = name.substring(inboxPrefix.length());
+        }
+        int depth = 0;
+        for (int i = 0; i < name.length(); i++) {
+            if (name.charAt(i) == separator) {
+                depth++;
+            }
+        }
+        return depth;
     }
 
     private List<MailMessageDTO> imapListMessages(MailboxSetup ms, String folderId, int top, int offset, Date sinceDate, boolean unreadOnly, String searchTerm) throws Exception {
@@ -2586,7 +2674,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         return attachmentPart;
     }
 
-    /** Sends via SMTP and returns the transported message. */
+    /** Sends via SMTP and returns the transported message. Does not copy it to the 'Sent' folder, see {@link #imapCopyToSentFolder}. */
     private MimeMessage smtpSendMail(MailboxSetup ms, String to, String cc, String bcc, String subject, String body, String contentType, List<MailAttachmentDTO> attachments, String priority, boolean readReceipt, boolean deliveryReceipt, String inReplyTo, String references) throws Exception {
         Properties props = new Properties();
         String server = ms.getEmailOutServer();
@@ -2627,11 +2715,21 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         MimeMessage msg = buildOutgoingMessage(session, ms, to, cc, bcc, subject, body, contentType, attachments, priority, readReceipt, inReplyTo, references);
         msg.saveChanges();
         Transport.send(msg);
+        return msg;
+    }
 
-        // Copy sent message to IMAP "Sent" folder
+    /**
+     * Copies a message sent via SMTP into the mailbox's IMAP 'Sent' folder. A failure does not
+     * fail the send - the message has already gone out - but is logged and reported back.
+     *
+     * @return null on success, otherwise a user-facing (German) message describing why the
+     * message could not be filed into the 'Sent' folder
+     */
+    private String imapCopyToSentFolder(MailboxSetup ms, MimeMessage msg) {
         try {
             Store store = imapConnect(ms);
-            List<MailFolderDTO> folders = imapListFolders(ms);
+            // without counts: only the 'Sent' folder is needed, not one STATUS round-trip per folder
+            List<MailFolderDTO> folders = imapListFolders(ms, false);
             String sentFolderId = null;
             for (MailFolderDTO f : folders) {
                 if (f.isSent()) {
@@ -2648,13 +2746,17 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                 } finally {
                     sentFolder.close(false);
                 }
+                return null;
             } else {
                 log.warn("Unable to determine 'Sent' folder for mailbox " + ms.getEmailAddress());
+                return "Die E-Mail wurde gesendet, konnte aber nicht im Ordner 'Gesendet' des Postfachs " + ms.getEmailAddress()
+                        + " abgelegt werden: es wurde kein Ordner 'Gesendet' gefunden.";
             }
         } catch (Exception ex) {
             log.error("Error copying sent message to 'Sent' folder for mailbox " + ms.getEmailAddress(), ex);
+            return "Die E-Mail wurde gesendet, konnte aber nicht im Ordner 'Gesendet' des Postfachs " + ms.getEmailAddress()
+                    + " abgelegt werden: " + (ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
         }
-        return msg;
     }
 
     /**
