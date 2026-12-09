@@ -727,6 +727,33 @@ public class ClaimLedgerTitlesPanel extends javax.swing.JPanel {
     }
 
     /**
+     * Opens the title of a court dunning procedure whose Vollstreckungsbescheid has been issued:
+     * the stored one if the procedure already has a title, otherwise a draft prefilled from the
+     * procedure, which is stored once the user confirms it.
+     *
+     * @param dunningCaseId id of the dunning procedure
+     */
+    public void openTitleOfDunningCase(String dunningCaseId) {
+        EnforcementTitle title;
+        try {
+            ClientSettings settings = ClientSettings.getInstance();
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+            title = locator.lookupClaimLedgerServiceRemote().getOrDraftTitleForDunningCase(dunningCaseId);
+        } catch (Exception ex) {
+            log.error("Unable to prepare the title of dunning case " + dunningCaseId, ex);
+            JOptionPane.showMessageDialog(this,
+                    "Der Titel konnte nicht vorbereitet werden: " + ex.getMessage(),
+                    "Fehler", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (title.getId() == null) {
+            addTitle(title);
+        } else {
+            editTitle(title);
+        }
+    }
+
+    /**
      * Loads the titles of the ledger into the table.
      */
     private void loadTitles() {
@@ -765,7 +792,7 @@ public class ClaimLedgerTitlesPanel extends javax.swing.JPanel {
                 nullSafe(t.getIssuingBody()),
                 nullSafe(t.getFileNumber()),
                 formatDate(t.getIssueDate()),
-                formatDate(t.getClauseDate()),
+                t.getClauseDate() == null && !t.isClauseRequired() ? "nicht nötig" : formatDate(t.getClauseDate()),
                 formatDate(t.getServiceDate()),
                 formatDate(t.getLimitationDate()),
                 missing.isEmpty() ? "vollstreckbar" : "es fehlt: " + String.join(", ", missing)
@@ -964,8 +991,17 @@ public class ClaimLedgerTitlesPanel extends javax.swing.JPanel {
             return;
         }
 
+        addTitle(null);
+    }//GEN-LAST:event_cmdAddTitleActionPerformed
+
+    /**
+     * Lets the user complete a new title and stores it.
+     *
+     * @param draft a prefilled title, or null for an empty one
+     */
+    private void addTitle(EnforcementTitle draft) {
         ClaimLedgerTitleDialog dlg = new ClaimLedgerTitleDialog(EditorsRegistry.getInstance().getMainWindow(), true);
-        dlg.setEnforcementTitle(null);
+        dlg.setEnforcementTitle(draft);
         dlg.setClaimComponents(loadClaimComponents());
         FrameUtils.centerDialog(dlg, EditorsRegistry.getInstance().getMainWindow());
         dlg.setVisible(true);
@@ -988,14 +1024,22 @@ public class ClaimLedgerTitlesPanel extends javax.swing.JPanel {
         }
 
         loadTitles();
-    }//GEN-LAST:event_cmdAddTitleActionPerformed
+    }
 
     private void cmdEditTitleActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdEditTitleActionPerformed
         EnforcementTitle selected = selectedTitle();
         if (selected == null) {
             return;
         }
+        editTitle(selected);
+    }//GEN-LAST:event_cmdEditTitleActionPerformed
 
+    /**
+     * Lets the user change a stored title and stores the change.
+     *
+     * @param selected the title as loaded from the server
+     */
+    private void editTitle(EnforcementTitle selected) {
         ClaimLedgerTitleDialog dlg = new ClaimLedgerTitleDialog(EditorsRegistry.getInstance().getMainWindow(), true);
         dlg.setEnforcementTitle(selected);
         dlg.setClaimComponents(loadClaimComponents());
@@ -1031,7 +1075,7 @@ public class ClaimLedgerTitlesPanel extends javax.swing.JPanel {
         }
 
         loadTitles();
-    }//GEN-LAST:event_cmdEditTitleActionPerformed
+    }
 
     private void cmdRemoveTitleActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdRemoveTitleActionPerformed
         EnforcementTitle selected = selectedTitle();

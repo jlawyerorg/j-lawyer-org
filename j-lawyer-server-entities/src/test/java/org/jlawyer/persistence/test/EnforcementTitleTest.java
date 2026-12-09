@@ -788,6 +788,31 @@ public class EnforcementTitleTest {
     }
 
     @Test
+    public void aVollstreckungsbescheidIsEnforceableWithoutAClause() {
+        EnforcementTitle title = new EnforcementTitle();
+        title.setTitleType(EnforcementTitleType.VOLLSTRECKUNGSBESCHEID);
+        title.setIssueDate(date(2026, 4, 8));
+
+        assertEquals(List.of("Zustellung"), title.getMissingPrerequisites());
+
+        title.setServiceDate(date(2026, 4, 25));
+
+        assertTrue(title.isEnforceable());
+        assertTrue(title.getMissingPrerequisites().isEmpty());
+    }
+
+    @Test
+    public void aJudgmentStillNeedsItsClause() {
+        EnforcementTitle title = new EnforcementTitle();
+        title.setTitleType(EnforcementTitleType.URTEIL);
+        title.setIssueDate(date(2026, 4, 8));
+        title.setServiceDate(date(2026, 4, 25));
+
+        assertFalse(title.isEnforceable());
+        assertEquals(List.of("Klausel"), title.getMissingPrerequisites());
+    }
+
+    @Test
     public void emptyTitleReportsAllPrerequisites() {
         EnforcementTitle title = new EnforcementTitle();
 

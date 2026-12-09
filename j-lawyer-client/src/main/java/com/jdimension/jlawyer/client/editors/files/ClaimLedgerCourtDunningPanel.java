@@ -743,6 +743,9 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
     /** Told when entries were booked into the claim ledger from this tab, may be null. */
     private Runnable ledgerChangedCallback = null;
 
+    /** Asked to open the title of a procedure, given the procedure's id; may be null. */
+    private java.util.function.Consumer<String> titleRequestedCallback = null;
+
     /**
      * Creates the panel.
      */
@@ -768,6 +771,18 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
      */
     public void setLedgerChangedCallback(Runnable callback) {
         this.ledgerChangedCallback = callback;
+    }
+
+    /**
+     * Sets what is to happen when the user asks for the title of a procedure whose
+     * Vollstreckungsbescheid has been issued - typically opening it on the titles tab, prefilled
+     * from the procedure if it has not been recorded yet.
+     *
+     * @param callback receives the id of the procedure, or null to offer no title
+     */
+    public void setTitleRequestedCallback(java.util.function.Consumer<String> callback) {
+        this.titleRequestedCallback = callback;
+        this.cmdCreateTitle.setEnabled(callback != null && mayCreateTitle(this.shownCase));
     }
 
     /**
@@ -864,6 +879,8 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
         this.cmdRecordStatus.setEnabled(enabled);
         this.cmdExportApplication.setEnabled(enabled);
         this.cmdExportVbApplication.setEnabled(enabled && mayApplyForVb(this.shownCase));
+        this.cmdCreateTitle.setEnabled(enabled && this.titleRequestedCallback != null
+                && mayCreateTitle(this.shownCase));
         this.cmdProposeFees.setEnabled(enabled);
     }
 
@@ -878,6 +895,20 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
         }
         return dunningCase.getStatus() == DunningCaseStatus.MB_SERVED
                 || dunningCase.getStatus() == DunningCaseStatus.VB_APPLIED;
+    }
+
+    /**
+     * Whether the procedure has produced a Vollstreckungsbescheid. A later Einspruch does not take
+     * the title away (§ 700 Abs. 1, § 719 ZPO), so the recorded day of issue counts as well as the
+     * status. The server applies the same rule.
+     */
+    private static boolean mayCreateTitle(DunningCase dunningCase) {
+        if (dunningCase == null) {
+            return false;
+        }
+        return dunningCase.getVbIssuedDate() != null
+                || dunningCase.getStatus() == DunningCaseStatus.VB_ISSUED
+                || dunningCase.getStatus() == DunningCaseStatus.VB_SERVED;
     }
 
     /**
@@ -1062,6 +1093,7 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
         cmdRecordStatus = new javax.swing.JButton();
         cmdExportApplication = new javax.swing.JButton();
         cmdExportVbApplication = new javax.swing.JButton();
+        cmdCreateTitle = new javax.swing.JButton();
         cmdProposeFees = new javax.swing.JButton();
         cmdImportMessage = new javax.swing.JButton();
         cmdRefresh = new javax.swing.JButton();
@@ -1164,6 +1196,15 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
             }
         });
 
+        cmdCreateTitle.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/edit_add.png"))); // NOI18N
+        cmdCreateTitle.setText("Titel...");
+        cmdCreateTitle.setToolTipText("Öffnet den Vollstreckungsbescheid als Titel - vorbelegt aus der Mahnsache, falls er noch nicht erfasst ist.");
+        cmdCreateTitle.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdCreateTitleActionPerformed(evt);
+            }
+        });
+
         cmdProposeFees.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/money.png"))); // NOI18N
         cmdProposeFees.setText("Gebühren vorschlagen...");
         cmdProposeFees.setToolTipText("Berechnet Gerichts- und Anwaltsgebühren des Mahnverfahrens und bucht sie auf Wunsch als Verfahrenskosten in das Forderungskonto.");
@@ -1236,6 +1277,8 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(cmdExportVbApplication)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(cmdCreateTitle)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(cmdProposeFees)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(cmdImportMessage)
@@ -1277,6 +1320,7 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
                     .addComponent(cmdRecordStatus)
                     .addComponent(cmdExportApplication)
                     .addComponent(cmdExportVbApplication)
+                    .addComponent(cmdCreateTitle)
                     .addComponent(cmdProposeFees)
                     .addComponent(cmdImportMessage)
                     .addComponent(cmdRefresh))
@@ -1796,6 +1840,13 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
         loadCases();
     }//GEN-LAST:event_cmdExportVbApplicationActionPerformed
 
+    private void cmdCreateTitleActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdCreateTitleActionPerformed
+        if (this.shownCase == null || this.titleRequestedCallback == null) {
+            return;
+        }
+        this.titleRequestedCallback.accept(this.shownCase.getId());
+    }//GEN-LAST:event_cmdCreateTitleActionPerformed
+
     private void cmdProposeFeesActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdProposeFeesActionPerformed
         DunningCase dunningCase = selectedCase();
         if (dunningCase == null) {
@@ -1983,6 +2034,15 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
         if (this.caseDto == null) {
             return;
         }
+        // which procedures of this ledger had no Vollstreckungsbescheid before the import - for those
+        // the import may bring the news that the title now exists
+        java.util.Set<String> withoutTitle = new java.util.HashSet<>();
+        for (DunningCase c : this.dunningCases) {
+            if (!mayCreateTitle(c)) {
+                withoutTitle.add(c.getId());
+            }
+        }
+
         java.awt.Window parent = SwingUtilities.getWindowAncestor(this);
         DunningMessageImportDialog dlg = new DunningMessageImportDialog(
                 parent instanceof java.awt.Frame ? (java.awt.Frame) parent : null, true,
@@ -1991,8 +2051,37 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
         dlg.setVisible(true);
         if (dlg.isApplied()) {
             loadCases();
+            offerTitlesOfNewlyIssued(withoutTitle);
         }
     }//GEN-LAST:event_cmdImportMessageActionPerformed
+
+    /**
+     * Offers to record the title of each procedure whose Vollstreckungsbescheid was reported by the
+     * import just applied. Nothing is recorded without the user: the title is drafted from the
+     * procedure and opened for confirmation.
+     *
+     * @param withoutTitleBefore ids of the procedures that had no Vollstreckungsbescheid before
+     */
+    private void offerTitlesOfNewlyIssued(java.util.Set<String> withoutTitleBefore) {
+        if (this.titleRequestedCallback == null) {
+            return;
+        }
+        List<DunningCase> issued = new ArrayList<>();
+        for (DunningCase c : this.dunningCases) {
+            if (withoutTitleBefore.contains(c.getId()) && mayCreateTitle(c)) {
+                issued.add(c);
+            }
+        }
+        for (DunningCase c : issued) {
+            int answer = JOptionPane.showConfirmDialog(this,
+                    "Das Mahngericht hat in der Mahnsache " + label(c) + " den Vollstreckungsbescheid erlassen.\n"
+                    + "Soll er jetzt als Titel erfasst werden? Die Angaben werden aus der Mahnsache vorbelegt.",
+                    "Titel erfassen", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (answer == JOptionPane.YES_OPTION) {
+                this.titleRequestedCallback.accept(c.getId());
+            }
+        }
+    }
 
     private void cmdRefreshActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdRefreshActionPerformed
         loadCases();
@@ -2001,6 +2090,7 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JComboBox cmbCase;
     private javax.swing.JComboBox cmbKennziffer;
+    private javax.swing.JButton cmdCreateTitle;
     private javax.swing.JButton cmdDetermineCourt;
     private javax.swing.JButton cmdImportMessage;
     private javax.swing.JButton cmdNewCase;

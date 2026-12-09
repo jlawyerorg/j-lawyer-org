@@ -66,13 +66,38 @@ date of service on the debtor, the debtors it runs against, and a free-text desc
 subject matter used as the short designation in enforcement documents. The system SHALL derive
 from the title whether the three formal prerequisites of enforcement (Titel, Klausel, Zustellung)
 are complete and SHALL refuse to generate enforcement documents from an incomplete title unless
-the user explicitly overrides.
+the user explicitly overrides. A Vollstreckungsbescheid SHALL count as complete without a clause
+(§ 796 Abs. 1 ZPO).
+
+When the court reports that it has issued the Vollstreckungsbescheid of a court dunning procedure
+of the ledger, the system SHALL offer to record it as a title, prefilled from the procedure, and
+SHALL record at most one title per procedure.
 
 #### Scenario: Enforcement blocked without service
 
 - **WHEN** a user starts an enforcement measure from a title whose service date is empty
 - **THEN** the system reports the missing prerequisite (Zustellung)
 - **AND** offers to continue only after an explicit confirmation, which is recorded on the measure
+
+#### Scenario: Title from the court's issuance message
+
+- **WHEN** the import of a court message moves a procedure of the ledger to "Vollstreckungsbescheid erlassen"
+- **THEN** the system asks whether the title is to be recorded now
+- **AND** on confirmation opens it with type Vollstreckungsbescheid, the court, its file number, the
+  dates of issue and service from the procedure and the positions of the ledger apart from costs
+  of enforcement proposed as covered
+- **AND** stores nothing until the user saves
+
+#### Scenario: Title of a procedure recorded twice
+
+- **WHEN** the user asks for the title of a procedure that already has one
+- **THEN** the system opens the stored title instead of drafting a new one
+- **AND** the server refuses a second title linked to the same procedure
+
+#### Scenario: Vollstreckungsbescheid without clause
+
+- **WHEN** a title of type Vollstreckungsbescheid has a date of issue and of service but no clause
+- **THEN** the title counts as enforceable and no clause is reported missing
 
 #### Scenario: Title limitation monitoring
 

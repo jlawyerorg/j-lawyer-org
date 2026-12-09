@@ -789,6 +789,9 @@ public interface ClaimLedgerServiceRemote {
      * The covered positions of the title are linked to the managed components of the ledger;
      * positions of another ledger are refused.
      *
+     * A title that names a dunning procedure ({@link EnforcementTitle#getDunningCaseId()}) is
+     * refused if the procedure belongs to another ledger or already has a title.
+     *
      * @param ledgerId id of the claim ledger
      * @param title the title to record; its id is assigned by the server
      * @param followUpLeadTimeDays how many days before the limitation date the follow-up is due; a
@@ -822,6 +825,26 @@ public interface ClaimLedgerServiceRemote {
      * @throws Exception if the title does not exist or the user may not access its case
      */
     void removeTitle(String titleId) throws Exception;
+
+    /**
+     * Returns the enforcement title of a court dunning procedure, drafted from the procedure if
+     * none has been recorded yet.
+     *
+     * Once the court has issued the Vollstreckungsbescheid, the procedure already holds what the
+     * title says: court, file number, day of issue and, where reported, day of service. If a title
+     * has been recorded for the procedure before, that stored title is returned (with its covered
+     * positions loaded), so the caller edits it rather than recording the same decision twice.
+     * Otherwise an unsaved draft is returned: its id is null, it carries the id of the procedure
+     * ({@link EnforcementTitle#getDunningCaseId()}) and proposes as covered all positions of the
+     * ledger apart from costs of enforcement. Pass the draft, as confirmed by the user, to
+     * {@link #addTitle(String, EnforcementTitle, int)}.
+     *
+     * @param dunningCaseId id of the dunning procedure
+     * @return the stored title of the procedure, or an unsaved draft
+     * @throws Exception if the procedure does not exist, the user may not access its case or no
+     * Vollstreckungsbescheid has been issued in it
+     */
+    EnforcementTitle getOrDraftTitleForDunningCase(String dunningCaseId) throws Exception;
 
     /**
      * Converts costs that do not bear interest into assessed costs that do.

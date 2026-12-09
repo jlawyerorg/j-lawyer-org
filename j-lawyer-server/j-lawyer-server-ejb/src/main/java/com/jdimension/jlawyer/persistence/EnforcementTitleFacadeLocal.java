@@ -687,4 +687,6 @@ public interface EnforcementTitleFacadeLocal {
     int count();
 
     List<EnforcementTitle> findByLedger(ClaimLedger ledger);
+
+    List<EnforcementTitle> findByDunningCase(String dunningCaseId);
 }

@@ -761,6 +761,13 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
         this.pnlCourtDunning.setLedgerChangedCallback(this::reloadComponentsAndEntries);
         // ebenso die Mahnkosten, die der Reiter "Mahnungen" beim Erzeugen einer Mahnung bucht
         this.pnlDunning.setLedgerChangedCallback(this::reloadComponentsAndEntries);
+        // Hat das Mahngericht den Vollstreckungsbescheid erlassen, wird der Titel auf dem Reiter
+        // "Titel" erfasst - vorbelegt aus der Mahnsache, und nur einmal je Verfahren
+        this.pnlCourtDunning.setTitleRequestedCallback(dunningCaseId -> {
+            this.jTabbedPane1.setSelectedComponent(this.pnlTitles);
+            this.pnlTitles.openTitleOfDunningCase(dunningCaseId);
+            updateTimeline(this.currentEntry);
+        });
         this.txtDateTo.setText(df.format(this.dateTo));
 
         this.jTabbedPane1.addChangeListener((javax.swing.event.ChangeEvent e) -> {

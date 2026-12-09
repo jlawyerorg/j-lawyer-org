@@ -779,7 +779,7 @@ public class EnforcementMeasurePlanner {
             if (title == null) {
                 return "Dafür wird ein Titel benötigt (§ 750 Abs. 1 ZPO); es ist keiner ausgewählt.";
             }
-            if (title.getClauseDate() == null) {
+            if (title.getClauseDate() == null && title.isClauseRequired()) {
                 return "Der Titel trägt noch keine Vollstreckungsklausel (§ 724 ZPO).";
             }
             if (title.getServiceDate() == null) {

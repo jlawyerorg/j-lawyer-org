@@ -710,6 +710,19 @@ public enum EnforcementTitleType {
         return becomesFinal;
     }
 
+    /**
+     * Whether a title of this kind needs an enforcement clause (§ 724 ZPO) before enforcement.
+     *
+     * A Vollstreckungsbescheid is enforceable without one (§ 796 Abs. 1 ZPO); a clause is needed
+     * only where enforcement is for or against a successor, which is the exception and is not
+     * recorded here.
+     *
+     * @return false for a Vollstreckungsbescheid, true otherwise
+     */
+    public boolean isClauseRequired() {
+        return this != VOLLSTRECKUNGSBESCHEID;
+    }
+
     @Override
     public String toString() {
         return label;

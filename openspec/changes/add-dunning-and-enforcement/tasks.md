@@ -405,6 +405,20 @@
       And the document tab does not poll: a file created from a dialog only appears once the case is
       reopened unless a `DocumentAddedEvent` is published. The export does that now — and so does
       `ClaimStatementDialog`, which stored the claim statement without one since it was written
+- [x] 3.17a Title from the Vollstreckungsbescheid (09.12.2026). The court's issuance message
+      moved the procedure to `VB_ISSUED` but left the title to be typed again - court, file number,
+      dates - although the procedure knows all of it. `DunningTitleDraft` drafts the title from the
+      procedure; `ClaimLedgerServiceRemote.getOrDraftTitleForDunningCase` returns the stored title
+      of a procedure or that draft. The link is `enforcement_titles.dunning_case_id` (migration
+      3.6.0.69, `ON DELETE SET NULL`), and `addTitle` refuses a second title for one procedure.
+      In the client: button "Titel..." in the `Mahnverfahren` tab once the VB is issued, and after a
+      message import that reported a VB, a question per procedure; both open the title on the
+      `Titel` tab. Nothing is stored without the user saving.
+      *Covered positions are a proposal:* which positions an application carried is chosen in the
+      export dialog and not recorded at the procedure, so all positions apart from enforcement costs
+      are pre-ticked. *Debtors are not set*, as the title dialog does not edit them either.
+      Alongside: a Vollstreckungsbescheid no longer reports a missing clause (§ 796 Abs. 1 ZPO) -
+      `EnforcementTitleType.isClauseRequired()`, used by `EnforcementTitle` and the measure planner.
 - [x] 3.18 EDA viewer: formatted view resolving record types, section markers and fields, raw
       record view, tabbed panel and integration into the document viewer of `ArchiveFilePanel`
       (+ `.form` files). `EdaPanel` implements `PreviewPanel` and is registered in

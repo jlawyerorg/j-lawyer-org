@@ -691,4 +691,9 @@ public class EnforcementTitleFacade extends AbstractFacade<EnforcementTitle> imp
         return (List<EnforcementTitle>) em.createNamedQuery("EnforcementTitle.findByLedger").setParameter("ledger", ledger).getResultList();
     }
 
+    @Override
+    public List<EnforcementTitle> findByDunningCase(String dunningCaseId) {
+        return (List<EnforcementTitle>) em.createNamedQuery("EnforcementTitle.findByDunningCase").setParameter("dunningCaseId", dunningCaseId).getResultList();
+    }
+
 }

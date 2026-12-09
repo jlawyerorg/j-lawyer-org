@@ -702,7 +702,8 @@ import javax.xml.bind.annotation.XmlRootElement;
 @NamedQueries({
     @NamedQuery(name = "EnforcementTitle.findAll", query = "SELECT t FROM EnforcementTitle t"),
     @NamedQuery(name = "EnforcementTitle.findById", query = "SELECT t FROM EnforcementTitle t WHERE t.id = :id"),
-    @NamedQuery(name = "EnforcementTitle.findByLedger", query = "SELECT t FROM EnforcementTitle t WHERE t.ledger = :ledger ORDER BY t.issueDate ASC")
+    @NamedQuery(name = "EnforcementTitle.findByLedger", query = "SELECT t FROM EnforcementTitle t WHERE t.ledger = :ledger ORDER BY t.issueDate ASC"),
+    @NamedQuery(name = "EnforcementTitle.findByDunningCase", query = "SELECT t FROM EnforcementTitle t WHERE t.dunningCaseId = :dunningCaseId")
 })
 public class EnforcementTitle implements Serializable {
 
@@ -771,6 +772,14 @@ public class EnforcementTitle implements Serializable {
     @Column(name = "limitation_review_id")
     private String limitationReviewId;
 
+    /**
+     * The court dunning procedure this title came out of, if it is the Vollstreckungsbescheid of a
+     * procedure recorded in the ledger. Kept so the title is created once per procedure: asking a
+     * second time opens the title that exists instead of recording the same decision twice.
+     */
+    @Column(name = "dunning_case_id")
+    private String dunningCaseId;
+
     @ManyToMany
     @JoinTable(name = "enforcement_title_debtors",
             joinColumns = @JoinColumn(name = "title_id", referencedColumnName = "id"),
@@ -801,7 +810,21 @@ public class EnforcementTitle implements Serializable {
      * @return true if enforcement may proceed without an override
      */
     public boolean isEnforceable() {
-        return this.issueDate != null && this.clauseDate != null && this.serviceDate != null;
+        return this.issueDate != null && (this.clauseDate != null || !isClauseRequired())
+                && this.serviceDate != null;
+    }
+
+    /**
+     * Whether this title needs an enforcement clause before enforcement may start.
+     *
+     * A Vollstreckungsbescheid needs none (§ 796 Abs. 1 ZPO) unless enforcement is for or against
+     * someone other than the parties it names; a clause recorded anyway is shown, but its absence
+     * is not an obstacle.
+     *
+     * @return false for a kind of title that is enforceable without a clause
+     */
+    public boolean isClauseRequired() {
+        return this.titleType == null || this.titleType.isClauseRequired();
     }
 
     /**
@@ -814,7 +837,7 @@ public class EnforcementTitle implements Serializable {
         if (this.issueDate == null) {
             missing.add("Titel");
         }
-        if (this.clauseDate == null) {
+        if (this.clauseDate == null && isClauseRequired()) {
             missing.add("Klausel");
         }
         if (this.serviceDate == null) {
@@ -1131,6 +1154,20 @@ public class EnforcementTitle implements Serializable {
      */
     public void setLimitationReviewId(String limitationReviewId) {
         this.limitationReviewId = limitationReviewId;
+    }
+
+    /**
+     * @return the id of the dunning procedure this title came out of, or null
+     */
+    public String getDunningCaseId() {
+        return dunningCaseId;
+    }
+
+    /**
+     * @param dunningCaseId the id of the dunning procedure this title came out of, or null
+     */
+    public void setDunningCaseId(String dunningCaseId) {
+        this.dunningCaseId = dunningCaseId;
     }
 
 }

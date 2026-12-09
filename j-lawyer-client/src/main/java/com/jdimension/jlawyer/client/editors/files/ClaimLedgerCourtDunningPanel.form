@@ -66,6 +66,8 @@
                       <EmptySpace max="-2" attributes="0"/>
                       <Component id="cmdExportVbApplication" min="-2" max="-2" attributes="0"/>
                       <EmptySpace max="-2" attributes="0"/>
+                      <Component id="cmdCreateTitle" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace max="-2" attributes="0"/>
                       <Component id="cmdProposeFees" min="-2" max="-2" attributes="0"/>
                       <EmptySpace max="-2" attributes="0"/>
                       <Component id="cmdImportMessage" min="-2" max="-2" attributes="0"/>
@@ -115,6 +117,7 @@
                   <Component id="cmdRecordStatus" alignment="3" min="-2" max="-2" attributes="0"/>
                   <Component id="cmdExportApplication" alignment="3" min="-2" max="-2" attributes="0"/>
                   <Component id="cmdExportVbApplication" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="cmdCreateTitle" alignment="3" min="-2" max="-2" attributes="0"/>
                   <Component id="cmdProposeFees" alignment="3" min="-2" max="-2" attributes="0"/>
                   <Component id="cmdImportMessage" alignment="3" min="-2" max="-2" attributes="0"/>
                   <Component id="cmdRefresh" alignment="3" min="-2" max="-2" attributes="0"/>
@@ -289,6 +292,18 @@
       </Properties>
       <Events>
         <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdExportVbApplicationActionPerformed"/>
+      </Events>
+    </Component>
+    <Component class="javax.swing.JButton" name="cmdCreateTitle">
+      <Properties>
+        <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+          <Image iconType="3" name="/icons/edit_add.png"/>
+        </Property>
+        <Property name="text" type="java.lang.String" value="Titel..."/>
+        <Property name="toolTipText" type="java.lang.String" value="&#xd6;ffnet den Vollstreckungsbescheid als Titel - vorbelegt aus der Mahnsache, falls er noch nicht erfasst ist."/>
+      </Properties>
+      <Events>
+        <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdCreateTitleActionPerformed"/>
       </Events>
     </Component>
     <Component class="javax.swing.JButton" name="cmdProposeFees">

@@ -908,7 +908,10 @@ public class ClaimLedgerTitleDialog extends javax.swing.JDialog {
         StringBuilder sb = new StringBuilder("<html>");
         List<String> missing = preview.getMissingPrerequisites();
         if (missing.isEmpty()) {
-            sb.append("Vollstreckungsvoraussetzungen vollständig (Titel, Klausel, Zustellung).");
+            sb.append(preview.isClauseRequired()
+                    ? "Vollstreckungsvoraussetzungen vollständig (Titel, Klausel, Zustellung)."
+                    : "Vollstreckungsvoraussetzungen vollständig (Titel, Zustellung; eine Klausel "
+                    + "braucht der Vollstreckungsbescheid nur bei Rechtsnachfolge, § 796 Abs. 1 ZPO).");
         } else {
             sb.append("<b>Es fehlt noch:</b> ").append(String.join(", ", missing));
             sb.append(" - ohne diese Angaben ist eine Zwangsvollstreckung nicht zulässig.");

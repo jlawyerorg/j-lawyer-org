@@ -1062,6 +1062,17 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
             throw new Exception("Für den Titel ist keine Titelart angegeben!");
         }
 
+        if (title.getDunningCaseId() != null) {
+            com.jdimension.jlawyer.persistence.DunningCase dunningCase
+                    = this.dunningCasesFacade.find(title.getDunningCaseId());
+            if (dunningCase == null || !ledger.getId().equals(dunningCase.getLedger().getId())) {
+                throw new Exception("Die Mahnsache des Titels gehört nicht zu diesem Forderungskonto!");
+            }
+            if (!this.enforcementTitlesFacade.findByDunningCase(dunningCase.getId()).isEmpty()) {
+                throw new Exception("Für diese Mahnsache ist bereits ein Titel erfasst!");
+            }
+        }
+
         title.setId(new StringGenerator().getID().toString());
         title.setLedger(ledger);
         title.setCoveredComponents(resolveCoveredComponents(ledger, title.getCoveredComponents()));
@@ -1089,6 +1100,8 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
 
         title.setLedger(current.getLedger());
         title.setLimitationReviewId(current.getLimitationReviewId());
+        // where a title came from is not something an edit changes
+        title.setDunningCaseId(current.getDunningCaseId());
         // the client sends detached copies of the positions - link the managed ones of this ledger
         title.setCoveredComponents(resolveCoveredComponents(current.getLedger(), title.getCoveredComponents()));
         title.setLimitationDate(title.computeLimitationDate());
@@ -1133,6 +1146,26 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         this.enforcementTitlesFacade.remove(title);
+    }
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
+    public EnforcementTitle getOrDraftTitleForDunningCase(String dunningCaseId) throws Exception {
+        com.jdimension.jlawyer.persistence.DunningCase dunningCase = dunningCaseId == null ? null
+                : this.dunningCasesFacade.find(dunningCaseId);
+        if (dunningCase == null) {
+            throw new Exception("Die Mahnsache existiert nicht!");
+        }
+        ClaimLedger ledger = requireLedger(dunningCase.getLedger().getId());
+
+        List<EnforcementTitle> existing = this.enforcementTitlesFacade.findByDunningCase(dunningCase.getId());
+        if (!existing.isEmpty()) {
+            return initializeCoveredComponents(existing.get(0));
+        }
+        if (!DunningTitleDraft.hasTitle(dunningCase)) {
+            throw new Exception("In dieser Mahnsache ist noch kein Vollstreckungsbescheid erlassen.");
+        }
+        return DunningTitleDraft.draft(dunningCase, new ArrayList<>(this.claimComponentsFacade.findByLedger(ledger)));
     }
 
     @Override

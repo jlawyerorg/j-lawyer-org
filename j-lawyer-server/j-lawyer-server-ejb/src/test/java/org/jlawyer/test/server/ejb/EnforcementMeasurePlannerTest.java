@@ -666,6 +666,7 @@ import com.jdimension.jlawyer.persistence.EnforcementAddresseeType;
 import com.jdimension.jlawyer.persistence.EnforcementMeasureOutcome;
 import com.jdimension.jlawyer.persistence.EnforcementMeasureType;
 import com.jdimension.jlawyer.persistence.EnforcementTitle;
+import com.jdimension.jlawyer.persistence.EnforcementTitleType;
 import com.jdimension.jlawyer.services.EnforcementMeasurePlanner;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -744,6 +745,17 @@ public class EnforcementMeasurePlannerTest {
 
         assertNotNull(obstacle);
         assertTrue("die Fundstelle gehört in den Hinweis: " + obstacle, obstacle.contains("724"));
+    }
+
+    @Test
+    public void aVollstreckungsbescheidNeedsNoClause() {
+        // § 796 Abs. 1 ZPO: der Vollstreckungsbescheid ist ohne Klausel vollstreckbar
+        EnforcementTitle title = enforceableTitle();
+        title.setTitleType(EnforcementTitleType.VOLLSTRECKUNGSBESCHEID);
+        title.setClauseDate(null);
+
+        assertNull(planner.obstacleFor(type("seed-measure-bailiff", "Auftrag", true),
+                title, new BigDecimal("5000.00"), date(2026, 2, 1)));
     }
 
     @Test
