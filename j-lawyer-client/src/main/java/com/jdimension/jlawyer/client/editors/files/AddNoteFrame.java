@@ -744,6 +744,16 @@ public class AddNoteFrame extends javax.swing.JFrame implements AssistantFlowAda
         // design kit: navy header like the glass headers of the editors
         com.jdimension.jlawyer.client.ui.theme.DialogStyle.styleHeader(this.jPanel2);
 
+        this.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowOpened(java.awt.event.WindowEvent e) {
+                // bring the new note window to the front once when it is first shown (some window
+                // managers and focus-stealing prevention would otherwise open it behind the main
+                // window); afterwards it is a normal window that can go behind the main window
+                com.jdimension.jlawyer.client.utils.FrameUtils.focusFrame(AddNoteFrame.this);
+            }
+        });
+
         this.htmlNoteEditor = new WebViewHtmlEditorPanel();
         this.htmlContainerPanel.add(this.htmlNoteEditor);
         this.htmlNoteEditor.setBounds(0, 0, this.jPanel4.getWidth(), this.jPanel4.getHeight());
