@@ -708,6 +708,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.TooManyListenersException;
 import javax.swing.DefaultListModel;
@@ -722,6 +723,7 @@ import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 import org.apache.log4j.Logger;
 import org.jlawyer.data.tree.GenericNode;
+import org.jlawyer.data.tree.TreeNodeUtils;
 
 /**
  *
@@ -740,6 +742,12 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
     
     private boolean foldersSupported=true;
     private int templateType=SystemManagementRemote.TEMPLATE_TYPE_BODY;
+
+    // file name search: delay after the last key stroke before searching
+    private static final int SEARCH_DELAY_MS = 300;
+    private javax.swing.Timer searchTimer = null;
+    // incremented per search, so that results of outdated searches are dropped
+    private int searchSequence = 0;
 
     /**
      * Creates new form TemplatesTreePanel
@@ -779,6 +787,7 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
                         DnDConstants.ACTION_COPY_OR_MOVE,
                         this);
         
+        this.setupSearch();
         this.refreshTree();
 
         this.clearDocumentPreview("");
@@ -810,6 +819,11 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
 
             this.treeFolders.setSelectionRow(0);
 
+            // the tree has been rebuilt: highlighting and expansion of a running search have to be redone
+            if (this.isSearchActive()) {
+                this.applySearch();
+            }
+
         } catch (Exception ex) {
             log.error(ex);
             ThreadUtils.showErrorDialog(this, "Fehler beim Laden der Vorlagen: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
@@ -834,13 +848,209 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
             GenericNode folder = (GenericNode) selNode.getUserObject();
 
             Collection<String> fileNames = locator.lookupSystemManagementRemote().getTemplatesInFolder(this.templateType, folder);
+            String query = this.getSearchQuery();
             for (String o : fileNames) {
-                model.addElement(o);
+                if (query.isEmpty() || o.toLowerCase().contains(query)) {
+                    model.addElement(o);
+                }
             }
 
         } catch (Exception ex) {
             log.error(ex);
             ThreadUtils.showErrorDialog(this, "Fehler beim Laden der Vorlagen: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+        }
+    }
+
+    /**
+     * Wires the file name search in the header: live search with a short delay, Enter searches at
+     * once, Escape resets, arrow down moves into the list of templates and Ctrl+F (Cmd+F) focuses
+     * the search field.
+     */
+    private void setupSearch() {
+        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleGlassSearchField(this.txtSearch);
+        this.txtSearch.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT, "Suche: Dateiname");
+        this.lblSearchHits.setForeground(com.jdimension.jlawyer.client.ui.theme.UiColors.TEXT_ON_GLASS);
+        this.lblSearchHits.setText("");
+
+        this.searchTimer = new javax.swing.Timer(SEARCH_DELAY_MS, e -> this.applySearch());
+        this.searchTimer.setRepeats(false);
+
+        // a document listener also catches the clear button and pasting via the mouse
+        this.txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                searchTimer.restart();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                searchTimer.restart();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                searchTimer.restart();
+            }
+        });
+
+        javax.swing.KeyStroke focusSearch = javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_F, java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());
+        this.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(focusSearch, "focusTemplateSearch");
+        this.getActionMap().put("focusTemplateSearch", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                txtSearch.requestFocusInWindow();
+                txtSearch.selectAll();
+            }
+        });
+    }
+
+    private String getSearchQuery() {
+        return this.txtSearch.getText().trim().toLowerCase();
+    }
+
+    private boolean isSearchActive() {
+        return !this.getSearchQuery().isEmpty();
+    }
+
+    /**
+     * Reloads the template list after templates have been changed. With an active search, the
+     * search is run again so that highlighted folders and the hit count stay correct.
+     */
+    private void refreshAfterChange() {
+        if (this.isSearchActive()) {
+            this.applySearch();
+        } else {
+            this.refreshList();
+        }
+    }
+
+    /**
+     * Runs the file name search: highlights and expands the folders containing matching templates,
+     * selects the first of them if the selected folder has no hits, filters the template list and
+     * shows the number of hits. An empty query resets the search.
+     */
+    private void applySearch() {
+        if (this.searchTimer != null) {
+            this.searchTimer.stop();
+        }
+        final String query = this.getSearchQuery();
+        final int sequence = ++this.searchSequence;
+        final TemplatesTreeCellRenderer renderer = (TemplatesTreeCellRenderer) this.treeFolders.getCellRenderer();
+
+        if (query.isEmpty()) {
+            renderer.setHighlightNodes(new ArrayList<>());
+            this.treeFolders.repaint();
+            this.showSearchHits(-1, 0);
+            this.refreshList();
+            return;
+        }
+
+        new javax.swing.SwingWorker<Object[], Void>() {
+            @Override
+            protected Object[] doInBackground() throws Exception {
+                ClientSettings settings = ClientSettings.getInstance();
+                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+                SystemManagementRemote sys = locator.lookupSystemManagementRemote();
+                List<GenericNode> folders = sys.searchTemplateFolders(templateType, query);
+                // the server returns folders only - count the matching files per folder
+                int hits = 0;
+                HashSet<String> folderPaths = new HashSet<>();
+                for (GenericNode folder : folders) {
+                    folderPaths.add(TreeNodeUtils.buildNodePath(folder));
+                    for (String fileName : sys.getTemplatesInFolder(templateType, folder)) {
+                        if (fileName.toLowerCase().contains(query)) {
+                            hits++;
+                        }
+                    }
+                }
+                return new Object[]{folderPaths, hits};
+            }
+
+            @Override
+            protected void done() {
+                if (sequence != searchSequence) {
+                    // a newer search has been started in the meantime
+                    return;
+                }
+                try {
+                    Object[] result = get();
+                    @SuppressWarnings("unchecked")
+                    HashSet<String> folderPaths = (HashSet<String>) result[0];
+                    int hits = (Integer) result[1];
+                    showSearchResult(renderer, folderPaths, hits);
+                } catch (Exception ex) {
+                    log.error("Error searching templates", ex);
+                    ThreadUtils.showErrorDialog(TemplatesTreePanel.this, "Fehler bei der Suche nach Vorlagen: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+                }
+            }
+        }.execute();
+    }
+
+    /**
+     * Applies a search result to the folder tree and the template list. Folders are matched by
+     * their path, because the server builds the ids of the search result and of the tree
+     * differently for the root folder.
+     *
+     * @param renderer the tree cell renderer doing the highlighting
+     * @param folderPaths paths of the folders containing hits
+     * @param hits number of matching templates
+     */
+    private void showSearchResult(TemplatesTreeCellRenderer renderer, HashSet<String> folderPaths, int hits) {
+        DefaultMutableTreeNode root = (DefaultMutableTreeNode) this.treeFolders.getModel().getRoot();
+        ArrayList<GenericNode> highlight = new ArrayList<>();
+        DefaultMutableTreeNode firstHit = null;
+        java.util.Enumeration<javax.swing.tree.TreeNode> nodes = root.preorderEnumeration();
+        while (nodes.hasMoreElements()) {
+            DefaultMutableTreeNode node = (DefaultMutableTreeNode) nodes.nextElement();
+            if (!(node.getUserObject() instanceof GenericNode)) {
+                continue;
+            }
+            GenericNode gn = (GenericNode) node.getUserObject();
+            if (folderPaths.contains(TreeNodeUtils.buildNodePath(gn))) {
+                highlight.add(gn);
+                if (firstHit == null) {
+                    firstHit = node;
+                }
+                if (node.getParent() != null) {
+                    this.treeFolders.expandPath(new TreePath(((DefaultMutableTreeNode) node.getParent()).getPath()));
+                }
+            }
+        }
+        renderer.setHighlightNodes(highlight);
+        this.treeFolders.repaint();
+        this.showSearchHits(hits, highlight.size());
+
+        TreePath selected = this.treeFolders.getSelectionPath();
+        boolean selectedHasHits = false;
+        if (selected != null && ((DefaultMutableTreeNode) selected.getLastPathComponent()).getUserObject() instanceof GenericNode) {
+            selectedHasHits = highlight.contains((GenericNode) ((DefaultMutableTreeNode) selected.getLastPathComponent()).getUserObject());
+        }
+        if (!selectedHasHits && firstHit != null) {
+            // changing the selection reloads the template list
+            TreePath tp = new TreePath(firstHit.getPath());
+            this.treeFolders.setSelectionPath(tp);
+            this.treeFolders.scrollPathToVisible(tp);
+        } else {
+            this.refreshList();
+        }
+    }
+
+    /**
+     * Shows the number of hits next to the search field.
+     *
+     * @param hits number of matching templates, a negative value hides the label
+     * @param folders number of folders containing hits
+     */
+    private void showSearchHits(int hits, int folders) {
+        if (hits < 0) {
+            this.lblSearchHits.setText("");
+            this.txtSearch.putClientProperty(com.formdev.flatlaf.FlatClientProperties.OUTLINE, null);
+        } else if (hits == 0) {
+            this.lblSearchHits.setText("keine Treffer");
+            this.txtSearch.putClientProperty(com.formdev.flatlaf.FlatClientProperties.OUTLINE, com.formdev.flatlaf.FlatClientProperties.OUTLINE_ERROR);
+        } else {
+            this.lblSearchHits.setText(hits + " Treffer in " + folders + (folders == 1 ? " Ordner" : " Ordnern"));
+            this.txtSearch.putClientProperty(com.formdev.flatlaf.FlatClientProperties.OUTLINE, null);
         }
     }
 
@@ -933,6 +1143,9 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
         jScrollPane2 = new javax.swing.JScrollPane();
         treeFolders = new javax.swing.JTree();
         cmdRefresh = new javax.swing.JButton();
+        pnlSearch = new com.jdimension.jlawyer.client.ui.theme.GlassCardPanel();
+        txtSearch = new javax.swing.JTextField();
+        lblSearchHits = new javax.swing.JLabel();
 
         mnuNewFolder.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/edit_add.png"))); // NOI18N
         mnuNewFolder.setText("neuer Ordner");
@@ -1127,6 +1340,36 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
                 .addContainerGap())
         );
 
+        pnlSearch.setOpaque(false);
+
+        txtSearch.setToolTipText("Vorlagen anhand des Dateinamens suchen (Strg+F)");
+        txtSearch.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                txtSearchKeyReleased(evt);
+            }
+        });
+
+        org.jdesktop.layout.GroupLayout pnlSearchLayout = new org.jdesktop.layout.GroupLayout(pnlSearch);
+        pnlSearch.setLayout(pnlSearchLayout);
+        pnlSearchLayout.setHorizontalGroup(
+            pnlSearchLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
+            .add(pnlSearchLayout.createSequentialGroup()
+                .addContainerGap()
+                .add(txtSearch, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 280, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                .add(lblSearchHits)
+                .addContainerGap())
+        );
+        pnlSearchLayout.setVerticalGroup(
+            pnlSearchLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
+            .add(pnlSearchLayout.createSequentialGroup()
+                .addContainerGap()
+                .add(pnlSearchLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.CENTER)
+                    .add(txtSearch, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                    .add(lblSearchHits))
+                .addContainerGap())
+        );
+
         pnlActions.setOpaque(false);
 
         org.jdesktop.layout.GroupLayout pnlActionsLayout = new org.jdesktop.layout.GroupLayout(pnlActions);
@@ -1166,6 +1409,8 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
                         .add(jLabel18, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(lblPanelTitle, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                        .add(18, 18, 18)
+                        .add(pnlSearch, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .add(pnlActions, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                     .add(jSplitPane2, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
@@ -1179,6 +1424,7 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
                     .add(pnlToolbar, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                     .add(jLabel18, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                     .add(lblPanelTitle, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                    .add(pnlSearch, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                     .add(pnlActions, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(jSplitPane2, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 0, Short.MAX_VALUE)
@@ -1189,6 +1435,22 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
     private void cmdRefreshActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdRefreshActionPerformed
         this.refreshTree();
     }//GEN-LAST:event_cmdRefreshActionPerformed
+
+    private void txtSearchKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_txtSearchKeyReleased
+        if (evt.getKeyCode() == KeyEvent.VK_ENTER) {
+            this.applySearch();
+        } else if (evt.getKeyCode() == KeyEvent.VK_ESCAPE) {
+            this.txtSearch.setText("");
+            this.applySearch();
+        } else if (evt.getKeyCode() == KeyEvent.VK_DOWN) {
+            if (this.lstTemplates.getModel().getSize() > 0) {
+                if (this.lstTemplates.getSelectedIndex() < 0) {
+                    this.lstTemplates.setSelectedIndex(0);
+                }
+                this.lstTemplates.requestFocusInWindow();
+            }
+        }
+    }//GEN-LAST:event_txtSearchKeyReleased
 
     private void lstTemplatesMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lstTemplatesMouseClicked
         if (evt.getClickCount() == 2 && evt.getButton() == MouseEvent.BUTTON1) {
@@ -1223,7 +1485,7 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
             JOptionPane.showMessageDialog(this, "Fehler beim Erstellen des Dokuments: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
         }
 
-        this.refreshList();
+        this.refreshAfterChange();
     }//GEN-LAST:event_cmdNewODTActionPerformed
 
     private void cmdNewODSActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdNewODSActionPerformed
@@ -1251,7 +1513,7 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
             JOptionPane.showMessageDialog(this, "Fehler beim Erstellen des Dokuments: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
         }
 
-        this.refreshList();
+        this.refreshAfterChange();
     }//GEN-LAST:event_cmdNewODSActionPerformed
 
     private void cmdAddExistingActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdAddExistingActionPerformed
@@ -1457,7 +1719,7 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
             JOptionPane.showMessageDialog(this, "Fehler beim Umbenennen der Vorlage: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
             return;
         }
-        this.refreshList();
+        this.refreshAfterChange();
     }//GEN-LAST:event_mnuRenameTemplateActionPerformed
 
     private void mnuCopyTemplateActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuCopyTemplateActionPerformed
@@ -1479,7 +1741,7 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
         FrameUtils.centerDialog(dlg, EditorsRegistry.getInstance().getMainWindow());
         dlg.setVisible(true);
 
-        this.refreshList();
+        this.refreshAfterChange();
     }//GEN-LAST:event_mnuCopyTemplateActionPerformed
 
     private void mnuDeleteTemplateActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuDeleteTemplateActionPerformed
@@ -1510,7 +1772,7 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
             }
 
         }
-        this.refreshList();
+        this.refreshAfterChange();
     }//GEN-LAST:event_mnuDeleteTemplateActionPerformed
 
     private void mnuEpostValidationActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuEpostValidationActionPerformed
@@ -1663,7 +1925,7 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
             }
             
             if(dtde.getDropAction()==DnDConstants.ACTION_MOVE) {
-                this.refreshList();
+                this.refreshAfterChange();
             }
 
             dtde.dropComplete(true);
@@ -1781,6 +2043,7 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
     private javax.swing.JSplitPane jSplitPane1;
     private javax.swing.JSplitPane jSplitPane2;
     protected javax.swing.JLabel lblPanelTitle;
+    private javax.swing.JLabel lblSearchHits;
     private javax.swing.JList lstTemplates;
     private javax.swing.JMenuItem mnuCopyTemplate;
     private javax.swing.JMenuItem mnuDeleteTemplate;
@@ -1794,10 +2057,12 @@ public class TemplatesTreePanel extends javax.swing.JPanel implements ThemeableE
     private javax.swing.JPopupMenu popFolders;
     private javax.swing.JPopupMenu popTemplates;
     private javax.swing.JTree treeFolders;
+    private javax.swing.JTextField txtSearch;
     private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel cardFolders;
     private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel cardTemplates;
     private com.jdimension.jlawyer.client.ui.theme.GlassCardPanel pnlToolbar;
     private com.jdimension.jlawyer.client.ui.theme.GlassCardPanel pnlActions;
+    private com.jdimension.jlawyer.client.ui.theme.GlassCardPanel pnlSearch;
     // End of variables declaration//GEN-END:variables
 
     @Override
