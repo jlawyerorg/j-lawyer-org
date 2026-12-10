@@ -712,6 +712,11 @@ public class AiPromptScheduleFacade extends AbstractFacade<AiPromptSchedule> imp
     }
 
     @Override
+    public List<AiPromptSchedule> findByTargetType(String targetType) {
+        return em.createNamedQuery("AiPromptSchedule.findByTargetType", AiPromptSchedule.class).setParameter("targetType", targetType).getResultList();
+    }
+
+    @Override
     public List<AiPromptSchedule> findByPrompt(String promptId) {
         return em.createNamedQuery("AiPromptSchedule.findByPrompt", AiPromptSchedule.class).setParameter("promptId", promptId).getResultList();
     }

@@ -1189,6 +1189,15 @@ public class AiScheduleDialog extends javax.swing.JDialog {
      * @return the trigger in human readable form, e.g. "täglich 07:00 Mo–Fr"
      */
     static String describeTrigger(AiPromptSchedule s) {
+        return describeTrigger(s, true);
+    }
+
+    /**
+     * @param s a schedule
+     * @param withAnchor whether to name the start of an interval trigger
+     * @return the trigger in human readable form, e.g. "täglich 07:00 Mo–Fr"
+     */
+    static String describeTrigger(AiPromptSchedule s, boolean withAnchor) {
         String type = s.getTriggerType();
         if (type == null) {
             return "";
@@ -1203,7 +1212,7 @@ public class AiScheduleDialog extends javax.swing.JDialog {
                 return "monatlich am " + s.getDayOfMonth() + ". um " + nvl(s.getTimeOfDay());
             case AiPromptSchedule.TRIGGER_INTERVAL:
                 String every = s.getIntervalHours() == 1 ? "stündlich" : "alle " + s.getIntervalHours() + " Stunden";
-                return every + (s.getIntervalAnchor() != null ? " ab " + formatDate(s.getIntervalAnchor()) : "");
+                return every + (withAnchor && s.getIntervalAnchor() != null ? " ab " + formatDate(s.getIntervalAnchor()) : "");
             default:
                 return type;
         }

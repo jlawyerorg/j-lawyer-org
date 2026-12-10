@@ -688,6 +688,7 @@ import javax.persistence.TemporalType;
     @NamedQuery(name = "AiPromptSchedule.findDue", query = "SELECT s FROM AiPromptSchedule s WHERE s.active = true AND s.nextRun IS NOT NULL AND s.nextRun <= :now ORDER BY s.nextRun"),
     @NamedQuery(name = "AiPromptSchedule.findByTargetCase", query = "SELECT s FROM AiPromptSchedule s WHERE s.targetCaseId = :caseId"),
     @NamedQuery(name = "AiPromptSchedule.findByTargetDocument", query = "SELECT s FROM AiPromptSchedule s WHERE s.targetDocumentId = :documentId"),
+    @NamedQuery(name = "AiPromptSchedule.findByTargetType", query = "SELECT s FROM AiPromptSchedule s WHERE s.targetType = :targetType"),
     @NamedQuery(name = "AiPromptSchedule.findByPrompt", query = "SELECT s FROM AiPromptSchedule s WHERE s.promptId = :promptId")
 })
 public class AiPromptSchedule implements Serializable {

@@ -667,6 +667,7 @@ import com.jdimension.jlawyer.ai.ToolDefinition;
 import com.jdimension.jlawyer.ai.schedule.AiScheduleQueueLocal;
 import com.jdimension.jlawyer.ai.schedule.AiScheduleRunner;
 import com.jdimension.jlawyer.ai.schedule.AiScheduleRunnerLocal;
+import com.jdimension.jlawyer.ai.schedule.ScheduleSignature;
 import com.jdimension.jlawyer.ai.schedule.ScheduleTrigger;
 import com.jdimension.jlawyer.ai.schedule.ScheduleTargets;
 import com.jdimension.jlawyer.ai.tools.ServerToolDefinitions;
@@ -684,8 +685,11 @@ import com.jdimension.jlawyer.persistence.utils.StringGenerator;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.annotation.Resource;
 import javax.annotation.security.DeclareRoles;
@@ -920,6 +924,75 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
         return this.queue.isEnabled();
     }
 
+    @Override
+    @RolesAllowed({"loginRole"})
+    public List<AiScheduleOffer> getScheduleOffersForCase(String caseId) throws Exception {
+        this.checkAiRole();
+        return this.offers(AiPromptSchedule.TARGET_CASE, this.scheduleFacade.findByTargetCase(caseId));
+    }
+
+    @Override
+    @RolesAllowed({"loginRole"})
+    public List<AiScheduleOffer> getScheduleOffersForDocument(String documentId) throws Exception {
+        this.checkAiRole();
+        return this.offers(AiPromptSchedule.TARGET_DOCUMENT, this.scheduleFacade.findByTargetDocument(documentId));
+    }
+
+    @Override
+    @RolesAllowed({"loginRole"})
+    public AiPromptSchedule enableScheduleOffer(String signature, String targetType, String targetId) throws Exception {
+        this.checkAiRole();
+        List<AiPromptSchedule> mine = this.ownOfferSchedules(signature, targetType, targetId);
+        for (AiPromptSchedule s : mine) {
+            if (s.isActive()) {
+                return s;
+            }
+        }
+        if (!mine.isEmpty()) {
+            return this.setScheduleActive(mine.get(0).getId(), true);
+        }
+
+        AiPromptSchedule template = this.templates(targetType).get(signature);
+        AssistantPrompt prompt = template == null ? null : this.promptFacade.find(template.getPromptId());
+        if (prompt == null) {
+            throw new Exception("Die Vorlage für diesen zeitgesteuerten Prompt existiert nicht mehr.");
+        }
+
+        AiPromptSchedule copy = templateCopy(template);
+        copy.setActive(true);
+        String targetLabel;
+        if (AiPromptSchedule.TARGET_CASE.equals(targetType)) {
+            ArchiveFileBean c = targetId == null ? null : this.archiveFileService.getArchiveFile(targetId);
+            if (c == null) {
+                throw new Exception("Die Akte existiert nicht (mehr).");
+            }
+            copy.setTargetCaseId(targetId);
+            targetLabel = c.getFileNumber();
+        } else {
+            ArchiveFileDocumentsBean doc = targetId == null ? null : this.archiveFileService.getDocument(targetId);
+            if (doc == null || doc.isDeleted()) {
+                throw new Exception("Das Dokument existiert nicht (mehr).");
+            }
+            copy.setTargetDocumentId(targetId);
+            targetLabel = doc.getName();
+        }
+        String name = prompt.getName() + (targetLabel == null || targetLabel.isEmpty() ? "" : " – " + targetLabel);
+        if (name.length() > 250) {
+            name = name.substring(0, 250);
+        }
+        copy.setName(name);
+        return this.saveSchedule(copy);
+    }
+
+    @Override
+    @RolesAllowed({"loginRole"})
+    public void disableScheduleOffer(String signature, String targetType, String targetId) throws Exception {
+        this.checkAiRole();
+        for (AiPromptSchedule s : this.ownOfferSchedules(signature, targetType, targetId)) {
+            this.removeInternal(s);
+        }
+    }
+
     // ---------------------------------------------------------------- lifecycle hooks
 
     @Override
@@ -965,6 +1038,128 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * Builds the offers for a case or document: one per signature of the template schedules, with
+     * the state of the schedules that already exist for the target.
+     */
+    private List<AiScheduleOffer> offers(String targetType, List<AiPromptSchedule> forTarget) {
+        Map<String, AiScheduleOffer> offers = new LinkedHashMap<>();
+        Map<String, String> promptNames = new HashMap<>();
+        for (Map.Entry<String, AiPromptSchedule> e : this.templates(targetType).entrySet()) {
+            AiPromptSchedule template = e.getValue();
+            String promptName = promptNames.computeIfAbsent(template.getPromptId(), id -> {
+                AssistantPrompt p = this.promptFacade.find(id);
+                return p == null ? null : p.getName();
+            });
+            if (promptName == null) {
+                // the prompt has been deleted
+                continue;
+            }
+            AiScheduleOffer o = new AiScheduleOffer();
+            o.setSignature(e.getKey());
+            o.setPromptName(promptName);
+            o.setTemplate(templateCopy(template));
+            offers.put(e.getKey(), o);
+        }
+
+        String me = this.caller();
+        for (AiPromptSchedule s : forTarget) {
+            if (!targetType.equals(s.getTargetType())) {
+                continue;
+            }
+            AiScheduleOffer o = offers.get(ScheduleSignature.of(s));
+            if (o == null) {
+                continue;
+            }
+            if (me.equals(s.getOwner())) {
+                if (o.getOwnScheduleId() == null || (s.isActive() && !o.isOwnActive())) {
+                    o.setOwnScheduleId(s.getId());
+                    o.setOwnActive(s.isActive());
+                }
+            } else if (s.isActive() && !o.getOtherOwners().contains(s.getOwner())) {
+                o.getOtherOwners().add(s.getOwner());
+            }
+        }
+
+        List<AiScheduleOffer> result = new ArrayList<>(offers.values());
+        result.sort((a, b) -> {
+            int c = a.getPromptName().compareToIgnoreCase(b.getPromptName());
+            return c != 0 ? c : a.getSignature().compareTo(b.getSignature());
+        });
+        return result;
+    }
+
+    /**
+     * @return the template schedules for a target type by signature; of several schedules with the
+     * same signature, the most recently modified one represents the signature
+     */
+    private Map<String, AiPromptSchedule> templates(String targetType) {
+        Map<String, AiPromptSchedule> result = new LinkedHashMap<>();
+        if (!AiPromptSchedule.TARGET_CASE.equals(targetType) && !AiPromptSchedule.TARGET_DOCUMENT.equals(targetType)) {
+            return result;
+        }
+        for (AiPromptSchedule s : this.scheduleFacade.findByTargetType(targetType)) {
+            if (!ScheduleSignature.isTemplate(s)) {
+                continue;
+            }
+            String sig = ScheduleSignature.of(s);
+            AiPromptSchedule current = result.get(sig);
+            if (current == null || modified(s).after(modified(current))) {
+                result.put(sig, s);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * @return the caller's schedules for a case or document matching a signature
+     */
+    private List<AiPromptSchedule> ownOfferSchedules(String signature, String targetType, String targetId) throws Exception {
+        List<AiPromptSchedule> forTarget;
+        if (AiPromptSchedule.TARGET_CASE.equals(targetType)) {
+            forTarget = this.scheduleFacade.findByTargetCase(targetId);
+        } else if (AiPromptSchedule.TARGET_DOCUMENT.equals(targetType)) {
+            forTarget = this.scheduleFacade.findByTargetDocument(targetId);
+        } else {
+            throw new Exception("Unbekannte Zielart: " + targetType);
+        }
+        String me = this.caller();
+        List<AiPromptSchedule> result = new ArrayList<>();
+        for (AiPromptSchedule s : forTarget) {
+            if (me.equals(s.getOwner()) && targetType.equals(s.getTargetType()) && ScheduleSignature.of(s).equals(signature)) {
+                result.add(s);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * @return a detached copy of a template: prompt, assistant configuration, trigger, target type,
+     * allowed tools and notification; no id, name, owner, targets or run state
+     */
+    private static AiPromptSchedule templateCopy(AiPromptSchedule t) {
+        AiPromptSchedule c = new AiPromptSchedule();
+        c.setPromptId(t.getPromptId());
+        c.setAssistantConfigId(t.getAssistantConfigId());
+        c.setActive(t.isActive());
+        c.setTriggerType(t.getTriggerType());
+        c.setTimeOfDay(t.getTimeOfDay());
+        c.setWeekdays(t.getWeekdays());
+        c.setDayOfMonth(t.getDayOfMonth());
+        c.setIntervalHours(t.getIntervalHours());
+        c.setTargetType(t.getTargetType());
+        c.setAllowedTools(t.getAllowedTools());
+        c.setNotifyOnSuccess(t.isNotifyOnSuccess());
+        return c;
+    }
+
+    private static Date modified(AiPromptSchedule s) {
+        if (s.getLastModified() != null) {
+            return s.getLastModified();
+        }
+        return s.getCreated() != null ? s.getCreated() : new Date(0);
+    }
 
     private void removeInternal(AiPromptSchedule s) {
         this.runFacade.removeBySchedule(s.getId());

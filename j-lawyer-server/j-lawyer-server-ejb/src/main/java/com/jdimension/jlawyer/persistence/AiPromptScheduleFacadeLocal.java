@@ -694,5 +694,7 @@ public interface AiPromptScheduleFacadeLocal {
 
     List<AiPromptSchedule> findByTargetDocument(String documentId);
 
+    List<AiPromptSchedule> findByTargetType(String targetType);
+
     List<AiPromptSchedule> findByPrompt(String promptId);
 }
