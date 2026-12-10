@@ -1070,6 +1070,8 @@ public class FoldersListPanel extends javax.swing.JPanel {
         // mirroring what folderAdded / folderRemoved already do
         this.caseFolderPanel.setRootFolder(this.getRootFolder(), this.getUnselectedFolderIds());
         this.forceRelayout();
+        // the folder cells have been rebuilt and start out as "empty" - restore their fill state
+        this.renderEmptyFullState();
     }
 
     /**
