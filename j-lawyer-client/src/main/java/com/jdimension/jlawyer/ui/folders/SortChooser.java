@@ -1307,7 +1307,8 @@ public class SortChooser extends JPanel {
     }
 
     /**
-     * Subtle outlined chip for a recently used criterion.
+     * Subtle outlined, icon-only chip for a recently used criterion - the criterion is named in
+     * the tooltip, so the recent chips take little horizontal space.
      */
     private class QuickChip extends JComponent {
 
@@ -1345,7 +1346,9 @@ public class SortChooser extends JPanel {
         @Override
         public Dimension getPreferredSize() {
             FontMetrics fm = this.getFontMetrics(this.getFont());
-            return new Dimension(8 + 14 + 5 + fm.stringWidth(shortLabel(option)) + 10, Math.max(22, fm.getHeight() + 6));
+            int h = Math.max(22, fm.getHeight() + 6);
+            // round pill around the icon: at least as wide as high
+            return new Dimension(Math.max(h, 7 + 14 + 7), h);
         }
 
         @Override
@@ -1372,12 +1375,7 @@ public class SortChooser extends JPanel {
                 g2.draw(pill);
 
                 Icon icon = tinted(option.iconPath, fg, 14);
-                icon.paintIcon(this, g2, 8, (h - 14) / 2);
-
-                g2.setColor(fg);
-                g2.setFont(this.getFont());
-                FontMetrics fm = g2.getFontMetrics();
-                g2.drawString(shortLabel(option), 8 + 14 + 5, (h - fm.getHeight()) / 2 + fm.getAscent());
+                icon.paintIcon(this, g2, (w - 14) / 2, (h - 14) / 2);
             } finally {
                 g2.dispose();
             }
