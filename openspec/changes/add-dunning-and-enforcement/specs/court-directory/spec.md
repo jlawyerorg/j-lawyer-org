@@ -91,3 +91,25 @@ if the court record is later changed.
 - **WHEN** a case records its litigation court and file number
 - **THEN** the court is a reference into the directory
 - **AND** document placeholders resolve the court's name and address from it
+
+### Requirement: Litigation Court Selection for the Dunning Application
+
+The system SHALL ship a read-only list of the Amtsgerichte and Landgerichte, with kind, name,
+postcode and place of the street address, federal state and XJustiz identifier, taken from the
+Orts- und Gerichtsverzeichnis der Justiz with its source and state recorded. The court of the
+contested proceedings of a debtor SHALL be chosen from that list by free-text search; the choice
+SHALL fill the kind of court, postcode and place. The list SHALL be separate from the court master
+data: it SHALL NOT be offered for the selection of a dunning court nor appear in the court
+administration. Postcode and place SHALL remain editable by hand.
+
+#### Scenario: Litigation court found by place
+
+- **WHEN** the user opens the litigation court selection for a debtor living in Stuttgart
+- **THEN** the search is pre-filled with the debtor's place and offers Amtsgericht and Landgericht Stuttgart
+- **AND** choosing Amtsgericht Stuttgart sets kind Amtsgericht, postcode 70190 and place Stuttgart
+
+#### Scenario: Dunning courts are not offered as litigation courts
+
+- **WHEN** the user searches the litigation courts for "Mahngericht"
+- **THEN** no entry is found
+

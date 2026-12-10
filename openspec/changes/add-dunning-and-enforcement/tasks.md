@@ -419,6 +419,23 @@
       are pre-ticked. *Debtors are not set*, as the title dialog does not edit them either.
       Alongside: a Vollstreckungsbescheid no longer reports a missing clause (§ 796 Abs. 1 ZPO) -
       `EnforcementTitleType.isClauseRequired()`, used by `EnforcementTitle` and the measure planner.
+- [x] 3.17b Litigation court list (10.12.2026). The court picker in the party dialog offered the
+      court master data unfiltered - in practice the twelve dunning courts with the postcode of their
+      dunning department, wrong as a litigation court - and pointed to a beA import that fills the
+      contacts, not the court directory. The EDA application names the court by kind, postcode and
+      place only (C16: PGM, PGPLZ, PGO), so no address is needed - but the postcode has to be the one
+      of the street address. Now `litigation-courts.txt` in `referencedata` (638 AG, 115 LG) from the
+      Orts- und Gerichtsverzeichnis (address list Stand 07/2023, released under the LIFG BW), read by
+      `BundledLitigationCourtDirectory`, chosen in the new `LitigationCourtSelectionDialog` (+ `.form`)
+      with free-text search pre-filled with the debtor's place.
+      *Why not the beA directory:* a sample of 80 courts in 12 postcode areas matched in 72 cases,
+      but gave the bulk-recipient postcode for AG München (80315 instead of 80333), AG Nürnberg and
+      AG Tiergarten - exactly the error the dunning court rejected for Stuttgart - and carries
+      neither kind of court nor XJustiz id. The XJustiz ids were checked against GDS.Gerichte 3.7
+      (02/2026); the only change since 07/2023 is the division of the Landgericht Berlin
+      (Landgericht Berlin II, F6529, for civil matters), recorded in the file.
+      *Open:* permission of the Koordinierungsstelle to ship the list (asked for by Jens), and a
+      current state of the list.
 - [x] 3.18 EDA viewer: formatted view resolving record types, section markers and fields, raw
       record view, tabbed panel and integration into the document viewer of `ArchiveFilePanel`
       (+ `.form` files). `EdaPanel` implements `PreviewPanel` and is registered in

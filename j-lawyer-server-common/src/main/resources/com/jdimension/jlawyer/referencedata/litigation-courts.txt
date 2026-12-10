@@ -1,0 +1,779 @@
+# Amts- und Landgerichte als Prozessgerichte des Mahnverfahrens (§ 690 Abs. 1 Nr. 5 ZPO).
+#
+# Quelle: Orts- und Gerichtsverzeichnis der Justiz, geführt von der Koordinierungsstelle für das
+#   automatisierte gerichtliche Mahnverfahren beim Ministerium der Justiz und für Migration
+#   Baden-Württemberg. Adressliste der Gerichte, Stand 07/2023, Datei
+#   adresslistegerichtestand072023.xlsx, vom Ministerium am 02.09.2024 auf eine Anfrage nach dem
+#   LIFG herausgegeben: https://fragdenstaat.de/anfrage/liste-aller-deutschen-gerichte/
+#   abgerufen am 2026-12-10.
+#
+# Übernommen sind die ordentlichen Gerichte der Instanz "Unterbehörde" (Amtsgerichte) und
+# "Mittelbehörde" (Landgerichte) - ohne Zweigstellen, ohne die Mahngerichte und ohne die Abteilungen
+# (Register, Insolvenz, Zwangsversteigerung), die die Liste als eigene Einträge führt. Bezeichnung,
+# PLZ und Ort sind wortgleich übernommen. Die PLZ ist die der Hausanschrift: genau sie erwartet das
+# Mahngericht im Antrag (Satz C16, PGPLZ/PGO), eine Postfach- oder Großempfänger-PLZ wird beanstandet.
+#
+# Abgleich: Alle XJustiz-Kennungen sind in der Codeliste GDS.Gerichte 3.7 (gültig ab 18.02.2026)
+# vorhanden und dort nicht als aufgelöst gekennzeichnet; Abweichungen in der Codeliste betreffen nur
+# die Schreibweise des Namens. Eine Änderung seit dem Stand der Liste ist eingearbeitet:
+#
+# - Landgericht Berlin: zum 01.01.2025 geteilt. Zivilsachen führt das Landgericht Berlin II
+#   (GDS.Gerichte F6529 "Landgericht Berlin Zivilgerichtsbarkeit"); die alte Kennung F1100 steht
+#   seither für die Strafgerichtsbarkeit. Anschrift Littenstraße 12-17, 10179 Berlin, laut
+#   beA-Verzeichnis (abgefragt am 2026-12-10). Statt des Eintrags "Landgericht Berlin, 10589 Berlin".
+#
+# Format: <Art>|<XJustiz-Kennung>|<Bezeichnung>|<PLZ>|<Ort>|<Bundesland>
+#   Art: AG = Amtsgericht, LG = Landgericht
+AG|R3101|Amtsgericht Aachen|52070|Aachen|Nordrhein-Westfalen
+AG|B2101|Amtsgericht Aalen|73430|Aalen|Baden-Württemberg
+AG|B1101|Amtsgericht Achern|77855|Achern|Baden-Württemberg
+AG|P2701|Amtsgericht Achim|28832|Achim|Niedersachsen
+AG|B1701|Amtsgericht Adelsheim|74740|Adelsheim|Baden-Württemberg
+AG|R2701|Amtsgericht Ahaus|48683|Ahaus|Nordrhein-Westfalen
+AG|R2702|Amtsgericht Ahlen|59227|Ahlen|Nordrhein-Westfalen
+AG|X1711|Amtsgericht Ahrensburg|22926|Ahrensburg|Schleswig-Holstein
+AG|D2101|Amtsgericht Aichach|86551|Aichach|Bayern
+AG|B2202|Amtsgericht Albstadt|72458|Albstadt|Baden-Württemberg
+AG|P2401|Amtsgericht Alfeld (Leine)|31061|Alfeld (Leine)|Niedersachsen
+AG|M1401|Amtsgericht Alsfeld|36304|Alsfeld|Hessen
+AG|R2601|Amtsgericht Altena|58762|Altena|Nordrhein-Westfalen
+AG|Y1201|Amtsgericht Altenburg|04600|Altenburg|Thüringen
+AG|T2202|Amtsgericht Altenkirchen (Westerwald)|57610|Altenkirchen (Westerwald)|Rheinland-Pfalz
+AG|D2901|Amtsgericht Altötting|84503|Altötting|Bayern
+AG|T2301|Amtsgericht Alzey|55232|Alzey|Rheinland-Pfalz
+AG|D3101|Amtsgericht Amberg|92224|Amberg|Bayern
+AG|T2203|Amtsgericht Andernach|56626|Andernach|Rheinland-Pfalz
+AG|D3201|Amtsgericht Ansbach|91522|Ansbach|Bayern
+AG|Y1101|Amtsgericht Apolda|99510|Apolda|Thüringen
+AG|R1901|Amtsgericht Arnsberg|59821|Arnsberg|Nordrhein-Westfalen
+AG|Y1102|Amtsgericht Arnstadt|99310|Arnstadt|Thüringen
+AG|D4102|Amtsgericht Aschaffenburg|63739|Aschaffenburg|Bayern
+AG|W1101|Amtsgericht Aschersleben|06449|Aschersleben|Sachsen-Anhalt
+AG|U1202|Amtsgericht Aue|08280|Aue-Bad Schlema|Sachsen
+AG|U1203|Amtsgericht Auerbach|08209|Auerbach/Vogtl.|Sachsen
+AG|D2102|Amtsgericht Augsburg|86150|Augsburg|Bayern
+AG|P3101|Amtsgericht Aurich|26603|Aurich|Niedersachsen
+AG|B2601|Amtsgericht Backnang|71522|Backnang|Baden-Württemberg
+AG|R2902|Amtsgericht Bad Berleburg|57319|Bad Berleburg|Nordrhein-Westfalen
+AG|T3101|Amtsgericht Bad Dürkheim|67098|Bad Dürkheim|Rheinland-Pfalz
+AG|G1202|Amtsgericht Bad Freienwalde (Oder)|16259|Bad Freienwalde (Oder)|Brandenburg
+AG|P1101|Amtsgericht Bad Gandersheim|37581|Bad Gandersheim|Niedersachsen
+AG|M1305|Amtsgericht Bad Hersfeld|36251|Bad Hersfeld|Hessen
+AG|M1202|Amtsgericht Bad Homburg|61352|Bad Homburg|Hessen
+AG|P3307|Amtsgericht Bad Iburg|49186|Bad Iburg|Niedersachsen
+AG|D4601|Amtsgericht Bad Kissingen|97688|Bad Kissingen|Bayern
+AG|T2101|Amtsgericht Bad Kreuznach|55543|Bad Kreuznach|Rheinland-Pfalz
+AG|G1101|Amtsgericht Bad Liebenwerda|04924|Bad Liebenwerda|Brandenburg
+AG|B2102|Amtsgericht Bad Mergentheim|97980|Bad Mergentheim|Baden-Württemberg
+AG|T2204|Amtsgericht Bad Neuenahr-Ahrweiler|53474|Bad Neuenahr-Ahrweiler|Rheinland-Pfalz
+AG|D4602|Amtsgericht Bad Neustadt a.d. Saale|97616|Bad Neustadt a.d.Saale|Bayern
+AG|R2108|Amtsgericht Bad Oeynhausen|32545|Bad Oeynhausen|Nordrhein-Westfalen
+AG|Y1301|Amtsgericht Bad Salzungen|36433|Bad Salzungen|Thüringen
+AG|B2406|Amtsgericht Bad Saulgau|88348|Bad Saulgau|Baden-Württemberg
+AG|M1905|Amtsgericht Bad Schwalbach|65307|Bad Schwalbach|Hessen
+AG|X1512|Amtsgericht Bad Segeberg|23795|Bad Segeberg|Schleswig-Holstein
+AG|T2106|Amtsgericht Bad Sobernheim|55566|Bad Sobernheim|Rheinland-Pfalz
+AG|B1902|Amtsgericht Bad Säckingen|79713|Bad Säckingen|Baden-Württemberg
+AG|B2708|Amtsgericht Bad Urach|72574|Bad Urach|Baden-Württemberg
+AG|B2401|Amtsgericht Bad Waldsee|88339|Bad Waldsee|Baden-Württemberg
+AG|B1102|Amtsgericht Baden-Baden|76532|Baden-Baden|Baden-Württemberg
+AG|B2201|Amtsgericht Balingen|72336|Balingen|Baden-Württemberg
+AG|D4201|Amtsgericht Bamberg|96047|Bamberg|Bayern
+AG|U1101|Amtsgericht Bautzen|02625|Bautzen|Sachsen
+AG|D4301|Amtsgericht Bayreuth|95444|Bayreuth|Bayern
+AG|R2703|Amtsgericht Beckum|59269|Beckum|Nordrhein-Westfalen
+AG|M1102|Amtsgericht Bensheim|64625|Bensheim|Hessen
+AG|R3302|Amtsgericht Bergheim|50126|Bergheim|Nordrhein-Westfalen
+AG|R3301|Amtsgericht Bergisch Gladbach|51429|Bergisch Gladbach|Nordrhein-Westfalen
+AG|G1204|Amtsgericht Bernau bei Berlin|16321|Bernau bei Berlin|Brandenburg
+AG|W1102|Amtsgericht Bernburg|06406|Bernburg (Saale)|Sachsen-Anhalt
+AG|T2401|Amtsgericht Bernkastel-Kues|54470|Bernkastel-Kues|Rheinland-Pfalz
+AG|P3302|Amtsgericht Bersenbrück|49593|Bersenbrück|Niedersachsen
+AG|B2301|Amtsgericht Besigheim|74354|Besigheim|Baden-Württemberg
+AG|T2205|Amtsgericht Betzdorf|57518|Betzdorf|Rheinland-Pfalz
+AG|B2402|Amtsgericht Biberach/Riß|88400|Biberach an der Riß|Baden-Württemberg
+AG|M1801|Amtsgericht Biedenkopf|35216|Biedenkopf|Hessen
+AG|R2101|Amtsgericht Bielefeld|33602|Bielefeld|Nordrhein-Westfalen
+AG|T2302|Amtsgericht Bingen am Rhein|55411|Bingen am Rhein|Rheinland-Pfalz
+AG|T2402|Amtsgericht Bitburg|54634|Bitburg|Rheinland-Pfalz
+AG|W1103|Amtsgericht Bitterfeld-Wolfen|06749|Bitterfeld-Wolfen|Sachsen-Anhalt
+AG|R2302|Amtsgericht Blomberg|32825|Blomberg|Nordrhein-Westfalen
+AG|R2704|Amtsgericht Bocholt|46399|Bocholt|Nordrhein-Westfalen
+AG|R2201|Amtsgericht Bochum|44787|Bochum|Nordrhein-Westfalen
+AG|R3201|Amtsgericht Bonn|53111|Bonn|Nordrhein-Westfalen
+AG|R2705|Amtsgericht Borken|46325|Borken|Nordrhein-Westfalen
+AG|U1302|Amtsgericht Borna|04552|Borna|Sachsen
+AG|R2501|Amtsgericht Bottrop|46236|Bottrop|Nordrhein-Westfalen
+AG|B2302|Amtsgericht Brackenheim|74336|Brackenheim|Baden-Württemberg
+AG|P3201|Amtsgericht Brake (Unterweser)|26919|Brake (Unterweser)|Niedersachsen
+AG|R2802|Amtsgericht Brakel|33034|Brakel|Nordrhein-Westfalen
+AG|G1302|Amtsgericht Brandenburg an der Havel|14770|Brandenburg an der Havel|Brandenburg
+AG|P1103|Amtsgericht Braunschweig|38100|Braunschweig|Niedersachsen
+AG|B1201|Amtsgericht Breisach am Rhein|79206|Breisach am Rhein|Baden-Württemberg
+AG|H1101|Amtsgericht Bremen|28195|Bremen|Bremen
+AG|H1103|Amtsgericht Bremen-Blumenthal|28779|Bremen|Bremen
+AG|H1102|Amtsgericht Bremerhaven|27580|Bremerhaven|Bremen
+AG|P2601|Amtsgericht Bremervörde|27432|Bremervörde|Niedersachsen
+AG|B1401|Amtsgericht Bretten|75015|Bretten|Baden-Württemberg
+AG|R1904|Amtsgericht Brilon|59929|Brilon|Nordrhein-Westfalen
+AG|B1402|Amtsgericht Bruchsal|76646|Bruchsal|Baden-Württemberg
+AG|R3303|Amtsgericht Brühl|50321|Brühl|Nordrhein-Westfalen
+AG|B1703|Amtsgericht Buchen|74722|Buchen (Odenwald)|Baden-Württemberg
+AG|W1201|Amtsgericht Burg|39288|Burg|Sachsen-Anhalt
+AG|P2403|Amtsgericht Burgdorf|31303|Burgdorf|Niedersachsen
+AG|P2303|Amtsgericht Burgwedel|30938|Burgwedel|Niedersachsen
+AG|P2602|Amtsgericht Buxtehude|21614|Buxtehude|Niedersachsen
+AG|B2602|Amtsgericht Böblingen|71034|Böblingen|Baden-Württemberg
+AG|P2101|Amtsgericht Bückeburg|31675|Bückeburg|Niedersachsen
+AG|M1402|Amtsgericht Büdingen|63654|Büdingen|Hessen
+AG|B1103|Amtsgericht Bühl|77815|Bühl|Baden-Württemberg
+AG|R2102|Amtsgericht Bünde|32257|Bünde|Nordrhein-Westfalen
+AG|B2701|Amtsgericht Calw|75365|Calw|Baden-Württemberg
+AG|R2401|Amtsgericht Castrop-Rauxel|44575|Castrop-Rauxel|Nordrhein-Westfalen
+AG|P2503|Amtsgericht Celle|29221|Celle|Niedersachsen
+AG|D3415|Amtsgericht Cham|93413|Cham|Bayern
+AG|F1103|Amtsgericht Charlottenburg|14057|Berlin|Berlin
+AG|U1206|Amtsgericht Chemnitz|09112|Chemnitz|Sachsen
+AG|P2201|Amtsgericht Clausthal-Zellerfeld|38678|Clausthal-Zellerfeld|Niedersachsen
+AG|P3202|Amtsgericht Cloppenburg|49661|Cloppenburg|Niedersachsen
+AG|D4401|Amtsgericht Coburg|96450|Coburg|Bayern
+AG|T2207|Amtsgericht Cochem|56812|Cochem|Rheinland-Pfalz
+AG|R2707|Amtsgericht Coesfeld|48653|Coesfeld|Nordrhein-Westfalen
+AG|G1103|Amtsgericht Cottbus|03046|Cottbus|Brandenburg
+AG|B2103|Amtsgericht Crailsheim|74564|Crailsheim|Baden-Württemberg
+AG|P2603|Amtsgericht Cuxhaven|27472|Cuxhaven|Niedersachsen
+AG|D2702|Amtsgericht Dachau|85221|Dachau|Bayern
+AG|P2504|Amtsgericht Dannenberg|29451|Dannenberg (Elbe)|Niedersachsen
+AG|M1103|Amtsgericht Darmstadt|64283|Darmstadt|Hessen
+AG|T2403|Amtsgericht Daun|54550|Daun|Rheinland-Pfalz
+AG|D2201|Amtsgericht Deggendorf|94469|Deggendorf|Bayern
+AG|R2804|Amtsgericht Delbrück|33129|Delbrück|Nordrhein-Westfalen
+AG|P3204|Amtsgericht Delmenhorst|27749|Delmenhorst|Niedersachsen
+AG|W1104|Amtsgericht Dessau-Roßlau|06844|Dessau-Roßlau|Sachsen-Anhalt
+AG|R2303|Amtsgericht Detmold|32756|Detmold|Nordrhein-Westfalen
+AG|M1104|Amtsgericht Dieburg|64807|Dieburg|Hessen
+AG|P2705|Amtsgericht Diepholz|49356|Diepholz|Niedersachsen
+AG|T2208|Amtsgericht Diez|65582|Diez|Rheinland-Pfalz
+AG|M1702|Amtsgericht Dillenburg|35683|Dillenburg|Hessen
+AG|D2103|Amtsgericht Dillingen an der Donau|89407|Dillingen an der Donau|Bayern
+AG|R1201|Amtsgericht Dinslaken|46535|Dinslaken|Nordrhein-Westfalen
+AG|U1103|Amtsgericht Dippoldiswalde|01744|Dippoldiswalde|Sachsen
+AG|B1501|Amtsgericht Donaueschingen|78166|Donaueschingen|Baden-Württemberg
+AG|R2502|Amtsgericht Dorsten|46282|Dorsten|Nordrhein-Westfalen
+AG|R2402|Amtsgericht Dortmund|44135|Dortmund|Nordrhein-Westfalen
+AG|U1104|Amtsgericht Dresden|01069|Dresden|Sachsen
+AG|P2202|Amtsgericht Duderstadt|37115|Duderstadt|Niedersachsen
+AG|R1202|Amtsgericht Duisburg|47051|Duisburg|Nordrhein-Westfalen
+AG|R1203|Amtsgericht Duisburg-Hamborn|47166|Duisburg|Nordrhein-Westfalen
+AG|R1204|Amtsgericht Duisburg-Ruhrort|47119|Duisburg|Nordrhein-Westfalen
+AG|U1304|Amtsgericht Döbeln|04720|Döbeln|Sachsen
+AG|R2708|Amtsgericht Dülmen|48249|Dülmen|Nordrhein-Westfalen
+AG|R3103|Amtsgericht Düren|52349|Düren|Nordrhein-Westfalen
+AG|R1101|Amtsgericht Düsseldorf|40227|Düsseldorf|Nordrhein-Westfalen
+AG|D2703|Amtsgericht Ebersberg|85560|Ebersberg|Bayern
+AG|G1205|Amtsgericht Eberswalde|16225|Eberswalde|Brandenburg
+AG|X1514|Amtsgericht Eckernförde|24340|Eckernförde|Schleswig-Holstein
+AG|D2402|Amtsgericht Eggenfelden|84307|Eggenfelden|Bayern
+AG|B2801|Amtsgericht Ehingen/Donau|89584|Ehingen (Donau)|Baden-Württemberg
+AG|U1305|Amtsgericht Eilenburg|04838|Eilenburg|Sachsen
+AG|P2203|Amtsgericht Einbeck|37574|Einbeck|Niedersachsen
+AG|Y1105|Amtsgericht Eisenach|99817|Eisenach|Thüringen
+AG|G1206|Amtsgericht Eisenhüttenstadt|15890|Eisenhüttenstadt|Brandenburg
+AG|W1105|Amtsgericht Eisleben|06295|Lutherstadt Eisleben|Sachsen-Anhalt
+AG|B2104|Amtsgericht Ellwangen (Jagst)|73479|Ellwangen (Jagst)|Baden-Württemberg
+AG|X1312|Amtsgericht Elmshorn|25335|Elmshorn|Schleswig-Holstein
+AG|P2404|Amtsgericht Elze|31008|Elze|Niedersachsen
+AG|P3102|Amtsgericht Emden|26721|Emden|Niedersachsen
+AG|B1202|Amtsgericht Emmendingen|79312|Emmendingen|Baden-Württemberg
+AG|R1301|Amtsgericht Emmerich am Rhein|46446|Emmerich am Rhein|Nordrhein-Westfalen
+AG|D2411|Amtsgericht Erding|85435|Erding|Bayern
+AG|Y1106|Amtsgericht Erfurt|99092|Erfurt|Thüringen
+AG|R1502|Amtsgericht Erkelenz|41812|Erkelenz|Nordrhein-Westfalen
+AG|D3303|Amtsgericht Erlangen|91052|Erlangen|Bayern
+AG|M1602|Amtsgericht Eschwege|37269|Eschwege|Hessen
+AG|R3104|Amtsgericht Eschweiler|52249|Eschweiler|Nordrhein-Westfalen
+AG|R2503|Amtsgericht Essen|45130|Essen|Nordrhein-Westfalen
+AG|R2504|Amtsgericht Essen-Borbeck|45355|Essen|Nordrhein-Westfalen
+AG|R2505|Amtsgericht Essen-Steele|45276|Essen|Nordrhein-Westfalen
+AG|B2603|Amtsgericht Esslingen am Neckar|73728|Esslingen am Neckar|Baden-Württemberg
+AG|B1203|Amtsgericht Ettenheim|77955|Ettenheim|Baden-Württemberg
+AG|B1403|Amtsgericht Ettlingen|76275|Ettlingen|Baden-Württemberg
+AG|R3203|Amtsgericht Euskirchen|53879|Euskirchen|Nordrhein-Westfalen
+AG|X1716|Amtsgericht Eutin|23701|Eutin|Schleswig-Holstein
+AG|X1112|Amtsgericht Flensburg|24937|Flensburg|Schleswig-Holstein
+AG|D4203|Amtsgericht Forchheim|91301|Forchheim|Bayern
+AG|M1803|Amtsgericht Frankenberg (Eder)|35066|Frankenberg (Eder)|Hessen
+AG|T3102|Amtsgericht Frankenthal (Pfalz)|67227|Frankenthal (Pfalz)|Rheinland-Pfalz
+AG|G1207|Amtsgericht Frankfurt (Oder)|15236|Frankfurt (Oder)|Brandenburg
+AG|M1201|Amtsgericht Frankfurt am Main|60313|Frankfurt am Main|Hessen
+AG|U1208|Amtsgericht Freiberg|09599|Freiberg|Sachsen
+AG|B1204|Amtsgericht Freiburg im Breisgau|79098|Freiburg im Breisgau|Baden-Württemberg
+AG|D2412|Amtsgericht Freising|85354|Freising|Bayern
+AG|B2501|Amtsgericht Freudenstadt|72250|Freudenstadt|Baden-Württemberg
+AG|D2801|Amtsgericht Freyung|94078|Freyung|Bayern
+AG|M1405|Amtsgericht Friedberg (Hessen)|61169|Friedberg (Hessen)|Hessen
+AG|M1603|Amtsgericht Fritzlar|34560|Fritzlar|Hessen
+AG|M1301|Amtsgericht Fulda|36037|Fulda|Hessen
+AG|D2706|Amtsgericht Fürstenfeldbruck|82256|Fürstenfeldbruck|Bayern
+AG|G1208|Amtsgericht Fürstenwalde/Spree|15517|Fürstenwalde/Spree|Brandenburg
+AG|M1105|Amtsgericht Fürth|64658|Fürth|Hessen
+AG|D3304|Amtsgericht Fürth|90762|Fürth|Bayern
+AG|W1202|Amtsgericht Gardelegen|39638|Hansestadt Gardelegen|Sachsen-Anhalt
+AG|D2707|Amtsgericht Garmisch-Partenkirchen|82467|Garmisch-Partenkirchen|Bayern
+AG|P2608|Amtsgericht Geestland|27607|Geestland|Niedersachsen
+AG|R3105|Amtsgericht Geilenkirchen|52511|Geilenkirchen|Nordrhein-Westfalen
+AG|B2802|Amtsgericht Geislingen/Steige|73312|Geislingen an der Steige|Baden-Württemberg
+AG|R1302|Amtsgericht Geldern|47608|Geldern|Nordrhein-Westfalen
+AG|M1501|Amtsgericht Gelnhausen|63571|Gelnhausen|Hessen
+AG|R2507|Amtsgericht Gelsenkirchen|45886|Gelsenkirchen|Nordrhein-Westfalen
+AG|D4703|Amtsgericht Gemünden am Main|97737|Gemünden am Main|Bayern
+AG|B1801|Amtsgericht Gengenbach|77723|Gengenbach|Baden-Württemberg
+AG|Y1203|Amtsgericht Gera|07545|Gera|Thüringen
+AG|T3302|Amtsgericht Germersheim|76726|Germersheim|Rheinland-Pfalz
+AG|B1104|Amtsgericht Gernsbach|76593|Gernsbach|Baden-Württemberg
+AG|M1406|Amtsgericht Gießen|35390|Gießen|Hessen
+AG|P2407|Amtsgericht Gifhorn|38518|Gifhorn|Niedersachsen
+AG|R2509|Amtsgericht Gladbeck|45964|Gladbeck|Nordrhein-Westfalen
+AG|P1104|Amtsgericht Goslar|38640|Goslar|Niedersachsen
+AG|Y1108|Amtsgericht Gotha|99867|Gotha|Thüringen
+AG|N1202|Amtsgericht Greifswald|17489|Greifswald|Mecklenburg-Vorpommern
+AG|Y1205|Amtsgericht Greiz|07973|Greiz|Thüringen
+AG|R1503|Amtsgericht Grevenbroich|41515|Grevenbroich|Nordrhein-Westfalen
+AG|U1306|Amtsgericht Grimma|04668|Grimma|Sachsen
+AG|R2709|Amtsgericht Gronau (Westfalen)|48599|Gronau (Westfalen)|Nordrhein-Westfalen
+AG|M1106|Amtsgericht Groß-Gerau|64521|Groß-Gerau|Hessen
+AG|T3103|Amtsgericht Grünstadt|67269|Grünstadt|Rheinland-Pfalz
+AG|R3304|Amtsgericht Gummersbach|51643|Gummersbach|Nordrhein-Westfalen
+AG|B2803|Amtsgericht Göppingen|73033|Göppingen|Baden-Württemberg
+AG|U1107|Amtsgericht Görlitz|02826|Görlitz|Sachsen
+AG|P2204|Amtsgericht Göttingen|37073|Göttingen|Niedersachsen
+AG|D2502|Amtsgericht Günzburg|89312|Günzburg|Bayern
+AG|N1303|Amtsgericht Güstrow|18273|Güstrow|Mecklenburg-Vorpommern
+AG|R2103|Amtsgericht Gütersloh|33330|Gütersloh|Nordrhein-Westfalen
+AG|R2602|Amtsgericht Hagen|58097|Hagen|Nordrhein-Westfalen
+AG|W1204|Amtsgericht Halberstadt|38820|Halberstadt|Sachsen-Anhalt
+AG|W1205|Amtsgericht Haldensleben|39340|Haldensleben|Sachsen-Anhalt
+AG|W1109|Amtsgericht Halle (Saale)|06112|Halle (Saale)|Sachsen-Anhalt
+AG|R2104|Amtsgericht Halle (Westfalen)|33790|Halle (Westfalen)|Nordrhein-Westfalen
+AG|K1101|Amtsgericht Hamburg|20355|Hamburg|Hamburg
+AG|K1102|Amtsgericht Hamburg-Altona|22765|Hamburg|Hamburg
+AG|K1107|Amtsgericht Hamburg-Barmbek|22083|Hamburg|Hamburg
+AG|K1103|Amtsgericht Hamburg-Bergedorf|21029|Hamburg|Hamburg
+AG|K1104|Amtsgericht Hamburg-Blankenese|22587|Hamburg|Hamburg
+AG|K1105|Amtsgericht Hamburg-Harburg|21073|Hamburg|Hamburg
+AG|K1108|Amtsgericht Hamburg-St.Georg|20099|Hamburg|Hamburg
+AG|K1106|Amtsgericht Hamburg-Wandsbek|22041|Hamburg|Hamburg
+AG|P2304|Amtsgericht Hameln|31785|Hameln|Niedersachsen
+AG|R2404|Amtsgericht Hamm|59065|Hamm|Nordrhein-Westfalen
+AG|M1502|Amtsgericht Hanau|63450|Hanau|Hessen
+AG|P2205|Amtsgericht Hann.Münden|34346|Hann. Münden|Niedersachsen
+AG|P2305|Amtsgericht Hannover|30175|Hannover|Niedersachsen
+AG|R2510|Amtsgericht Hattingen|45525|Hattingen|Nordrhein-Westfalen
+AG|D4204|Amtsgericht Haßfurt|97437|Haßfurt|Bayern
+AG|B2204|Amtsgericht Hechingen|72379|Hechingen|Baden-Württemberg
+AG|B1302|Amtsgericht Heidelberg|69115|Heidelberg|Baden-Württemberg
+AG|B2105|Amtsgericht Heidenheim a. d. Brenz|89518|Heidenheim an der Brenz|Baden-Württemberg
+AG|Y1109|Amtsgericht Heilbad Heiligenstadt|37308|Heilbad Heiligenstadt|Thüringen
+AG|B2303|Amtsgericht Heilbronn|74072|Heilbronn|Baden-Württemberg
+AG|R3107|Amtsgericht Heinsberg|52525|Heinsberg|Nordrhein-Westfalen
+AG|P1105|Amtsgericht Helmstedt|38350|Helmstedt|Niedersachsen
+AG|R2105|Amtsgericht Herford|32052|Herford|Nordrhein-Westfalen
+AG|T2404|Amtsgericht Hermeskeil|54411|Hermeskeil|Rheinland-Pfalz
+AG|R2203|Amtsgericht Herne|44623|Herne|Nordrhein-Westfalen
+AG|R2205|Amtsgericht Herne-Wanne|44651|Herne|Nordrhein-Westfalen
+AG|D3305|Amtsgericht Hersbruck|91217|Hersbruck|Bayern
+AG|P2206|Amtsgericht Herzberg am Harz|37412|Herzberg am Harz|Niedersachsen
+AG|Y1302|Amtsgericht Hildburghausen|98646|Hildburghausen|Thüringen
+AG|P2408|Amtsgericht Hildesheim|31134|Hildesheim|Niedersachsen
+AG|D4501|Amtsgericht Hof|95030|Hof|Bayern
+AG|U1211|Amtsgericht Hohenstein-Ernstthal|09337|Hohenstein-Ernstthal|Sachsen
+AG|P2409|Amtsgericht Holzminden|37603|Holzminden|Niedersachsen
+AG|V1102|Amtsgericht Homburg|66424|Homburg|Saarland
+AG|B2502|Amtsgericht Horb am Neckar|72160|Horb am Neckar|Baden-Württemberg
+AG|U1109|Amtsgericht Hoyerswerda|02977|Hoyerswerda|Sachsen
+AG|X1115|Amtsgericht Husum|25813|Husum|Schleswig-Holstein
+AG|R2807|Amtsgericht Höxter|37671|Höxter|Nordrhein-Westfalen
+AG|M1307|Amtsgericht Hünfeld|36088|Hünfeld|Hessen
+AG|R2711|Amtsgericht Ibbenbüren|49477|Ibbenbüren|Nordrhein-Westfalen
+AG|T2103|Amtsgericht Idar-Oberstein|55743|Idar-Oberstein|Rheinland-Pfalz
+AG|M1903|Amtsgericht Idstein|65510|Idstein|Hessen
+AG|D5701|Amtsgericht Ingolstadt|85049|Ingolstadt|Bayern
+AG|R2604|Amtsgericht Iserlohn|58636|Iserlohn|Nordrhein-Westfalen
+AG|X1315|Amtsgericht Itzehoe|25524|Itzehoe|Schleswig-Holstein
+AG|Y1206|Amtsgericht Jena|07745|Jena|Thüringen
+AG|P3207|Amtsgericht Jever|26441|Jever|Niedersachsen
+AG|R3108|Amtsgericht Jülich|52428|Jülich|Nordrhein-Westfalen
+AG|T3201|Amtsgericht Kaiserslautern|67655|Kaiserslautern|Rheinland-Pfalz
+AG|R2405|Amtsgericht Kamen|59174|Kamen|Nordrhein-Westfalen
+AG|U1110|Amtsgericht Kamenz|01917|Kamenz|Sachsen
+AG|T3303|Amtsgericht Kandel|76870|Kandel|Rheinland-Pfalz
+AG|B1404|Amtsgericht Karlsruhe|76131|Karlsruhe|Baden-Württemberg
+AG|B1405|Amtsgericht Karlsruhe-Durlach|76227|Karlsruhe|Baden-Württemberg
+AG|M1607|Amtsgericht Kassel|34117|Kassel|Hessen
+AG|D2303|Amtsgericht Kaufbeuren|87600|Kaufbeuren|Bayern
+AG|B1802|Amtsgericht Kehl|77694|Kehl|Baden-Württemberg
+AG|D3405|Amtsgericht Kelheim|93309|Kelheim|Bayern
+AG|R1401|Amtsgericht Kempen|47906|Kempen|Nordrhein-Westfalen
+AG|D2304|Amtsgericht Kempten (Allgäu)|87435|Kempten (Allgäu)|Bayern
+AG|B1205|Amtsgericht Kenzingen|79341|Kenzingen|Baden-Württemberg
+AG|R3305|Amtsgericht Kerpen|50171|Kerpen|Nordrhein-Westfalen
+AG|X1517|Amtsgericht Kiel|24114|Kiel|Schleswig-Holstein
+AG|M1807|Amtsgericht Kirchhain|35274|Kirchhain|Hessen
+AG|B2604|Amtsgericht Kirchheim unter Teck|73230|Kirchheim unter Teck|Baden-Württemberg
+AG|D4705|Amtsgericht Kitzingen|97318|Kitzingen|Bayern
+AG|R1304|Amtsgericht Kleve|47533|Kleve|Nordrhein-Westfalen
+AG|T2210|Amtsgericht Koblenz|56068|Koblenz|Rheinland-Pfalz
+AG|B1503|Amtsgericht Konstanz|78462|Konstanz|Baden-Württemberg
+AG|M1608|Amtsgericht Korbach|34497|Korbach|Hessen
+AG|R1402|Amtsgericht Krefeld|47798|Krefeld|Nordrhein-Westfalen
+AG|D4402|Amtsgericht Kronach|96317|Kronach|Bayern
+AG|D4302|Amtsgericht Kulmbach|95326|Kulmbach|Bayern
+AG|T3203|Amtsgericht Kusel|66869|Kusel|Rheinland-Pfalz
+AG|R3306|Amtsgericht Köln|50939|Köln|Nordrhein-Westfalen
+AG|G1305|Amtsgericht Königs Wusterhausen|15745|Wildau|Brandenburg
+AG|M1203|Amtsgericht Königstein im Taunus|61462|Königstein im Taunus|Hessen
+AG|R3205|Amtsgericht Königswinter|53639|Königswinter|Nordrhein-Westfalen
+AG|F1113|Amtsgericht Köpenick|12555|Berlin|Berlin
+AG|W1113|Amtsgericht Köthen|06366|Köthen (Anhalt)|Sachsen-Anhalt
+AG|B2304|Amtsgericht Künzelsau|74653|Künzelsau|Baden-Württemberg
+AG|T2211|Amtsgericht Lahnstein|56112|Lahnstein|Rheinland-Pfalz
+AG|B1803|Amtsgericht Lahr/Schwarzwald|77933|Lahr|Baden-Württemberg
+AG|M1111|Amtsgericht Lampertheim|68623|Lampertheim|Hessen
+AG|D2403|Amtsgericht Landau a.d.Isar|94405|Landau a.d. Isar|Bayern
+AG|T3304|Amtsgericht Landau in der Pfalz|76829|Landau in der Pfalz|Rheinland-Pfalz
+AG|D2106|Amtsgericht Landsberg am Lech|86899|Landsberg am Lech|Bayern
+AG|D2404|Amtsgericht Landshut|84028|Landshut|Bayern
+AG|T3401|Amtsgericht Landstuhl|66849|Landstuhl|Rheinland-Pfalz
+AG|M1112|Amtsgericht Langen (Hessen)|63225|Langen (Hessen)|Hessen
+AG|B2106|Amtsgericht Langenburg|74595|Langenburg|Baden-Württemberg
+AG|R1105|Amtsgericht Langenfeld (Rheinland)|40764|Langenfeld (Rheinland)|Nordrhein-Westfalen
+AG|D2907|Amtsgericht Laufen|83410|Laufen|Bayern
+AG|V1103|Amtsgericht Lebach|66822|Lebach|Saarland
+AG|P3104|Amtsgericht Leer (Ostfriesland)|26789|Leer (Ostfriesland)|Niedersachsen
+AG|P2410|Amtsgericht Lehrte|31275|Lehrte|Niedersachsen
+AG|U1308|Amtsgericht Leipzig|04275|Leipzig|Sachsen
+AG|R2307|Amtsgericht Lemgo|32657|Lemgo|Nordrhein-Westfalen
+AG|R2904|Amtsgericht Lennestadt|57368|Lennestadt|Nordrhein-Westfalen
+AG|B2605|Amtsgericht Leonberg|71229|Leonberg|Baden-Württemberg
+AG|B2403|Amtsgericht Leutkirch|88299|Leutkirch im Allgäu|Baden-Württemberg
+AG|R3311|Amtsgericht Leverkusen|51379|Leverkusen|Nordrhein-Westfalen
+AG|F1111|Amtsgericht Lichtenberg|10365|Berlin|Berlin
+AG|D4403|Amtsgericht Lichtenfels|96215|Lichtenfels|Bayern
+AG|M1706|Amtsgericht Limburg a.d. Lahn|65549|Limburg a.d. Lahn|Hessen
+AG|D2305|Amtsgericht Lindau (Bodensee)|88131|Lindau (Bodensee)|Bayern
+AG|P3308|Amtsgericht Lingen (Ems)|49808|Lingen (Ems)|Niedersachsen
+AG|T2212|Amtsgericht Linz am Rhein|53545|Linz am Rhein|Rheinland-Pfalz
+AG|R2808|Amtsgericht Lippstadt|59555|Lippstadt|Nordrhein-Westfalen
+AG|G1307|Amtsgericht Luckenwalde|14943|Luckenwalde|Brandenburg
+AG|B2606|Amtsgericht Ludwigsburg|71638|Ludwigsburg|Baden-Württemberg
+AG|T3104|Amtsgericht Ludwigshafen am Rhein|67061|Ludwigshafen am Rhein|Rheinland-Pfalz
+AG|N1305|Amtsgericht Ludwigslust|19288|Ludwigslust|Mecklenburg-Vorpommern
+AG|B1206|Amtsgericht Lörrach|79539|Lörrach|Baden-Württemberg
+AG|R2106|Amtsgericht Lübbecke|32312|Lübbecke|Nordrhein-Westfalen
+AG|G1110|Amtsgericht Lübben (Spreewald)|15907|Lübben (Spreewald)|Brandenburg
+AG|X1721|Amtsgericht Lübeck|23568|Lübeck|Schleswig-Holstein
+AG|R2605|Amtsgericht Lüdenscheid|58507|Lüdenscheid|Nordrhein-Westfalen
+AG|R2712|Amtsgericht Lüdinghausen|59348|Lüdinghausen|Nordrhein-Westfalen
+AG|P2507|Amtsgericht Lüneburg|21335|Lüneburg|Niedersachsen
+AG|R2406|Amtsgericht Lünen|44532|Lünen|Nordrhein-Westfalen
+AG|W1209|Amtsgericht Magdeburg|39104|Magdeburg|Sachsen-Anhalt
+AG|T2304|Amtsgericht Mainz|55116|Mainz|Rheinland-Pfalz
+AG|B1601|Amtsgericht Mannheim|68159|Mannheim|Baden-Württemberg
+AG|B2305|Amtsgericht Marbach|71672|Marbach am Neckar|Baden-Württemberg
+AG|M1809|Amtsgericht Marburg|35037|Marburg|Hessen
+AG|U1213|Amtsgericht Marienberg|09496|Marienberg|Sachsen
+AG|R2511|Amtsgericht Marl|45768|Marl|Nordrhein-Westfalen
+AG|R1906|Amtsgericht Marsberg|34431|Marsberg|Nordrhein-Westfalen
+AG|B2306|Amtsgericht Maulbronn|75433|Maulbronn|Baden-Württemberg
+AG|T2213|Amtsgericht Mayen|56727|Mayen|Rheinland-Pfalz
+AG|R1907|Amtsgericht Medebach|59964|Medebach|Nordrhein-Westfalen
+AG|R2606|Amtsgericht Meinerzhagen|58540|Meinerzhagen|Nordrhein-Westfalen
+AG|Y1304|Amtsgericht Meiningen|98617|Meiningen|Thüringen
+AG|U1112|Amtsgericht Meißen|01662|Meißen|Sachsen
+AG|X1319|Amtsgericht Meldorf|25704|Meldorf|Schleswig-Holstein
+AG|M1609|Amtsgericht Melsungen|34212|Melsungen|Hessen
+AG|D2505|Amtsgericht Memmingen|87700|Memmingen|Bayern
+AG|R1908|Amtsgericht Menden (Sauerland)|58706|Menden (Sauerland)|Nordrhein-Westfalen
+AG|P3310|Amtsgericht Meppen|49716|Meppen|Niedersachsen
+AG|W1114|Amtsgericht Merseburg|06217|Merseburg|Sachsen-Anhalt
+AG|V1104|Amtsgericht Merzig|66663|Merzig|Saarland
+AG|R1909|Amtsgericht Meschede|59872|Meschede|Nordrhein-Westfalen
+AG|R1602|Amtsgericht Mettmann|40822|Mettmann|Nordrhein-Westfalen
+AG|M1113|Amtsgericht Michelstadt|64720|Michelstadt|Hessen
+AG|D2710|Amtsgericht Miesbach|83714|Miesbach|Bayern
+AG|R2107|Amtsgericht Minden|32423|Minden|Nordrhein-Westfalen
+AG|F1112|Amtsgericht Mitte|10179|Berlin|Berlin
+AG|R1305|Amtsgericht Moers|47441|Moers|Nordrhein-Westfalen
+AG|R3109|Amtsgericht Monschau|52156|Monschau|Nordrhein-Westfalen
+AG|T2214|Amtsgericht Montabaur|56410|Montabaur|Rheinland-Pfalz
+AG|B1705|Amtsgericht Mosbach|74821|Mosbach|Baden-Württemberg
+AG|R1504|Amtsgericht Mönchengladbach|41061|Mönchengladbach|Nordrhein-Westfalen
+AG|R1505|Amtsgericht Mönchengladbach-Rheydt|41236|Mönchengladbach|Nordrhein-Westfalen
+AG|D2908|Amtsgericht Mühldorf am Inn|84453|Mühldorf am Inn|Bayern
+AG|Y1110|Amtsgericht Mühlhausen|99974|Mühlhausen/Thüringen|Thüringen
+AG|R1205|Amtsgericht Mülheim an der Ruhr|45468|Mülheim an der Ruhr|Nordrhein-Westfalen
+AG|B1207|Amtsgericht Müllheim|79379|Müllheim|Baden-Württemberg
+AG|D2601|Amtsgericht München|80333|München|Bayern
+AG|B2702|Amtsgericht Münsingen|72525|Münsingen|Baden-Württemberg
+AG|R2713|Amtsgericht Münster|48149|Münster (Westfalen)|Nordrhein-Westfalen
+AG|B2703|Amtsgericht Nagold|72202|Nagold|Baden-Württemberg
+AG|G1308|Amtsgericht Nauen|14641|Nauen|Brandenburg
+AG|W1115|Amtsgericht Naumburg|06618|Naumburg (Saale)|Sachsen-Anhalt
+AG|B2107|Amtsgericht Neresheim|73450|Neresheim|Baden-Württemberg
+AG|R1404|Amtsgericht Nettetal|41334|Nettetal|Nordrhein-Westfalen
+AG|D2507|Amtsgericht Neu-Ulm|89231|Neu-Ulm|Bayern
+AG|N1105|Amtsgericht Neubrandenburg|17033|Neubrandenburg|Mecklenburg-Vorpommern
+AG|D5702|Amtsgericht Neuburg a. d. Donau|86633|Neuburg a. d. Donau|Bayern
+AG|F1109|Amtsgericht Neukölln|12043|Berlin|Berlin
+AG|D3308|Amtsgericht Neumarkt in der Oberpfalz|92318|Neumarkt in der Oberpfalz|Bayern
+AG|X1519|Amtsgericht Neumünster|24534|Neumünster|Schleswig-Holstein
+AG|V1105|Amtsgericht Neunkirchen|66538|Neunkirchen|Saarland
+AG|G1309|Amtsgericht Neuruppin|16816|Neuruppin|Brandenburg
+AG|R1102|Amtsgericht Neuss|41460|Neuss|Nordrhein-Westfalen
+AG|P2306|Amtsgericht Neustadt am Rübenberge|31535|Neustadt am Rübenberge|Niedersachsen
+AG|D3309|Amtsgericht Neustadt an der Aisch|91413|Neustadt an der Aisch|Bayern
+AG|T3105|Amtsgericht Neustadt an der Weinstraße|67433|Neustadt an der Weinstraße|Rheinland-Pfalz
+AG|T2215|Amtsgericht Neuwied|56564|Neuwied|Rheinland-Pfalz
+AG|X1118|Amtsgericht Niebüll|25899|Niebüll|Schleswig-Holstein
+AG|P2708|Amtsgericht Nienburg (Weser)|31582|Nienburg (Weser)|Niedersachsen
+AG|P3105|Amtsgericht Norden|26506|Norden|Niedersachsen
+AG|P3209|Amtsgericht Nordenham|26954|Nordenham|Niedersachsen
+AG|X1526|Amtsgericht Norderstedt|22846|Norderstedt|Schleswig-Holstein
+AG|Y1111|Amtsgericht Nordhausen|99734|Nordhausen|Thüringen
+AG|P3312|Amtsgericht Nordhorn|48529|Nordhorn|Niedersachsen
+AG|P2208|Amtsgericht Northeim|37154|Northeim|Niedersachsen
+AG|D2108|Amtsgericht Nördlingen|86720|Nördlingen|Bayern
+AG|D3310|Amtsgericht Nürnberg|90429|Nürnberg|Bayern
+AG|B2607|Amtsgericht Nürtingen|72622|Nürtingen|Baden-Württemberg
+AG|R1206|Amtsgericht Oberhausen|46045|Oberhausen|Nordrhein-Westfalen
+AG|B1804|Amtsgericht Oberkirch|77704|Oberkirch|Baden-Württemberg
+AG|D4105|Amtsgericht Obernburg am Main|63785|Obernburg am Main|Bayern
+AG|B2503|Amtsgericht Oberndorf am Neckar|78727|Oberndorf am Neckar|Baden-Württemberg
+AG|M1114|Amtsgericht Offenbach am Main|63065|Offenbach am Main|Hessen
+AG|B1805|Amtsgericht Offenburg|77654|Offenburg|Baden-Württemberg
+AG|X1724|Amtsgericht Oldenburg (Holstein)|23758|Oldenburg (Holstein)|Schleswig-Holstein
+AG|P3210|Amtsgericht Oldenburg (Oldenburg)|26135|Oldenburg (Oldenburg)|Niedersachsen
+AG|R2908|Amtsgericht Olpe|57462|Olpe|Nordrhein-Westfalen
+AG|G1310|Amtsgericht Oranienburg|16515|Oranienburg|Brandenburg
+AG|W1210|Amtsgericht Oschersleben|39387|Oschersleben (Bode)|Sachsen-Anhalt
+AG|P3313|Amtsgericht Osnabrück|49074|Osnabrück|Niedersachsen
+AG|P2709|Amtsgericht Osterholz-Scharmbeck|27711|Osterholz-Scharmbeck|Niedersachsen
+AG|P2209|Amtsgericht Osterode am Harz|37520|Osterode am Harz|Niedersachsen
+AG|P2611|Amtsgericht Otterndorf|21762|Otterndorf|Niedersachsen
+AG|V1107|Amtsgericht Ottweiler|66564|Ottweiler|Saarland
+AG|R2809|Amtsgericht Paderborn|33098|Paderborn|Nordrhein-Westfalen
+AG|F1110|Amtsgericht Pankow/Weißensee|13086|Berlin|Berlin
+AG|P3314|Amtsgericht Papenburg|26871|Papenburg|Niedersachsen
+AG|N1107|Amtsgericht Pasewalk|17309|Pasewalk|Mecklenburg-Vorpommern
+AG|D2803|Amtsgericht Passau|94032|Passau|Bayern
+AG|P2411|Amtsgericht Peine|31224|Peine|Niedersachsen
+AG|G1311|Amtsgericht Perleberg|19348|Perleberg|Brandenburg
+AG|D5703|Amtsgericht Pfaffenhofen a.d.Ilm|85276|Pfaffenhofen a.d.Ilm|Bayern
+AG|B1406|Amtsgericht Pforzheim|75175|Pforzheim|Baden-Württemberg
+AG|B1407|Amtsgericht Philippsburg|76661|Philippsburg|Baden-Württemberg
+AG|X1321|Amtsgericht Pinneberg|25421|Pinneberg|Schleswig-Holstein
+AG|T3402|Amtsgericht Pirmasens|66953|Pirmasens|Rheinland-Pfalz
+AG|U1114|Amtsgericht Pirna|01796|Pirna|Sachsen
+AG|U1215|Amtsgericht Plauen|08523|Plauen|Sachsen
+AG|R2607|Amtsgericht Plettenberg|58840|Plettenberg|Nordrhein-Westfalen
+AG|X1522|Amtsgericht Plön|24306|Plön|Schleswig-Holstein
+AG|G1312|Amtsgericht Potsdam|14467|Potsdam|Brandenburg
+AG|G1209|Amtsgericht Prenzlau|17291|Prenzlau|Brandenburg
+AG|T2405|Amtsgericht Prüm|54595|Prüm|Rheinland-Pfalz
+AG|Y1209|Amtsgericht Pößneck|07381|Pößneck|Thüringen
+AG|W1117|Amtsgericht Quedlinburg|06484|Quedlinburg|Sachsen-Anhalt
+AG|B1506|Amtsgericht Radolfzell am Bodensee|78315|Radolfzell am Bodensee|Baden-Württemberg
+AG|R2110|Amtsgericht Rahden|32369|Rahden|Nordrhein-Westfalen
+AG|B1105|Amtsgericht Rastatt|76437|Rastatt|Baden-Württemberg
+AG|G1315|Amtsgericht Rathenow|14712|Rathenow|Brandenburg
+AG|R1104|Amtsgericht Ratingen|40878|Ratingen|Nordrhein-Westfalen
+AG|X1725|Amtsgericht Ratzeburg|23909|Ratzeburg|Schleswig-Holstein
+AG|B2404|Amtsgericht Ravensburg|88212|Ravensburg|Baden-Württemberg
+AG|R2204|Amtsgericht Recklinghausen|45657|Recklinghausen|Nordrhein-Westfalen
+AG|D3410|Amtsgericht Regensburg|93049|Regensburg|Bayern
+AG|X1726|Amtsgericht Reinbek|21465|Reinbek|Schleswig-Holstein
+AG|R1603|Amtsgericht Remscheid|42853|Remscheid|Nordrhein-Westfalen
+AG|X1524|Amtsgericht Rendsburg|24768|Rendsburg|Schleswig-Holstein
+AG|B2705|Amtsgericht Reutlingen|72764|Reutlingen|Baden-Württemberg
+AG|R2113|Amtsgericht Rheda-Wiedenbrück|33378|Rheda-Wiedenbrück|Nordrhein-Westfalen
+AG|R3207|Amtsgericht Rheinbach|53359|Rheinbach|Nordrhein-Westfalen
+AG|R1306|Amtsgericht Rheinberg|47495|Rheinberg|Nordrhein-Westfalen
+AG|R2715|Amtsgericht Rheine|48431|Rheine|Nordrhein-Westfalen
+AG|B2405|Amtsgericht Riedlingen|88499|Riedlingen|Baden-Württemberg
+AG|U1115|Amtsgericht Riesa|01591|Riesa|Sachsen
+AG|P2104|Amtsgericht Rinteln|31737|Rinteln|Niedersachsen
+AG|T3205|Amtsgericht Rockenhausen|67806|Rockenhausen|Rheinland-Pfalz
+AG|D2909|Amtsgericht Rosenheim|83022|Rosenheim|Bayern
+AG|N1206|Amtsgericht Rostock|18057|Rostock|Mecklenburg-Vorpommern
+AG|P2710|Amtsgericht Rotenburg (Wümme)|27356|Rotenburg (Wümme)|Niedersachsen
+AG|B2706|Amtsgericht Rottenburg|72108|Rottenburg am Neckar|Baden-Württemberg
+AG|B2504|Amtsgericht Rottweil|78628|Rottweil|Baden-Württemberg
+AG|Y1210|Amtsgericht Rudolstadt|07407|Rudolstadt|Thüringen
+AG|M1904|Amtsgericht Rüdesheim am Rhein|65385|Rüdesheim am Rhein|Hessen
+AG|M1107|Amtsgericht Rüsselsheim|65428|Rüsselsheim|Hessen
+AG|V1109|Amtsgericht Saarbrücken|66119|Saarbrücken|Saarland
+AG|T2406|Amtsgericht Saarburg|54439|Saarburg|Rheinland-Pfalz
+AG|V1110|Amtsgericht Saarlouis|66740|Saarlouis|Saarland
+AG|P1108|Amtsgericht Salzgitter|38226|Salzgitter|Niedersachsen
+AG|W1212|Amtsgericht Salzwedel|29410|Hansestadt Salzwedel|Sachsen-Anhalt
+AG|W1120|Amtsgericht Sangerhausen|06526|Sangerhausen|Sachsen-Anhalt
+AG|B1903|Amtsgericht Sankt Blasien|79837|St. Blasien|Baden-Württemberg
+AG|T2216|Amtsgericht Sankt Goar|56329|Sankt Goar|Rheinland-Pfalz
+AG|V1111|Amtsgericht Sankt Ingbert|66386|St. Ingbert|Saarland
+AG|R3106|Amtsgericht Schleiden|53937|Schleiden|Nordrhein-Westfalen
+AG|X1119|Amtsgericht Schleswig|24837|Schleswig|Schleswig-Holstein
+AG|R1905|Amtsgericht Schmallenberg|57392|Schmallenberg|Nordrhein-Westfalen
+AG|B1905|Amtsgericht Schopfheim|79650|Schopfheim|Baden-Württemberg
+AG|B2608|Amtsgericht Schorndorf|73614|Schorndorf|Baden-Württemberg
+AG|D3313|Amtsgericht Schwabach|91126|Schwabach|Bayern
+AG|M1812|Amtsgericht Schwalmstadt|34613|Schwalmstadt|Hessen
+AG|D3106|Amtsgericht Schwandorf|92421|Schwandorf|Bayern
+AG|X1728|Amtsgericht Schwarzenbek|21493|Schwarzenbek|Schleswig-Holstein
+AG|G1210|Amtsgericht Schwedt/Oder|16303|Schwedt/Oder|Brandenburg
+AG|D4608|Amtsgericht Schweinfurt|97421|Schweinfurt|Bayern
+AG|R2608|Amtsgericht Schwelm|58332|Schwelm|Nordrhein-Westfalen
+AG|N1308|Amtsgericht Schwerin|19053|Schwerin|Mecklenburg-Vorpommern
+AG|R2609|Amtsgericht Schwerte|58239|Schwerte|Nordrhein-Westfalen
+AG|B1602|Amtsgericht Schwetzingen|68723|Schwetzingen|Baden-Württemberg
+AG|B2108|Amtsgericht Schwäbisch Gmünd|73525|Schwäbisch Gmünd|Baden-Württemberg
+AG|B2308|Amtsgericht Schwäbisch Hall|74523|Schwäbisch Hall|Baden-Württemberg
+AG|B1904|Amtsgericht Schönau im Schwarzwald|79677|Schönau im Schwarzwald|Baden-Württemberg
+AG|W1213|Amtsgericht Schönebeck|39218|Schönebeck (Elbe)|Sachsen-Anhalt
+AG|F1106|Amtsgericht Schöneberg|10823|Berlin|Berlin
+AG|P1111|Amtsgericht Seesen|38723|Seesen|Niedersachsen
+AG|M1117|Amtsgericht Seligenstadt|63500|Seligenstadt|Hessen
+AG|G1111|Amtsgericht Senftenberg|01968|Senftenberg|Brandenburg
+AG|R3208|Amtsgericht Siegburg|53721|Siegburg|Nordrhein-Westfalen
+AG|R2909|Amtsgericht Siegen|57072|Siegen|Nordrhein-Westfalen
+AG|B2205|Amtsgericht Sigmaringen|72488|Sigmaringen|Baden-Württemberg
+AG|T2105|Amtsgericht Simmern (Hunsrück)|55469|Simmern (Hunsrück)|Rheinland-Pfalz
+AG|B1507|Amtsgericht Singen am Hohentwiel|78224|Singen (Hohentwiel)|Baden-Württemberg
+AG|B1304|Amtsgericht Sinsheim|74889|Sinsheim|Baden-Württemberg
+AG|T2218|Amtsgericht Sinzig|53489|Sinzig|Rheinland-Pfalz
+AG|R1911|Amtsgericht Soest|59494|Soest|Nordrhein-Westfalen
+AG|R1605|Amtsgericht Solingen|42651|Solingen|Nordrhein-Westfalen
+AG|P2509|Amtsgericht Soltau|29614|Soltau|Niedersachsen
+AG|Y1113|Amtsgericht Sondershausen|99706|Sondershausen|Thüringen
+AG|Y1307|Amtsgericht Sonneberg|96515|Sonneberg|Thüringen
+AG|D2308|Amtsgericht Sonthofen|87527|Sonthofen|Bayern
+AG|B2505|Amtsgericht Spaichingen|78549|Spaichingen|Baden-Württemberg
+AG|F1104|Amtsgericht Spandau|13597|Berlin|Berlin
+AG|T3106|Amtsgericht Speyer|67346|Speyer|Rheinland-Pfalz
+AG|P2307|Amtsgericht Springe|31832|Springe|Niedersachsen
+AG|V1112|Amtsgericht St. Wendel|66606|St. Wendel|Saarland
+AG|P2612|Amtsgericht Stade|21682|Stade|Niedersachsen
+AG|P2106|Amtsgericht Stadthagen|31655|Stadthagen|Niedersachsen
+AG|Y1214|Amtsgericht Stadtroda|07646|Stadtroda|Thüringen
+AG|D2712|Amtsgericht Starnberg|82319|Starnberg|Bayern
+AG|B1209|Amtsgericht Staufen im Breisgau|79219|Staufen im Breisgau|Baden-Württemberg
+AG|R2706|Amtsgericht Steinfurt|48565|Steinfurt|Nordrhein-Westfalen
+AG|W1215|Amtsgericht Stendal|39576|Hansestadt Stendal|Sachsen-Anhalt
+AG|B1508|Amtsgericht Stockach|78333|Stockach|Baden-Württemberg
+AG|P2711|Amtsgericht Stolzenau|31592|Stolzenau|Niedersachsen
+AG|N1209|Amtsgericht Stralsund|18439|Stralsund|Mecklenburg-Vorpommern
+AG|D3413|Amtsgericht Straubing|94315|Straubing|Bayern
+AG|G1212|Amtsgericht Strausberg|15344|Strausberg|Brandenburg
+AG|B2609|Amtsgericht Stuttgart|70190|Stuttgart|Baden-Württemberg
+AG|B2610|Amtsgericht Stuttgart-Bad Cannstatt|70372|Stuttgart|Baden-Württemberg
+AG|Y1308|Amtsgericht Suhl|98527|Suhl|Thüringen
+AG|P2712|Amtsgericht Sulingen|27232|Sulingen|Niedersachsen
+AG|P2713|Amtsgericht Syke|28857|Syke|Niedersachsen
+AG|Y1112|Amtsgericht Sömmerda|99610|Sömmerda|Thüringen
+AG|B1706|Amtsgericht Tauberbischofsheim|97941|Tauberbischofsheim|Baden-Württemberg
+AG|R2716|Amtsgericht Tecklenburg|49545|Tecklenburg|Nordrhein-Westfalen
+AG|F1108|Amtsgericht Tempelhof-Kreuzberg|10963|Berlin|Berlin
+AG|B2407|Amtsgericht Tettnang|88069|Tettnang|Baden-Württemberg
+AG|F1101|Amtsgericht Tiergarten|10559|Berlin|Berlin
+AG|D3505|Amtsgericht Tirschenreuth|95643|Tirschenreuth|Bayern
+AG|B1208|Amtsgericht Titisee-Neustadt|79822|Titisee-Neustadt|Baden-Württemberg
+AG|U1310|Amtsgericht Torgau|04860|Torgau|Sachsen
+AG|P2613|Amtsgericht Tostedt|21255|Tostedt|Niedersachsen
+AG|D2910|Amtsgericht Traunstein|83278|Traunstein|Bayern
+AG|T2407|Amtsgericht Trier|54290|Trier|Rheinland-Pfalz
+AG|B2506|Amtsgericht Tuttlingen|78532|Tuttlingen|Baden-Württemberg
+AG|B2707|Amtsgericht Tübingen|72074|Tübingen|Baden-Württemberg
+AG|P2510|Amtsgericht Uelzen|29525|Uelzen|Niedersachsen
+AG|B2805|Amtsgericht Ulm|89073|Ulm|Baden-Württemberg
+AG|R2407|Amtsgericht Unna|59425|Unna|Nordrhein-Westfalen
+AG|B2309|Amtsgericht Vaihingen an der Enz|71665|Vaihingen an der Enz|Baden-Württemberg
+AG|P3211|Amtsgericht Varel|26316|Varel|Niedersachsen
+AG|P3212|Amtsgericht Vechta|49377|Vechta|Niedersachsen
+AG|R1606|Amtsgericht Velbert|42549|Velbert|Nordrhein-Westfalen
+AG|P2715|Amtsgericht Verden (Aller)|27283|Verden (Aller)|Niedersachsen
+AG|D2205|Amtsgericht Viechtach|94234|Viechtach|Bayern
+AG|R1506|Amtsgericht Viersen|41747|Viersen|Nordrhein-Westfalen
+AG|B1511|Amtsgericht Villingen-Schwenningen|78050|Villingen-Schwenningen|Baden-Württemberg
+AG|V1115|Amtsgericht Völklingen|66333|Völklingen|Saarland
+AG|B2611|Amtsgericht Waiblingen|71332|Waiblingen|Baden-Württemberg
+AG|R3209|Amtsgericht Waldbröl|51545|Waldbröl|Nordrhein-Westfalen
+AG|B1210|Amtsgericht Waldkirch|79183|Waldkirch|Baden-Württemberg
+AG|B1906|Amtsgericht Waldshut-Tiengen|79761|Waldshut-Tiengen|Baden-Württemberg
+AG|P2716|Amtsgericht Walsrode|29664|Walsrode|Niedersachsen
+AG|B2408|Amtsgericht Wangen im Allgäu|88239|Wangen im Allgäu|Baden-Württemberg
+AG|R2813|Amtsgericht Warburg|34414|Warburg|Nordrhein-Westfalen
+AG|N1112|Amtsgericht Waren (Müritz)|17192|Waren (Müritz)|Mecklenburg-Vorpommern
+AG|R2718|Amtsgericht Warendorf|48231|Warendorf|Nordrhein-Westfalen
+AG|R1912|Amtsgericht Warstein|59581|Warstein|Nordrhein-Westfalen
+AG|F1102|Amtsgericht Wedding|13357|Berlin|Berlin
+AG|D3508|Amtsgericht Weiden i.d. OPf.|92637|Weiden i.d.OPf.|Bayern
+AG|M1709|Amtsgericht Weilburg|35781|Weilburg|Hessen
+AG|D2713|Amtsgericht Weilheim i.OB|82362|Weilheim i.OB|Bayern
+AG|Y1114|Amtsgericht Weimar|99423|Weimar|Thüringen
+AG|B1603|Amtsgericht Weinheim|69469|Weinheim|Baden-Württemberg
+AG|D3208|Amtsgericht Weißenburg|91781|Weißenburg|Bayern
+AG|W1121|Amtsgericht Weißenfels|06667|Weißenfels|Sachsen-Anhalt
+AG|U1117|Amtsgericht Weißwasser|02943|Weißwasser/O.L.|Sachsen
+AG|P2308|Amtsgericht Wennigsen (Deister)|30974|Wennigsen (Deister)|Niedersachsen
+AG|R1913|Amtsgericht Werl|59457|Werl|Nordrhein-Westfalen
+AG|R3312|Amtsgericht Wermelskirchen|42929|Wermelskirchen|Nordrhein-Westfalen
+AG|W1218|Amtsgericht Wernigerode|38855|Wernigerode|Sachsen-Anhalt
+AG|B1707|Amtsgericht Wertheim|97877|Wertheim|Baden-Württemberg
+AG|R1208|Amtsgericht Wesel|46483|Wesel|Nordrhein-Westfalen
+AG|T2219|Amtsgericht Westerburg|56457|Westerburg|Rheinland-Pfalz
+AG|P3213|Amtsgericht Westerstede|26655|Westerstede|Niedersachsen
+AG|R2610|Amtsgericht Wetter (Ruhr)|58300|Wetter (Ruhr)|Nordrhein-Westfalen
+AG|M1710|Amtsgericht Wetzlar|35578|Wetzlar|Hessen
+AG|M1906|Amtsgericht Wiesbaden|65189|Wiesbaden|Hessen
+AG|B1305|Amtsgericht Wiesloch|69168|Wiesloch|Baden-Württemberg
+AG|P3214|Amtsgericht Wildeshausen|27793|Wildeshausen|Niedersachsen
+AG|P3215|Amtsgericht Wilhelmshaven|26382|Wilhelmshaven|Niedersachsen
+AG|P2511|Amtsgericht Winsen (Luhe)|21423|Winsen (Luhe)|Niedersachsen
+AG|R3309|Amtsgericht Wipperfürth|51688|Wipperfürth|Nordrhein-Westfalen
+AG|N1210|Amtsgericht Wismar|23966|Wismar|Mecklenburg-Vorpommern
+AG|R2207|Amtsgericht Witten|58452|Witten|Nordrhein-Westfalen
+AG|W1122|Amtsgericht Wittenberg|06886|Lutherstadt Wittenberg|Sachsen-Anhalt
+AG|T2408|Amtsgericht Wittlich|54516|Wittlich|Rheinland-Pfalz
+AG|P3107|Amtsgericht Wittmund|26409|Wittmund|Niedersachsen
+AG|B1806|Amtsgericht Wolfach|77709|Wolfach|Baden-Württemberg
+AG|P1115|Amtsgericht Wolfenbüttel|38300|Wolfenbüttel|Niedersachsen
+AG|D2714|Amtsgericht Wolfratshausen|82515|Wolfratshausen|Bayern
+AG|P2413|Amtsgericht Wolfsburg|38440|Wolfsburg|Niedersachsen
+AG|T2307|Amtsgericht Worms|67547|Worms|Rheinland-Pfalz
+AG|D4505|Amtsgericht Wunsiedel|95632|Wunsiedel|Bayern
+AG|R1608|Amtsgericht Wuppertal|42103|Wuppertal|Nordrhein-Westfalen
+AG|D4708|Amtsgericht Würzburg|97070|Würzburg|Bayern
+AG|G1303|Amtsgericht Zehdenick|16792|Zehdenick|Brandenburg
+AG|W1123|Amtsgericht Zeitz|06712|Zeitz|Sachsen-Anhalt
+AG|W1220|Amtsgericht Zerbst|39261|Zerbst/Anhalt|Sachsen-Anhalt
+AG|P2614|Amtsgericht Zeven|27404|Zeven|Niedersachsen
+AG|U1118|Amtsgericht Zittau|02763|Zittau|Sachsen
+AG|G1317|Amtsgericht Zossen|15806|Zossen|Brandenburg
+AG|T3403|Amtsgericht Zweibrücken|66482|Zweibrücken|Rheinland-Pfalz
+AG|U1222|Amtsgericht Zwickau|08056|Zwickau|Sachsen
+AG|B2307|Amtsgericht Öhringen|74613|Öhringen|Baden-Württemberg
+AG|B1510|Amtsgericht Überlingen|88662|Überlingen|Baden-Württemberg
+LG|R3100|Landgericht Aachen|52070|Aachen|Nordrhein-Westfalen
+LG|D3100|Landgericht Amberg|92224|Amberg|Bayern
+LG|D3200|Landgericht Ansbach|91522|Ansbach|Bayern
+LG|R1900|Landgericht Arnsberg|59821|Arnsberg|Nordrhein-Westfalen
+LG|D4100|Landgericht Aschaffenburg|63739|Aschaffenburg|Bayern
+LG|D2100|Landgericht Augsburg|86150|Augsburg|Bayern
+LG|P3100|Landgericht Aurich|26603|Aurich|Niedersachsen
+LG|T2100|Landgericht Bad Kreuznach|55543|Bad Kreuznach|Rheinland-Pfalz
+LG|B1100|Landgericht Baden-Baden|76532|Baden-Baden|Baden-Württemberg
+LG|D4200|Landgericht Bamberg|96047|Bamberg|Bayern
+LG|D4300|Landgericht Bayreuth|95444|Bayreuth|Bayern
+LG|F6529|Landgericht Berlin II|10179|Berlin|Berlin
+LG|R2100|Landgericht Bielefeld|33602|Bielefeld|Nordrhein-Westfalen
+LG|R2200|Landgericht Bochum|44787|Bochum|Nordrhein-Westfalen
+LG|R3200|Landgericht Bonn|53111|Bonn|Nordrhein-Westfalen
+LG|P1100|Landgericht Braunschweig|38100|Braunschweig|Niedersachsen
+LG|H1100|Landgericht Bremen|28195|Bremen|Bremen
+LG|P2100|Landgericht Bückeburg|31675|Bückeburg|Niedersachsen
+LG|U1200|Landgericht Chemnitz|09112|Chemnitz|Sachsen
+LG|D4400|Landgericht Coburg|96450|Coburg|Bayern
+LG|G1100|Landgericht Cottbus|03046|Cottbus|Brandenburg
+LG|M1100|Landgericht Darmstadt|64283|Darmstadt|Hessen
+LG|D2200|Landgericht Deggendorf|94469|Deggendorf|Bayern
+LG|W1300|Landgericht Dessau-Roßlau|06844|Dessau-Roßlau|Sachsen-Anhalt
+LG|R2300|Landgericht Detmold|32756|Detmold|Nordrhein-Westfalen
+LG|R2400|Landgericht Dortmund|44135|Dortmund|Nordrhein-Westfalen
+LG|U1100|Landgericht Dresden|01069|Dresden|Sachsen
+LG|R1200|Landgericht Duisburg|47051|Duisburg|Nordrhein-Westfalen
+LG|R1100|Landgericht Düsseldorf|40227|Düsseldorf|Nordrhein-Westfalen
+LG|B2100|Landgericht Ellwangen|73479|Ellwangen (Jagst)|Baden-Württemberg
+LG|Y1100|Landgericht Erfurt|99084|Erfurt|Thüringen
+LG|R2500|Landgericht Essen|45130|Essen|Nordrhein-Westfalen
+LG|X1100|Landgericht Flensburg|24937|Flensburg|Schleswig-Holstein
+LG|T3100|Landgericht Frankenthal (Pfalz)|67227|Frankenthal (Pfalz)|Rheinland-Pfalz
+LG|G1200|Landgericht Frankfurt (Oder)|15236|Frankfurt (Oder)|Brandenburg
+LG|M1200|Landgericht Frankfurt am Main|60313|Frankfurt am Main|Hessen
+LG|B1200|Landgericht Freiburg|79098|Freiburg im Breisgau|Baden-Württemberg
+LG|M1300|Landgericht Fulda|36037|Fulda|Hessen
+LG|Y1200|Landgericht Gera|07545|Gera|Thüringen
+LG|M1400|Landgericht Gießen|35390|Gießen|Hessen
+LG|U1500|Landgericht Görlitz mit Außenkammern Bautzen|02826|Görlitz|Sachsen
+LG|P2200|Landgericht Göttingen|37073|Göttingen|Niedersachsen
+LG|R2600|Landgericht Hagen|58097|Hagen|Nordrhein-Westfalen
+LG|W1100|Landgericht Halle|06108|Halle (Saale)|Sachsen-Anhalt
+LG|K1100|Landgericht Hamburg|20355|Hamburg|Hamburg
+LG|M1500|Landgericht Hanau|63450|Hanau|Hessen
+LG|P2300|Landgericht Hannover|30175|Hannover|Niedersachsen
+LG|B2200|Landgericht Hechingen|72379|Hechingen|Baden-Württemberg
+LG|B1300|Landgericht Heidelberg|69115|Heidelberg|Baden-Württemberg
+LG|B2300|Landgericht Heilbronn|74072|Heilbronn|Baden-Württemberg
+LG|P2400|Landgericht Hildesheim|31134|Hildesheim|Niedersachsen
+LG|D4500|Landgericht Hof|95030|Hof|Bayern
+LG|D5700|Landgericht Ingolstadt|85049|Ingolstadt|Bayern
+LG|X1300|Landgericht Itzehoe|25524|Itzehoe|Schleswig-Holstein
+LG|T3200|Landgericht Kaiserslautern|67655|Kaiserslautern|Rheinland-Pfalz
+LG|B1400|Landgericht Karlsruhe|76133|Karlsruhe|Baden-Württemberg
+LG|M1600|Landgericht Kassel|34117|Kassel|Hessen
+LG|D2300|Landgericht Kempten (Allgäu)|87435|Kempten (Allgäu)|Bayern
+LG|X1500|Landgericht Kiel|24114|Kiel|Schleswig-Holstein
+LG|R1300|Landgericht Kleve|47533|Kleve|Nordrhein-Westfalen
+LG|T2200|Landgericht Koblenz|56068|Koblenz|Rheinland-Pfalz
+LG|B1500|Landgericht Konstanz|78462|Konstanz|Baden-Württemberg
+LG|R1400|Landgericht Krefeld|47798|Krefeld|Nordrhein-Westfalen
+LG|R3300|Landgericht Köln|50939|Köln|Nordrhein-Westfalen
+LG|T3300|Landgericht Landau in der Pfalz|76829|Landau in der Pfalz|Rheinland-Pfalz
+LG|D2400|Landgericht Landshut|84028|Landshut|Bayern
+LG|U1300|Landgericht Leipzig|04107|Leipzig|Sachsen
+LG|M1700|Landgericht Limburg a.d. Lahn|65549|Limburg a.d. Lahn|Hessen
+LG|X1700|Landgericht Lübeck|23554|Lübeck|Schleswig-Holstein
+LG|P2500|Landgericht Lüneburg|21335|Lüneburg|Niedersachsen
+LG|W1200|Landgericht Magdeburg|39112|Magdeburg|Sachsen-Anhalt
+LG|T2300|Landgericht Mainz|55116|Mainz|Rheinland-Pfalz
+LG|B1600|Landgericht Mannheim|68159|Mannheim|Baden-Württemberg
+LG|M1800|Landgericht Marburg|35037|Marburg|Hessen
+LG|Y1300|Landgericht Meiningen|98617|Meiningen|Thüringen
+LG|D2500|Landgericht Memmingen|87700|Memmingen|Bayern
+LG|B1700|Landgericht Mosbach|74821|Mosbach|Baden-Württemberg
+LG|R1500|Landgericht Mönchengladbach|41061|Mönchengladbach|Nordrhein-Westfalen
+LG|Y1400|Landgericht Mühlhausen|99974|Mühlhausen/Thüringen|Thüringen
+LG|D2600|Landgericht München I|80335|München|Bayern
+LG|D2700|Landgericht München II|80335|München|Bayern
+LG|R2700|Landgericht Münster|48143|Münster (Westfalen)|Nordrhein-Westfalen
+LG|N1100|Landgericht Neubrandenburg|17033|Neubrandenburg|Mecklenburg-Vorpommern
+LG|G1400|Landgericht Neuruppin|16816|Neuruppin|Brandenburg
+LG|D3300|Landgericht Nürnberg-Fürth|90429|Nürnberg|Bayern
+LG|B1800|Landgericht Offenburg|77654|Offenburg|Baden-Württemberg
+LG|P3200|Landgericht Oldenburg (Oldenburg)|26135|Oldenburg (Oldenburg)|Niedersachsen
+LG|P3300|Landgericht Osnabrück|49074|Osnabrück|Niedersachsen
+LG|R2800|Landgericht Paderborn|33098|Paderborn|Nordrhein-Westfalen
+LG|D2800|Landgericht Passau|94032|Passau|Bayern
+LG|G1300|Landgericht Potsdam|14469|Potsdam|Brandenburg
+LG|B2400|Landgericht Ravensburg|88212|Ravensburg|Baden-Württemberg
+LG|D3400|Landgericht Regensburg|93049|Regensburg|Bayern
+LG|N1200|Landgericht Rostock|18055|Rostock|Mecklenburg-Vorpommern
+LG|B2500|Landgericht Rottweil|78628|Rottweil|Baden-Württemberg
+LG|V1100|Landgericht Saarbrücken|66119|Saarbrücken|Saarland
+LG|D4600|Landgericht Schweinfurt|97421|Schweinfurt|Bayern
+LG|N1300|Landgericht Schwerin|19053|Schwerin|Mecklenburg-Vorpommern
+LG|R2900|Landgericht Siegen|57072|Siegen|Nordrhein-Westfalen
+LG|P2600|Landgericht Stade|21682|Stade|Niedersachsen
+LG|W1400|Landgericht Stendal|39576|Hansestadt Stendal|Sachsen-Anhalt
+LG|N1400|Landgericht Stralsund|18439|Stralsund|Mecklenburg-Vorpommern
+LG|B2600|Landgericht Stuttgart|70182|Stuttgart|Baden-Württemberg
+LG|D2900|Landgericht Traunstein|83278|Traunstein|Bayern
+LG|T2400|Landgericht Trier|54290|Trier|Rheinland-Pfalz
+LG|B2700|Landgericht Tübingen|72074|Tübingen|Baden-Württemberg
+LG|B2800|Landgericht Ulm|89073|Ulm|Baden-Württemberg
+LG|P2700|Landgericht Verden (Aller)|27283|Verden (Aller)|Niedersachsen
+LG|B1900|Landgericht Waldshut-Tiengen|79761|Waldshut-Tiengen|Baden-Württemberg
+LG|D3500|Landgericht Weiden|92637|Weiden|Bayern
+LG|M1900|Landgericht Wiesbaden|65189|Wiesbaden|Hessen
+LG|R1600|Landgericht Wuppertal|42103|Wuppertal|Nordrhein-Westfalen
+LG|D4700|Landgericht Würzburg|97070|Würzburg|Bayern
+LG|T3400|Landgericht Zweibrücken|66482|Zweibrücken|Rheinland-Pfalz
+LG|U1600|Landgericht Zwickau|08056|Zwickau|Sachsen

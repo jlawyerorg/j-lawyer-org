@@ -686,6 +686,7 @@ public class ReferenceData {
     private static volatile ContractTypeCatalogue contractTypeCatalogue = new BundledContractTypeCatalogue();
     private static volatile DunningCourtDirectory dunningCourtDirectory = new BundledDunningCourtDirectory();
     private static volatile LegalRepresentativeDirectory legalRepresentativeDirectory = new BundledLegalRepresentativeDirectory();
+    private static volatile LitigationCourtDirectory litigationCourtDirectory = null;
 
     private ReferenceData() {
     }
@@ -753,5 +754,33 @@ public class ReferenceData {
     public static void setLegalRepresentativeDirectory(LegalRepresentativeDirectory directory) {
         legalRepresentativeDirectory = directory == null
                 ? new BundledLegalRepresentativeDirectory() : directory;
+    }
+
+    /**
+     * The Amtsgerichte and Landgerichte that can be named as the court of the contested
+     * proceedings. Loaded on first use, since only the choice of that court needs it.
+     *
+     * @return the litigation court directory in use
+     */
+    public static LitigationCourtDirectory getLitigationCourtDirectory() {
+        LitigationCourtDirectory directory = litigationCourtDirectory;
+        if (directory == null) {
+            synchronized (ReferenceData.class) {
+                if (litigationCourtDirectory == null) {
+                    litigationCourtDirectory = new BundledLitigationCourtDirectory();
+                }
+                directory = litigationCourtDirectory;
+            }
+        }
+        return directory;
+    }
+
+    /**
+     * Replaces the litigation court directory.
+     *
+     * @param directory the directory to use; null restores the bundled one
+     */
+    public static void setLitigationCourtDirectory(LitigationCourtDirectory directory) {
+        litigationCourtDirectory = directory;
     }
 }

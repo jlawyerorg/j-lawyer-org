@@ -207,7 +207,7 @@
         <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
           <Image iconType="3" name="/icons16/kfind.png"/>
         </Property>
-        <Property name="toolTipText" type="java.lang.String" value="aus den Gerichtsstammdaten wählen"/>
+        <Property name="toolTipText" type="java.lang.String" value="aus der Liste der Amts- und Landgerichte wählen"/>
       </Properties>
       <Events>
         <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdSelectLitigationCourtActionPerformed"/>

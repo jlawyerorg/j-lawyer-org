@@ -667,11 +667,13 @@ import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ClaimLedgerParty;
 import com.jdimension.jlawyer.persistence.ClaimLedgerPartyRepresentative;
 import com.jdimension.jlawyer.persistence.ClaimPartyRole;
+import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
+import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.persistence.LitigationCourtType;
 import com.jdimension.jlawyer.referencedata.ReferenceData;
-import com.jdimension.jlawyer.persistence.Court;
+import com.jdimension.jlawyer.referencedata.LitigationCourt;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JOptionPane;
@@ -1184,7 +1186,7 @@ lblLitigationCourt.setText("Prozessgericht:");
         txtLitigationCourtCity.setToolTipText("Ort des Prozessgerichts");
 
         cmdSelectLitigationCourt.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/kfind.png"))); // NOI18N
-        cmdSelectLitigationCourt.setToolTipText("aus den Gerichtsstammdaten wählen");
+        cmdSelectLitigationCourt.setToolTipText("aus der Liste der Amts- und Landgerichte wählen");
         cmdSelectLitigationCourt.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 cmdSelectLitigationCourtActionPerformed(evt);
@@ -1384,44 +1386,39 @@ lblLitigationCourt.setText("Prozessgericht:");
     }
 
     private void cmdSelectLitigationCourtActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSelectLitigationCourtActionPerformed
-        List<Court> courts;
-        try {
-            ClientSettings settings = ClientSettings.getInstance();
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            courts = locator.lookupCourtServiceRemote().getCourts(true);
-        } catch (Exception ex) {
-            log.error("Unable to load the courts", ex);
-            JOptionPane.showMessageDialog(this,
-                    "Die Gerichte konnten nicht geladen werden: " + ex.getMessage(),
-                    "Fehler", JOptionPane.ERROR_MESSAGE);
+        // Die Liste der Amts- und Landgerichte kommt mit j-lawyer und nicht aus den
+        // Gerichtsstammdaten: dort stehen die Mahngerichte, deren PLZ die der Mahnabteilung ist,
+        // und ein Prozessgericht ist dort fast nie erfasst. Gesucht wird zunächst am Wohnort des
+        // Schuldners - dort liegt in der Regel sein allgemeiner Gerichtsstand (§§ 12, 13 ZPO).
+        LitigationCourtSelectionDialog dlg = new LitigationCourtSelectionDialog(
+                EditorsRegistry.getInstance().getMainWindow(), true);
+        ContactItem item = (ContactItem) this.cmbContact.getSelectedItem();
+        AddressBean contact = item != null && item.contact() != null ? item.contact()
+                : this.party == null ? null : this.party.getContact();
+        if (contact != null && contact.getCity() != null) {
+            dlg.setSearch(contact.getCity());
+        }
+        FrameUtils.centerDialog(dlg, this);
+        dlg.setVisible(true);
+
+        LitigationCourt chosen = dlg.getSelectedCourt();
+        if (chosen == null) {
             return;
         }
-        if (courts == null || courts.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    "Es sind keine Gerichte hinterlegt. Sie lassen sich unter Finanzen → Gerichte "
-                    + "erfassen oder aus dem beA-Verzeichnis importieren.",
-                    "Hinweis", JOptionPane.INFORMATION_MESSAGE);
-            return;
+        // die Gerichtsart folgt dem Gericht; eine genauere Wahl (Familiengericht, Kammer für
+        // Handelssachen) desselben Gerichts bleibt stehen
+        int index = this.cmbLitigationCourtType.getSelectedIndex();
+        LitigationCourtType current = index <= 0 ? null : LitigationCourtType.values()[index - 1];
+        LitigationCourtType type;
+        if (chosen.getKind() == LitigationCourt.Kind.AMTSGERICHT) {
+            type = current == LitigationCourtType.FAMILIENGERICHT ? current : LitigationCourtType.AMTSGERICHT;
+        } else {
+            type = current == LitigationCourtType.LANDGERICHT_HANDELSSACHEN ? current : LitigationCourtType.LANDGERICHT;
         }
-        String[] options = new String[courts.size()];
-        for (int i = 0; i < courts.size(); i++) {
-            Court c = courts.get(i);
-            options[i] = c.getName() + (c.getCity() == null ? "" : ", " + c.getCity());
-        }
-        Object selection = JOptionPane.showInputDialog(this,
-                "Welches Gericht führt bei Widerspruch das streitige Verfahren?",
-                "Prozessgericht", JOptionPane.QUESTION_MESSAGE, null, options, options[0]);
-        if (selection == null) {
-            return;
-        }
-        Court chosen = courts.get(java.util.Arrays.asList(options).indexOf(selection.toString()));
-        // Die Zustellbezirks-PLZ der Hausanschrift, nicht die Postanschrift-PLZ: das Gericht loest
-        // PLZ und Ort ueber die Zustellbezirke auf, und eine Grossempfaenger-PLZ steht dort nicht.
-        // Hier stand die Postanschrift, und genau das hat das Mahngericht moniert ("70154 Stuttgart"
-        // statt 70190).
-        this.txtLitigationCourtPostalCode.setText(chosen.deliveryPostalCode() == null
-                ? "" : chosen.deliveryPostalCode());
-        this.txtLitigationCourtCity.setText(chosen.deliveryCity() == null ? "" : chosen.deliveryCity());
+        this.cmbLitigationCourtType.setSelectedIndex(type.ordinal() + 1);
+        this.txtLitigationCourtPostalCode.setText(chosen.getPostalCode());
+        this.txtLitigationCourtCity.setText(chosen.getCity());
+        updateLitigationCourtEnabled();
     }//GEN-LAST:event_cmdSelectLitigationCourtActionPerformed
 
     private void cmdSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSaveActionPerformed

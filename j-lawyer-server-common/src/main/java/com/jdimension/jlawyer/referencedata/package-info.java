@@ -707,6 +707,17 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  * ({@code xjustiz/XJustiz 3.5.1 XSD/xjustiz_0020_cl_gerichte_3_3.xsd} in this repository) declares
  * the type but contains no enumeration values at all, and refers to the XRepository instead. The
  * values therefore cannot be generated from the schema files.</p></dd>
+ *
+ * <dt>Amtsgerichte and Landgerichte as litigation courts, 753 entries</dt>
+ * <dd>Orts- und Gerichtsverzeichnis der Justiz, kept by the Koordinierungsstelle für das
+ * automatisierte gerichtliche Mahnverfahren in Baden-Württemberg: address list of the courts,
+ * Stand 07/2023, released free of charge on a freedom-of-information request,
+ * https://fragdenstaat.de/anfrage/liste-aller-deutschen-gerichte/ — retrieved 2026-12-10. Its
+ * postcodes are those of the street addresses, which is what the EDA application needs; the beA
+ * directory, checked as an alternative, gives the bulk-recipient postcode for some of the largest
+ * courts. The XJustiz identifiers were checked against GDS.Gerichte 3.7; the one change since
+ * 07/2023, the division of the Landgericht Berlin, is recorded in {@code litigation-courts.txt}.
+ * See {@link com.jdimension.jlawyer.referencedata.BundledLitigationCourtDirectory}.</dd>
  * </dl>
  *
  * <h2>Keeping it current</h2>
