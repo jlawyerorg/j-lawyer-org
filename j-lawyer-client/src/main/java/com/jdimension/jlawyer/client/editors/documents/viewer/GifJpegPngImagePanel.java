@@ -684,7 +684,10 @@ public class GifJpegPngImagePanel extends javax.swing.JPanel implements PreviewP
 
     // Drag-to-scroll support
     private java.awt.Point dragStartPoint = null;
-    
+
+    // re-fits the image (zoom 100%) once resizing of the panel has settled
+    private final javax.swing.Timer refitTimer;
+
     /**
      * Creates new form PlaintextPanel
      * @param content
@@ -692,9 +695,39 @@ public class GifJpegPngImagePanel extends javax.swing.JPanel implements PreviewP
     public GifJpegPngImagePanel(byte[] content) {
         initComponents();
         ThreadUtils.updateLabel(this.lblContent, "");
-        
-        
-        
+
+        this.refitTimer = new javax.swing.Timer(150, e -> {
+            if (this.zoomFactor == 100) {
+                reRenderImage();
+            }
+        });
+        this.refitTimer.setRepeats(false);
+        this.jScrollPane1.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                refitTimer.restart();
+            }
+        });
+    }
+
+    /**
+     * Never request more space than the enclosing (outer) scroll pane shows.
+     * Otherwise the panel may become wider than the visible area of a scroll
+     * pane without horizontal scrollbar, hiding the zoom controls on the right.
+     *
+     * @return the preferred size, limited to the extent of the enclosing viewport
+     */
+    @Override
+    public java.awt.Dimension getPreferredSize() {
+        java.awt.Dimension pref = super.getPreferredSize();
+        java.awt.Container vp = javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, this);
+        if (vp instanceof javax.swing.JViewport) {
+            java.awt.Dimension extent = ((javax.swing.JViewport) vp).getExtentSize();
+            if (extent.width > 0 && extent.height > 0) {
+                return new java.awt.Dimension(Math.min(pref.width, extent.width), Math.min(pref.height, extent.height));
+            }
+        }
+        return pref;
     }
 
     /**
@@ -746,7 +779,7 @@ public class GifJpegPngImagePanel extends javax.swing.JPanel implements PreviewP
         });
 
         cmdFitToScreen.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_fit_screen_black_48dp.png"))); // NOI18N
-        cmdFitToScreen.setToolTipText("auf Seitenhoehe einpassen");
+        cmdFitToScreen.setToolTipText("Bild einpassen");
         cmdFitToScreen.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 cmdFitToScreenActionPerformed(evt);
@@ -787,7 +820,12 @@ public class GifJpegPngImagePanel extends javax.swing.JPanel implements PreviewP
     }//GEN-LAST:event_sliderZoomStateChanged
 
     private void cmdFitToScreenActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdFitToScreenActionPerformed
-        this.sliderZoom.setValue(100);
+        if (this.sliderZoom.getValue() == 100) {
+            // no change event will be fired - re-fit explicitly, e.g. after the panel was resized
+            reRenderImage();
+        } else {
+            this.sliderZoom.setValue(100);
+        }
     }//GEN-LAST:event_cmdFitToScreenActionPerformed
 
     private void lblContentMousePressed(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblContentMousePressed
@@ -875,22 +913,17 @@ public class GifJpegPngImagePanel extends javax.swing.JPanel implements PreviewP
                 // Store original image reference for re-rendering
                 GifJpegPngImagePanel.this.originalImage = imageIcon.getImage();
 
-                // need to subtract the height of the toolbar, but
-                // the panel has not been layed out yet, so there is no height we could query
-                int panelHeight = GifJpegPngImagePanel.this.getHeight();
-                int baseTargetHeight = Math.max(panelHeight - 55, 200);
+                // size at which the whole image fits into the panel (zoom 100%)
+                java.awt.Dimension fitSize = computeFitSize();
+
+                // Apply zoom factor (100% = fit to screen)
+                int finalWidth = (int)((float)fitSize.width * ((float)zoomFactor / 100f));
+                int finalHeight = (int)((float)fitSize.height * ((float)zoomFactor / 100f));
 
                 // Scale the image if needed
                 final ImageIcon finalIcon;
 
-                if (baseTargetHeight > 50 && originalHeight != baseTargetHeight) {
-                    float baseScaleFactor = (float)baseTargetHeight / (float)originalHeight;
-                    int baseTargetWidth = (int)((float)originalWidth * baseScaleFactor);
-
-                    // Apply zoom factor (100% = fit to screen)
-                    int finalWidth = (int)((float)baseTargetWidth * ((float)zoomFactor / 100f));
-                    int finalHeight = (int)((float)baseTargetHeight * ((float)zoomFactor / 100f));
-
+                if (finalWidth != originalWidth || finalHeight != originalHeight) {
                     // Ensure scaled dimensions are valid
                     if (finalWidth > 0 && finalHeight > 0) {
                         // Use Image.getScaledInstance with SCALE_SMOOTH
@@ -921,6 +954,8 @@ public class GifJpegPngImagePanel extends javax.swing.JPanel implements PreviewP
                     lblContent.setIcon(finalIcon);
                     lblContent.revalidate();
                     lblContent.repaint();
+                    // size was only estimated if the panel had not been layed out yet - fit again
+                    refitTimer.restart();
                 });
 
             } catch (Exception e) {
@@ -930,22 +965,65 @@ public class GifJpegPngImagePanel extends javax.swing.JPanel implements PreviewP
         }, "ImageLoader-" + documentId).start();
     }
 
+    /**
+     * Calculates the image size at which the whole image is visible in the
+     * panel (zoom level 100%), regardless of its aspect ratio. The image is
+     * scaled by the more restrictive dimension (width or height).
+     *
+     * @return the image size for zoom level 100%
+     */
+    private java.awt.Dimension computeFitSize() {
+        int availableWidth;
+        int availableHeight;
+        javax.swing.JViewport viewport = this.jScrollPane1.getViewport();
+        java.awt.Dimension extent = viewport.getExtentSize();
+        if (extent.width > 0 && extent.height > 0) {
+            // area that is actually visible for the image; scrollbars that are only
+            // shown because of the current zoom level will disappear after fitting
+            availableWidth = extent.width;
+            availableHeight = extent.height;
+            if (this.jScrollPane1.getVerticalScrollBar().isVisible()) {
+                availableWidth += this.jScrollPane1.getVerticalScrollBar().getWidth();
+            }
+            if (this.jScrollPane1.getHorizontalScrollBar().isVisible()) {
+                availableHeight += this.jScrollPane1.getHorizontalScrollBar().getHeight();
+            }
+            // the panel itself may be clipped by an enclosing scroll pane
+            java.awt.Rectangle visible = this.jScrollPane1.getVisibleRect();
+            java.awt.Insets insets = this.jScrollPane1.getInsets();
+            if (visible.width > 0 && visible.height > 0) {
+                availableWidth = Math.min(availableWidth, visible.width - insets.left - insets.right);
+                availableHeight = Math.min(availableHeight, visible.height - insets.top - insets.bottom);
+            }
+            availableWidth = Math.max(availableWidth, 50);
+            availableHeight = Math.max(availableHeight, 50);
+        } else {
+            // panel has not been layed out yet: estimate based on the panel size,
+            // subtracting the toolbar height and a margin for the scroll pane border
+            availableHeight = Math.max(this.getHeight() - 55, 200);
+            availableWidth = Math.max(this.getWidth() - 10, 200);
+        }
+
+        float scale = Math.min((float) availableHeight / (float) this.originalHeight,
+                (float) availableWidth / (float) this.originalWidth);
+
+        // round down - a single pixel too much would show a scrollbar
+        int fitWidth = Math.max(1, (int) ((float) this.originalWidth * scale));
+        int fitHeight = Math.max(1, (int) ((float) this.originalHeight * scale));
+        return new java.awt.Dimension(fitWidth, fitHeight);
+    }
+
     private void reRenderImage() {
         if (this.originalImage == null || this.originalWidth <= 0 || this.originalHeight <= 0) {
             return;
         }
 
-        // Calculate base scale to fit panel height
-        int panelHeight = this.getHeight();
-        int baseTargetHeight = Math.max(panelHeight - 55, 200);
-
-        float baseScaleFactor = (float) baseTargetHeight / (float) this.originalHeight;
-        int baseWidth = (int) ((float) this.originalWidth * baseScaleFactor);
-        int baseHeight = baseTargetHeight;
+        // size at which the whole image fits into the panel (zoom 100%)
+        java.awt.Dimension fitSize = computeFitSize();
 
         // Apply zoom factor
-        int finalWidth = (int) ((float) baseWidth * ((float) this.zoomFactor / 100f));
-        int finalHeight = (int) ((float) baseHeight * ((float) this.zoomFactor / 100f));
+        int finalWidth = (int) ((float) fitSize.width * ((float) this.zoomFactor / 100f));
+        int finalHeight = (int) ((float) fitSize.height * ((float) this.zoomFactor / 100f));
 
         // Scale image
         if (finalWidth > 0 && finalHeight > 0) {
@@ -978,7 +1056,7 @@ public class GifJpegPngImagePanel extends javax.swing.JPanel implements PreviewP
 
     @Override
     public void dispose() {
-        
+        this.refitTimer.stop();
     }
     
     

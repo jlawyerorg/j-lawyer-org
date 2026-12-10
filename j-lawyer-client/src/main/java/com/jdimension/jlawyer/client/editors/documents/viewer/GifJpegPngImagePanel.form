@@ -77,7 +77,7 @@
         <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
           <Image iconType="3" name="/icons16/material/baseline_fit_screen_black_48dp.png"/>
         </Property>
-        <Property name="toolTipText" type="java.lang.String" value="auf Seitenhoehe einpassen"/>
+        <Property name="toolTipText" type="java.lang.String" value="Bild einpassen"/>
       </Properties>
       <Events>
         <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdFitToScreenActionPerformed"/>
