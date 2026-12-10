@@ -1166,6 +1166,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
         BoxLayout boxLayout5 = new BoxLayout(this.pnlClaimLedgers, BoxLayout.Y_AXIS);
         this.pnlClaimLedgers.setLayout(boxLayout5);
+        this.jScrollPane13.getVerticalScrollBar().setUnitIncrement(16);
 
         BoxLayout boxLayout3 = new BoxLayout(this.pnlTimesheets, BoxLayout.Y_AXIS);
         this.pnlTimesheets.setLayout(boxLayout3);
@@ -3636,6 +3637,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         jPanel20 = new javax.swing.JPanel();
         jLabel30 = new javax.swing.JLabel();
         cmdNewClaimLedger = new javax.swing.JButton();
+        jScrollPane13 = new javax.swing.JScrollPane();
         pnlClaimLedgers = new javax.swing.JPanel();
         jLabel5 = new javax.swing.JLabel();
         txtClaimValue = new javax.swing.JTextField();
@@ -5227,6 +5229,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         });
 
+        jScrollPane13.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+
         org.jdesktop.layout.GroupLayout pnlClaimLedgersLayout = new org.jdesktop.layout.GroupLayout(pnlClaimLedgers);
         pnlClaimLedgers.setLayout(pnlClaimLedgersLayout);
         pnlClaimLedgersLayout.setHorizontalGroup(
@@ -5238,6 +5242,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             .add(0, 755, Short.MAX_VALUE)
         );
 
+        jScrollPane13.setViewportView(pnlClaimLedgers);
+
         org.jdesktop.layout.GroupLayout jPanel20Layout = new org.jdesktop.layout.GroupLayout(jPanel20);
         jPanel20.setLayout(jPanel20Layout);
         jPanel20Layout.setHorizontalGroup(
@@ -5245,7 +5251,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             .add(jPanel20Layout.createSequentialGroup()
                 .addContainerGap()
                 .add(jPanel20Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(pnlClaimLedgers, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .add(jScrollPane13, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .add(jPanel20Layout.createSequentialGroup()
                         .add(jLabel30)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
@@ -5261,7 +5267,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     .add(jLabel30)
                     .add(cmdNewClaimLedger))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                .add(pnlClaimLedgers, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                .add(jScrollPane13, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, 755, Short.MAX_VALUE)
                 .addContainerGap())
         );
 
@@ -11838,6 +11844,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JScrollPane jScrollPane10;
     private javax.swing.JScrollPane jScrollPane11;
     private javax.swing.JScrollPane jScrollPane12;
+    private javax.swing.JScrollPane jScrollPane13;
     private javax.swing.JScrollPane jScrollPane3;
     private javax.swing.JScrollPane jScrollPane4;
     private javax.swing.JScrollPane jScrollPane5;
