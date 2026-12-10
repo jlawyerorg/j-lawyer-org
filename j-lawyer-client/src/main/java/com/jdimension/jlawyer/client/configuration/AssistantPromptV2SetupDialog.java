@@ -59,6 +59,9 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
 
     private static final String MODEL_DEFAULT = "(Standard)";
 
+    private static final int COL_SCHEDULED = 2;
+    private static final int COL_DEFAULT = 3;
+
     private JTable tblPrompts;
     private JTextField txtName;
     private JComboBox<String> cmbSubMenu;
@@ -121,7 +124,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             this.tblPrompts.setDefaultRenderer(Object.class, new AssistantPromptTableCellRenderer());
 
             for (AssistantPrompt ap : assistants) {
-                ((DefaultTableModel) this.tblPrompts.getModel()).addRow(new Object[]{ap, ap.getRequestType()});
+                ((DefaultTableModel) this.tblPrompts.getModel()).addRow(toRow(ap));
             }
             TableRowSorter<TableModel> sorter = new TableRowSorter<>(this.tblPrompts.getModel());
             sorter.setComparator(0, new Comparator<AssistantPrompt>() {
@@ -298,8 +301,21 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             if (saved.isDefaultDocKeywords()) {
                 other.setDefaultDocKeywords(false);
             }
+            model.setValueAt(isDefaultPrompt(other), i, COL_DEFAULT);
         }
         this.tblPrompts.repaint();
+    }
+
+    private static boolean isDefaultPrompt(AssistantPrompt ap) {
+        return ap.isDefaultDocTitle() || ap.isDefaultDocKeywords();
+    }
+
+    /**
+     * Builds a table row for the given prompt: name, request type, scheduled only and
+     * whether it is a default prompt for document title or keywords.
+     */
+    private static Object[] toRow(AssistantPrompt ap) {
+        return new Object[]{ap, ap.getRequestType(), ap.isScheduledOnly(), isDefaultPrompt(ap)};
     }
 
     private void resetDetails() {
@@ -550,9 +566,17 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         tblPrompts = new JTable();
         tblPrompts.setModel(new DefaultTableModel(
                 new Object[][]{},
-                new String[]{"Name", "Funktion"}
+                new String[]{"Name", "Funktion", "zeitgesteuert", "Standardprompt"}
         ) {
-            boolean[] canEdit = new boolean[]{false, false};
+            boolean[] canEdit = new boolean[]{false, false, false, false};
+
+            @Override
+            public Class<?> getColumnClass(int columnIndex) {
+                if (columnIndex == COL_SCHEDULED || columnIndex == COL_DEFAULT) {
+                    return Boolean.class;
+                }
+                return Object.class;
+            }
 
             @Override
             public boolean isCellEditable(int rowIndex, int columnIndex) {
@@ -923,7 +947,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             AssistantAccess.getInstance().flushCustomPrompts();
             this.syncDefaultFlags(savedPrompt);
 
-            ((DefaultTableModel) this.tblPrompts.getModel()).addRow(new Object[]{savedPrompt, savedPrompt.getRequestType()});
+            ((DefaultTableModel) this.tblPrompts.getModel()).addRow(toRow(savedPrompt));
             this.tblPrompts.getSelectionModel().setSelectionInterval(this.tblPrompts.getRowCount() - 1, this.tblPrompts.getRowCount() - 1);
             this.refreshSubMenuModel();
 
@@ -973,6 +997,8 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                 row = this.tblPrompts.convertRowIndexToModel(row);
                 ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(savedPrompt, row, 0);
                 ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(savedPrompt.getRequestType(), row, 1);
+                ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(savedPrompt.isScheduledOnly(), row, COL_SCHEDULED);
+                ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(isDefaultPrompt(savedPrompt), row, COL_DEFAULT);
                 this.syncDefaultFlags(savedPrompt);
                 this.refreshSubMenuModel();
 
@@ -1036,7 +1062,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             AssistantPrompt savedPrompt = locator.lookupIntegrationServiceRemote().addAssistantPrompt(ap);
             AssistantAccess.getInstance().flushCustomPrompts();
 
-            ((DefaultTableModel) this.tblPrompts.getModel()).addRow(new Object[]{savedPrompt, savedPrompt.getRequestType()});
+            ((DefaultTableModel) this.tblPrompts.getModel()).addRow(toRow(savedPrompt));
             this.tblPrompts.getSelectionModel().setSelectionInterval(this.tblPrompts.getRowCount() - 1, this.tblPrompts.getRowCount() - 1);
             this.updatedUI(savedPrompt);
 
@@ -1193,7 +1219,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             AssistantAccess.getInstance().flushCustomPrompts();
             this.syncDefaultFlags(savedPrompt);
 
-            ((DefaultTableModel) this.tblPrompts.getModel()).addRow(new Object[]{savedPrompt, savedPrompt.getRequestType()});
+            ((DefaultTableModel) this.tblPrompts.getModel()).addRow(toRow(savedPrompt));
             int modelRow = this.tblPrompts.getModel().getRowCount() - 1;
             int viewRow = this.tblPrompts.convertRowIndexToView(modelRow);
             this.tblPrompts.getSelectionModel().setSelectionInterval(viewRow, viewRow);
