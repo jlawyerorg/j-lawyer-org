@@ -667,7 +667,9 @@ import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Random;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -831,6 +833,9 @@ public class CaseNumberGenerator {
 
     private static synchronized String next(ArrayList<String> allExisting, String pattern, Date date, int startFromIndex, int increment) throws InvalidSchemaPatternException {
 
+        // set for O(1) lookups - the list is only used for membership checks
+        Set<String> existingSet = new HashSet<>(allExisting);
+
         SimpleDateFormat shortYear = new SimpleDateFormat("yy");
         SimpleDateFormat longYear = new SimpleDateFormat("yyyy");
 
@@ -893,7 +898,7 @@ public class CaseNumberGenerator {
             if (DBG) {
                 System.out.println("40");
             }
-        } while (allExisting.contains(new String(patternChar)));
+        } while (existingSet.contains(new String(patternChar)));
         pattern = new String(patternChar);
 
         if(increment<1 || increment>10)
@@ -927,7 +932,7 @@ public class CaseNumberGenerator {
                 String dfs = df.format(globalIndex);
 
                 // get all current globa index values
-                ArrayList<String> allExistingGlobals = new ArrayList<>();
+                Set<String> allExistingGlobals = new HashSet<>();
                 for (String existing : allExisting) {
                     if (DBG) {
                         System.out.println("70");
@@ -1001,7 +1006,7 @@ public class CaseNumberGenerator {
             localIndex=localIndex+increment;
             globalIndex=globalIndex+increment;
 
-        } while (allExisting.contains(currentPattern));
+        } while (existingSet.contains(currentPattern));
 
         return currentPattern;
     }

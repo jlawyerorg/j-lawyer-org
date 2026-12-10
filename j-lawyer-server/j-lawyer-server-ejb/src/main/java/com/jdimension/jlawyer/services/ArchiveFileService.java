@@ -1014,7 +1014,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             JDBCUtils utils = new JDBCUtils();
             ArrayList<String> allExisting = new ArrayList<>();
 
-            try (Connection con = utils.getConnection(); PreparedStatement st = con.prepareStatement("select distinct (fileNumber) from cases order by fileNumber asc"); ResultSet rs = st.executeQuery()) {
+            try (Connection con = utils.getConnection(); PreparedStatement st = con.prepareStatement("select distinct (fileNumber) from cases"); ResultSet rs = st.executeQuery()) {
 
                 while (rs.next()) {
                     allExisting.add(rs.getString("fileNumber"));
