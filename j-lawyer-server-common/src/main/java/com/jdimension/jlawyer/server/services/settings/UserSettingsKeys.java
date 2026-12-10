@@ -757,6 +757,8 @@ public class UserSettingsKeys {
     public static final String CONF_DOCUMENTS_VIEWMODE="client.documents.viewmode";
     // show the two color highlight slots per document in the case documents list: "1" (default) or "0"
     public static final String CONF_DOCUMENTS_SHOWHIGHLIGHTS="client.documents.showhighlights";
+    // leading name in the case documents list and table: "title" (default, the document title if set) or "filename"
+    public static final String CONF_DOCUMENTS_LEADINGNAME="client.documents.leadingname";
     // columns of the case documents table: "id:visible:width" per column, in display order
     public static final String CONF_DOCUMENTS_TABLE_COLUMNS="client.documents.table.columns";
 

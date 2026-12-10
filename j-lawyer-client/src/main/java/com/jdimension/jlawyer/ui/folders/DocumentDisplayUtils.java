@@ -726,4 +726,32 @@ public class DocumentDisplayUtils {
         }
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
+
+    /**
+     * The name shown first (in bold) for a document in the case documents list and table.
+     *
+     * @param doc the document
+     * @param fileNameLeading true if the file name leads, false if the document title leads
+     * (falling back to the file name when there is no title)
+     * @return the leading name
+     */
+    public static String getLeadingName(ArchiveFileDocumentsBean doc, boolean fileNameLeading) {
+        return fileNameLeading ? doc.getName() : doc.getDisplayTitle();
+    }
+
+    /**
+     * The name shown in second place for a document, complementing
+     * {@link #getLeadingName(ArchiveFileDocumentsBean, boolean)}: the file name if the title leads,
+     * the title if the file name leads. Without a title there is nothing to add.
+     *
+     * @param doc the document
+     * @param fileNameLeading true if the file name leads
+     * @return the secondary name, or null if the document has no title
+     */
+    public static String getSecondaryName(ArchiveFileDocumentsBean doc, boolean fileNameLeading) {
+        if (doc.getTitle() == null || doc.getTitle().isBlank()) {
+            return null;
+        }
+        return fileNameLeading ? doc.getTitle() : doc.getName();
+    }
 }

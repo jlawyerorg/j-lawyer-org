@@ -796,6 +796,10 @@ public class CaseDocumentsTable extends JPanel {
     private final JTable table;
     private final Map<String, TableColumn> allColumns = new LinkedHashMap<>();
     private boolean readOnly = false;
+    // true: the main column shows the file name and the "name" column the document title;
+    // false (default): the main column shows the title (falling back to the file name) and the
+    // "name" column the file name. Column ids stay the same, so a stored column setup stays valid.
+    private boolean fileNameLeading = false;
     private boolean adjusting = false;
     private int hoverRow = -1;
     // the document documents are currently dragged over
@@ -835,11 +839,13 @@ public class CaseDocumentsTable extends JPanel {
         for (int i = 0; i < COLUMNS.length; i++) {
             TableColumn tc = new TableColumn(i, Integer.parseInt(COLUMNS[i][3]));
             tc.setIdentifier(COLUMNS[i][0]);
-            tc.setHeaderValue(COLUMNS[i][1]);
+            tc.setHeaderValue(this.columnHeader(COLUMNS[i]));
             tc.setCellRenderer(new DocumentCellRenderer());
             this.allColumns.put(COLUMNS[i][0], tc);
         }
         this.allColumns.get("title").setCellEditor(new TitleEditor());
+        // the "name" column shows the title when the file name leads
+        this.allColumns.get("name").setCellEditor(new TitleEditor());
         this.allColumns.get("keywords").setCellEditor(new KeywordsCellEditor());
         this.applyColumnConfiguration(UserSettings.getInstance().getSetting(UserSettings.CONF_DOCUMENTS_TABLE_COLUMNS, ""));
 
@@ -1040,6 +1046,63 @@ public class CaseDocumentsTable extends JPanel {
         this.readOnly = readOnly;
     }
 
+    /**
+     * Chooses whether the main column shows the file name or the document title. The "name"
+     * column then shows the other one; headers, sorting and title editing follow.
+     *
+     * @param fileNameLeading true to show the file name in the main column
+     */
+    public void setFileNameLeading(boolean fileNameLeading) {
+        if (this.fileNameLeading == fileNameLeading) {
+            return;
+        }
+        if (this.table.isEditing()) {
+            this.table.getCellEditor().cancelCellEditing();
+        }
+        this.fileNameLeading = fileNameLeading;
+        for (String[] c : COLUMNS) {
+            this.allColumns.get(c[0]).setHeaderValue(this.columnHeader(c));
+        }
+        this.table.repaint();
+        this.table.getTableHeader().repaint();
+    }
+
+    /**
+     * @return true if the main column shows the file name
+     */
+    public boolean isFileNameLeading() {
+        return this.fileNameLeading;
+    }
+
+    // header text of a column - the main and the "name" column swap their meaning when the file name leads
+    private String columnHeader(String[] c) {
+        if (this.fileNameLeading) {
+            if ("title".equals(c[0])) {
+                return "Dateiname";
+            } else if ("name".equals(c[0])) {
+                return "Bezeichnung";
+            }
+        }
+        return c[1];
+    }
+
+    // sort key of a column - sorting by a column sorts by what it shows
+    private String columnSortKey(String[] c) {
+        if (this.fileNameLeading) {
+            if ("title".equals(c[0])) {
+                return CaseFolderPanel.SORTKEY_NAME;
+            } else if ("name".equals(c[0])) {
+                return CaseFolderPanel.SORTKEY_TITLE;
+            }
+        }
+        return c[4];
+    }
+
+    // id of the column showing the document title, which is the one to edit it in
+    private String titleColumnId() {
+        return this.fileNameLeading ? "name" : "title";
+    }
+
     public JTable getTable() {
         return this.table;
     }
@@ -1152,7 +1215,7 @@ public class CaseDocumentsTable extends JPanel {
             return;
         }
         int focusedColumn = this.table.getColumnModel().getSelectionModel().getLeadSelectionIndex();
-        String target = "title";
+        String target = this.titleColumnId();
         if (focusedColumn >= 0 && focusedColumn < this.table.getColumnCount()
                 && "keywords".equals(this.table.getColumnModel().getColumn(focusedColumn).getIdentifier())) {
             target = "keywords";
@@ -1190,7 +1253,7 @@ public class CaseDocumentsTable extends JPanel {
         String key = null;
         for (String[] c : COLUMNS) {
             if (c[0].equals(columnId)) {
-                key = c[4];
+                key = this.columnSortKey(c);
             }
         }
         if (key == null) {
@@ -1321,7 +1384,7 @@ public class CaseDocumentsTable extends JPanel {
         menu.show(e.getComponent(), e.getX(), e.getY());
     }
 
-    private static String columnMenuName(String[] c) {
+    private String columnMenuName(String[] c) {
         switch (c[0]) {
             case "fav":
                 return "Favorit";
@@ -1332,7 +1395,7 @@ public class CaseDocumentsTable extends JPanel {
             case "preview":
                 return "Vorschau";
             default:
-                return c[1];
+                return this.columnHeader(c);
         }
     }
 
@@ -1499,8 +1562,11 @@ public class CaseDocumentsTable extends JPanel {
         ArchiveFileDocumentsBean d = row.getDocument();
         switch (col) {
             case "title":
-                return d.getDisplayTitle();
+                return DocumentDisplayUtils.getLeadingName(d, this.fileNameLeading);
             case "name":
+                if (this.fileNameLeading) {
+                    return d.getTitle() == null ? "" : d.getTitle();
+                }
                 return d.getName();
             case "correspondent":
                 String c = DocumentDisplayUtils.getCorrespondentLabel(d);
@@ -1529,7 +1595,9 @@ public class CaseDocumentsTable extends JPanel {
         ArchiveFileDocumentsBean d = row.getDocument();
         switch (col) {
             case "title":
-                return row.getParentHint() != null ? d.getName() + " (Anlage zu " + row.getParentHint() + ")" : d.getName();
+                String secondary = DocumentDisplayUtils.getSecondaryName(d, this.fileNameLeading);
+                String tip = secondary != null ? secondary : d.getName();
+                return row.getParentHint() != null ? tip + " (Anlage zu " + row.getParentHint() + ")" : tip;
             case "correspondent":
                 return DocumentDisplayUtils.getCorrespondentTooltip(d);
             case "received":
@@ -1630,7 +1698,7 @@ public class CaseDocumentsTable extends JPanel {
                     } else {
                         this.setIcon(NO_EXPANDER);
                     }
-                    String title = d.getDisplayTitle();
+                    String title = DocumentDisplayUtils.getLeadingName(d, fileNameLeading);
                     if (row.getParentHint() != null) {
                         this.setText("<html><b>" + DocumentDisplayUtils.escapeHtml(title) + "</b> <span style='color:#666666'>&middot; Anlage zu " + DocumentDisplayUtils.escapeHtml(row.getParentHint()) + "</span></html>");
                     } else {
@@ -1709,7 +1777,8 @@ public class CaseDocumentsTable extends JPanel {
             String id = t.getColumnModel().getColumn(c).getIdentifier().toString();
             String text = value == null ? "" : value.toString();
             for (String[] col : COLUMNS) {
-                if (col[0].equals(id) && col[4] != null && col[4].equals(documentsContainer.getSortKey())) {
+                String sortKey = columnSortKey(col);
+                if (col[0].equals(id) && sortKey != null && sortKey.equals(documentsContainer.getSortKey())) {
                     text = text + (documentsContainer.isSortAscending() ? " \u25B2" : " \u25BC");
                 }
             }
@@ -1744,7 +1813,7 @@ public class CaseDocumentsTable extends JPanel {
 
         @Override
         public String getColumnName(int c) {
-            return COLUMNS[c][1];
+            return columnHeader(COLUMNS[c]);
         }
 
         @Override
@@ -1755,7 +1824,7 @@ public class CaseDocumentsTable extends JPanel {
         @Override
         public boolean isCellEditable(int r, int c) {
             String id = COLUMNS[c][0];
-            return !readOnly && ("title".equals(id) || "keywords".equals(id));
+            return !readOnly && (titleColumnId().equals(id) || "keywords".equals(id));
         }
 
         @Override
@@ -1766,7 +1835,7 @@ public class CaseDocumentsTable extends JPanel {
             ArchiveFileDocumentsBean doc = this.rows.get(r).getDocument();
             String id = COLUMNS[c][0];
             DocumentMetadataPatch patch = new DocumentMetadataPatch();
-            if ("title".equals(id)) {
+            if (titleColumnId().equals(id)) {
                 String title = value.toString().trim();
                 // leaving the file name untouched means: no title
                 if (title.equals(doc.getName())) {
@@ -1813,7 +1882,8 @@ public class CaseDocumentsTable extends JPanel {
         @Override
         public Component getTableCellEditorComponent(JTable t, Object value, boolean isSelected, int r, int c) {
             ArchiveFileDocumentsBean d = ((DocumentRow) value).getDocument();
-            this.field.setText(d.getDisplayTitle());
+            // when the file name leads, it is visible next to the title anyway - an empty title stays empty
+            this.field.setText(fileNameLeading ? (d.getTitle() == null ? "" : d.getTitle()) : d.getDisplayTitle());
             this.field.selectAll();
             return this.field;
         }

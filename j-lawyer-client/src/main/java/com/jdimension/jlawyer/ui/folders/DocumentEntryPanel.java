@@ -734,6 +734,8 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
     private int depth = 0;
     private int childCount = 0;
     private boolean expanded = true;
+    // true: the file name is shown first, false: the document title (if set) is shown first
+    private boolean fileNameLeading = false;
     private String parentHint = null;
     private int messageCount = 0;
     private List<String> tags = new ArrayList<>();
@@ -1357,6 +1359,30 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
         this.cmdHighlight2.setVisible(visible);
     }
 
+    /**
+     * Chooses whether the file name or the document title is shown first. The other one is shown
+     * in the metadata line and as tooltip.
+     *
+     * @param fileNameLeading true to show the file name first
+     */
+    public void setFileNameLeading(boolean fileNameLeading) {
+        this.fileNameLeading = fileNameLeading;
+        if (this.document == null) {
+            return;
+        }
+        this.lblFileName.setText(DocumentDisplayUtils.getLeadingName(this.document, fileNameLeading));
+        this.lblFileName.setToolTipText(this.getTooltipName());
+        this.lblFileIcon.setToolTipText(this.getTooltipName());
+        this.updateFileIcon();
+        this.updateMetadata();
+    }
+
+    // the tooltip names the document by what is not shown first - or by its file name if it has no title
+    private String getTooltipName() {
+        String secondary = DocumentDisplayUtils.getSecondaryName(this.document, this.fileNameLeading);
+        return secondary != null ? secondary : this.document.getName();
+    }
+
     public void setHierarchy(int depth, int childCount, boolean expanded, String parentHint) {
         this.depth = depth;
         this.childCount = childCount;
@@ -1394,10 +1420,10 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
         if (this.childCount > 0) {
             this.lblFileName.setIcon(new BadgeIcon(null, this.childCount));
             this.lblFileName.setIconTextGap(6);
-            this.lblFileName.setToolTipText("<html>" + DocumentDisplayUtils.escapeHtml(this.document.getName()) + "<br/>" + this.childCount + " Anlage(n) - Klick auf die Zahl klappt sie " + (this.expanded ? "ein" : "aus") + "</html>");
+            this.lblFileName.setToolTipText("<html>" + DocumentDisplayUtils.escapeHtml(this.getTooltipName()) + "<br/>" + this.childCount + " Anlage(n) - Klick auf die Zahl klappt sie " + (this.expanded ? "ein" : "aus") + "</html>");
         } else {
             this.lblFileName.setIcon(null);
-            this.lblFileName.setToolTipText(this.document.getName());
+            this.lblFileName.setToolTipText(this.getTooltipName());
         }
     }
 
@@ -1447,8 +1473,9 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
         if (chips.length() > 0) {
             parts.add(chips.toString().trim());
         }
-        if (this.document.getTitle() != null && !this.document.getTitle().isBlank()) {
-            parts.add(escape(this.document.getName()));
+        String secondaryName = DocumentDisplayUtils.getSecondaryName(this.document, this.fileNameLeading);
+        if (secondaryName != null) {
+            parts.add(escape(secondaryName));
         }
         if (parts.isEmpty()) {
             this.lblMetadata.setText("");
@@ -1545,9 +1572,9 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
 
     void setDocument(ArchiveFileDocumentsBean doc, Invoice linkedInvoice) {
         this.document = doc;
-        this.lblFileName.setText(doc.getDisplayTitle());
-        this.lblFileName.setToolTipText(doc.getName());
-        this.lblFileIcon.setToolTipText(doc.getName());
+        this.lblFileName.setText(DocumentDisplayUtils.getLeadingName(doc, this.fileNameLeading));
+        this.lblFileName.setToolTipText(this.getTooltipName());
+        this.lblFileIcon.setToolTipText(this.getTooltipName());
 
         if (this.dateDisplayMode == DATE_DISPLAY_MODE_CHANGEDATE) {
             this.lblDisplayedDate.setText(dfDateTime.format(this.document.getChangeDate()));

@@ -756,6 +756,8 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
     private boolean tableMode = false;
     // whether the two color highlight slots are shown per document in the list view
     private boolean showHighlights = true;
+    // true: documents are named by their file name first, false: by their title (if set)
+    private boolean fileNameLeading = false;
 
     // changes of the documents, folders and tags made in this client, see getChangeCount()
     private volatile int changeCount = 0;
@@ -788,6 +790,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
 
         this.restoreViewMode();
         this.restoreShowHighlights();
+        this.restoreLeadingName();
 
     }
 
@@ -831,6 +834,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
 
         this.restoreViewMode();
         this.restoreShowHighlights();
+        this.restoreLeadingName();
     }
 
     public void setRootFolder(CaseFolder rootFolder, ArrayList<String> unselectedFolderIds) {
@@ -1124,8 +1128,6 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         ((java.awt.CardLayout) this.pnlViews.getLayout()).show(this.pnlViews, table ? "table" : "list");
         this.togViewTable.setSelected(table);
         this.togViewList.setSelected(!table);
-        // the highlights toggle only affects the list view; the table has its own column chooser
-        this.togHighlights.setVisible(!table);
     }
 
     private void restoreShowHighlights() {
@@ -1136,7 +1138,52 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
             log.error("Unable to restore the documents highlights visibility", t);
         }
         this.showHighlights = show;
-        this.togHighlights.setSelected(show);
+        this.mnuShowHighlights.setSelected(show);
+    }
+
+    private void restoreLeadingName() {
+        boolean fileName = false;
+        try {
+            fileName = "filename".equals(UserSettings.getInstance().getSetting(UserSettings.CONF_DOCUMENTS_LEADINGNAME, "title"));
+        } catch (Throwable t) {
+            log.error("Unable to restore the leading name of the documents list", t);
+        }
+        this.fileNameLeading = fileName;
+        this.mnuLeadingTitle.setSelected(!fileName);
+        this.mnuLeadingFileName.setSelected(fileName);
+        this.documentsTable.setFileNameLeading(fileName);
+    }
+
+    /**
+     * @return true if documents are named by their file name first, false if by their title
+     */
+    public boolean isFileNameLeading() {
+        return this.fileNameLeading;
+    }
+
+    /**
+     * Chooses whether documents in the list and the table are named by their file name or by
+     * their title first. The choice is stored as a user setting.
+     *
+     * @param fileNameLeading true to show the file name first
+     */
+    public void setFileNameLeading(boolean fileNameLeading) {
+        this.fileNameLeading = fileNameLeading;
+        this.mnuLeadingTitle.setSelected(!fileNameLeading);
+        this.mnuLeadingFileName.setSelected(fileNameLeading);
+        for (Component c : this.pnlDocumentEntries.getComponents()) {
+            if (c instanceof DocumentEntryPanel) {
+                ((DocumentEntryPanel) c).setFileNameLeading(fileNameLeading);
+            }
+        }
+        this.pnlDocumentEntries.revalidate();
+        this.pnlDocumentEntries.repaint();
+        this.documentsTable.setFileNameLeading(fileNameLeading);
+        try {
+            UserSettings.getInstance().setSetting(UserSettings.CONF_DOCUMENTS_LEADINGNAME, fileNameLeading ? "filename" : "title");
+        } catch (Throwable t) {
+            log.error("Unable to store the leading name of the documents list", t);
+        }
     }
 
     /**
@@ -1154,7 +1201,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
      */
     public void setShowHighlights(boolean show) {
         this.showHighlights = show;
-        this.togHighlights.setSelected(show);
+        this.mnuShowHighlights.setSelected(show);
         for (Component c : this.pnlDocumentEntries.getComponents()) {
             if (c instanceof DocumentEntryPanel) {
                 ((DocumentEntryPanel) c).setHighlightsVisible(show);
@@ -1222,6 +1269,13 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         popMoveToFolder = new javax.swing.JPopupMenu();
         popFolderTemplates = new javax.swing.JPopupMenu();
         grpViewMode = new javax.swing.ButtonGroup();
+        popViewSettings = new javax.swing.JPopupMenu();
+        mnuShowHighlights = new javax.swing.JCheckBoxMenuItem();
+        sepViewSettings = new javax.swing.JPopupMenu.Separator();
+        mnuLeadingNameHeader = new javax.swing.JMenuItem();
+        mnuLeadingTitle = new javax.swing.JRadioButtonMenuItem();
+        mnuLeadingFileName = new javax.swing.JRadioButtonMenuItem();
+        grpLeadingName = new javax.swing.ButtonGroup();
         jPanel1 = new javax.swing.JPanel();
         cmdOptions = new javax.swing.JButton();
         cmdSelectAll = new javax.swing.JButton();
@@ -1238,7 +1292,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         lblDocumentCount = new com.jdimension.jlawyer.ui.folders.CountBadge();
         togViewList = new javax.swing.JToggleButton();
         togViewTable = new javax.swing.JToggleButton();
-        togHighlights = new javax.swing.JToggleButton();
+        cmdViewSettings = new javax.swing.JButton();
         pnlViews = new javax.swing.JPanel();
         jScrollPane2 = new javax.swing.JScrollPane();
         pnlDocumentEntries = new javax.swing.JPanel();
@@ -1247,6 +1301,39 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         documentsTable = new com.jdimension.jlawyer.ui.folders.CaseDocumentsTable(this);
         jScrollPane1 = new javax.swing.JScrollPane();
         foldersListPanel = new com.jdimension.jlawyer.ui.folders.FoldersListPanel();
+
+        mnuShowHighlights.setSelected(true);
+        mnuShowHighlights.setText("Farbmarkierungen anzeigen");
+        mnuShowHighlights.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                mnuShowHighlightsActionPerformed(evt);
+            }
+        });
+        popViewSettings.add(mnuShowHighlights);
+        popViewSettings.add(sepViewSettings);
+
+        mnuLeadingNameHeader.setText("Führend anzeigen:");
+        mnuLeadingNameHeader.setEnabled(false);
+        popViewSettings.add(mnuLeadingNameHeader);
+
+        grpLeadingName.add(mnuLeadingTitle);
+        mnuLeadingTitle.setSelected(true);
+        mnuLeadingTitle.setText("Dokumentbezeichnung");
+        mnuLeadingTitle.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                mnuLeadingTitleActionPerformed(evt);
+            }
+        });
+        popViewSettings.add(mnuLeadingTitle);
+
+        grpLeadingName.add(mnuLeadingFileName);
+        mnuLeadingFileName.setText("Dateiname");
+        mnuLeadingFileName.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                mnuLeadingFileNameActionPerformed(evt);
+            }
+        });
+        popViewSettings.add(mnuLeadingFileName);
 
         cmdOptions.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/package_system.png"))); // NOI18N
         cmdOptions.setToolTipText("Ordnervorlagen");
@@ -1389,12 +1476,11 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
             }
         });
 
-        togHighlights.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/baseline_palette_black_48dp.png"))); // NOI18N
-        togHighlights.setSelected(true);
-        togHighlights.setToolTipText("Farbmarkierungen ein-/ausblenden");
-        togHighlights.addActionListener(new java.awt.event.ActionListener() {
+        cmdViewSettings.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/package_system.png"))); // NOI18N
+        cmdViewSettings.setToolTipText("Ansicht anpassen");
+        cmdViewSettings.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                togHighlightsActionPerformed(evt);
+                cmdViewSettingsActionPerformed(evt);
             }
         });
 
@@ -1413,8 +1499,6 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(cmdSelectNone1)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(togHighlights)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(sortChooser, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addComponent(lblDocumentCount)
@@ -1422,6 +1506,8 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                 .addComponent(togViewList)
                 .addGap(0, 0, 0)
                 .addComponent(togViewTable)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(cmdViewSettings)
                 .addContainerGap())
         );
         jPanel2Layout.setVerticalGroup(
@@ -1436,7 +1522,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                     .addComponent(cmdExportSelectedAsPdf, javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(togViewList, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(togViewTable, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(togHighlights, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addComponent(cmdViewSettings, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(lblDocumentCount, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
@@ -1627,9 +1713,29 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         this.setViewMode(true);
     }//GEN-LAST:event_togViewTableActionPerformed
 
-    private void togHighlightsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_togHighlightsActionPerformed
-        this.setShowHighlights(this.togHighlights.isSelected());
-    }//GEN-LAST:event_togHighlightsActionPerformed
+    private void cmdViewSettingsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdViewSettingsActionPerformed
+        this.mnuShowHighlights.setSelected(this.showHighlights);
+        // the table has its own highlight columns, chosen via its column menu
+        this.mnuShowHighlights.setEnabled(!this.tableMode);
+        this.mnuShowHighlights.setToolTipText(this.tableMode ? "in der Tabelle über die Spaltenauswahl (Rechtsklick auf den Spaltenkopf)" : null);
+        this.mnuLeadingTitle.setSelected(!this.fileNameLeading);
+        this.mnuLeadingFileName.setSelected(this.fileNameLeading);
+        // the button sits at the right edge - align the menu to its right border
+        int x = this.cmdViewSettings.getWidth() - this.popViewSettings.getPreferredSize().width;
+        this.popViewSettings.show(this.cmdViewSettings, x, this.cmdViewSettings.getHeight());
+    }//GEN-LAST:event_cmdViewSettingsActionPerformed
+
+    private void mnuShowHighlightsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuShowHighlightsActionPerformed
+        this.setShowHighlights(this.mnuShowHighlights.isSelected());
+    }//GEN-LAST:event_mnuShowHighlightsActionPerformed
+
+    private void mnuLeadingTitleActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuLeadingTitleActionPerformed
+        this.setFileNameLeading(false);
+    }//GEN-LAST:event_mnuLeadingTitleActionPerformed
+
+    private void mnuLeadingFileNameActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuLeadingFileNameActionPerformed
+        this.setFileNameLeading(true);
+    }//GEN-LAST:event_mnuLeadingFileNameActionPerformed
 
     public void setFolderTemplateNames(ArrayList<String> templateNames) {
         this.popFolderTemplates.removeAll();
@@ -1657,22 +1763,29 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
     private javax.swing.JButton cmdSelectAll1;
     private javax.swing.JButton cmdSelectNone;
     private javax.swing.JButton cmdSelectNone1;
+    private javax.swing.JButton cmdViewSettings;
     private com.jdimension.jlawyer.ui.folders.DocumentEntryPanel documentEntryPanel1;
     private com.jdimension.jlawyer.ui.folders.DocumentEntryPanel documentEntryPanel2;
     private com.jdimension.jlawyer.ui.folders.CaseDocumentsTable documentsTable;
     private com.jdimension.jlawyer.ui.folders.FoldersListPanel foldersListPanel;
+    private javax.swing.ButtonGroup grpLeadingName;
     private javax.swing.ButtonGroup grpViewMode;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel2;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JScrollPane jScrollPane2;
     private com.jdimension.jlawyer.ui.folders.CountBadge lblDocumentCount;
+    private javax.swing.JRadioButtonMenuItem mnuLeadingFileName;
+    private javax.swing.JMenuItem mnuLeadingNameHeader;
+    private javax.swing.JRadioButtonMenuItem mnuLeadingTitle;
+    private javax.swing.JCheckBoxMenuItem mnuShowHighlights;
     private javax.swing.JPanel pnlDocumentEntries;
     private javax.swing.JPanel pnlViews;
     private javax.swing.JPopupMenu popFolderTemplates;
     private javax.swing.JPopupMenu popMoveToFolder;
+    private javax.swing.JPopupMenu popViewSettings;
+    private javax.swing.JPopupMenu.Separator sepViewSettings;
     private com.jdimension.jlawyer.ui.folders.SortChooser sortChooser;
-    private javax.swing.JToggleButton togHighlights;
     private javax.swing.JToggleButton togViewList;
     private javax.swing.JToggleButton togViewTable;
     // End of variables declaration//GEN-END:variables
@@ -1820,6 +1933,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
             }
             p.setHierarchy(row.getDepth(), row.getChildCount(), row.isExpanded(), row.getParentHint());
             p.setHighlightsVisible(this.showHighlights);
+            p.setFileNameLeading(this.fileNameLeading);
             p.setExtras(this.messageCounts.getOrDefault(d.getId(), 0), this.documentTags.get(d.getId()));
             if (selectedDocs.contains(d)) {
                 p.setSelected(true);
@@ -2253,6 +2367,7 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
 
         DocumentEntryPanel p = new DocumentEntryPanel(this.caseContainer, this, newDoc, invoice, this.readonly, dateDisplayMode);
         p.setHighlightsVisible(this.showHighlights);
+        p.setFileNameLeading(this.fileNameLeading);
         if (this.documents.size() % 2 == 0) {
             p.setBackground(javax.swing.UIManager.getDefaults().getColor("Panel.background"));
         } else {
