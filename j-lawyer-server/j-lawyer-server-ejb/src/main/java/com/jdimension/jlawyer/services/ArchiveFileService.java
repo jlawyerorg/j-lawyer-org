@@ -1199,7 +1199,10 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             }
             String dst = localBaseDir + "archivefiles" + System.getProperty("file.separator") + b.getId() + System.getProperty("file.separator");
             File delFile = new File(dst);
-            ServerFileUtils.getInstance().delete(delFile);
+            // a case that never had documents has no directory
+            if (delFile.exists()) {
+                ServerFileUtils.getInstance().delete(delFile);
+            }
 
             dst = localBaseDir + "archivefiles-preview" + System.getProperty("file.separator") + b.getId() + System.getProperty("file.separator");
             delFile = new File(dst);
