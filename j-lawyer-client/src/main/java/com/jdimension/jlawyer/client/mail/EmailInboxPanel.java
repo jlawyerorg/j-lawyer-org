@@ -865,24 +865,22 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         ComponentUtils.restoreSplitPane(this.jSplitPane3, this.getClass(), "jSplitPane3");
         ComponentUtils.persistSplitPane(this.jSplitPane3, this.getClass(), "jSplitPane3");
 
-        // cancel constructur if there is no email configuration
-        if (!EmailUtils.hasConfig(cu)) {
-            this.treeFolders.setEnabled(false);
-            this.cmdNew.setEnabled(false);
-            this.cmdRefresh.setEnabled(false);
-            this.initializing = false;
-            return;
-        }
         log.info("initialized UI: " + (System.currentTimeMillis() - start));
 
-        new Thread(() -> {
-            try {
-                this.refreshFolders(false);
-                log.info("loaded mailboxes: " + (System.currentTimeMillis() - start));
-            } catch (Exception ex) {
-                log.error(ex);
-            }
-        }, "InitMailFolders").start();
+        // without a mailbox, the panel is fully initialized anyway: the refresh button stays
+        // active, so a mailbox assigned later on can be loaded without logging in again
+        if (EmailUtils.hasConfig(cu)) {
+            new Thread(() -> {
+                try {
+                    this.refreshFolders(false);
+                    log.info("loaded mailboxes: " + (System.currentTimeMillis() - start));
+                } catch (Exception ex) {
+                    log.error(ex);
+                }
+            }, "InitMailFolders").start();
+        } else {
+            this.showNoMailboxHint();
+        }
 
         this.treeFolders.setDropMode(DropMode.ON);
 
@@ -1040,6 +1038,19 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
 
         // Start server-based polling timer (30 seconds)
         startServerPolling();
+    }
+
+    /**
+     * Shows a hint in the folder tree when no mailbox is assigned to the current user.
+     */
+    private void showNoMailboxHint() {
+        DefaultMutableTreeNode hintNode = new DefaultMutableTreeNode("Kein E-Mail-Postfach zugeordnet");
+        hintNode.add(new DefaultMutableTreeNode("nach der Einrichtung auf \"Aktualisieren\" klicken"));
+        this.treeFolders.setModel(new DefaultTreeModel(hintNode));
+        this.treeFolders.expandRow(0);
+        this.treeFolders.setEnabled(false);
+        this.cmdNew.setEnabled(false);
+        this.mailContentUI.clear();
     }
 
     private void startServerPolling() {
@@ -1989,7 +2000,15 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                 ClientSettings settings = ClientSettings.getInstance();
                 JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
                 UserSettings uset = UserSettings.getInstance();
-                List<MailboxSetup> mailboxes = uset.getMailboxes(uset.getCurrentUser().getPrincipalId());
+                AppUserBean cu = uset.getCurrentUser();
+                // reload the mailbox list as well - mailboxes may have been assigned or
+                // removed since the last login
+                uset.invalidateMailboxes(cu.getPrincipalId());
+                if (!EmailUtils.hasConfig(cu)) {
+                    SwingUtilities.invokeLater(this::showNoMailboxHint);
+                    return;
+                }
+                List<MailboxSetup> mailboxes = uset.getMailboxes(cu.getPrincipalId());
                 for (MailboxSetup ms : mailboxes) {
                     try {
                         locator.lookupEmailServiceRemote().invalidateCaches(ms.getId());
@@ -1997,6 +2016,10 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                         log.error("Error invalidating caches for " + ms.getEmailAddress(), ex);
                     }
                 }
+                SwingUtilities.invokeLater(() -> {
+                    this.treeFolders.setEnabled(true);
+                    this.cmdNew.setEnabled(true);
+                });
                 this.refreshFolders(true);
             } catch (Exception ex) {
                 log.error(ex);
