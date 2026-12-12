@@ -58,6 +58,11 @@ public class RestfulProfileSettingsV8 {
     private String defaultOwnerGroup = "";
     /** Ids of the groups granted access to new cases by default. */
     private List<String> defaultAllowedGroups = new ArrayList<>();
+    /**
+     * Default content of the notice ("Notiz") of new cases ('' = none). When omitted (null) on
+     * update, the stored value is kept.
+     */
+    private String defaultNotice = null;
 
     public RestfulProfileSettingsV8() {
     }
@@ -181,6 +186,14 @@ public class RestfulProfileSettingsV8 {
 
     public void setDefaultAllowedGroups(List<String> defaultAllowedGroups) {
         this.defaultAllowedGroups = defaultAllowedGroups;
+    }
+
+    public String getDefaultNotice() {
+        return defaultNotice;
+    }
+
+    public void setDefaultNotice(String defaultNotice) {
+        this.defaultNotice = defaultNotice;
     }
 
 }

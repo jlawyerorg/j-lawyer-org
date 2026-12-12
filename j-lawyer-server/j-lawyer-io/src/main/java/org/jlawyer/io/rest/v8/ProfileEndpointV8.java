@@ -408,6 +408,7 @@ public class ProfileEndpointV8 implements ProfileEndpointLocalV8 {
         s.setWarnUnknownSenders(readBool(props, UserSettingsKeys.CONF_MAIL_WARNSENDERUNKNOWN, true));
         s.setDefaultOwnerGroup(props.getProperty(UserSettingsKeys.CONF_CASE_DEFAULT_OWNERGROUP, ""));
         s.setDefaultAllowedGroups(splitArray(props.getProperty(UserSettingsKeys.CONF_CASE_DEFAULT_ALLOWEDGROUPS, "")));
+        s.setDefaultNotice(props.getProperty(UserSettingsKeys.CONF_CASE_DEFAULT_NOTICE, ""));
         return s;
     }
 
@@ -427,6 +428,10 @@ public class ProfileEndpointV8 implements ProfileEndpointLocalV8 {
         props.setProperty(UserSettingsKeys.CONF_MAIL_WARNSENDERUNKNOWN, Boolean.toString(s.isWarnUnknownSenders()));
         props.setProperty(UserSettingsKeys.CONF_CASE_DEFAULT_OWNERGROUP, s.getDefaultOwnerGroup() == null ? "" : s.getDefaultOwnerGroup());
         props.setProperty(UserSettingsKeys.CONF_CASE_DEFAULT_ALLOWEDGROUPS, joinArray(s.getDefaultAllowedGroups()));
+        // older clients do not send the default notice; keep the stored value then
+        if (s.getDefaultNotice() != null) {
+            props.setProperty(UserSettingsKeys.CONF_CASE_DEFAULT_NOTICE, s.getDefaultNotice());
+        }
     }
 
     /** Maps the stored settings blob to the inbox order DTO, using the desktop's keys and format. */

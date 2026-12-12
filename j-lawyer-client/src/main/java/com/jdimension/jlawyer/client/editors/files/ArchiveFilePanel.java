@@ -3177,7 +3177,9 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.txtClaimValue.setText(this.currencyFormat.format(0d));
         this.txtFileNumber.setText("");
         this.txtName.setText("");
-        this.txtNotice.setText("");
+        // new cases start with the user's default notice
+        this.txtNotice.setText(UserSettings.getInstance().getSetting(UserSettings.CONF_CASE_DEFAULT_NOTICE, ""));
+        this.txtNotice.setCaretPosition(0);
         this.lblCaseChanged.setText("");
         this.lblCaseCreated.setText("");
         this.closeInvolvedPartyEntryPanelSubscriptions();

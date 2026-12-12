@@ -656,7 +656,8 @@
       "notifications": "Send a notification when",
       "security": "Security",
       "ownerGroup": "Default owner group",
-      "allowedGroups": "Allowed groups"
+      "allowedGroups": "Allowed groups",
+      "defaultNotice": "Default case note"
     },
     "abbreviation": "Abbreviation",
     "primaryGroup": "Primary group",

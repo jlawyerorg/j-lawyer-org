@@ -774,6 +774,8 @@ public class UserSettingsKeys {
 
     public static final String CONF_CASE_DEFAULT_OWNERGROUP = "user.case.default.ownergroup";
     public static final String CONF_CASE_DEFAULT_ALLOWEDGROUPS = "user.case.default.allowedgroups";
+    // default content of the notice ("Notiz") of newly created cases
+    public static final String CONF_CASE_DEFAULT_NOTICE = "user.case.default.notice";
     public static final String CONF_CASE_INVOICES_SORT = "user.case.invoices.sort";
     public static final String CONF_CASE_INVOICES_STATUSFILTER = "user.case.invoices.statusfilter";
 

@@ -1130,6 +1130,12 @@ public class CaseContactTools implements ServerToolHandler {
         }
         if (notice != null && !notice.isEmpty()) {
             dto.setNotice(notice);
+        } else {
+            // no notice given: apply the owner's default notice for new cases
+            String defaultNotice = userSettings.getProperty(UserSettingsKeys.CONF_CASE_DEFAULT_NOTICE, "");
+            if (!defaultNotice.isEmpty()) {
+                dto.setNotice(defaultNotice);
+            }
         }
         if (matchedGroup != null) {
             dto.setGroup(matchedGroup);

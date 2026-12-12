@@ -656,7 +656,8 @@
       "notifications": "Benachrichtigung senden wenn",
       "security": "Sicherheit",
       "ownerGroup": "Standard-Eigentümergruppe",
-      "allowedGroups": "Berechtigte Gruppen"
+      "allowedGroups": "Berechtigte Gruppen",
+      "defaultNotice": "Standardinhalt der Notiz"
     },
     "abbreviation": "Kürzel",
     "primaryGroup": "Primäre Gruppe",

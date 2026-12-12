@@ -667,6 +667,7 @@ import com.jdimension.jlawyer.client.calendar.CalendarUtils;
 import com.jdimension.jlawyer.client.events.CasesChangedEvent;
 import com.jdimension.jlawyer.client.events.EventBroker;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
+import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.wizard.*;
 import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
@@ -903,6 +904,10 @@ public class ConfirmationStep extends javax.swing.JPanel implements WizardStepIn
         newCase.setName(this.data.get("newcase.name").toString());
         newCase.setReason(this.data.get("newcase.reason").toString());
         newCase.setSubjectField(this.data.get("newcase.subjectfield").toString());
+        String defaultNotice = UserSettings.getInstance().getSetting(UserSettings.CONF_CASE_DEFAULT_NOTICE, "");
+        if (!defaultNotice.isEmpty()) {
+            newCase.setNotice(defaultNotice);
+        }
 
         for (PartyEntry entry : parties) {
             if (entry == null) {

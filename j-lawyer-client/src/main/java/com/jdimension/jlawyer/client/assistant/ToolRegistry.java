@@ -4688,6 +4688,12 @@ public class ToolRegistry {
         }
         if (notice != null && !notice.isEmpty()) {
             dto.setNotice(notice);
+        } else {
+            // no notice given: apply the user's default notice for new cases
+            String defaultNotice = UserSettings.getInstance().getSetting(UserSettings.CONF_CASE_DEFAULT_NOTICE, "");
+            if (!defaultNotice.isEmpty()) {
+                dto.setNotice(defaultNotice);
+            }
         }
         if (matchedGroup != null) {
             dto.setGroup(matchedGroup);

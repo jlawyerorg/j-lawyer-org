@@ -171,6 +171,14 @@ const NOTIFY_TOGGLES: NotifyToggle[] = [
                   }
                 }
               </fieldset>
+
+              <fieldset class="up-sec">
+                <legend>{{ 'profile.sec.defaultNotice' | transloco }}</legend>
+                <label class="up-field">
+                  <textarea rows="6" [value]="d.defaultNotice ?? ''"
+                            (input)="patchNotice($any($event.target).value)"></textarea>
+                </label>
+              </fieldset>
             }
           }
           }
@@ -215,9 +223,10 @@ const NOTIFY_TOGGLES: NotifyToggle[] = [
     .up-info-value.warn { color: #b26a00; font-weight: 500; }
     .up-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .up-field { display: flex; flex-direction: column; gap: 5px; font-size: .8rem; color: var(--jl-ink-faint); }
-    .up-field input, .up-field select { font: inherit; font-size: .9rem; color: var(--jl-ink);
+    .up-field input, .up-field select, .up-field textarea { font: inherit; font-size: .9rem; color: var(--jl-ink);
       padding: 8px 10px; border: 1px solid var(--jl-line-strong); border-radius: 8px; background: var(--jl-surface); outline: none; }
-    .up-field input:focus, .up-field select:focus { border-color: var(--jl-blue); }
+    .up-field input:focus, .up-field select:focus, .up-field textarea:focus { border-color: var(--jl-blue); }
+    .up-field textarea { resize: vertical; }
     .up-check { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--jl-ink); }
     .up-check.off { color: var(--jl-ink-faint); }
     .up-check input { width: 16px; height: 16px; }
@@ -294,6 +303,11 @@ export class UserProfileComponent implements OnInit {
 
   protected patchOwner(value: string): void {
     this.draft.update((d) => (d ? { ...d, defaultOwnerGroup: value } : d));
+    this.savedOk.set(false);
+  }
+
+  protected patchNotice(value: string): void {
+    this.draft.update((d) => (d ? { ...d, defaultNotice: value } : d));
     this.savedOk.set(false);
   }
 

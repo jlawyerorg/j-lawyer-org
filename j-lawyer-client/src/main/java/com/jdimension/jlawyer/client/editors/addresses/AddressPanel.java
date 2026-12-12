@@ -4403,6 +4403,10 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             newCase.setAssistant(currentUser);
             newCase.setName(this.dto.toDisplayName()); // Rubrum
             newCase.setReason(reason.trim()); // Wegen
+            String defaultNotice = UserSettings.getInstance().getSetting(UserSettings.CONF_CASE_DEFAULT_NOTICE, "");
+            if (!defaultNotice.isEmpty()) {
+                newCase.setNotice(defaultNotice);
+            }
 
             // Apply default owner group, as for new cases created in the case editor
             List<Group> userGroups = locator.lookupSecurityServiceRemote().getGroupsForUser(currentUser);

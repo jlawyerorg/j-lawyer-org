@@ -911,6 +911,8 @@ public class UserProfileDialog extends javax.swing.JDialog {
         this.chkWarnOnUnknownSenders.setSelected(uset.getSettingAsBoolean(UserSettings.CONF_MAIL_WARNSENDERUNKNOWN, true));
 
         // Initialize "Neue Akten" tab
+        this.txtDefaultNotice.setText(uset.getSetting(UserSettings.CONF_CASE_DEFAULT_NOTICE, ""));
+        this.txtDefaultNotice.setCaretPosition(0);
         this.cmbDefaultOwnerGroup.removeAllItems();
         this.cmbDefaultOwnerGroup.addItem("");
         String[] colNames = new String[]{"", "Gruppe"};
@@ -1094,6 +1096,9 @@ public class UserProfileDialog extends javax.swing.JDialog {
         jLabel7 = new javax.swing.JLabel();
         jScrollPane1 = new javax.swing.JScrollPane();
         tblDefaultAllowedGroups = new javax.swing.JTable();
+        lblDefaultNotice = new javax.swing.JLabel();
+        scrollDefaultNotice = new javax.swing.JScrollPane();
+        txtDefaultNotice = new javax.swing.JTextArea();
         jPanel5 = new javax.swing.JPanel();
         jLabel8 = new javax.swing.JLabel();
         cmbDefaultHtmlFont = new javax.swing.JComboBox<>();
@@ -1321,6 +1326,18 @@ public class UserProfileDialog extends javax.swing.JDialog {
         ));
         jScrollPane1.setViewportView(tblDefaultAllowedGroups);
 
+        lblDefaultNotice.setFont(lblDefaultNotice.getFont());
+        lblDefaultNotice.setText("Standardinhalt der Notiz:");
+
+        scrollDefaultNotice.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+
+        txtDefaultNotice.setColumns(20);
+        txtDefaultNotice.setFont(txtDefaultNotice.getFont());
+        txtDefaultNotice.setLineWrap(true);
+        txtDefaultNotice.setRows(6);
+        txtDefaultNotice.setWrapStyleWord(true);
+        scrollDefaultNotice.setViewportView(txtDefaultNotice);
+
         javax.swing.GroupLayout jPanel4Layout = new javax.swing.GroupLayout(jPanel4);
         jPanel4.setLayout(jPanel4Layout);
         jPanel4Layout.setHorizontalGroup(
@@ -1332,9 +1349,11 @@ public class UserProfileDialog extends javax.swing.JDialog {
                     .addGroup(jPanel4Layout.createSequentialGroup()
                         .addGroup(jPanel4Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addComponent(jLabel6)
-                            .addComponent(jLabel7))
+                            .addComponent(jLabel7)
+                            .addComponent(lblDefaultNotice))
                         .addGap(0, 0, Short.MAX_VALUE))
-                    .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 766, Short.MAX_VALUE))
+                    .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 766, Short.MAX_VALUE)
+                    .addComponent(scrollDefaultNotice))
                 .addContainerGap())
         );
         jPanel4Layout.setVerticalGroup(
@@ -1347,7 +1366,11 @@ public class UserProfileDialog extends javax.swing.JDialog {
                 .addGap(18, 18, 18)
                 .addComponent(jLabel7)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 341, Short.MAX_VALUE)
+                .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 180, Short.MAX_VALUE)
+                .addGap(18, 18, 18)
+                .addComponent(lblDefaultNotice)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(scrollDefaultNotice, javax.swing.GroupLayout.PREFERRED_SIZE, 130, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap())
         );
 
@@ -1515,6 +1538,7 @@ public class UserProfileDialog extends javax.swing.JDialog {
             }
         }
         settings.setSettingArray(UserSettings.CONF_CASE_DEFAULT_ALLOWEDGROUPS, checkedGroupIds.toArray(new String[0]));
+        settings.setSetting(UserSettings.CONF_CASE_DEFAULT_NOTICE, this.txtDefaultNotice.getText());
 
         // Save AI tool permissions
         ToolRegistry toolReg = new ToolRegistry();
@@ -1679,11 +1703,14 @@ public class UserProfileDialog extends javax.swing.JDialog {
     private javax.swing.JTabbedPane jTabbedPane1;
     private javax.swing.JLabel lblAbbreviation;
     private javax.swing.JLabel lblAiToolPermissionsHeader;
+    private javax.swing.JLabel lblDefaultNotice;
     private javax.swing.JLabel lblEmail;
     private javax.swing.JLabel lblGroup;
     private javax.swing.JPanel pnlAiToolPermissions;
     private javax.swing.JScrollPane scrollAiToolPermissions;
+    private javax.swing.JScrollPane scrollDefaultNotice;
     private javax.swing.JTable tblAiToolPermissions;
     private javax.swing.JTable tblDefaultAllowedGroups;
+    private javax.swing.JTextArea txtDefaultNotice;
     // End of variables declaration//GEN-END:variables
 }

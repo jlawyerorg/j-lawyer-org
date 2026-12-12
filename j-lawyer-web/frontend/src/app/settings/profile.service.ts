@@ -28,6 +28,8 @@ export interface ProfileSettings {
   warnUnknownSenders: boolean;
   defaultOwnerGroup: string;
   defaultAllowedGroups: string[];
+  /** Default content of the notice ("Notiz") of new cases. */
+  defaultNotice: string;
 }
 
 /** The self-service profile of the current user (RestfulProfileV8). */
