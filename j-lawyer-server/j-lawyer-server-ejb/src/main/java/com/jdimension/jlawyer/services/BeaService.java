@@ -1395,6 +1395,7 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
             response = sendGetRequest(path, token, timeout);
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throwIfBeaFault("GET", path, response.statusCode(), response.body());
             throw new Exception("beAstie request failed (GET " + path + "): HTTP " + response.statusCode() + " - " + response.body());
         }
         return response.body();
@@ -1413,6 +1414,7 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
             throwIfInvalidCharacters(response.body());
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throwIfBeaFault("POST", path, response.statusCode(), response.body());
             throw new Exception("beAstie request failed (POST " + path + "): HTTP " + response.statusCode() + " - " + response.body());
         }
         return response.body();
@@ -1452,6 +1454,31 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
         }
     }
 
+    private static final java.util.regex.Pattern BEA_FAULT_PATTERN = java.util.regex.Pattern.compile("BeaFault:\\s*(\\d{4})\\s*-\\s*(.+)", java.util.regex.Pattern.DOTALL);
+
+    /**
+     * beAstie reports faults of the beA backend (e.g. an eEB that has already
+     * been answered) as an error response whose message contains
+     * "BeaFault: &lt;code&gt; - &lt;text&gt;". Turn those into an exception the client
+     * can present without the technical details, which are logged instead.
+     */
+    private void throwIfBeaFault(String method, String path, int statusCode, String responseBody) throws BeaFaultException {
+        String message;
+        try {
+            message = getStringOrNull(parseJson(responseBody), "message");
+        } catch (Exception ex) {
+            return;
+        }
+        if (message == null) {
+            return;
+        }
+        java.util.regex.Matcher m = BEA_FAULT_PATTERN.matcher(message);
+        if (m.find()) {
+            log.warn("beAstie request failed (" + method + " " + path + "): HTTP " + statusCode + " - " + responseBody);
+            throw new BeaFaultException(m.group(1), m.group(2).trim());
+        }
+    }
+
     private String authenticatedPut(String path, String jsonBody, Duration timeout) throws Exception {
         String token = getToken();
         HttpResponse<String> response = sendPutRequest(path, jsonBody, token, timeout);
@@ -1462,6 +1489,7 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
             response = sendPutRequest(path, jsonBody, token, timeout);
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throwIfBeaFault("PUT", path, response.statusCode(), response.body());
             throw new Exception("beAstie request failed (PUT " + path + "): HTTP " + response.statusCode() + " - " + response.body());
         }
         return response.body();
@@ -1477,6 +1505,7 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
             response = sendDeleteRequest(path, token, timeout);
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throwIfBeaFault("DELETE", path, response.statusCode(), response.body());
             throw new Exception("beAstie request failed (DELETE " + path + "): HTTP " + response.statusCode() + " - " + response.body());
         }
     }

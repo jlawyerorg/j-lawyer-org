@@ -708,6 +708,7 @@ import javax.swing.table.TableRowSorter;
 import javax.swing.text.StyledEditorKit;
 import org.apache.log4j.Logger;
 import com.jdimension.jlawyer.services.bea.rest.BeaAttachment;
+import com.jdimension.jlawyer.services.bea.rest.BeaFaultException;
 import com.jdimension.jlawyer.services.bea.rest.BeaMessage;
 import com.jdimension.jlawyer.services.bea.rest.BeaMessageExport;
 import com.jdimension.jlawyer.services.bea.rest.BeaMessageJournalEntry;
@@ -2314,7 +2315,7 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
 
         } catch (Exception ex) {
             log.error("Error sending eEB confirmation", ex);
-            ThreadUtils.showErrorDialog(EditorsRegistry.getInstance().getMainWindow(), "Fehler beim Senden der eEB-Bestätigung: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+            this.handleEebFailure(ex, "eEB abgeben", "Fehler beim Senden der eEB-Bestätigung");
         } finally {
             this.setCursor(Cursor.getDefaultCursor());
         }
@@ -2354,7 +2355,7 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
 
         } catch (Exception ex) {
             log.error("Error sending eEB rejection", ex);
-            ThreadUtils.showErrorDialog(EditorsRegistry.getInstance().getMainWindow(), "Fehler beim Senden der eEB-Zurückweisung: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+            this.handleEebFailure(ex, "eEB zurückweisen", "Fehler beim Senden der eEB-Zurückweisung");
         } finally {
             this.setCursor(Cursor.getDefaultCursor());
         }
@@ -2455,6 +2456,42 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
             JOptionPane.showMessageDialog(this, "Die Nachricht ist im beA-Postfach nicht mehr auffindbar - ein eEB kann dazu nicht abgegeben oder zurückgewiesen werden.", dialogTitle, JOptionPane.WARNING_MESSAGE);
         }
         return m;
+    }
+
+    /**
+     * Presents a failed eEB submission. If beA reports that the message has
+     * already been answered, this is no error from the user's perspective: the
+     * eEB row is shown as done. Other beA faults are shown without the
+     * technical details of the beAstie response.
+     */
+    private void handleEebFailure(Exception ex, String dialogTitle, String errorPrefix) {
+        BeaFaultException fault = findBeaFault(ex);
+        if (fault != null && fault.isEebAlreadyAnswered()) {
+            JOptionPane.showMessageDialog(this, "Für diese Nachricht wurde bereits ein elektronisches Empfangsbekenntnis abgegeben oder zurückgewiesen.\nEine erneute Abgabe ist im beA nicht möglich.", dialogTitle, JOptionPane.INFORMATION_MESSAGE);
+            this.setEebDone("eEB wurde bereits beantwortet.");
+        } else if (fault != null) {
+            ThreadUtils.showErrorDialog(EditorsRegistry.getInstance().getMainWindow(), errorPrefix + ":\nbeA-Fehler " + fault.getFaultCode() + ": " + fault.getFaultText(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+        } else {
+            ThreadUtils.showErrorDialog(EditorsRegistry.getInstance().getMainWindow(), errorPrefix + ": " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR);
+        }
+    }
+
+    /**
+     * Returns the BeaFaultException in the cause chain, or null - remote EJB
+     * invocations may wrap the exception thrown by the server.
+     */
+    private static BeaFaultException findBeaFault(Throwable t) {
+        Throwable current = t;
+        while (current != null) {
+            if (current instanceof BeaFaultException) {
+                return (BeaFaultException) current;
+            }
+            if (current.getCause() == current) {
+                break;
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 
     private void setEebDone(String text) {
