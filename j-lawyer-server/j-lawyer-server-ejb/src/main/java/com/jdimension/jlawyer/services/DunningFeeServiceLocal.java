@@ -699,6 +699,15 @@ public interface DunningFeeServiceLocal {
             int creditorCount, BigDecimal vatRate, BigDecimal businessFeeRate, Date at) throws Exception;
 
     /**
+     * The single lawyer's fee (1,0 Gebühr, § 13 Abs. 1 RVG) for a value.
+     *
+     * @param value the subject-matter value
+     * @param at the day whose fee law applies; the current date if null
+     * @return the fee, or null where no scale is in force on that day
+     */
+    BigDecimal lawyerSingleFee(BigDecimal value, Date at);
+
+    /**
      * Books the positions of a proposal into a claim ledger as procedural costs.
      *
      * The amounts booked are the ones in the proposal handed in, not recomputed - the user may have

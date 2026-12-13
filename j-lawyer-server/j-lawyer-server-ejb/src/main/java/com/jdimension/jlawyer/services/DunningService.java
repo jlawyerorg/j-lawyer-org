@@ -833,6 +833,8 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
         return new DunningApplicationValidator(this.courtFacade.findAll(),
                 this.baseInterestFacade::findRateByDate)
                 .withInterestRuleLookup(this::hasInterestRules)
+                .withInterestRulesLookup(this::interestRulesOf)
+                .withLawyerSingleFeeLookup(value -> this.dunningFeeService.lawyerSingleFee(value, null))
                 .validate(dunningCase,
                 new ArrayList<>(this.claimLedgerPartiesFacade.findByLedger(ledger)),
                 new ArrayList<>(this.claimComponentsFacade.findByLedger(ledger)),
@@ -875,8 +877,10 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
         // vollständig ist.
         DunningValidationResult validation = new DunningApplicationValidator(
                 this.courtFacade.findAll(), this.baseInterestFacade::findRateByDate)
-                .withInterestRuleLookup(this::hasInterestRules).validate(dunningCase,
-                parties, components, claimValue, ReferenceData.getMainClaimCatalogue(), edaPrefix,
+                .withInterestRuleLookup(this::hasInterestRules)
+                .withInterestRulesLookup(this::interestRulesOf)
+                .withLawyerSingleFeeLookup(value -> this.dunningFeeService.lawyerSingleFee(value, null))
+                .validate(dunningCase, parties, components, claimValue, ReferenceData.getMainClaimCatalogue(), edaPrefix,
                 claims);
         if (!validation.isReady()) {
             throw new Exception("Der Antrag ist noch nicht vollständig:\n" + describe(validation));
@@ -1894,6 +1898,10 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
      * @param component a position of the ledger
      * @return whether interest rules are recorded for it
      */
+    private List<InterestRule> interestRulesOf(ClaimComponent component) {
+        return this.interestRulesFacade.findByComponent(component);
+    }
+
     private boolean hasInterestRules(ClaimComponent component) {
         List<InterestRule> rules = this.interestRulesFacade.findByComponent(component);
         return rules != null && !rules.isEmpty();

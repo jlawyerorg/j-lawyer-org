@@ -677,6 +677,9 @@ import com.jdimension.jlawyer.persistence.ClaimLedgerPartyRepresentative;
 import com.jdimension.jlawyer.persistence.ClaimPartyRole;
 import com.jdimension.jlawyer.persistence.Court;
 import com.jdimension.jlawyer.persistence.DunningCase;
+import com.jdimension.jlawyer.persistence.InterestRule;
+import com.jdimension.jlawyer.persistence.InterestType;
+import com.jdimension.jlawyer.persistence.LitigationCourtType;
 import com.jdimension.jlawyer.pojo.DunningValidationResult;
 import com.jdimension.jlawyer.referencedata.CatalogueAddition;
 import com.jdimension.jlawyer.referencedata.LegalRepresentativeDirectory;
@@ -684,8 +687,15 @@ import com.jdimension.jlawyer.referencedata.MainClaimCatalogue;
 import com.jdimension.jlawyer.referencedata.ReferenceData;
 import com.jdimension.jlawyer.referencedata.MainClaimCatalogueEntry;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -714,6 +724,31 @@ public class DunningApplicationValidator {
      */
     static final BigDecimal CONSUMER_LOAN_MAX_POINTS_ABOVE_BASE_RATE = new BigDecimal("12");
 
+    /**
+     * § 497 Abs. 1 BGB: default interest on a consumer loan is five points above the base rate; a
+     * higher rate the courts monish as exceeding the admissible maximum.
+     */
+    static final BigDecimal CONSUMER_LOAN_DEFAULT_INTEREST_POINTS = new BigDecimal("5");
+
+    /**
+     * Anm. zu Nr. 2300 VV RVG: more than 1,3 only where the matter was extensive or difficult.
+     */
+    static final BigDecimal BUSINESS_FEE_THRESHOLD_RATE = new BigDecimal("1.3");
+
+    /** Nr. 7002 VV RVG: 20 % of the fees, at most this amount. */
+    static final BigDecimal EXPENSES_FLAT_RATE_MAXIMUM = new BigDecimal("20.00");
+
+    /** The standard rate of § 12 Abs. 1 UStG, for the largest amount a fee can come to. */
+    static final BigDecimal VAT_RATE = new BigDecimal("19");
+
+    /**
+     * Vorbem. 3 Abs. 4 VV RVG: half of the business fee is set off, at most a rate of 0,75.
+     */
+    static final BigDecimal OFFSET_MAXIMUM_RATE = new BigDecimal("0.75");
+
+    /** What MBSKOBG holds; a longer reason is refused when the record is written. */
+    static final int EXPENSES_REASON_LENGTH = 35;
+
     private final List<Court> courts;
 
     /** The base rate in percent valid on a given day; null where it is not available. */
@@ -721,6 +756,12 @@ public class DunningApplicationValidator {
 
     /** Whether a position carries interest rules; null where that is not known. */
     private Predicate<ClaimComponent> interestRuleLookup;
+
+    /** The interest rules of a position; null where they are not known. */
+    private Function<ClaimComponent, List<InterestRule>> interestRulesLookup;
+
+    /** The single lawyer's fee (1,0) for a value; null where the fee law is not known. */
+    private Function<BigDecimal, BigDecimal> lawyerSingleFeeLookup;
 
     /**
      * A validator without the court master data.
@@ -768,6 +809,33 @@ public class DunningApplicationValidator {
      */
     public DunningApplicationValidator withInterestRuleLookup(Predicate<ClaimComponent> interestRuleLookup) {
         this.interestRuleLookup = interestRuleLookup;
+        return this;
+    }
+
+    /**
+     * Lets the validator read the interest rules of a position, for the default interest limit of
+     * a consumer loan.
+     *
+     * @param interestRulesLookup the rules of a position; null to not check the limit
+     * @return this validator
+     */
+    public DunningApplicationValidator withInterestRulesLookup(
+            Function<ClaimComponent, List<InterestRule>> interestRulesLookup) {
+        this.interestRulesLookup = interestRulesLookup;
+        return this;
+    }
+
+    /**
+     * Lets the validator compute what a lawyer's fee can come to, for the plausibility of the
+     * pre-court fee and of the amount set off against the procedural fee.
+     *
+     * @param lawyerSingleFeeLookup the 1,0 fee of § 13 RVG for a value, or null where none is in
+     * force; null to not check those amounts
+     * @return this validator
+     */
+    public DunningApplicationValidator withLawyerSingleFeeLookup(
+            Function<BigDecimal, BigDecimal> lawyerSingleFeeLookup) {
+        this.lawyerSingleFeeLookup = lawyerSingleFeeLookup;
         return this;
     }
 
@@ -826,7 +894,278 @@ public class DunningApplicationValidator {
         validateInterestArrears(components, claims, result);
         validateConsumerLoan(dunningCase.getLedger(), result);
 
+        List<ClaimComponent> selected = selected(components, claims);
+        validateConsumerLoanInterest(dunningCase.getLedger(), selected, result);
+        validateExpenses(selected, claims, result);
+        validatePrecourtFees(dunningCase, selected, claims, claimValue, result);
+        validatePropertyCourt(parties, selected, result);
+
         return result;
+    }
+
+    /**
+     * The positions this application is for: those entered for it, or the whole ledger where
+     * nothing was entered.
+     */
+    private List<ClaimComponent> selected(List<ClaimComponent> components,
+            List<DunningClaimInput> claims) {
+        List<ClaimComponent> selected = new ArrayList<>();
+        if (components != null) {
+            for (ClaimComponent c : components) {
+                if (c != null && (claims == null || inputFor(claims, c) != null)) {
+                    selected.add(c);
+                }
+            }
+        }
+        return selected;
+    }
+
+    /**
+     * The amount a position is applied for with: what was entered for this application, otherwise
+     * the position as it stands - the same rule the export follows.
+     */
+    private BigDecimal amountOf(ClaimComponent component, List<DunningClaimInput> claims) {
+        DunningClaimInput input = inputFor(claims, component);
+        BigDecimal amount = input != null && input.getAmount() != null
+                ? input.getAmount() : component.getPrincipalAmount();
+        return amount == null ? BigDecimal.ZERO : amount;
+    }
+
+    /**
+     * Default interest on a consumer loan (§ 497 Abs. 1 BGB).
+     *
+     * The courts monish a rate of more than five points above the base rate as exceeding the
+     * admissible maximum - documented by the monition of test K7 of 11.12.2026 -, so this refuses
+     * rather than warns. For a real-estate consumer loan the limit is 2,5 points; the ledger does not
+     * tell the two apart, so the message names it and the check holds the general limit.
+     */
+    private void validateConsumerLoanInterest(ClaimLedger ledger, List<ClaimComponent> selected,
+            DunningValidationResult result) {
+        if (ledger == null || !ledger.isConsumerLoan() || this.interestRulesLookup == null) {
+            return;
+        }
+        for (ClaimComponent component : selected) {
+            if (component.getType() == null || !component.getType().isMainClaim()) {
+                continue;
+            }
+            List<InterestRule> rules = this.interestRulesLookup.apply(component);
+            if (rules == null) {
+                continue;
+            }
+            for (InterestRule rule : rules) {
+                if (rule.getInterestType() == InterestType.FIXED || rule.getBaseMargin() == null) {
+                    continue;
+                }
+                if (rule.getBaseMargin().compareTo(CONSUMER_LOAN_DEFAULT_INTEREST_POINTS) > 0) {
+                    String name = isBlank(component.getName()) ? "Hauptforderung" : component.getName();
+                    result.error("Verzugszinsen",
+                            name + ": beim Verbraucherdarlehen betragen die Verzugszinsen fünf "
+                            + "Prozentpunkte über dem Basiszinssatz (§ 497 Abs. 1 BGB), beim "
+                            + "Immobiliar-Verbraucherdarlehen zweieinhalb. Erfasst sind "
+                            + rule.getBaseMargin().stripTrailingZeros().toPlainString()
+                            + " Prozentpunkte; das Mahngericht moniert das als Überschreitung des "
+                            + "zulässigen Höchstsatzes.", component.getId());
+                }
+            }
+        }
+    }
+
+    /**
+     * The creditor's outlays (record C28).
+     *
+     * Forms and postage have a field of their own, and the courts admit nothing else in it. Every
+     * other outlay is stated with what it was, and the courts reject a mere "Auslagen" as its reason -
+     * both documented by the monitions of test K9 of 11.12.2026.
+     */
+    private void validateExpenses(List<ClaimComponent> selected, List<DunningClaimInput> claims,
+            DunningValidationResult result) {
+
+        List<String> reasons = new ArrayList<>();
+        for (ClaimComponent component : selected) {
+            if (component.getType() != ClaimComponentType.PRECOURT_EXPENSES
+                    || amountOf(component, claims).signum() == 0) {
+                continue;
+            }
+            String name = component.getName() == null ? "" : component.getName().trim();
+            String normalized = name.toLowerCase(Locale.GERMAN).replaceAll("[\\s.:]+$", "");
+            if (normalized.isEmpty() || GENERIC_EXPENSE_REASONS.contains(normalized)) {
+                result.error("Auslagen",
+                        (name.isEmpty() ? "Eine Position sonstiger Auslagen" : "\"" + name + "\"")
+                        + ": der Antrag nennt bei sonstigen Auslagen, was sie waren (z. B. "
+                        + "\"Kosten Einwohnermeldeamt\"). Eine bloße Bezeichnung als Auslagen lässt "
+                        + "das Mahngericht nicht zu - bitte die Position entsprechend benennen.",
+                        component.getId());
+                continue;
+            }
+            if (normalized.contains("porto") || normalized.contains("vordruck")) {
+                result.warning("Auslagen",
+                        "\"" + name + "\": Vordruck- und Portokosten haben im Antrag ein eigenes "
+                        + "Feld. Bitte die Position als \""
+                        + ClaimComponentType.PRECOURT_POSTAGE.getLabel() + "\" erfassen.",
+                        component.getId());
+            }
+            if (!reasons.contains(name)) {
+                reasons.add(name);
+            }
+        }
+        String joined = String.join(", ", reasons);
+        if (joined.length() > EXPENSES_REASON_LENGTH) {
+            result.error("Auslagen",
+                    "Der Antrag führt sonstige Auslagen mit einem Betrag und einer Begründung von "
+                    + "höchstens " + EXPENSES_REASON_LENGTH + " Zeichen. \"" + joined + "\" ist "
+                    + "länger - bitte die Positionen unter einer gemeinsamen Bezeichnung "
+                    + "zusammenfassen.", null);
+        }
+    }
+
+    private static final Set<String> GENERIC_EXPENSE_REASONS = new HashSet<>(
+            Arrays.asList("auslagen", "sonstige auslagen", "auslagen des gläubigers",
+                    "sonstige auslagen des gläubigers", "auslagen des antragstellers",
+                    "sonstige auslagen des antragstellers", "kosten", "sonstige kosten"));
+
+    /**
+     * The pre-court lawyer's fee and the amount set off against the procedural fee.
+     *
+     * Three monitions of test K9 of 11.12.2026 stand behind this: a fee under Nr. 2300 VV RVG above
+     * what a 1,3 fee comes to, the same fee claimed beside collection costs, and the amount set off
+     * that goes with it. None of them is refused: a different value, a declared special effort or a
+     * proof can carry each, which the firm knows and this class does not.
+     */
+    private void validatePrecourtFees(DunningCase dunningCase, List<ClaimComponent> selected,
+            List<DunningClaimInput> claims, BigDecimal claimValue, DunningValidationResult result) {
+
+        BigDecimal lawyerFee = BigDecimal.ZERO;
+        BigDecimal collection = BigDecimal.ZERO;
+        for (ClaimComponent component : selected) {
+            if (component.getType() == ClaimComponentType.PRECOURT_LAWYER_FEE) {
+                lawyerFee = lawyerFee.add(amountOf(component, claims));
+            } else if (component.getType() == ClaimComponentType.PRECOURT_COLLECTION_COSTS) {
+                collection = collection.add(amountOf(component, claims));
+            }
+        }
+
+        if (lawyerFee.signum() > 0 && collection.signum() > 0) {
+            result.warning("Inkassokosten",
+                    "Neben der Gebühr nach Nr. 2300 VV RVG werden Inkassokosten geltend gemacht. Das "
+                    + "Mahngericht verlangt dann den Nachweis, dass beides notwendig war, oder die "
+                    + "Rücknahme eines der Beträge.", null);
+        }
+
+        if (this.lawyerSingleFeeLookup == null || claimValue == null || claimValue.signum() <= 0) {
+            return;
+        }
+        BigDecimal singleFee = this.lawyerSingleFeeLookup.apply(claimValue);
+        if (singleFee == null) {
+            return;
+        }
+
+        if (lawyerFee.signum() > 0 && !dunningCase.isSpecialEffort()) {
+            BigDecimal fee = singleFee.multiply(BUSINESS_FEE_THRESHOLD_RATE)
+                    .setScale(2, RoundingMode.HALF_UP);
+            BigDecimal flatRate = fee.multiply(new BigDecimal("0.20")).setScale(2, RoundingMode.HALF_UP)
+                    .min(EXPENSES_FLAT_RATE_MAXIMUM);
+            BigDecimal maximum = fee.add(flatRate)
+                    .multiply(BigDecimal.ONE.add(VAT_RATE.movePointLeft(2)))
+                    .setScale(2, RoundingMode.HALF_UP);
+            if (lawyerFee.compareTo(maximum) > 0) {
+                result.warning("Vorgerichtliche Anwaltsvergütung",
+                        "Die Gebühr nach Nr. 2300 VV RVG von " + euro(lawyerFee) + " übersteigt, was "
+                        + "eine 1,3-Gebühr aus " + euro(claimValue) + " mit Auslagenpauschale und "
+                        + "Umsatzsteuer ausmacht (" + euro(maximum) + "). Das Mahngericht moniert "
+                        + "das als überhöht, sofern nicht besonderer Umfang oder besondere "
+                        + "Schwierigkeit erklärt oder ein anderer Gegenstandswert angegeben ist. Bitte "
+                        + "auch prüfen, ob Umsatzsteuer enthalten ist, obwohl der Gläubiger zum "
+                        + "Vorsteuerabzug berechtigt ist.", null);
+            }
+        }
+
+        BigDecimal offset = dunningCase.getOffsetAmount();
+        if (offset != null && offset.signum() > 0) {
+            BigDecimal maximumOffset = singleFee.multiply(OFFSET_MAXIMUM_RATE)
+                    .setScale(2, RoundingMode.HALF_UP);
+            if (offset.compareTo(maximumOffset) > 0) {
+                result.warning("Anrechnung",
+                        "Der Anrechnungsbetrag von " + euro(offset) + " übersteigt eine 0,75-Gebühr "
+                        + "aus " + euro(claimValue) + " (" + euro(maximumOffset) + "). Angerechnet "
+                        + "wird die Hälfte der Geschäftsgebühr, höchstens mit einem Satz von 0,75 "
+                        + "(Vorbem. 3 Abs. 4 VV RVG).", null);
+            }
+        }
+    }
+
+    /**
+     * The court of the contentious proceedings for residential rent and the claims of a
+     * condominium (catalogue numbers 19, 20 and 90).
+     *
+     * For those only the Amtsgericht in whose district the flat lies is competent (§ 29a ZPO,
+     * § 43 WEG); the courts monish any other - documented by the monitions of tests K5 and K6 of
+     * 11.12.2026. Which Amtsgericht a place belongs to is not in the reference data, so a court in
+     * another place is a warning to check, not a refusal: a village belongs to the court of its town.
+     */
+    private void validatePropertyCourt(List<ClaimLedgerParty> parties, List<ClaimComponent> selected,
+            DunningValidationResult result) {
+
+        ClaimComponent property = null;
+        for (ClaimComponent component : selected) {
+            if (component.getType() != null && component.getType().isMainClaim()
+                    && CatalogueAddition.of(component.getCatalogueNumber())
+                    == CatalogueAddition.PROPERTY_LOCATION
+                    && !isBlank(component.getCataloguePropertyCity())) {
+                property = component;
+                break;
+            }
+        }
+        if (property == null || parties == null) {
+            return;
+        }
+        String flat = (isBlank(property.getCataloguePropertyZip())
+                ? "" : property.getCataloguePropertyZip().trim() + " ")
+                + property.getCataloguePropertyCity().trim();
+
+        for (ClaimLedgerParty party : parties) {
+            if (party.getRole() != ClaimPartyRole.DEBTOR || !party.hasLitigationCourt()) {
+                continue;
+            }
+            String court = (isBlank(party.getLitigationCourtPostalCode())
+                    ? "" : party.getLitigationCourtPostalCode().trim() + " ")
+                    + (party.getLitigationCourtCity() == null ? "" : party.getLitigationCourtCity().trim());
+            if (party.getLitigationCourtType() != LitigationCourtType.AMTSGERICHT) {
+                result.warning("Prozessgericht",
+                        "Für " + party.getEffectiveDesignation() + " ist als Prozessgericht kein "
+                        + "Amtsgericht angegeben. Für Ansprüche aus Wohnraummiete und von "
+                        + "Wohnungseigentümergemeinschaften ist ausschließlich das Amtsgericht "
+                        + "zuständig, in dessen Bezirk die Wohnung liegt (§ 29a ZPO, § 43 WEG) - "
+                        + "hier " + flat + ".", party.getId());
+            } else if (!samePlace(party.getLitigationCourtCity(), property.getCataloguePropertyCity())) {
+                result.warning("Prozessgericht",
+                        "Für " + party.getEffectiveDesignation() + " ist das Amtsgericht in " + court
+                        + " angegeben, die Wohnung liegt in " + flat + ". Für Ansprüche aus "
+                        + "Wohnraummiete und von Wohnungseigentümergemeinschaften ist ausschließlich "
+                        + "das Amtsgericht zuständig, in dessen Bezirk die Wohnung liegt (§ 29a ZPO, "
+                        + "§ 43 WEG); sonst moniert das Mahngericht. Bitte prüfen, ob die Wohnung im "
+                        + "Bezirk dieses Gerichts liegt.", party.getId());
+            }
+        }
+    }
+
+    /**
+     * Whether two places name the same town, ignoring case and a district after the name
+     * ("Stuttgart-Bad Cannstatt" is not Stuttgart's Amtsgericht, but is in Stuttgart).
+     */
+    private static boolean samePlace(String a, String b) {
+        if (isBlank(a) || isBlank(b)) {
+            return false;
+        }
+        String x = a.trim().toLowerCase(Locale.GERMAN);
+        String y = b.trim().toLowerCase(Locale.GERMAN);
+        return x.equals(y) || x.startsWith(y + "-") || y.startsWith(x + "-")
+                || x.startsWith(y + " ") || y.startsWith(x + " ");
+    }
+
+    private static String euro(BigDecimal amount) {
+        DecimalFormat format = new DecimalFormat("#,##0.00",
+                DecimalFormatSymbols.getInstance(Locale.GERMANY));
+        return format.format(amount) + " EUR";
     }
 
     /**

@@ -695,6 +695,7 @@ public class ClaimComponentTypeTest {
     public void theSevenEdaAncillaryCategoriesAreMarkedAsPrecourtCosts() {
         ClaimComponentType[] ancillary = {
             ClaimComponentType.PRECOURT_EXPENSES,
+            ClaimComponentType.PRECOURT_POSTAGE,
             ClaimComponentType.PRECOURT_REMINDER_COSTS,
             ClaimComponentType.PRECOURT_INFORMATION_COSTS,
             ClaimComponentType.PRECOURT_BANK_RETURN_COSTS,
@@ -713,7 +714,8 @@ public class ClaimComponentTypeTest {
                 count++;
             }
         }
-        assertEquals("the EDA application distinguishes exactly seven ancillary areas", 7, count);
+        // seven areas, eight types: C28 holds postage and other outlays in fields of their own
+        assertEquals("the EDA application's seven ancillary areas take eight cost types", 8, count);
     }
 
     @Test

@@ -663,6 +663,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 package com.jdimension.jlawyer.eda;
 
 import com.jdimension.jlawyer.persistence.ClaimComponent;
+import com.jdimension.jlawyer.persistence.ClaimComponentType;
 import com.jdimension.jlawyer.persistence.ClaimLedgerParty;
 import com.jdimension.jlawyer.persistence.DunningCase;
 import com.jdimension.jlawyer.persistence.InterestRule;
@@ -914,6 +915,10 @@ public class EdaMahnbescheidBuilder {
      */
     private EdaRecord mapAncillary(List<EdaClaimMapper.Claim> group) {
 
+        if ("C28".equals(ancillaryRecordIdOf(group.get(0)))) {
+            return mapExpenses(group);
+        }
+
         BigDecimal total = BigDecimal.ZERO;
         for (EdaClaimMapper.Claim claim : group) {
             total = total.add(claim.getAmount() == null ? BigDecimal.ZERO : claim.getAmount());
@@ -946,6 +951,35 @@ public class EdaMahnbescheidBuilder {
 
         return ancillaryMapper.map(leading.getComponent(), total, rate, aboveBaseRate,
                 from, leading.getInterestTo());
+    }
+
+    /**
+     * The creditor's outlays, which share one record with two amounts: forms and postage, and
+     * everything else together with what it was.
+     *
+     * The reasons of several other outlays are joined; the field holds 35 characters, and a longer
+     * text is refused when the record is encoded rather than cut off unnoticed - the validator asks
+     * for a common designation before it comes to that.
+     */
+    private EdaRecord mapExpenses(List<EdaClaimMapper.Claim> group) {
+
+        BigDecimal postage = BigDecimal.ZERO;
+        BigDecimal other = BigDecimal.ZERO;
+        List<String> reasons = new ArrayList<>();
+        for (EdaClaimMapper.Claim claim : group) {
+            BigDecimal amount = claim.getAmount() == null ? BigDecimal.ZERO : claim.getAmount();
+            ClaimComponent component = claim.getComponent();
+            if (component.getType() == ClaimComponentType.PRECOURT_POSTAGE) {
+                postage = postage.add(amount);
+            } else {
+                other = other.add(amount);
+                String reason = component.getName() == null ? "" : component.getName().trim();
+                if (!reason.isEmpty() && !reasons.contains(reason)) {
+                    reasons.add(reason);
+                }
+            }
+        }
+        return ancillaryMapper.mapExpenses(postage, other, String.join(", ", reasons));
     }
 
     /**

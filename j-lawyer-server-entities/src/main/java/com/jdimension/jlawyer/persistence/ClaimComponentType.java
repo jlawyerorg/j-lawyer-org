@@ -688,9 +688,16 @@ public enum ClaimComponentType {
      */
     INTEREST_ARREARS("Zinsrückstand", false),
     /**
-     * Outlays of the creditor - EDA record area AUSL.
+     * Outlays of the creditor other than forms and postage - EDA record area AUSL, as "sonstige
+     * Auslagen" with an amount and a reason of their own. The reason is the position's name, and the
+     * courts reject a mere "Auslagen": it has to say what the outlay was.
      */
-    PRECOURT_EXPENSES("Auslagen des Gläubigers", true),
+    PRECOURT_EXPENSES("sonstige Auslagen des Gläubigers", true),
+    /**
+     * Outlays of the creditor for forms and postage - EDA record area AUSL, field VPBET. The courts
+     * admit nothing else in that field.
+     */
+    PRECOURT_POSTAGE("Auslagen für Vordruck/Porto", true),
     /**
      * Reminder charges - EDA record area MAHNK.
      */

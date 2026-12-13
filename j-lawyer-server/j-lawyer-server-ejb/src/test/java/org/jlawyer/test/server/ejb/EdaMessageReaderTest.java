@@ -739,6 +739,27 @@ public class EdaMessageReaderTest {
         assertEquals("2026-04-08", new SimpleDateFormat("yyyy-MM-dd").format(message.getReportedDate()));
     }
 
+    /**
+     * Die Monierung traegt ihr Datum im Feld MOD des Kennsatzes - im Test vom 11.12.2026 kam sie
+     * ohne Datum an, weil der Leser nur die Datumsfelder der anderen Nachrichten kannte.
+     */
+    @Test
+    public void aMonitionIsReadWithItsDate() throws Exception {
+        EdaRecord r = new EdaRecord(EdaMessageLayouts.G01_MONIERUNG);
+        r.set("ASGZ", "000K5");
+        r.set("GNR1", "26999969303");
+        r.set("MOD", "261211");
+        r.set("AND", "261204");
+
+        EdaMessage message = reader.read(codec.write(r)).get(0);
+
+        assertEquals("20", message.getSatzart());
+        assertEquals("000K5", message.getOwnReference());
+        assertEquals("26999969303", message.getCourtFileNumber());
+        assertEquals("the day of the monition, not the day the application came in", "2026-12-11",
+                new SimpleDateFormat("yyyy-MM-dd").format(message.getReportedDate()));
+    }
+
     @Test
     public void theFourKindsOfServiceNoticeAreKeptApart() throws Exception {
         assertEquals(EdaMessageLayouts.KIND_MB_SERVED, reader.read(

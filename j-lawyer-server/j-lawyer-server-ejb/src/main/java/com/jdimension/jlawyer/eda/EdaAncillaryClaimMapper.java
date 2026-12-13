@@ -696,6 +696,7 @@ public class EdaAncillaryClaimMapper {
         }
         switch (type) {
             case PRECOURT_EXPENSES:
+            case PRECOURT_POSTAGE:
                 return "C28";
             case PRECOURT_REMINDER_COSTS:
                 return "C29";
@@ -757,6 +758,12 @@ public class EdaAncillaryClaimMapper {
             boolean interestAboveBaseRate, Date interestFrom, Date interestTo) {
 
         String recordId = recordIdFor(component == null ? null : component.getType());
+        if ("C28".equals(recordId)) {
+            // the one area with two amounts: postage and everything else are kept apart in it
+            return component.getType() == ClaimComponentType.PRECOURT_POSTAGE
+                    ? mapExpenses(amount, null, null)
+                    : mapExpenses(null, amount, component.getName());
+        }
         if (recordId == null) {
             throw new IllegalArgumentException("Für die Forderungsart "
                     + (component == null || component.getType() == null ? "?" : component.getType())
@@ -767,12 +774,10 @@ public class EdaAncillaryClaimMapper {
         EdaRecord record = new EdaRecord(layout);
         record.set(amountFieldFor(recordId), EdaValues.amount(amount));
 
-        // the two records that carry a reason: expenses beyond postage, and everything that fits
-        // none of the named kinds. A claim there without a reason is a claim the court cannot assess
+        // everything that fits none of the named kinds carries a reason; without one the court
+        // cannot assess the claim
         if ("C34".equals(recordId)) {
             record.set("ANFBG", component.getName());
-        } else if ("C28".equals(recordId) && component.getName() != null) {
-            record.set("MBSKOBG", component.getName());
         }
 
         if (interestRate != null && layout.getField("ZISATZ") != null) {
@@ -782,6 +787,34 @@ public class EdaAncillaryClaimMapper {
             record.set("ZIM", interestAboveBaseRate ? "B" : "F");
             record.set("ZIVD", EdaValues.date(interestFrom));
             record.set("ZIBD", EdaValues.date(interestTo));
+        }
+        return record;
+    }
+
+    /**
+     * The creditor's outlays (record C28), which hold two amounts in one record.
+     *
+     * Forms and postage go into VPBET, and nothing else may: the courts monish any other outlay
+     * there as excessive postage. Every other outlay goes into MBSKOBET with its reason in MBSKOBG.
+     * The reason belongs to that amount alone - written beside postage only, the court reads it as
+     * the reason for an outlay that is not there and monishes the designation.
+     *
+     * @param postage forms and postage, or null where none are claimed
+     * @param other the other outlays, or null where none are claimed
+     * @param reason what the other outlays were; ignored where there are none
+     * @return the record
+     */
+    public EdaRecord mapExpenses(BigDecimal postage, BigDecimal other, String reason) {
+
+        EdaRecord record = new EdaRecord(EdaMahnbescheidLayouts.getLayout("C28"));
+        if (postage != null && postage.signum() != 0) {
+            record.set("VPBET", EdaValues.amount(postage));
+        }
+        if (other != null && other.signum() != 0) {
+            record.set("MBSKOBET", EdaValues.amount(other));
+            if (reason != null && !reason.trim().isEmpty()) {
+                record.set("MBSKOBG", reason.trim());
+            }
         }
         return record;
     }

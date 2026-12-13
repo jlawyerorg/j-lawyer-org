@@ -755,7 +755,7 @@ public class EdaMessageReader {
         }
         message.setCourtFileNumber(fileNumber);
 
-        message.setReportedDate(parseDate(firstOf(record, "ZUD", "ELD", "WIEFD")));
+        message.setReportedDate(parseDate(firstOf(record, "ZUD", "ELD", "WIEFD", "MOD")));
     }
 
     private String firstOf(EdaRecord record, String... fieldNames) {

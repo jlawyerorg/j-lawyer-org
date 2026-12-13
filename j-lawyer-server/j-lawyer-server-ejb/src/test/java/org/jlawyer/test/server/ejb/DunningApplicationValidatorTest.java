@@ -1786,4 +1786,208 @@ public class DunningApplicationValidatorTest {
                 hasIssueAbout(r, "Zinsrückstand"));
     }
 
+    // ----- Rücklauf der Testanträge K1 bis K10a vom 11.12.2026 -----
+
+    private ClaimComponent ancillary(String id, ClaimComponentType type, String name, String amount) {
+        ClaimComponent c = new ClaimComponent();
+        c.setId(id);
+        c.setName(name);
+        c.setType(type);
+        c.setPrincipalAmount(new BigDecimal(amount));
+        return c;
+    }
+
+    private boolean blocksAbout(DunningValidationResult r, String field) {
+        for (DunningValidationIssue i : r.getBlockingIssues()) {
+            if (field.equals(i.getField())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** K9: "Auslagen" als Begründung sonstiger Auslagen hat das Mahngericht nicht zugelassen. */
+    @Test
+    public void otherOutlaysNamedOnlyAsOutlaysAreRefused() {
+        DunningValidationResult r = validate(completeCase(), completeParties(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("a1", ClaimComponentType.PRECOURT_EXPENSES, "Auslagen", "12.50")),
+                "2000.00");
+
+        assertTrue(blocksAbout(r, "Auslagen"));
+    }
+
+    @Test
+    public void otherOutlaysThatSayWhatTheyWereAreReady() {
+        DunningValidationResult r = validate(completeCase(), completeParties(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("a1", ClaimComponentType.PRECOURT_EXPENSES, "Kosten Einwohnermeldeamt", "12.50"),
+                ancillary("a2", ClaimComponentType.PRECOURT_POSTAGE, "Porto", "3.45")),
+                "2000.00");
+
+        assertTrue("nothing should stand in the way: " + r.getIssues(), r.isReady());
+        assertFalse(hasIssueAbout(r, "Auslagen"));
+    }
+
+    @Test
+    public void postageRecordedAsOtherOutlaysIsPointedOut() {
+        DunningValidationResult r = validate(completeCase(), completeParties(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("a1", ClaimComponentType.PRECOURT_EXPENSES, "Portokosten", "3.45")),
+                "2000.00");
+
+        assertTrue(r.isReady());
+        assertTrue(hasIssueAbout(r, "Auslagen"));
+    }
+
+    @Test
+    public void reasonsLongerThanTheFieldAreRefused() {
+        DunningValidationResult r = validate(completeCase(), completeParties(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("a1", ClaimComponentType.PRECOURT_EXPENSES, "Kosten Einwohnermeldeamt", "12.50"),
+                ancillary("a2", ClaimComponentType.PRECOURT_EXPENSES, "Kosten Handelsregisterauszug", "4.50")),
+                "2000.00");
+
+        assertTrue(blocksAbout(r, "Auslagen"));
+    }
+
+    /** 1,0-Gebühr aus 2.000 EUR nach der Tabelle ab 01.06.2025, wie sie das Gericht in K3 rechnete. */
+    private DunningApplicationValidator withFees() {
+        return new DunningApplicationValidator()
+                .withLawyerSingleFeeLookup(value -> new BigDecimal("176.00"));
+    }
+
+    private DunningValidationResult validateWithFees(DunningCase c, List<ClaimComponent> components) {
+        return withFees().validate(c, completeParties(), components, new BigDecimal("2000.00"),
+                ReferenceData.getMainClaimCatalogue(), "FSR");
+    }
+
+    /** K9: 334,75 EUR aus 2.000 EUR hat das Gericht als überhöht moniert. */
+    @Test
+    public void aPrecourtFeeAboveThresholdIsPointedOut() {
+        DunningValidationResult r = validateWithFees(completeCase(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("v1", ClaimComponentType.PRECOURT_LAWYER_FEE, "Geschäftsgebühr", "334.75")));
+
+        assertTrue("a warning, not a refusal", r.isReady());
+        assertTrue(hasIssueAbout(r, "Vorgerichtliche Anwaltsvergütung"));
+    }
+
+    @Test
+    public void aPrecourtFeeAtThresholdWithTaxIsAccepted() {
+        // 1,3 x 176,00 = 228,80 + 20,00 Pauschale = 248,80 + 19 % = 296,07
+        DunningValidationResult r = validateWithFees(completeCase(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("v1", ClaimComponentType.PRECOURT_LAWYER_FEE, "Geschäftsgebühr", "296.07")));
+
+        assertFalse(hasIssueAbout(r, "Vorgerichtliche Anwaltsvergütung"));
+    }
+
+    @Test
+    public void aDeclaredSpecialEffortCarriesAHigherFee() {
+        DunningCase c = completeCase();
+        c.setSpecialEffort(true);
+        DunningValidationResult r = validateWithFees(c, Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("v1", ClaimComponentType.PRECOURT_LAWYER_FEE, "Geschäftsgebühr", "334.75")));
+
+        assertFalse(hasIssueAbout(r, "Vorgerichtliche Anwaltsvergütung"));
+    }
+
+    /** K9: Inkassokosten neben Nr. 2300 VV RVG verlangen einen Nachweis. */
+    @Test
+    public void collectionCostsBesideAPrecourtFeeArePointedOut() {
+        DunningValidationResult r = validate(completeCase(), completeParties(), Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("v1", ClaimComponentType.PRECOURT_LAWYER_FEE, "Geschäftsgebühr", "200.00"),
+                ancillary("i1", ClaimComponentType.PRECOURT_COLLECTION_COSTS, "Inkasso", "50.00")),
+                "2000.00");
+
+        assertTrue(r.isReady());
+        assertTrue(hasIssueAbout(r, "Inkassokosten"));
+    }
+
+    /** K9: 162,50 EUR Anrechnung bei 2.000 EUR - mehr als eine 0,75-Gebühr (132,00 EUR). */
+    @Test
+    public void anOffsetAboveThreeQuartersOfTheFeeIsPointedOut() {
+        DunningCase c = completeCase();
+        c.setOffsetAmount(new BigDecimal("162.50"));
+        DunningValidationResult r = validateWithFees(c, Arrays.asList(mainClaim("c1", "Kaufpreis", "11")));
+
+        assertTrue(r.isReady());
+        assertTrue(hasIssueAbout(r, "Anrechnung"));
+
+        c.setOffsetAmount(new BigDecimal("114.40"));
+        assertFalse(hasIssueAbout(validateWithFees(c,
+                Arrays.asList(mainClaim("c1", "Kaufpreis", "11"))), "Anrechnung"));
+    }
+
+    private com.jdimension.jlawyer.persistence.InterestRule baseRule(String margin) {
+        com.jdimension.jlawyer.persistence.InterestRule rule = new com.jdimension.jlawyer.persistence.InterestRule();
+        rule.setInterestType(com.jdimension.jlawyer.persistence.InterestType.BASIS_RELATED);
+        rule.setBaseMargin(new BigDecimal(margin));
+        return rule;
+    }
+
+    private DunningValidationResult validateLoanInterest(String margin) {
+        return new DunningApplicationValidator(null, day -> BASE_RATE_2024)
+                .withInterestRulesLookup(c -> Arrays.asList(baseRule(margin)))
+                .validate(consumerLoanCase(day(2024, 5, 20), "7.9"), completeParties(),
+                        Arrays.asList(mainClaim("c1", "Darlehen", "4")), new BigDecimal("5000.00"),
+                        ReferenceData.getMainClaimCatalogue(), "FSR");
+    }
+
+    /** K7: acht Punkte über dem Basiszins hat das Gericht als Überschreitung des Höchstsatzes moniert. */
+    @Test
+    public void defaultInterestOnAConsumerLoanAboveFivePointsIsRefused() {
+        assertTrue(blocksAbout(validateLoanInterest("8"), "Verzugszinsen"));
+        assertFalse(hasIssueAbout(validateLoanInterest("5"), "Verzugszinsen"));
+    }
+
+    @Test
+    public void defaultInterestIsNotLimitedWhereTheClaimIsNoConsumerLoan() {
+        DunningValidationResult r = new DunningApplicationValidator()
+                .withInterestRulesLookup(c -> Arrays.asList(baseRule("9")))
+                .validate(completeCase(), completeParties(),
+                        Arrays.asList(mainClaim("c1", "Kaufpreis", "11")), new BigDecimal("5000.00"),
+                        ReferenceData.getMainClaimCatalogue(), "FSR");
+
+        assertFalse(hasIssueAbout(r, "Verzugszinsen"));
+    }
+
+    private ClaimComponent rentIn(String zip, String city) {
+        ClaimComponent rent = mainClaim("c1", "Miete", "19");
+        rent.setCataloguePropertyZip(zip);
+        rent.setCataloguePropertyCity(city);
+        return rent;
+    }
+
+    /** K5/K6: Wohnung in Niederau, Prozessgericht AG Stuttgart - das Gericht hat moniert. */
+    @Test
+    public void rentWithACourtElsewhereThanTheFlatIsPointedOut() {
+        DunningValidationResult r = validate(completeCase(), completeParties(),
+                Arrays.asList(rentIn("01689", "Niederau")), "770.00");
+
+        assertTrue("which court a village belongs to is not known here", r.isReady());
+        assertTrue(hasIssueAbout(r, "Prozessgericht"));
+    }
+
+    @Test
+    public void rentWithTheCourtOfTheFlatsTownIsAccepted() {
+        DunningValidationResult r = validate(completeCase(), completeParties(),
+                Arrays.asList(rentIn("70173", "Stuttgart")), "770.00");
+
+        assertFalse(hasIssueAbout(r, "Prozessgericht"));
+    }
+
+    @Test
+    public void rentWithARegionalCourtIsPointedOut() {
+        List<ClaimLedgerParty> parties = completeParties();
+        parties.get(1).setLitigationCourtType(LitigationCourtType.LANDGERICHT);
+        DunningValidationResult r = validate(completeCase(), parties,
+                Arrays.asList(rentIn("70173", "Stuttgart")), "770.00");
+
+        assertTrue(hasIssueAbout(r, "Prozessgericht"));
+    }
+
 }

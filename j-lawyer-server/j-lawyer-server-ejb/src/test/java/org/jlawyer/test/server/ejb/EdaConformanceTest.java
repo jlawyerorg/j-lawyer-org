@@ -1001,7 +1001,7 @@ public class EdaConformanceTest {
                 Arrays.asList(claim(),
                         ancillary(ClaimComponentType.PRECOURT_LAWYER_FEE,
                                 "Geschäftsgebühr Nr. 2300 VV RVG", "334.75"),
-                        ancillary(ClaimComponentType.PRECOURT_EXPENSES, "Porto und Auslagen", "12.50"),
+                        ancillary(ClaimComponentType.PRECOURT_POSTAGE, "Porto", "12.50"),
                         ancillary(ClaimComponentType.PRECOURT_REMINDER_COSTS, "Mahnkosten", "5.00")),
                 dunningCase());
     }

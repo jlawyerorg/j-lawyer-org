@@ -705,6 +705,7 @@ public class EdaAncillaryClaimMapperTest {
     @Test
     public void everyCostTypeGoesIntoItsOwnRecordArea() {
         assertEquals("C28", mapper.recordIdFor(ClaimComponentType.PRECOURT_EXPENSES));
+        assertEquals("C28", mapper.recordIdFor(ClaimComponentType.PRECOURT_POSTAGE));
         assertEquals("C29", mapper.recordIdFor(ClaimComponentType.PRECOURT_REMINDER_COSTS));
         assertEquals("C30", mapper.recordIdFor(ClaimComponentType.PRECOURT_INFORMATION_COSTS));
         assertEquals("C31", mapper.recordIdFor(ClaimComponentType.PRECOURT_BANK_RETURN_COSTS));
@@ -792,13 +793,49 @@ public class EdaAncillaryClaimMapperTest {
 
     @Test
     public void expensesCarryNoInterestFieldsAtAll() {
-        EdaRecord record = mapper.map(component(ClaimComponentType.PRECOURT_EXPENSES, "Portokosten"),
+        EdaRecord record = mapper.map(component(ClaimComponentType.PRECOURT_POSTAGE, "Portokosten"),
                 new BigDecimal("7.20"), new BigDecimal("5"), true, date(2026, 3, 1), null);
 
         assertEquals("C28", record.getLayout().getId());
         assertEquals("720", record.get("VPBET"));
         assertNull("the format provides none for this area, so none are written",
                 record.getLayout().getField("ZISATZ"));
+    }
+
+    /**
+     * Das Mahngericht hat im Test K9 beides beanstandet: Auslagen im Feld fuer Vordruck/Porto als
+     * ueberhoehtes Porto, und eine Begruendung "sonstige Auslagen" ohne deren Betrag.
+     */
+    @Test
+    public void postageCarriesNoReason() {
+        EdaRecord record = mapper.map(component(ClaimComponentType.PRECOURT_POSTAGE, "Porto"),
+                new BigDecimal("3.45"), null, false, null, null);
+
+        assertEquals("345", record.get("VPBET"));
+        assertNull(record.get("MBSKOBET"));
+        assertNull("a reason without its amount is monished as an inadmissible designation",
+                record.get("MBSKOBG"));
+    }
+
+    @Test
+    public void otherOutlaysGoIntoTheirOwnAmountWithTheirReason() {
+        EdaRecord record = mapper.map(
+                component(ClaimComponentType.PRECOURT_EXPENSES, "Kosten Einwohnermeldeamt"),
+                new BigDecimal("12.50"), null, false, null, null);
+
+        assertNull("only forms and postage belong there", record.get("VPBET"));
+        assertEquals("1250", record.get("MBSKOBET"));
+        assertEquals("Kosten Einwohnermeldeamt", record.get("MBSKOBG"));
+    }
+
+    @Test
+    public void postageAndOtherOutlaysShareTheRecord() {
+        EdaRecord record = mapper.mapExpenses(new BigDecimal("3.45"), new BigDecimal("12.50"),
+                "Kosten Einwohnermeldeamt");
+
+        assertEquals("345", record.get("VPBET"));
+        assertEquals("1250", record.get("MBSKOBET"));
+        assertEquals("Kosten Einwohnermeldeamt", record.get("MBSKOBG"));
     }
 
     @Test

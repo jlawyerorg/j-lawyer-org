@@ -286,7 +286,8 @@
       Tests aufgerufen. Dass es ein Versehen und keine Entscheidung ist, zeigt das Nachbarfeld:
       `VV2300MBET` ist über `dunningCase.getOffsetAmount()` angebunden, in derselben Methode.
       *Nicht zu verwechseln mit den Auslagen des Gläubigers.* Die sind buchbar
-      (`ClaimComponentType.PRECOURT_EXPENSES`) und landen in C28/`VPBET`; dieser Weg funktioniert
+      (`ClaimComponentType.PRECOURT_POSTAGE` → C28/`VPBET`, `PRECOURT_EXPENSES` → C28/`MBSKOBET`,
+      seit 3.17c); dieser Weg funktioniert
       nachweislich, die Mahnkosten einer echten Testdatei stehen als C29/`MAHNK` darin. `ASPVMBAUSL`
       gehört dagegen in den Vergütungsblock der eigenen Kanzlei und ist keine Forderungsposition —
       die gesetzliche Verfahrensgebühr rechnet das Gericht selbst aus dem Streitwert, die Auslagen
@@ -436,6 +437,26 @@
       (Landgericht Berlin II, F6529, for civil matters), recorded in the file.
       *Open:* permission of the Koordinierungsstelle to ship the list (asked for by Jens), and a
       current state of the list.
+- [x] 3.17c Findings of the court's test run (11.12.2026, ten applications K1-K10a). All ten files
+      were accepted technically; K1, K3, K4, K8 and K10a were issued, K2 (applicant outside the
+      test court's district - expected), K5, K6, K7 and K9 were monished. Fixed:
+      *Outlays (K9).* Every outlay went into C28/`VPBET` with its name in `MBSKOBG`; the court
+      monished both - `VPBET` admits forms and postage only, and the reason belongs to `MBSKOBET`.
+      New cost type `PRECOURT_POSTAGE` ("Auslagen für Vordruck/Porto") → `VPBET`;
+      `PRECOURT_EXPENSES` is now "sonstige Auslagen des Gläubigers" → `MBSKOBET` + `MBSKOBG`. Both
+      share one C28 record (`EdaAncillaryClaimMapper.mapExpenses`).
+      *Monition date.* `EdaMessageReader` did not read `MOD` from the monition key record; the
+      message came without a date.
+      *Validator.* Refuses: default interest on a consumer loan above five points over the base
+      rate (§ 497 Abs. 1 BGB, K7); other outlays named only "Auslagen" (K9), or reasons longer than
+      35 characters. Warns: a fee under Nr. 2300 VV RVG above 1,3 with flat rate and VAT unless
+      special effort is declared (K9); collection costs beside that fee (K9); an offset above 0,75
+      of the fee (K9); postage booked as other outlays; for catalogue 19, 20 and 90 a litigation
+      court that is no Amtsgericht or sits in another place than the flat (§ 29a ZPO, § 43 WEG;
+      K5, K6). The 1,0 fee comes from `DunningFeeServiceLocal.lawyerSingleFee`.
+      *Open:* K10a - the agreed fee in `IKUBET` was printed as "Vergütung Inkassodienstleistung"
+      without the lawyer's fee; to be clarified with the court. Error keys of monitions (`FSCHL`)
+      are shown as numbers only; a Rechtspfleger monition (K9) carries no data records at all.
 - [x] 3.18 EDA viewer: formatted view resolving record types, section markers and fields, raw
       record view, tabbed panel and integration into the document viewer of `ArchiveFilePanel`
       (+ `.form` files). `EdaPanel` implements `PreviewPanel` and is registered in

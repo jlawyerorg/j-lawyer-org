@@ -807,6 +807,7 @@ public class EnforcementItemisationSlots {
             case COST_ASSESSED:
                 return CostBlock.ASSESSED;
             case PRECOURT_EXPENSES:
+            case PRECOURT_POSTAGE:
             case PRECOURT_REMINDER_COSTS:
             case PRECOURT_INFORMATION_COSTS:
             case PRECOURT_BANK_RETURN_COSTS:

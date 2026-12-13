@@ -744,6 +744,15 @@ public class DunningFeeService implements DunningFeeServiceLocal {
     }
 
     @Override
+    public BigDecimal lawyerSingleFee(BigDecimal value, Date at) {
+        if (value == null || value.signum() < 0) {
+            return null;
+        }
+        FeeScale scale = scale(SCALE_LAWYER, at == null ? new Date() : at);
+        return scale == null ? null : new FeeScaleCalculator().fee(scale, value);
+    }
+
+    @Override
     public List<String> bookFees(String ledgerId, DunningFeeProposal proposal, ClaimComponentType costType,
             String originReference, Date bookingDate) throws Exception {
 
