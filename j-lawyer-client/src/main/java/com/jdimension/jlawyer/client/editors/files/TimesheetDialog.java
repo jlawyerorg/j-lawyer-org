@@ -710,6 +710,9 @@ public class TimesheetDialog extends javax.swing.JDialog implements NewEventEntr
 
     private List<String> sortedPrincipalIds = null;
     private Timesheet currentEntry = null;
+    // true while the positions of a timesheet are being loaded into the dialog - suppresses the
+    // recalculation of the totals that every position panel triggers when its values are set
+    private boolean loadingPositions = false;
     private ArchiveFileBean caseDto = null;
 
     private List<String> taxRates = new ArrayList<>();
@@ -857,19 +860,29 @@ public class TimesheetDialog extends javax.swing.JDialog implements NewEventEntr
             try {
                 JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
                 List<TimesheetPosition> positions = locator.lookupArchiveFileServiceRemote().getTimesheetPositions(timesheet.getId());
-                for (TimesheetPosition pos : positions) {
-                    TimesheetPositionEntryPanel posPanel = new TimesheetPositionEntryPanel(this, this.taxRates, this.sortedPrincipalIds);
-
-                    this.pnlTimesheetPositions.add(posPanel);
-                    this.pnlTimesheetPositions.doLayout();
-                    int dl = this.splitMain.getDividerLocation();
-                    this.splitMain.setDividerLocation(dl + 1);
-                    this.splitMain.setDividerLocation(dl);
-
-                    posPanel.setEntry(this.currentEntry.getId(), pos, Integer.parseInt(this.cmbTimesheetInterval.getSelectedItem().toString()));
-                    posPanel.updateEntryTotal(Integer.parseInt(this.cmbTimesheetInterval.getSelectedItem().toString()));
-
+                int intervalMinutes = Integer.parseInt(this.cmbTimesheetInterval.getSelectedItem().toString());
+                // the listeners of each position panel would recalculate the totals over all panels
+                // several times per position (quadratic effort) - calculate once after loading instead
+                this.loadingPositions = true;
+                try {
+                    for (TimesheetPosition pos : positions) {
+                        TimesheetPositionEntryPanel posPanel = new TimesheetPositionEntryPanel(this, this.taxRates, this.sortedPrincipalIds);
+                        this.pnlTimesheetPositions.add(posPanel);
+                        // also calculates the entry total
+                        posPanel.setEntry(this.currentEntry.getId(), pos, intervalMinutes);
+                    }
+                } finally {
+                    this.loadingPositions = false;
                 }
+
+                // lay out once after all positions have been added
+                this.pnlTimesheetPositions.revalidate();
+                this.pnlTimesheetPositions.repaint();
+                int dl = this.splitMain.getDividerLocation();
+                this.splitMain.setDividerLocation(dl + 1);
+                this.splitMain.setDividerLocation(dl);
+
+                this.updateTotals(null);
 
             } catch (Exception ex) {
                 log.error("Error determining timesheet positions", ex);
@@ -1536,6 +1549,11 @@ public class TimesheetDialog extends javax.swing.JDialog implements NewEventEntr
     }//GEN-LAST:event_cmdTimesheetReportActionPerformed
 
     public void updateTotals(TimesheetPositionEntryPanel ep) {
+
+        if (this.loadingPositions) {
+            // positions are being loaded - totals are calculated once when loading is complete
+            return;
+        }
 
         if (ep != null) {
             ep.updateEntryTotal(Integer.parseInt(this.cmbTimesheetInterval.getSelectedItem().toString()));
