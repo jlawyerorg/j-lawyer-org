@@ -1352,6 +1352,49 @@ public class MicrosoftOfficeDocxTest {
     }
 
     /**
+     * An empty value gets no automatic space: directly adjacent placeholders like
+     * {{GERICHT_NAME}}{{GERICHT_UNTERNEHMEN}} must not produce a leading space when the
+     * first one is empty - neither in the middle nor at the end of a paragraph, also when
+     * Word split the placeholder over several runs and in a table cell.
+     */
+    @Test
+    public void setPlaceHoldersEmptyValueWithoutSpaceInDocx() {
+        File f = null;
+        try {
+            f = File.createTempFile("j-lawyer-empty-value-", ".docx");
+            try ( XWPFDocument document = new XWPFDocument();  FileOutputStream out = new FileOutputStream(f)) {
+                document.createParagraph().createRun().setText("{{GERICHT_NAME}}{{GERICHT_UNTERNEHMEN}}");
+                document.createParagraph().createRun().setText("{{MANDANT_ANREDE}}{{MANDANT_VORNAME}}{{MANDANT_NAME}}, Ort");
+                XWPFParagraph split = document.createParagraph();
+                split.createRun().setText("{{GERICHT_");
+                split.createRun().setText("NAME}}{{GERICHT_UNTERNEHMEN}}");
+                document.createParagraph().createRun().setText("Gericht: {{GERICHT_NAME}}");
+                document.createTable(1, 1).getRow(0).getCell(0).getParagraphs().get(0).createRun().setText("{{GERICHT_NAME}}{{GERICHT_UNTERNEHMEN}}");
+                document.write(out);
+            }
+
+            HashMap<String,Object> ph = new HashMap<>();
+            ph.put("{{GERICHT_NAME}}", "");
+            ph.put("{{GERICHT_UNTERNEHMEN}}", "Amtsgericht Leipzig");
+            ph.put("{{MANDANT_ANREDE}}", "");
+            ph.put("{{MANDANT_VORNAME}}", "hans");
+            ph.put("{{MANDANT_NAME}}", "otto");
+
+            LibreOfficeAccess.setPlaceHolders("", f.getAbsolutePath(), f.getName(), ph, null);
+
+            List<String> paragraphs = paragraphTexts(readZipEntry(f, "word/document.xml"));
+            Assert.assertEquals(Arrays.asList("Amtsgericht Leipzig", "hans otto, Ort", "Amtsgericht Leipzig", "Gericht: ", "Amtsgericht Leipzig"), paragraphs);
+        } catch (Throwable t) {
+            t.printStackTrace();
+            Assert.fail(t.getMessage());
+        } finally {
+            if (f != null) {
+                f.delete();
+            }
+        }
+    }
+
+    /**
      * Returns the text of each paragraph (w:p) of a WordprocessingML part, in document order.
      * Sufficient for documents written by POI: "w" prefix, no nested paragraphs, entities are
      * not decoded.

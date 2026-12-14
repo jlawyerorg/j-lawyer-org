@@ -1291,13 +1291,15 @@ public class MicrosoftOfficeAccess {
      * Replaces the placeholder with the value followed by a space. If the
      * placeholder is the last content of a paragraph or followed by one of
      * TRAILING_CHARS, the space is omitted - at the end of the line it would
-     * survive as a trailing space artifact.
+     * survive as a trailing space artifact. An empty value never gets a space,
+     * so that directly adjacent placeholders like {{A}}{{B}} do not produce a
+     * leading space when A is empty (same as in LibreOfficeAccess).
      */
     private static void replaceWithAutoSpaceInBodyElements(String key, String value, List<IBodyElement> bodyElements) {
         for (IBodyElement bodyElement : bodyElements) {
             if (bodyElement.getElementType().compareTo(BodyElementType.PARAGRAPH) == 0) {
                 replaceWithAutoSpaceInParagraph(key, value, (XWPFParagraph) bodyElement);
-                replaceInTextfield(key, value + " ", (XWPFParagraph) bodyElement);
+                replaceInTextfield(key, value.isEmpty() ? value : value + " ", (XWPFParagraph) bodyElement);
             } else if (bodyElement.getElementType().compareTo(BodyElementType.TABLE) == 0) {
                 replaceWithAutoSpaceInTable(key, value, (XWPFTable) bodyElement);
             }
@@ -1324,8 +1326,8 @@ public class MicrosoftOfficeAccess {
      * paragraph text (as left by the trailing chars passes), because
      * replaceInParagraph only replaces within the runs of the first match.
      * Before a trailing character it must also occur once in the text
-     * replaceInParagraph searches, see occursOnce. At the end of the
-     * paragraph, empty values keep the space.
+     * replaceInParagraph searches, see occursOnce. Empty values never get a
+     * space.
      */
     private static void replaceWithAutoSpaceInParagraph(String key, String value, XWPFParagraph xwpfParagraph) {
         String paragraphText = getParagraphContentText(xwpfParagraph);
@@ -1333,7 +1335,7 @@ public class MicrosoftOfficeAccess {
         int next = index + key.length();
         boolean lastContent = index >= 0 && next == paragraphText.length();
         boolean trailingCharFollows = next < paragraphText.length() && occursOnce(key, paragraphText, xwpfParagraph) && TRAILING_CHARS.indexOf(paragraphText.charAt(next)) >= 0;
-        if ((lastContent && !value.isEmpty()) || trailingCharFollows) {
+        if (value.isEmpty() || lastContent || trailingCharFollows) {
             replaceInParagraph(key, value, xwpfParagraph);
         } else {
             replaceInParagraph(key, value + " ", xwpfParagraph);
