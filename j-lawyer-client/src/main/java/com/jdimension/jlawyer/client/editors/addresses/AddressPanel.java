@@ -739,6 +739,10 @@ import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.DecimalFormat;
+import java.text.ParsePosition;
+import javax.swing.JFormattedTextField;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.Period;
@@ -807,6 +811,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         this.dto = null;
         this.invoicesPerCase = new HashMap<>();
         initComponents();
+        this.updateDeductibleFieldsEnabled();
         this.applyModernLook();
         this.lblAge.setText("");
         DesktopDateEntry.hint(this.txtBirthDate);
@@ -997,6 +1002,10 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         this.cmbMotorInsurance.setEnabled(!readOnly);
         this.chkMotorLegalProtection.setEnabled(!readOnly);
         this.txtMotorInsurant.setEnabled(!readOnly);
+        this.chkDeductible.setEnabled(!readOnly);
+        this.chkTrafficDeductible.setEnabled(!readOnly);
+        this.chkMotorDeductible.setEnabled(!readOnly);
+        this.updateDeductibleFieldsEnabled();
 
         this.txtName.setEnabled(!readOnly);
         this.txtPhone.setEnabled(!readOnly);
@@ -1098,16 +1107,23 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         this.cmbInsurance.setSelectedItem(dto.getInsuranceName());
         this.chkLegalProtection.setSelected(dto.isLegalProtection());
         this.txtInsurant.setText(dto.getInsurant());
+        this.chkDeductible.setSelected(dto.isDeductible());
+        this.setAmountValue(this.txtDeductibleAmount, dto.getDeductibleAmount());
 
         this.txtTrafficInsuranceNumber.setText(dto.getTrafficInsuranceNumber());
         this.txtTrafficInsurance.setText(dto.getTrafficInsuranceName());
         this.chkTrafficLegalProtection.setSelected(dto.isTrafficLegalProtection());
         this.txtTrafficInsurant.setText(dto.getTrafficInsurant());
+        this.chkTrafficDeductible.setSelected(dto.isTrafficDeductible());
+        this.setAmountValue(this.txtTrafficDeductibleAmount, dto.getTrafficDeductibleAmount());
 
         this.txtMotorInsuranceNumber.setText(dto.getMotorInsuranceNumber());
         this.cmbMotorInsurance.setSelectedItem(dto.getMotorInsuranceName());
         this.chkMotorLegalProtection.setSelected(dto.isMotorLegalProtection());
         this.txtMotorInsurant.setText(dto.getMotorInsurant());
+        this.chkMotorDeductible.setSelected(dto.isMotorDeductible());
+        this.setAmountValue(this.txtMotorDeductibleAmount, dto.getMotorDeductibleAmount());
+        this.updateDeductibleFieldsEnabled();
 
         this.txtName.setText(dto.getName());
         this.txtPhone.setText(dto.getPhone());
@@ -1472,16 +1488,22 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         this.cmbInsurance.setSelectedItem("");
         this.chkLegalProtection.setSelected(false);
         this.txtInsurant.setText("");
+        this.chkDeductible.setSelected(false);
+        this.txtDeductibleAmount.setValue(null);
 
         this.txtTrafficInsuranceNumber.setText("");
         this.txtTrafficInsurance.setText("");
         this.chkTrafficLegalProtection.setSelected(false);
         this.txtTrafficInsurant.setText("");
+        this.chkTrafficDeductible.setSelected(false);
+        this.txtTrafficDeductibleAmount.setValue(null);
 
         this.txtMotorInsuranceNumber.setText("");
         this.cmbMotorInsurance.setSelectedItem("");
         this.chkMotorLegalProtection.setSelected(false);
         this.txtMotorInsurant.setText("");
+        this.chkMotorDeductible.setSelected(false);
+        this.txtMotorDeductibleAmount.setValue(null);
 
         this.txtName.setText("");
         this.txtPhone.setText("");
@@ -1762,6 +1784,9 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         jLabel15 = new javax.swing.JLabel();
         txtInsuranceNumber = new javax.swing.JTextField();
         chkLegalProtection = new javax.swing.JCheckBox();
+        chkDeductible = new javax.swing.JCheckBox();
+        lblDeductibleAmount = new javax.swing.JLabel();
+        txtDeductibleAmount = new javax.swing.JFormattedTextField();
         pnlInsurance = new javax.swing.JPanel();
         pnlInsuranceCompany = new javax.swing.JPanel();
         jLabel20 = new javax.swing.JLabel();
@@ -1789,6 +1814,9 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         jLabel21 = new javax.swing.JLabel();
         txtTrafficInsuranceNumber = new javax.swing.JTextField();
         chkTrafficLegalProtection = new javax.swing.JCheckBox();
+        chkTrafficDeductible = new javax.swing.JCheckBox();
+        lblTrafficDeductibleAmount = new javax.swing.JLabel();
+        txtTrafficDeductibleAmount = new javax.swing.JFormattedTextField();
         pnlTrafficInsurance = new javax.swing.JPanel();
         pnlTrafficInsuranceCompany = new javax.swing.JPanel();
         jLabel22 = new javax.swing.JLabel();
@@ -1800,6 +1828,9 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         jLabel23 = new javax.swing.JLabel();
         txtMotorInsuranceNumber = new javax.swing.JTextField();
         chkMotorLegalProtection = new javax.swing.JCheckBox();
+        chkMotorDeductible = new javax.swing.JCheckBox();
+        lblMotorDeductibleAmount = new javax.swing.JLabel();
+        txtMotorDeductibleAmount = new javax.swing.JFormattedTextField();
         pnlMotorInsurance = new javax.swing.JPanel();
         pnlMotorInsuranceCompany = new javax.swing.JPanel();
         jLabel24 = new javax.swing.JLabel();
@@ -2888,6 +2919,21 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         chkLegalProtection.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
         chkLegalProtection.setMargin(new java.awt.Insets(0, 0, 0, 0));
 
+        chkDeductible.setText("SB");
+        chkDeductible.setToolTipText("Selbstbeteiligung vereinbart");
+        chkDeductible.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
+        chkDeductible.setMargin(new java.awt.Insets(0, 0, 0, 0));
+        chkDeductible.addItemListener(new java.awt.event.ItemListener() {
+            public void itemStateChanged(java.awt.event.ItemEvent evt) {
+                chkDeductibleItemStateChanged(evt);
+            }
+        });
+
+        lblDeductibleAmount.setText("SB-Betrag:");
+
+        txtDeductibleAmount.setFormatterFactory(new javax.swing.text.DefaultFormatterFactory(new javax.swing.text.NumberFormatter(new java.text.DecimalFormat("#,##0.00"))));
+        txtDeductibleAmount.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
+
         pnlInsurance.setLayout(new java.awt.GridLayout(1, 2, 12, 0));
 
         pnlInsuranceCompany.setLayout(new java.awt.BorderLayout(6, 0));
@@ -2920,7 +2966,13 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                         .add(18, 18, 18)
                         .add(jLabel15, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 176, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(txtInsuranceNumber))
+                        .add(txtInsuranceNumber)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.UNRELATED)
+                        .add(chkDeductible)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(lblDeductibleAmount)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(txtDeductibleAmount, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 100, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                     .add(pnlInsurance, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
@@ -2930,7 +2982,10 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                 .add(jPanel5Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
                     .add(chkLegalProtection)
                     .add(jLabel15, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 15, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
-                    .add(txtInsuranceNumber, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
+                    .add(txtInsuranceNumber, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                    .add(chkDeductible)
+                    .add(lblDeductibleAmount)
+                    .add(txtDeductibleAmount, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(pnlInsurance, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap())
@@ -3050,6 +3105,21 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         chkTrafficLegalProtection.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
         chkTrafficLegalProtection.setMargin(new java.awt.Insets(0, 0, 0, 0));
 
+        chkTrafficDeductible.setText("SB");
+        chkTrafficDeductible.setToolTipText("Selbstbeteiligung vereinbart");
+        chkTrafficDeductible.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
+        chkTrafficDeductible.setMargin(new java.awt.Insets(0, 0, 0, 0));
+        chkTrafficDeductible.addItemListener(new java.awt.event.ItemListener() {
+            public void itemStateChanged(java.awt.event.ItemEvent evt) {
+                chkTrafficDeductibleItemStateChanged(evt);
+            }
+        });
+
+        lblTrafficDeductibleAmount.setText("SB-Betrag:");
+
+        txtTrafficDeductibleAmount.setFormatterFactory(new javax.swing.text.DefaultFormatterFactory(new javax.swing.text.NumberFormatter(new java.text.DecimalFormat("#,##0.00"))));
+        txtTrafficDeductibleAmount.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
+
         pnlTrafficInsurance.setLayout(new java.awt.GridLayout(1, 2, 12, 0));
 
         pnlTrafficInsuranceCompany.setLayout(new java.awt.BorderLayout(6, 0));
@@ -3081,7 +3151,13 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                         .add(18, 18, 18)
                         .add(jLabel21, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 176, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(txtTrafficInsuranceNumber))
+                        .add(txtTrafficInsuranceNumber)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.UNRELATED)
+                        .add(chkTrafficDeductible)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(lblTrafficDeductibleAmount)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(txtTrafficDeductibleAmount, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 100, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                     .add(pnlTrafficInsurance, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
@@ -3091,7 +3167,10 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                 .add(jPanel11Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
                     .add(chkTrafficLegalProtection)
                     .add(jLabel21, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 15, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
-                    .add(txtTrafficInsuranceNumber, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
+                    .add(txtTrafficInsuranceNumber, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                    .add(chkTrafficDeductible)
+                    .add(lblTrafficDeductibleAmount)
+                    .add(txtTrafficDeductibleAmount, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(pnlTrafficInsurance, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap())
@@ -3102,6 +3181,21 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         jLabel23.setText("Versicherungsschein:");
 
         chkMotorLegalProtection.setText("vorhanden");
+
+        chkMotorDeductible.setText("SB");
+        chkMotorDeductible.setToolTipText("Selbstbeteiligung vereinbart");
+        chkMotorDeductible.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 0));
+        chkMotorDeductible.setMargin(new java.awt.Insets(0, 0, 0, 0));
+        chkMotorDeductible.addItemListener(new java.awt.event.ItemListener() {
+            public void itemStateChanged(java.awt.event.ItemEvent evt) {
+                chkMotorDeductibleItemStateChanged(evt);
+            }
+        });
+
+        lblMotorDeductibleAmount.setText("SB-Betrag:");
+
+        txtMotorDeductibleAmount.setFormatterFactory(new javax.swing.text.DefaultFormatterFactory(new javax.swing.text.NumberFormatter(new java.text.DecimalFormat("#,##0.00"))));
+        txtMotorDeductibleAmount.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
 
         pnlMotorInsurance.setLayout(new java.awt.GridLayout(1, 2, 12, 0));
 
@@ -3135,7 +3229,13 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                         .add(18, 18, 18)
                         .add(jLabel23, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 176, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(txtMotorInsuranceNumber))
+                        .add(txtMotorInsuranceNumber)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.UNRELATED)
+                        .add(chkMotorDeductible)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(lblMotorDeductibleAmount)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(txtMotorDeductibleAmount, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 100, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                     .add(pnlMotorInsurance, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
@@ -3145,7 +3245,10 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
                 .add(jPanel12Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.BASELINE)
                     .add(chkMotorLegalProtection)
                     .add(jLabel23, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 15, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
-                    .add(txtMotorInsuranceNumber, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
+                    .add(txtMotorInsuranceNumber, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                    .add(chkMotorDeductible)
+                    .add(lblMotorDeductibleAmount)
+                    .add(txtMotorDeductibleAmount, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(pnlMotorInsurance, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                 .addContainerGap())
@@ -5256,12 +5359,74 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         html.append("</body></html>");
         return html.toString();
     }
+
+    private void chkDeductibleItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_chkDeductibleItemStateChanged
+        this.updateDeductibleFieldsEnabled();
+    }//GEN-LAST:event_chkDeductibleItemStateChanged
+
+    private void chkTrafficDeductibleItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_chkTrafficDeductibleItemStateChanged
+        this.updateDeductibleFieldsEnabled();
+    }//GEN-LAST:event_chkTrafficDeductibleItemStateChanged
+
+    private void chkMotorDeductibleItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_chkMotorDeductibleItemStateChanged
+        this.updateDeductibleFieldsEnabled();
+    }//GEN-LAST:event_chkMotorDeductibleItemStateChanged
+
+    /**
+     * Enables the deductible amount fields only if the corresponding deductible
+     * checkbox is enabled (not read-only) and selected.
+     */
+    private void updateDeductibleFieldsEnabled() {
+        this.txtDeductibleAmount.setEnabled(this.chkDeductible.isEnabled() && this.chkDeductible.isSelected());
+        this.txtTrafficDeductibleAmount.setEnabled(this.chkTrafficDeductible.isEnabled() && this.chkTrafficDeductible.isSelected());
+        this.txtMotorDeductibleAmount.setEnabled(this.chkMotorDeductible.isEnabled() && this.chkMotorDeductible.isSelected());
+    }
+
+    /**
+     * Shows an amount in a formatted field; zero or null is shown as an empty
+     * field.
+     */
+    private void setAmountValue(JFormattedTextField field, BigDecimal amount) {
+        if (amount == null || amount.signum() == 0) {
+            field.setValue(null);
+        } else {
+            field.setValue(amount);
+        }
+    }
+
+    /**
+     * Parses the text of an amount field; empty or invalid input counts as
+     * zero.
+     */
+    private static BigDecimal parseAmount(JFormattedTextField field) {
+        String text = field.getText();
+        if (text == null || text.isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        text = text.trim();
+        DecimalFormat amountFormat = new DecimalFormat("#,##0.00");
+        amountFormat.setParseBigDecimal(true);
+        ParsePosition pos = new ParsePosition(0);
+        Number n = amountFormat.parse(text, pos);
+        if (n == null || pos.getIndex() != text.length()) {
+            return BigDecimal.ZERO;
+        }
+        return new BigDecimal(n.toString()).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static boolean amountChanged(BigDecimal stored, JFormattedTextField field) {
+        BigDecimal s = stored == null ? BigDecimal.ZERO : stored;
+        return s.compareTo(parseAmount(field)) != 0;
+    }
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.ButtonGroup btnGroupGender;
+    private javax.swing.JCheckBox chkDeductible;
     private javax.swing.JToggleButton chkEncryption;
     private javax.swing.JCheckBox chkLegalProtection;
+    private javax.swing.JCheckBox chkMotorDeductible;
     private javax.swing.JCheckBox chkMotorLegalProtection;
     private javax.swing.JCheckBox chkTaxDeduction;
+    private javax.swing.JCheckBox chkTrafficDeductible;
     private javax.swing.JCheckBox chkTrafficLegalProtection;
     protected javax.swing.JComboBox cmbComplimentaryClose;
     protected javax.swing.JComboBox<String> cmbCountry;
@@ -5374,6 +5539,9 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
     private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel14;
     private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel15;
     private com.jdimension.jlawyer.client.ui.theme.GlassCardPanel jPanel16;
+    private javax.swing.JLabel lblDeductibleAmount;
+    private javax.swing.JLabel lblMotorDeductibleAmount;
+    private javax.swing.JLabel lblTrafficDeductibleAmount;
     private com.jdimension.jlawyer.client.ui.theme.GlassCardPanel pnlHeaderRight;
     private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel jPanel17;
     private javax.swing.JPanel jPanel18;
@@ -5458,6 +5626,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
     protected javax.swing.JTextField txtCustom1;
     protected javax.swing.JTextField txtCustom2;
     protected javax.swing.JTextField txtDeathDate;
+    private javax.swing.JFormattedTextField txtDeductibleAmount;
     private javax.swing.JTextField txtDepartment;
     private javax.swing.JTextField txtDistrict;
     protected javax.swing.JTextField txtEmail;
@@ -5471,6 +5640,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
     private javax.swing.JTextField txtInsurant;
     private javax.swing.JTextField txtLeitwegId;
     protected javax.swing.JTextField txtMobile;
+    private javax.swing.JFormattedTextField txtMotorDeductibleAmount;
     protected javax.swing.JTextField txtMotorInsuranceNumber;
     private javax.swing.JTextField txtMotorInsurant;
     protected javax.swing.JTextField txtName;
@@ -5485,6 +5655,7 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
     protected javax.swing.JTextField txtStreet;
     private javax.swing.JTextField txtStreetNr;
     private javax.swing.JTextField txtTin;
+    private javax.swing.JFormattedTextField txtTrafficDeductibleAmount;
     protected javax.swing.JTextField txtTrafficInsurance;
     protected javax.swing.JTextField txtTrafficInsuranceNumber;
     private javax.swing.JTextField txtTrafficInsurant;
@@ -5578,6 +5749,12 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         if (!StringUtils.equals(dto.getInsurant(), this.txtInsurant.getText())) {
             return true;
         }
+        if (dto.isDeductible() != this.chkDeductible.isSelected()) {
+            return true;
+        }
+        if (amountChanged(dto.getDeductibleAmount(), this.txtDeductibleAmount)) {
+            return true;
+        }
         if (!StringUtils.equals(dto.getTrafficInsuranceNumber(), this.txtTrafficInsuranceNumber.getText())) {
             return true;
         }
@@ -5590,6 +5767,12 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         if (!StringUtils.equals(dto.getTrafficInsurant(), this.txtTrafficInsurant.getText())) {
             return true;
         }
+        if (dto.isTrafficDeductible() != this.chkTrafficDeductible.isSelected()) {
+            return true;
+        }
+        if (amountChanged(dto.getTrafficDeductibleAmount(), this.txtTrafficDeductibleAmount)) {
+            return true;
+        }
         if (!StringUtils.equals(dto.getMotorInsuranceNumber(), this.txtMotorInsuranceNumber.getText())) {
             return true;
         }
@@ -5600,6 +5783,12 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
             return true;
         }
         if (!StringUtils.equals(dto.getMotorInsurant(), this.txtMotorInsurant.getText())) {
+            return true;
+        }
+        if (dto.isMotorDeductible() != this.chkMotorDeductible.isSelected()) {
+            return true;
+        }
+        if (amountChanged(dto.getMotorDeductibleAmount(), this.txtMotorDeductibleAmount)) {
             return true;
         }
 
@@ -5769,11 +5958,15 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         }
         adr.setLegalProtection(this.chkLegalProtection.isSelected());
         adr.setInsurant(this.txtInsurant.getText());
+        adr.setDeductible(this.chkDeductible.isSelected());
+        adr.setDeductibleAmount(parseAmount(this.txtDeductibleAmount));
 
         adr.setTrafficInsuranceNumber(this.txtTrafficInsuranceNumber.getText());
         adr.setTrafficInsuranceName(this.txtTrafficInsurance.getText());
         adr.setTrafficLegalProtection(this.chkTrafficLegalProtection.isSelected());
         adr.setTrafficInsurant(this.txtTrafficInsurant.getText());
+        adr.setTrafficDeductible(this.chkTrafficDeductible.isSelected());
+        adr.setTrafficDeductibleAmount(parseAmount(this.txtTrafficDeductibleAmount));
 
         adr.setMotorInsuranceNumber(this.txtMotorInsuranceNumber.getText());
         if (this.cmbMotorInsurance.getSelectedItem() != null) {
@@ -5783,6 +5976,8 @@ public class AddressPanel extends javax.swing.JPanel implements ThemeableEditor,
         }
         adr.setMotorLegalProtection(this.chkMotorLegalProtection.isSelected());
         adr.setMotorInsurant(this.txtMotorInsurant.getText());
+        adr.setMotorDeductible(this.chkMotorDeductible.isSelected());
+        adr.setMotorDeductibleAmount(parseAmount(this.txtMotorDeductibleAmount));
 
         adr.setName(this.txtName.getText());
         adr.setPhone(this.txtPhone.getText());

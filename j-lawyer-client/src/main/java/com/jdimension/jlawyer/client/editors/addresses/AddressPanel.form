@@ -1912,6 +1912,12 @@
                                   <Component id="jLabel15" min="-2" pref="176" max="-2" attributes="0"/>
                                   <EmptySpace max="-2" attributes="0"/>
                                   <Component id="txtInsuranceNumber" max="32767" attributes="0"/>
+                                  <EmptySpace type="unrelated" max="-2" attributes="0"/>
+                                  <Component id="chkDeductible" min="-2" max="-2" attributes="0"/>
+                                  <EmptySpace max="-2" attributes="0"/>
+                                  <Component id="lblDeductibleAmount" min="-2" max="-2" attributes="0"/>
+                                  <EmptySpace max="-2" attributes="0"/>
+                                  <Component id="txtDeductibleAmount" min="-2" pref="100" max="-2" attributes="0"/>
                               </Group>
                               <Component id="pnlInsurance" max="32767" attributes="0"/>
                           </Group>
@@ -1926,6 +1932,9 @@
                               <Component id="chkLegalProtection" alignment="3" min="-2" max="-2" attributes="0"/>
                               <Component id="jLabel15" alignment="3" min="-2" pref="15" max="-2" attributes="0"/>
                               <Component id="txtInsuranceNumber" alignment="3" min="-2" max="-2" attributes="0"/>
+                              <Component id="chkDeductible" alignment="3" min="-2" max="-2" attributes="0"/>
+                              <Component id="lblDeductibleAmount" alignment="3" min="-2" max="-2" attributes="0"/>
+                              <Component id="txtDeductibleAmount" alignment="3" min="-2" max="-2" attributes="0"/>
                           </Group>
                           <EmptySpace max="-2" attributes="0"/>
                           <Component id="pnlInsurance" min="-2" max="-2" attributes="0"/>
@@ -1956,6 +1965,36 @@
                     <Property name="margin" type="java.awt.Insets" editor="org.netbeans.beaninfo.editors.InsetsEditor">
                       <Insets value="[0, 0, 0, 0]"/>
                     </Property>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JCheckBox" name="chkDeductible">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="SB"/>
+                    <Property name="toolTipText" type="java.lang.String" value="Selbstbeteiligung vereinbart"/>
+                    <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
+                      <Border info="org.netbeans.modules.form.compat2.border.EmptyBorderInfo">
+                        <EmptyBorder bottom="0" left="0" right="0" top="0"/>
+                      </Border>
+                    </Property>
+                    <Property name="margin" type="java.awt.Insets" editor="org.netbeans.beaninfo.editors.InsetsEditor">
+                      <Insets value="[0, 0, 0, 0]"/>
+                    </Property>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="itemStateChanged" listener="java.awt.event.ItemListener" parameters="java.awt.event.ItemEvent" handler="chkDeductibleItemStateChanged"/>
+                  </Events>
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblDeductibleAmount">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="SB-Betrag:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JFormattedTextField" name="txtDeductibleAmount">
+                  <Properties>
+                    <Property name="formatterFactory" type="javax.swing.JFormattedTextField$AbstractFormatterFactory" editor="org.netbeans.modules.form.editors.AbstractFormatterFactoryEditor">
+                      <Format format="#,##0.00" subtype="-1" type="0"/>
+                    </Property>
+                    <Property name="horizontalAlignment" type="int" value="4"/>
                   </Properties>
                 </Component>
                 <Container class="javax.swing.JPanel" name="pnlInsurance">
@@ -2222,6 +2261,12 @@
                                   <Component id="jLabel21" min="-2" pref="176" max="-2" attributes="0"/>
                                   <EmptySpace max="-2" attributes="0"/>
                                   <Component id="txtTrafficInsuranceNumber" max="32767" attributes="0"/>
+                                  <EmptySpace type="unrelated" max="-2" attributes="0"/>
+                                  <Component id="chkTrafficDeductible" min="-2" max="-2" attributes="0"/>
+                                  <EmptySpace max="-2" attributes="0"/>
+                                  <Component id="lblTrafficDeductibleAmount" min="-2" max="-2" attributes="0"/>
+                                  <EmptySpace max="-2" attributes="0"/>
+                                  <Component id="txtTrafficDeductibleAmount" min="-2" pref="100" max="-2" attributes="0"/>
                               </Group>
                               <Component id="pnlTrafficInsurance" max="32767" attributes="0"/>
                           </Group>
@@ -2236,6 +2281,9 @@
                               <Component id="chkTrafficLegalProtection" alignment="3" min="-2" max="-2" attributes="0"/>
                               <Component id="jLabel21" alignment="3" min="-2" pref="15" max="-2" attributes="0"/>
                               <Component id="txtTrafficInsuranceNumber" alignment="3" min="-2" max="-2" attributes="0"/>
+                              <Component id="chkTrafficDeductible" alignment="3" min="-2" max="-2" attributes="0"/>
+                              <Component id="lblTrafficDeductibleAmount" alignment="3" min="-2" max="-2" attributes="0"/>
+                              <Component id="txtTrafficDeductibleAmount" alignment="3" min="-2" max="-2" attributes="0"/>
                           </Group>
                           <EmptySpace max="-2" attributes="0"/>
                           <Component id="pnlTrafficInsurance" min="-2" max="-2" attributes="0"/>
@@ -2266,6 +2314,36 @@
                     <Property name="margin" type="java.awt.Insets" editor="org.netbeans.beaninfo.editors.InsetsEditor">
                       <Insets value="[0, 0, 0, 0]"/>
                     </Property>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JCheckBox" name="chkTrafficDeductible">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="SB"/>
+                    <Property name="toolTipText" type="java.lang.String" value="Selbstbeteiligung vereinbart"/>
+                    <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
+                      <Border info="org.netbeans.modules.form.compat2.border.EmptyBorderInfo">
+                        <EmptyBorder bottom="0" left="0" right="0" top="0"/>
+                      </Border>
+                    </Property>
+                    <Property name="margin" type="java.awt.Insets" editor="org.netbeans.beaninfo.editors.InsetsEditor">
+                      <Insets value="[0, 0, 0, 0]"/>
+                    </Property>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="itemStateChanged" listener="java.awt.event.ItemListener" parameters="java.awt.event.ItemEvent" handler="chkTrafficDeductibleItemStateChanged"/>
+                  </Events>
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblTrafficDeductibleAmount">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="SB-Betrag:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JFormattedTextField" name="txtTrafficDeductibleAmount">
+                  <Properties>
+                    <Property name="formatterFactory" type="javax.swing.JFormattedTextField$AbstractFormatterFactory" editor="org.netbeans.modules.form.editors.AbstractFormatterFactoryEditor">
+                      <Format format="#,##0.00" subtype="-1" type="0"/>
+                    </Property>
+                    <Property name="horizontalAlignment" type="int" value="4"/>
                   </Properties>
                 </Component>
                 <Container class="javax.swing.JPanel" name="pnlTrafficInsurance">
@@ -2349,6 +2427,12 @@
                                   <Component id="jLabel23" min="-2" pref="176" max="-2" attributes="0"/>
                                   <EmptySpace max="-2" attributes="0"/>
                                   <Component id="txtMotorInsuranceNumber" max="32767" attributes="0"/>
+                                  <EmptySpace type="unrelated" max="-2" attributes="0"/>
+                                  <Component id="chkMotorDeductible" min="-2" max="-2" attributes="0"/>
+                                  <EmptySpace max="-2" attributes="0"/>
+                                  <Component id="lblMotorDeductibleAmount" min="-2" max="-2" attributes="0"/>
+                                  <EmptySpace max="-2" attributes="0"/>
+                                  <Component id="txtMotorDeductibleAmount" min="-2" pref="100" max="-2" attributes="0"/>
                               </Group>
                               <Component id="pnlMotorInsurance" max="32767" attributes="0"/>
                           </Group>
@@ -2363,6 +2447,9 @@
                               <Component id="chkMotorLegalProtection" alignment="3" min="-2" max="-2" attributes="0"/>
                               <Component id="jLabel23" alignment="3" min="-2" pref="15" max="-2" attributes="0"/>
                               <Component id="txtMotorInsuranceNumber" alignment="3" min="-2" max="-2" attributes="0"/>
+                              <Component id="chkMotorDeductible" alignment="3" min="-2" max="-2" attributes="0"/>
+                              <Component id="lblMotorDeductibleAmount" alignment="3" min="-2" max="-2" attributes="0"/>
+                              <Component id="txtMotorDeductibleAmount" alignment="3" min="-2" max="-2" attributes="0"/>
                           </Group>
                           <EmptySpace max="-2" attributes="0"/>
                           <Component id="pnlMotorInsurance" min="-2" max="-2" attributes="0"/>
@@ -2385,6 +2472,36 @@
                 <Component class="javax.swing.JCheckBox" name="chkMotorLegalProtection">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="vorhanden"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JCheckBox" name="chkMotorDeductible">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="SB"/>
+                    <Property name="toolTipText" type="java.lang.String" value="Selbstbeteiligung vereinbart"/>
+                    <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
+                      <Border info="org.netbeans.modules.form.compat2.border.EmptyBorderInfo">
+                        <EmptyBorder bottom="0" left="0" right="0" top="0"/>
+                      </Border>
+                    </Property>
+                    <Property name="margin" type="java.awt.Insets" editor="org.netbeans.beaninfo.editors.InsetsEditor">
+                      <Insets value="[0, 0, 0, 0]"/>
+                    </Property>
+                  </Properties>
+                  <Events>
+                    <EventHandler event="itemStateChanged" listener="java.awt.event.ItemListener" parameters="java.awt.event.ItemEvent" handler="chkMotorDeductibleItemStateChanged"/>
+                  </Events>
+                </Component>
+                <Component class="javax.swing.JLabel" name="lblMotorDeductibleAmount">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="SB-Betrag:"/>
+                  </Properties>
+                </Component>
+                <Component class="javax.swing.JFormattedTextField" name="txtMotorDeductibleAmount">
+                  <Properties>
+                    <Property name="formatterFactory" type="javax.swing.JFormattedTextField$AbstractFormatterFactory" editor="org.netbeans.modules.form.editors.AbstractFormatterFactoryEditor">
+                      <Format format="#,##0.00" subtype="-1" type="0"/>
+                    </Property>
+                    <Property name="horizontalAlignment" type="int" value="4"/>
                   </Properties>
                 </Component>
                 <Container class="javax.swing.JPanel" name="pnlMotorInsurance">

@@ -674,6 +674,7 @@ import com.jdimension.jlawyer.persistence.PartyTypeBean;
 import com.jdimension.jlawyer.persistence.ServerSettingsBean;
 import com.jdimension.jlawyer.persistence.ServerSettingsBeanFacadeLocal;
 import com.jdimension.jlawyer.server.services.settings.ServerSettingsKeys;
+import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.SimpleDateFormat;
@@ -694,6 +695,17 @@ import org.jlawyer.plugins.calculation.StyledCalculationTable;
 public class PlaceHolderServerUtils extends PlaceHolders {
 
     private static final String DATE_FORMAT = "dd.MM.yyyy";
+
+    /**
+     * Formats a deductible amount for a placeholder: empty if no deductible was agreed or the amount
+     * is zero, otherwise the amount formatted with the given currency format.
+     */
+    private static String formatDeductibleAmount(boolean deductible, BigDecimal amount, DecimalFormat currencyFormat) {
+        if (!deductible || amount == null || amount.signum() == 0) {
+            return "";
+        }
+        return currencyFormat.format(amount);
+    }
 
     public static HashMap<String, Object> getPlaceHolderValues(HashMap<String, Object> placeHolders, ArchiveFileBean aFile, List<PartiesTriplet> selectedParties, String dictateSign, GenericCalculationTable calculationTable, HashMap<String, String> formsPlaceHolderValues, AppUserBean caseLawyer, AppUserBean caseAssistant, AppUserBean author, Invoice invoice, AppUserBean invoiceSender, GenericCalculationTable invoiceTable, GenericCalculationTable timesheetsTable, GenericCalculationTable timesheetSummaryTable, byte[] giroCode, String ingoText) throws Exception {
 
@@ -889,6 +901,24 @@ public class PlaceHolderServerUtils extends PlaceHolders {
             }
             if (placeHolders.containsKey(getPlaceHolderForType(_KFZVERS, ptb.getPlaceHolder()))) {
                 placeHolders.put(getPlaceHolderForType(_KFZVERS, ptb.getPlaceHolder()), val(selected.getMotorInsuranceNumber()));
+            }
+            if (placeHolders.containsKey(getPlaceHolderForType(_RECHTSSCHUTZ_SB, ptb.getPlaceHolder()))) {
+                placeHolders.put(getPlaceHolderForType(_RECHTSSCHUTZ_SB, ptb.getPlaceHolder()), selected.isDeductible() ? "ja" : "nein");
+            }
+            if (placeHolders.containsKey(getPlaceHolderForType(_RECHTSSCHUTZ_SBBETRAG, ptb.getPlaceHolder()))) {
+                placeHolders.put(getPlaceHolderForType(_RECHTSSCHUTZ_SBBETRAG, ptb.getPlaceHolder()), formatDeductibleAmount(selected.isDeductible(), selected.getDeductibleAmount(), currencyFormat));
+            }
+            if (placeHolders.containsKey(getPlaceHolderForType(_VRECHTSSCHUTZ_SB, ptb.getPlaceHolder()))) {
+                placeHolders.put(getPlaceHolderForType(_VRECHTSSCHUTZ_SB, ptb.getPlaceHolder()), selected.isTrafficDeductible() ? "ja" : "nein");
+            }
+            if (placeHolders.containsKey(getPlaceHolderForType(_VRECHTSSCHUTZ_SBBETRAG, ptb.getPlaceHolder()))) {
+                placeHolders.put(getPlaceHolderForType(_VRECHTSSCHUTZ_SBBETRAG, ptb.getPlaceHolder()), formatDeductibleAmount(selected.isTrafficDeductible(), selected.getTrafficDeductibleAmount(), currencyFormat));
+            }
+            if (placeHolders.containsKey(getPlaceHolderForType(_KFZVERS_SB, ptb.getPlaceHolder()))) {
+                placeHolders.put(getPlaceHolderForType(_KFZVERS_SB, ptb.getPlaceHolder()), selected.isMotorDeductible() ? "ja" : "nein");
+            }
+            if (placeHolders.containsKey(getPlaceHolderForType(_KFZVERS_SBBETRAG, ptb.getPlaceHolder()))) {
+                placeHolders.put(getPlaceHolderForType(_KFZVERS_SBBETRAG, ptb.getPlaceHolder()), formatDeductibleAmount(selected.isMotorDeductible(), selected.getMotorDeductibleAmount(), currencyFormat));
             }
             if (placeHolders.containsKey(getPlaceHolderForType(_EIGENE1, ptb.getPlaceHolder()))) {
                 placeHolders.put(getPlaceHolderForType(_EIGENE1, ptb.getPlaceHolder()), val(selected.getCustom1()));

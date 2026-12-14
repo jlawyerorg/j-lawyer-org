@@ -664,6 +664,7 @@
 package com.jdimension.jlawyer.persistence;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.Period;
@@ -748,6 +749,12 @@ public class AddressBean implements Serializable {
     private String insuranceName;
     @Column(name = "insurant")
     private String insurant;
+    @Basic(optional = false)
+    @Column(name = "deductible")
+    private boolean deductible;
+    @Basic(optional = false)
+    @Column(name = "deductible_amount")
+    private BigDecimal deductibleAmount = BigDecimal.ZERO;
 
     @Basic(optional = false)
     @Column(name = "trafficLegalProtection")
@@ -761,6 +768,12 @@ public class AddressBean implements Serializable {
     private String trafficInsuranceName;
     @Column(name = "trafficInsurant")
     private String trafficInsurant;
+    @Basic(optional = false)
+    @Column(name = "traffic_deductible")
+    private boolean trafficDeductible;
+    @Basic(optional = false)
+    @Column(name = "traffic_deductible_amount")
+    private BigDecimal trafficDeductibleAmount = BigDecimal.ZERO;
 
     @Basic(optional = false)
     @Column(name = "motorLegalProtection")
@@ -771,6 +784,12 @@ public class AddressBean implements Serializable {
     private String motorInsuranceName;
     @Column(name = "motorInsurant")
     private String motorInsurant;
+    @Basic(optional = false)
+    @Column(name = "motor_deductible")
+    private boolean motorDeductible;
+    @Basic(optional = false)
+    @Column(name = "motor_deductible_amount")
+    private BigDecimal motorDeductibleAmount = BigDecimal.ZERO;
     
     @Column(name = "title")
     private String title;
@@ -1480,6 +1499,90 @@ public class AddressBean implements Serializable {
      */
     public void setMotorLegalProtection(boolean motorLegalProtection) {
         this.motorLegalProtection = motorLegalProtection;
+    }
+
+    /**
+     * @return whether a deductible (Selbstbeteiligung) was agreed for general legal protection
+     */
+    public boolean isDeductible() {
+        return deductible;
+    }
+
+    /**
+     * @param deductible whether a deductible was agreed for general legal protection
+     */
+    public void setDeductible(boolean deductible) {
+        this.deductible = deductible;
+    }
+
+    /**
+     * @return the deductible amount for general legal protection, never null (0 if none)
+     */
+    public BigDecimal getDeductibleAmount() {
+        return deductibleAmount;
+    }
+
+    /**
+     * @param deductibleAmount the deductible amount for general legal protection; null is stored as 0
+     */
+    public void setDeductibleAmount(BigDecimal deductibleAmount) {
+        this.deductibleAmount = deductibleAmount == null ? BigDecimal.ZERO : deductibleAmount;
+    }
+
+    /**
+     * @return whether a deductible (Selbstbeteiligung) was agreed for traffic legal protection
+     */
+    public boolean isTrafficDeductible() {
+        return trafficDeductible;
+    }
+
+    /**
+     * @param trafficDeductible whether a deductible was agreed for traffic legal protection
+     */
+    public void setTrafficDeductible(boolean trafficDeductible) {
+        this.trafficDeductible = trafficDeductible;
+    }
+
+    /**
+     * @return the deductible amount for traffic legal protection, never null (0 if none)
+     */
+    public BigDecimal getTrafficDeductibleAmount() {
+        return trafficDeductibleAmount;
+    }
+
+    /**
+     * @param trafficDeductibleAmount the deductible amount for traffic legal protection; null is stored as 0
+     */
+    public void setTrafficDeductibleAmount(BigDecimal trafficDeductibleAmount) {
+        this.trafficDeductibleAmount = trafficDeductibleAmount == null ? BigDecimal.ZERO : trafficDeductibleAmount;
+    }
+
+    /**
+     * @return whether a deductible (Selbstbeteiligung) was agreed for motor insurance
+     */
+    public boolean isMotorDeductible() {
+        return motorDeductible;
+    }
+
+    /**
+     * @param motorDeductible whether a deductible was agreed for motor insurance
+     */
+    public void setMotorDeductible(boolean motorDeductible) {
+        this.motorDeductible = motorDeductible;
+    }
+
+    /**
+     * @return the deductible amount for motor insurance, never null (0 if none)
+     */
+    public BigDecimal getMotorDeductibleAmount() {
+        return motorDeductibleAmount;
+    }
+
+    /**
+     * @param motorDeductibleAmount the deductible amount for motor insurance; null is stored as 0
+     */
+    public void setMotorDeductibleAmount(BigDecimal motorDeductibleAmount) {
+        this.motorDeductibleAmount = motorDeductibleAmount == null ? BigDecimal.ZERO : motorDeductibleAmount;
     }
 
     /**

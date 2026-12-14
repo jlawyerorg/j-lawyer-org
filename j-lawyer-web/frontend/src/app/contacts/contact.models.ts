@@ -189,8 +189,8 @@ export function toContactRelationType(dto: Partial<ContactRelationType>): Contac
 /**
  * The writable contact shape (RestfulContactV2), all fields optional. Used verbatim as the request
  * body for create/update and as the editor's working copy — on edit it is cloned from the loaded
- * contact so unedited fields (insurance, external ids, …) round-trip unchanged. Short 0/1 flags are
- * kept as numbers; everything else is a string.
+ * contact so unedited fields (insurance, external ids, …) round-trip unchanged. Short 0/1 flags and
+ * monetary amounts (deductibles) are kept as numbers; everything else is a string.
  */
 export interface ContactData {
   id?: string;
@@ -210,6 +210,8 @@ export interface ContactData {
   legalProtection?: number; insuranceName?: string; insuranceNumber?: string; insurant?: string;
   trafficLegalProtection?: number; trafficInsuranceName?: string; trafficInsuranceNumber?: string; trafficInsurant?: string;
   motorLegalProtection?: number; motorInsuranceName?: string; motorInsuranceNumber?: string; motorInsurant?: string;
+  deductible?: number; deductibleAmount?: number; trafficDeductible?: number; trafficDeductibleAmount?: number;
+  motorDeductible?: number; motorDeductibleAmount?: number;
   taxDeduction?: number;
   complimentaryClose?: string; notice?: string;
   custom1?: string; custom2?: string; custom3?: string;

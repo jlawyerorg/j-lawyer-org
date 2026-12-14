@@ -776,6 +776,18 @@ public class PlaceHolders {
     public static final String _VRECHTSSCHUTZ = "{{###_VRECHTSSCHUTZ}}";
     @PlaceHolderInfo(category = PlaceHolderCategory.BETEILIGTE, label = "Kfz-Versicherung: Versicherungsschein")
     public static final String _KFZVERS = "{{###_KFZVERS}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.BETEILIGTE, label = "Rechtsschutz: Selbstbeteiligung (ja/nein)")
+    public static final String _RECHTSSCHUTZ_SB = "{{###_RECHTSSCHUTZ_SB}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.BETEILIGTE, label = "Rechtsschutz: Selbstbeteiligung Betrag")
+    public static final String _RECHTSSCHUTZ_SBBETRAG = "{{###_RECHTSSCHUTZ_SBBETRAG}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.BETEILIGTE, label = "Verkehrsrechtsschutz: Selbstbeteiligung (ja/nein)")
+    public static final String _VRECHTSSCHUTZ_SB = "{{###_VRECHTSSCHUTZ_SB}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.BETEILIGTE, label = "Verkehrsrechtsschutz: Selbstbeteiligung Betrag")
+    public static final String _VRECHTSSCHUTZ_SBBETRAG = "{{###_VRECHTSSCHUTZ_SBBETRAG}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.BETEILIGTE, label = "Kfz-Versicherung: Selbstbeteiligung (ja/nein)")
+    public static final String _KFZVERS_SB = "{{###_KFZVERS_SB}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.BETEILIGTE, label = "Kfz-Versicherung: Selbstbeteiligung Betrag")
+    public static final String _KFZVERS_SBBETRAG = "{{###_KFZVERS_SBBETRAG}}";
     @PlaceHolderInfo(category = PlaceHolderCategory.BETEILIGTE, label = "Eigenes Feld 1")
     public static final String _EIGENE1 = "{{###_EIGENE1}}";
     @PlaceHolderInfo(category = PlaceHolderCategory.BETEILIGTE, label = "Eigenes Feld 2")
@@ -1136,6 +1148,12 @@ public class PlaceHolders {
             ALLPLACEHOLDERS.add(_RECHTSSCHUTZ.replace("###", typePlaceHolder));
             ALLPLACEHOLDERS.add(_VRECHTSSCHUTZ.replace("###", typePlaceHolder));
             ALLPLACEHOLDERS.add(_KFZVERS.replace("###", typePlaceHolder));
+            ALLPLACEHOLDERS.add(_RECHTSSCHUTZ_SB.replace("###", typePlaceHolder));
+            ALLPLACEHOLDERS.add(_RECHTSSCHUTZ_SBBETRAG.replace("###", typePlaceHolder));
+            ALLPLACEHOLDERS.add(_VRECHTSSCHUTZ_SB.replace("###", typePlaceHolder));
+            ALLPLACEHOLDERS.add(_VRECHTSSCHUTZ_SBBETRAG.replace("###", typePlaceHolder));
+            ALLPLACEHOLDERS.add(_KFZVERS_SB.replace("###", typePlaceHolder));
+            ALLPLACEHOLDERS.add(_KFZVERS_SBBETRAG.replace("###", typePlaceHolder));
             ALLPLACEHOLDERS.add(_EIGENE1.replace("###", typePlaceHolder));
             ALLPLACEHOLDERS.add(_EIGENE2.replace("###", typePlaceHolder));
             ALLPLACEHOLDERS.add(_EIGENE3.replace("###", typePlaceHolder));

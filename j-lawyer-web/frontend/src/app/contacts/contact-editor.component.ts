@@ -6,7 +6,7 @@ import { ContactData } from './contact.models';
 import { OptionGroupsService } from './option-groups.service';
 import { CustomFieldsService } from '../settings/custom-fields.service';
 
-type FieldType = 'text' | 'textarea' | 'flag' | 'select';
+type FieldType = 'text' | 'textarea' | 'flag' | 'select' | 'amount';
 interface SelectOption { value: string; labelKey: string; }
 interface FieldDef {
   key: keyof ContactData;
@@ -21,6 +21,8 @@ interface FieldDef {
   defaultValue?: string;
   /** Explicit label text (overrides the `kontakte.field.<key>` translation), e.g. a configured custom-field label. */
   labelText?: string;
+  /** For an `amount` field: the 0/1 flag field that must be set for the amount to be editable. */
+  enabledBy?: keyof ContactData;
 }
 /** A titled cluster of fields within a tab (mirrors the desktop AddressPanel's TitledBorder groups). */
 interface GroupDef { titleKey?: string; fields: FieldDef[]; }
@@ -37,6 +39,9 @@ const GENDER_OPTIONS: SelectOption[] = [
   { value: 'LEGALENTITY', labelKey: 'kontakte.editor.gender.LEGALENTITY' },
   { value: 'UNDEFINED', labelKey: 'kontakte.editor.gender.UNDEFINED' },
 ];
+
+/** Monetary amount fields; normalised on load (0 → empty) and on save (empty → 0). */
+const AMOUNT_KEYS = ['deductibleAmount', 'trafficDeductibleAmount', 'motorDeductibleAmount'] as const;
 
 /**
  * Editor tabs, oriented on the desktop AddressPanel (Person / Organisation / Kontakt /
@@ -117,15 +122,18 @@ const TABS: TabDef[] = [
       },
       {
         titleKey: 'kontakte.editor.group.legalProtection',
-        fields: [{ key: 'legalProtection', type: 'flag' }, { key: 'insuranceName' }, { key: 'insuranceNumber' }, { key: 'insurant' }],
+        fields: [{ key: 'legalProtection', type: 'flag' }, { key: 'insuranceName' }, { key: 'insuranceNumber' }, { key: 'insurant' },
+                 { key: 'deductible', type: 'flag' }, { key: 'deductibleAmount', type: 'amount', sm: true, enabledBy: 'deductible' }],
       },
       {
         titleKey: 'kontakte.editor.group.trafficProtection',
-        fields: [{ key: 'trafficLegalProtection', type: 'flag' }, { key: 'trafficInsuranceName' }, { key: 'trafficInsuranceNumber' }, { key: 'trafficInsurant' }],
+        fields: [{ key: 'trafficLegalProtection', type: 'flag' }, { key: 'trafficInsuranceName' }, { key: 'trafficInsuranceNumber' }, { key: 'trafficInsurant' },
+                 { key: 'trafficDeductible', type: 'flag' }, { key: 'trafficDeductibleAmount', type: 'amount', sm: true, enabledBy: 'trafficDeductible' }],
       },
       {
         titleKey: 'kontakte.editor.group.motorProtection',
-        fields: [{ key: 'motorLegalProtection', type: 'flag' }, { key: 'motorInsuranceName' }, { key: 'motorInsuranceNumber' }, { key: 'motorInsurant' }],
+        fields: [{ key: 'motorLegalProtection', type: 'flag' }, { key: 'motorInsuranceName' }, { key: 'motorInsuranceNumber' }, { key: 'motorInsurant' },
+                 { key: 'motorDeductible', type: 'flag' }, { key: 'motorDeductibleAmount', type: 'amount', sm: true, enabledBy: 'motorDeductible' }],
       },
       {
         titleKey: 'kontakte.editor.group.tax',
@@ -190,6 +198,13 @@ const TABS: TabDef[] = [
                 <label class="fld wide">
                   <span class="lbl">{{ fd.labelText ? fd.labelText : ('kontakte.field.' + fd.key | transloco) }}</span>
                   <textarea rows="3" [ngModel]="strVal(fd.key)" (ngModelChange)="upd(fd.key, $event)"></textarea>
+                </label>
+              } @else if (fd.type === 'amount') {
+                <label class="fld" [class.sm]="fd.sm">
+                  <span class="lbl">{{ fd.labelText ? fd.labelText : ('kontakte.field.' + fd.key | transloco) }}</span>
+                  <input type="number" step="0.01" min="0" inputmode="decimal" class="amt"
+                         [disabled]="!!fd.enabledBy && !flagVal(fd.enabledBy)"
+                         [ngModel]="amountVal(fd.key)" (ngModelChange)="updAmount(fd.key, $event)" />
                 </label>
               } @else if (fd.type === 'select') {
                 <label class="fld" [class.sm]="fd.sm">
@@ -265,6 +280,8 @@ const TABS: TabDef[] = [
     textarea { resize: vertical; }
     .chk { display: flex; align-items: center; gap: 8px; font-size: .86rem; font-weight: 600; }
     .chk input { width: auto; }
+    .amt { text-align: right; }
+    input:disabled { opacity: .55; }
     .df { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--jl-line); }
     .spacer { flex: 1; }
     .btn { font: inherit; font-size: .85rem; font-weight: 650; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--jl-line-strong); background: var(--jl-surface); color: var(--jl-ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
@@ -320,7 +337,14 @@ export class ContactEditorComponent implements OnInit {
   ngOnInit(): void {
     const c = this.contact();
     if (c) {
-      this.f.set({ ...c });
+      const copy: ContactData = { ...c };
+      // A zero amount is shown as an empty input (as in the desktop client).
+      for (const key of AMOUNT_KEYS) {
+        if (!copy[key]) {
+          copy[key] = undefined;
+        }
+      }
+      this.f.set(copy);
     }
     this.customFieldsSvc.labels('address').subscribe((l) => {
       const map: Record<string, string> = {};
@@ -345,6 +369,18 @@ export class ContactEditorComponent implements OnInit {
     return this.f()[key] === 1;
   }
 
+  /** Current value of a monetary amount field (null = empty input). */
+  protected amountVal(key: keyof ContactData): number | null {
+    const v = this.f()[key];
+    return v == null ? null : Number(v);
+  }
+
+  /** Stores a monetary amount as typed; an empty input is kept as null until {@link submit}. */
+  protected updAmount(key: keyof ContactData, value: number | string | null): void {
+    const n = value === null || value === '' ? null : Number(value);
+    this.upd(key, n !== null && Number.isFinite(n) ? n : undefined);
+  }
+
   /** Updates a single field in the working copy. */
   protected upd<K extends keyof ContactData>(key: K, value: ContactData[K]): void {
     this.f.update((cur) => ({ ...cur, [key]: value }));
@@ -352,7 +388,14 @@ export class ContactEditorComponent implements OnInit {
 
   protected submit(): void {
     if (this.canSave()) {
-      this.save.emit(this.f());
+      // Amounts are always sent (rounded to cents, empty = 0): the server keeps the stored value for
+      // absent (null) fields, so an emptied input must be sent as 0 to actually clear the amount.
+      const out: ContactData = { ...this.f() };
+      for (const key of AMOUNT_KEYS) {
+        const n = Number(out[key]);
+        out[key] = Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+      }
+      this.save.emit(out);
     }
   }
 }

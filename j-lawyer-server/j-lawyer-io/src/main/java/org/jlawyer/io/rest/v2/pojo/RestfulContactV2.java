@@ -664,6 +664,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 package org.jlawyer.io.rest.v2.pojo;
 
 import com.jdimension.jlawyer.persistence.AddressBean;
+import java.math.BigDecimal;
 import java.util.Date;
 
 /**
@@ -687,17 +688,23 @@ public class RestfulContactV2 {
     private String insuranceNumber=null;
     private String insuranceName=null;
     private String insurant=null;
+    private Short deductible=null;
+    private BigDecimal deductibleAmount=null;
 
     private short trafficLegalProtection=0;
     private String trafficInsuranceNumber=null;
     private String trafficInsuranceName=null;
     private String trafficInsurant=null;
+    private Short trafficDeductible=null;
+    private BigDecimal trafficDeductibleAmount=null;
     private short taxDeduction=0;
 
     private short motorLegalProtection=0;
     private String motorInsuranceNumber=null;
     private String motorInsuranceName=null;
     private String motorInsurant=null;
+    private Short motorDeductible=null;
+    private BigDecimal motorDeductibleAmount=null;
     
     private String title=null;
     private String salutation=null;
@@ -802,6 +809,12 @@ public class RestfulContactV2 {
         ad.setMotorInsuranceNumber(this.getMotorInsuranceNumber());
         ad.setMotorInsurant(this.getMotorInsurant());
         ad.setMotorLegalProtection(this.getMotorLegalProtection()==1);
+        ad.setDeductible(this.getDeductible() != null && this.getDeductible() == 1);
+        ad.setDeductibleAmount(this.getDeductibleAmount());
+        ad.setTrafficDeductible(this.getTrafficDeductible() != null && this.getTrafficDeductible() == 1);
+        ad.setTrafficDeductibleAmount(this.getTrafficDeductibleAmount());
+        ad.setMotorDeductible(this.getMotorDeductible() != null && this.getMotorDeductible() == 1);
+        ad.setMotorDeductibleAmount(this.getMotorDeductibleAmount());
         ad.setName(this.getName());
         ad.setPhone(this.getPhone());
         ad.setSalutation(this.getSalutation());
@@ -888,6 +901,12 @@ public class RestfulContactV2 {
             ad.setMotorLegalProtection((short)1);
         else
             ad.setMotorLegalProtection((short)0);
+        ad.setDeductible(a.isDeductible() ? (short) 1 : (short) 0);
+        ad.setDeductibleAmount(a.getDeductibleAmount());
+        ad.setTrafficDeductible(a.isTrafficDeductible() ? (short) 1 : (short) 0);
+        ad.setTrafficDeductibleAmount(a.getTrafficDeductibleAmount());
+        ad.setMotorDeductible(a.isMotorDeductible() ? (short) 1 : (short) 0);
+        ad.setMotorDeductibleAmount(a.getMotorDeductibleAmount());
         ad.setName(a.getName());
         ad.setPhone(a.getPhone());
         ad.setSalutation(a.getSalutation());
@@ -1179,6 +1198,96 @@ public class RestfulContactV2 {
      */
     public void setMotorLegalProtection(short motorLegalProtection) {
         this.motorLegalProtection = motorLegalProtection;
+    }
+
+    /**
+     * @return whether a deductible (Selbstbeteiligung) was agreed for general legal protection (1) or not (0); null if not
+     * provided by the client, in which case an update keeps the stored value
+     */
+    public Short getDeductible() {
+        return deductible;
+    }
+
+    /**
+     * @param deductible whether a deductible was agreed for general legal protection (1) or not (0); null to leave unchanged on update
+     */
+    public void setDeductible(Short deductible) {
+        this.deductible = deductible;
+    }
+
+    /**
+     * @return the deductible amount for general legal protection; null if not provided by the client, in which case an
+     * update keeps the stored value
+     */
+    public BigDecimal getDeductibleAmount() {
+        return deductibleAmount;
+    }
+
+    /**
+     * @param deductibleAmount the deductible amount for general legal protection; null to leave unchanged on update
+     */
+    public void setDeductibleAmount(BigDecimal deductibleAmount) {
+        this.deductibleAmount = deductibleAmount;
+    }
+
+    /**
+     * @return whether a deductible (Selbstbeteiligung) was agreed for traffic legal protection (1) or not (0); null if not
+     * provided by the client, in which case an update keeps the stored value
+     */
+    public Short getTrafficDeductible() {
+        return trafficDeductible;
+    }
+
+    /**
+     * @param trafficDeductible whether a deductible was agreed for traffic legal protection (1) or not (0); null to leave unchanged on update
+     */
+    public void setTrafficDeductible(Short trafficDeductible) {
+        this.trafficDeductible = trafficDeductible;
+    }
+
+    /**
+     * @return the deductible amount for traffic legal protection; null if not provided by the client, in which case an
+     * update keeps the stored value
+     */
+    public BigDecimal getTrafficDeductibleAmount() {
+        return trafficDeductibleAmount;
+    }
+
+    /**
+     * @param trafficDeductibleAmount the deductible amount for traffic legal protection; null to leave unchanged on update
+     */
+    public void setTrafficDeductibleAmount(BigDecimal trafficDeductibleAmount) {
+        this.trafficDeductibleAmount = trafficDeductibleAmount;
+    }
+
+    /**
+     * @return whether a deductible (Selbstbeteiligung) was agreed for motor insurance (1) or not (0); null if not
+     * provided by the client, in which case an update keeps the stored value
+     */
+    public Short getMotorDeductible() {
+        return motorDeductible;
+    }
+
+    /**
+     * @param motorDeductible whether a deductible was agreed for motor insurance (1) or not (0); null to leave unchanged on update
+     */
+    public void setMotorDeductible(Short motorDeductible) {
+        this.motorDeductible = motorDeductible;
+    }
+
+    /**
+     * @return the deductible amount for motor insurance; null if not provided by the client, in which case an
+     * update keeps the stored value
+     */
+    public BigDecimal getMotorDeductibleAmount() {
+        return motorDeductibleAmount;
+    }
+
+    /**
+     * @param motorDeductibleAmount the deductible amount for motor insurance; null to leave unchanged on update
+     */
+    public void setMotorDeductibleAmount(BigDecimal motorDeductibleAmount) {
+        this.motorDeductibleAmount = motorDeductibleAmount;
     }
 
     /**

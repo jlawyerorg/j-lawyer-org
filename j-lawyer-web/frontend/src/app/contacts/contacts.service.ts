@@ -44,6 +44,8 @@ interface ContactDto {
   legalProtection?: number; insuranceName?: string; insuranceNumber?: string; insurant?: string;
   trafficLegalProtection?: number; trafficInsuranceName?: string; trafficInsuranceNumber?: string; trafficInsurant?: string;
   motorLegalProtection?: number; motorInsuranceName?: string; motorInsuranceNumber?: string; motorInsurant?: string;
+  deductible?: number; deductibleAmount?: number; trafficDeductible?: number; trafficDeductibleAmount?: number;
+  motorDeductible?: number; motorDeductibleAmount?: number;
   taxDeduction?: number;
   complimentaryClose?: string; notice?: string;
   custom1?: string; custom2?: string; custom3?: string;
@@ -472,6 +474,13 @@ function flag(labelKey: string, value: number | undefined): ContactKV | null {
   return value === 1 ? { labelKey, value: 'ja' } : null;
 }
 
+const AMOUNT_FORMAT = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+
+/** Renders a deductible amount (formatted as EUR) when its 0/1 flag is set and the amount is non-zero. */
+function amount(labelKey: string, flagValue: number | undefined, value: number | null | undefined): ContactKV | null {
+  return flagValue === 1 && value ? { labelKey, value: AMOUNT_FORMAT.format(value) } : null;
+}
+
 function toDetail(dto: ContactDto): ContactDetail {
   const type = contactType(dto.company ?? '');
   const honorific = [dto.salutation, dto.title].map((s) => (s ?? '').trim()).filter(Boolean).join(' ');
@@ -530,14 +539,20 @@ function toDetail(dto: ContactDto): ContactDetail {
       kv('insuranceName', dto.insuranceName),
       kv('insuranceNumber', dto.insuranceNumber),
       kv('insurant', dto.insurant),
+      flag('deductible', dto.deductible),
+      amount('deductibleAmount', dto.deductible, dto.deductibleAmount),
       flag('trafficLegalProtection', dto.trafficLegalProtection),
       kv('trafficInsuranceName', dto.trafficInsuranceName),
       kv('trafficInsuranceNumber', dto.trafficInsuranceNumber),
       kv('trafficInsurant', dto.trafficInsurant),
+      flag('trafficDeductible', dto.trafficDeductible),
+      amount('trafficDeductibleAmount', dto.trafficDeductible, dto.trafficDeductibleAmount),
       flag('motorLegalProtection', dto.motorLegalProtection),
       kv('motorInsuranceName', dto.motorInsuranceName),
       kv('motorInsuranceNumber', dto.motorInsuranceNumber),
       kv('motorInsurant', dto.motorInsurant),
+      flag('motorDeductible', dto.motorDeductible),
+      amount('motorDeductibleAmount', dto.motorDeductible, dto.motorDeductibleAmount),
       flag('taxDeduction', dto.taxDeduction),
     ]),
     section('letter', [

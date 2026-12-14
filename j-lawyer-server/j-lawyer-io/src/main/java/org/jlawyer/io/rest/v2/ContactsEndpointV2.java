@@ -1025,6 +1025,26 @@ public class ContactsEndpointV2 implements ContactsEndpointLocalV2 {
             currentContact.setMotorInsuranceNumber(contact.getMotorInsuranceNumber());
             currentContact.setMotorInsurant(contact.getMotorInsurant());
             currentContact.setMotorLegalProtection(contact.getMotorLegalProtection() == 1);
+            // deductible fields are optional: absent (null) values keep the stored value, so clients
+            // unaware of these fields do not reset them
+            if (contact.getDeductible() != null) {
+                currentContact.setDeductible(contact.getDeductible() == 1);
+            }
+            if (contact.getDeductibleAmount() != null) {
+                currentContact.setDeductibleAmount(contact.getDeductibleAmount());
+            }
+            if (contact.getTrafficDeductible() != null) {
+                currentContact.setTrafficDeductible(contact.getTrafficDeductible() == 1);
+            }
+            if (contact.getTrafficDeductibleAmount() != null) {
+                currentContact.setTrafficDeductibleAmount(contact.getTrafficDeductibleAmount());
+            }
+            if (contact.getMotorDeductible() != null) {
+                currentContact.setMotorDeductible(contact.getMotorDeductible() == 1);
+            }
+            if (contact.getMotorDeductibleAmount() != null) {
+                currentContact.setMotorDeductibleAmount(contact.getMotorDeductibleAmount());
+            }
             currentContact.setName(contact.getName());
             currentContact.setPhone(contact.getPhone());
             currentContact.setSalutation(contact.getSalutation());
