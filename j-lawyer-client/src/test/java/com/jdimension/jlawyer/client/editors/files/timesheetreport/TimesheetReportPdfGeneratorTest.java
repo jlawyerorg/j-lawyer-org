@@ -11,6 +11,7 @@ import java.util.List;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
@@ -67,6 +68,10 @@ public class TimesheetReportPdfGeneratorTest {
             assertTrue(text.contains(TimesheetActivityClassifier.OTHER));
             assertTrue(text.contains("Gesamtarbeitszeit: " + TimesheetReportPdfGenerator.formatMinutes(data.getTotalMinutes())));
             assertTrue(text.contains("Seite 1 von " + doc.getNumberOfPages()));
+            // times of day must never be shown, only dates and durations
+            assertFalse(text.contains("09:00"));
+            assertFalse(text.contains("09:40"));
+            assertFalse(text.contains(" bis 09"));
         }
     }
 

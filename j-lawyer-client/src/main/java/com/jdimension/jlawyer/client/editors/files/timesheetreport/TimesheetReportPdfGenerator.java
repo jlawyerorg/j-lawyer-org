@@ -698,6 +698,9 @@ import java.util.function.Function;
  * Renders a {@link TimesheetReportData} as PDF time sheet ("Stundenauflistung"):
  * overview, working time per person and per activity (donut chart and table),
  * time entries grouped by day and the grand total.
+ * <p>
+ * The report deliberately shows dates and durations only, never times of day:
+ * the recipient is not supposed to learn when exactly work was done on a day.
  *
  * @author jens
  */
@@ -731,8 +734,6 @@ public class TimesheetReportPdfGenerator {
 
     private final DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMAN);
     private final SimpleDateFormat dateFormat = new SimpleDateFormat("dd.MM.yyyy");
-    private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm");
-    private final SimpleDateFormat createdFormat = new SimpleDateFormat("dd.MM.yyyy HH:mm");
     private final DecimalFormat percentFormat = new DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.GERMAN));
 
     /**
@@ -811,7 +812,7 @@ public class TimesheetReportPdfGenerator {
         }
 
         /**
-         * @param createdAt creation time printed in the footer
+         * @param createdAt creation date printed in the footer (date only)
          * @return this
          */
         public Options createdAt(Date createdAt) {
@@ -1077,13 +1078,11 @@ public class TimesheetReportPdfGenerator {
 
         String entryColumn = options.allPersons ? "Person / Position" : "Position";
         for (Map.Entry<LocalDate, List<TimesheetReportData.Entry>> day : data.getEntriesPerDay().entrySet()) {
-            PdfPTable t = new PdfPTable(new float[]{6f, 1f, 2f});
+            PdfPTable t = new PdfPTable(new float[]{5f, 1f});
             t.setWidthPercentage(100);
-            t.addCell(bar(dayFormat.format(day.getKey()), fBarSmall, COLOR_COLUMN_HEADER, 3));
+            t.addCell(bar(dayFormat.format(day.getKey()), fBarSmall, COLOR_COLUMN_HEADER, 2));
             t.addCell(columnHeader(entryColumn, COLOR_DAY_COLUMNS, fNormal));
-            PdfPCell durationHeader = columnHeader("Dauer", COLOR_DAY_COLUMNS, fNormal);
-            durationHeader.setColspan(2);
-            t.addCell(durationHeader);
+            t.addCell(columnHeader("Dauer", COLOR_DAY_COLUMNS, fNormal));
             t.setHeaderRows(2);
 
             int row = 0;
@@ -1113,9 +1112,8 @@ public class TimesheetReportPdfGenerator {
                 }
                 t.addCell(dataCell(text, bg, Element.ALIGN_LEFT));
                 t.addCell(dataCell(new Phrase(formatMinutes(e.getMinutes()), fNormal), bg, Element.ALIGN_LEFT));
-                t.addCell(dataCell(new Phrase(timeFormat.format(p.getStarted()) + " bis " + timeFormat.format(p.getStopped()), fSmall), bg, Element.ALIGN_LEFT));
             }
-            totalRow(t, "Tagesarbeitszeit:", data.getMinutesOfDay(day.getKey()), 2);
+            totalRow(t, "Tagesarbeitszeit:", data.getMinutesOfDay(day.getKey()), 1);
             t.setSpacingAfter(6);
             doc.add(t);
         }
@@ -1222,7 +1220,7 @@ public class TimesheetReportPdfGenerator {
             String pageText = "Seite " + writer.getPageNumber() + " von ";
             ColumnText.showTextAligned(cb, Element.ALIGN_LEFT, new Phrase(pageText, f), left, y, 0);
             cb.addTemplate(this.totalPages, left + baseFont.getWidthPoint(pageText, 8), y);
-            ColumnText.showTextAligned(cb, Element.ALIGN_RIGHT, new Phrase("Erstellt am: " + createdFormat.format(options.createdAt), f), right, y, 0);
+            ColumnText.showTextAligned(cb, Element.ALIGN_RIGHT, new Phrase("Erstellt am: " + dateFormat.format(options.createdAt), f), right, y, 0);
         }
 
         @Override

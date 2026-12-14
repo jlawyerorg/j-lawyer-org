@@ -678,12 +678,14 @@ import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
+import com.jdimension.jlawyer.persistence.Invoice;
 import com.jdimension.jlawyer.persistence.TimesheetPosition;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.io.File;
 import java.nio.file.Files;
+import java.text.Collator;
 import java.text.SimpleDateFormat;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -692,9 +694,13 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JFileChooser;
@@ -705,7 +711,8 @@ import org.apache.log4j.Logger;
 
 /**
  * Modal dialog that creates a time sheet ("Stundenauflistung") of a timesheet
- * as PDF, restricted to a period and optionally to one person, and shows it
+ * as PDF, restricted to a period, optionally to one person and optionally to
+ * the entries of one invoice or the entries not yet invoiced, and shows it
  * as preview. The PDF can be saved to the file system or added to the case.
  *
  * @author jens
@@ -754,6 +761,93 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
     }
 
     /**
+     * Wrapper for the invoice filter: all entries, entries without invoice
+     * ("nicht abgerechnet") or the entries assigned to one invoice.
+     */
+    private static class InvoiceItem {
+
+        private static final int ALL = 0;
+        private static final int NOT_INVOICED = 1;
+        private static final int INVOICE = 2;
+
+        private final int kind;
+        private final Invoice invoice;
+        private final String label;
+
+        InvoiceItem(int kind, Invoice invoice, String label) {
+            this.kind = kind;
+            this.invoice = invoice;
+            this.label = label;
+        }
+
+        boolean matches(TimesheetPosition p) {
+            switch (this.kind) {
+                case NOT_INVOICED:
+                    return p.getInvoice() == null;
+                case INVOICE:
+                    return p.getInvoice() != null && p.getInvoice().getId() != null && p.getInvoice().getId().equals(this.invoice.getId());
+                default:
+                    return true;
+            }
+        }
+
+        /**
+         * @return text for subtitle and file name, null if not filtered
+         */
+        String filterText() {
+            switch (this.kind) {
+                case NOT_INVOICED:
+                    return "nicht abgerechnet";
+                case INVOICE:
+                    String nr = this.invoice.getInvoiceNumber();
+                    return "Beleg " + (nr == null || nr.trim().isEmpty() ? "(ohne Nummer)" : nr.trim());
+                default:
+                    return null;
+            }
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    private static String invoiceLabel(Invoice i) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(i.getInvoiceNumber() == null || i.getInvoiceNumber().trim().isEmpty() ? "(ohne Nummer)" : i.getInvoiceNumber().trim());
+        if (i.getName() != null && !i.getName().trim().isEmpty()) {
+            sb.append(" - ").append(i.getName().trim());
+        }
+        return sb.toString();
+    }
+
+    /**
+     * @return the time entries matching the selected invoice filter
+     */
+    private List<TimesheetPosition> filteredPositions() {
+        InvoiceItem item = (InvoiceItem) this.cmbInvoice.getSelectedItem();
+        if (item == null || item.kind == InvoiceItem.ALL) {
+            return this.positions;
+        }
+        List<TimesheetPosition> l = new ArrayList<>();
+        for (TimesheetPosition p : this.positions) {
+            if (p != null && item.matches(p)) {
+                l.add(p);
+            }
+        }
+        return l;
+    }
+
+    /**
+     * @return description of the selected invoice filter, null if all entries
+     * are selected
+     */
+    private String invoiceFilterText() {
+        InvoiceItem item = (InvoiceItem) this.cmbInvoice.getSelectedItem();
+        return item == null ? null : item.filterText();
+    }
+
+    /**
      * Creates new form TimesheetReportDialog
      *
      * @param parent the parent dialog
@@ -784,6 +878,21 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
         ComponentUtils.restoreDialogSize(this);
 
         this.adjusting = true;
+        DefaultComboBoxModel invoiceModel = new DefaultComboBoxModel();
+        invoiceModel.addElement(new InvoiceItem(InvoiceItem.ALL, null, "alle Zeiten"));
+        invoiceModel.addElement(new InvoiceItem(InvoiceItem.NOT_INVOICED, null, "nicht abgerechnet"));
+        Map<String, Invoice> invoices = new LinkedHashMap<>();
+        for (TimesheetPosition p : this.positions) {
+            if (p != null && p.getInvoice() != null && p.getInvoice().getId() != null) {
+                invoices.putIfAbsent(p.getInvoice().getId(), p.getInvoice());
+            }
+        }
+        Collator collator = Collator.getInstance(Locale.GERMAN);
+        invoices.values().stream()
+                .sorted(Comparator.comparing(TimesheetReportDialog::invoiceLabel, collator))
+                .forEach(i -> invoiceModel.addElement(new InvoiceItem(InvoiceItem.INVOICE, i, invoiceLabel(i))));
+        this.cmbInvoice.setModel(invoiceModel);
+
         this.cmbRange.setModel(new DefaultComboBoxModel(new String[]{RANGE_ALL, RANGE_THIS_MONTH, RANGE_LAST_MONTH, RANGE_THIS_WEEK, RANGE_LAST_WEEK, RANGE_CUSTOM}));
         this.cmbRange.setSelectedItem(RANGE_ALL);
         this.applyRange(RANGE_ALL);
@@ -868,7 +977,7 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
         Date from = null;
         Date to = null;
         if (RANGE_ALL.equals(range)) {
-            for (TimesheetPosition p : this.positions) {
+            for (TimesheetPosition p : this.filteredPositions()) {
                 if (p.getStarted() != null && (from == null || p.getStarted().before(from))) {
                     from = p.getStarted();
                 }
@@ -925,6 +1034,8 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
         final String principalId = principal == null ? null : principal.principalId;
         final boolean allPersons = principalId == null;
         final String personHeading = allPersons ? "alle Personen" : principal.label;
+        final List<TimesheetPosition> selected = this.filteredPositions();
+        final String invoiceFilter = this.invoiceFilterText();
 
         SimpleDateFormat df = new SimpleDateFormat("dd.MM.yyyy");
         StringBuilder subtitle = new StringBuilder();
@@ -938,6 +1049,9 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
         subtitle.append(this.timesheetName);
         if (from != null || to != null) {
             subtitle.append(" (").append(from == null ? "..." : df.format(from)).append(" bis ").append(to == null ? "..." : df.format(to)).append(")");
+        }
+        if (invoiceFilter != null) {
+            subtitle.append(" - ").append(invoiceFilter);
         }
 
         final TimesheetReportPdfGenerator.Options options = new TimesheetReportPdfGenerator.Options()
@@ -958,7 +1072,7 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
 
             @Override
             protected byte[] doInBackground() throws Exception {
-                this.data = new TimesheetReportData(positions, from, to, principalId, intervalMinutes, classifier);
+                this.data = new TimesheetReportData(selected, from, to, principalId, intervalMinutes, classifier);
                 return new TimesheetReportPdfGenerator().generate(this.data, options);
             }
 
@@ -1013,6 +1127,10 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
         if (from != null && to != null) {
             sb.append(" ").append(df.format(from)).append(" bis ").append(df.format(to));
         }
+        String invoiceFilter = this.invoiceFilterText();
+        if (invoiceFilter != null) {
+            sb.append(" ").append(invoiceFilter);
+        }
         String name = sb.toString().replaceAll("[\\\\/:*?\"<>|,§%&={}\\[\\]]", "_").replaceAll("\\s+", " ").trim();
         return name + ".pdf";
     }
@@ -1037,6 +1155,8 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
         cmdToSelector = new javax.swing.JButton();
         lblPrincipal = new javax.swing.JLabel();
         cmbPrincipal = new javax.swing.JComboBox();
+        lblInvoice = new javax.swing.JLabel();
+        cmbInvoice = new javax.swing.JComboBox();
         cmdRefresh = new javax.swing.JButton();
         pnlPreview = new javax.swing.JPanel();
         pnlBottom = new javax.swing.JPanel();
@@ -1121,6 +1241,16 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
             }
         });
         pnlFilter.add(cmbPrincipal);
+
+        lblInvoice.setText("Beleg:");
+        pnlFilter.add(lblInvoice);
+
+        cmbInvoice.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmbInvoiceActionPerformed(evt);
+            }
+        });
+        pnlFilter.add(cmbInvoice);
 
         cmdRefresh.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/reload.png"))); // NOI18N
         cmdRefresh.setText("Aktualisieren");
@@ -1248,6 +1378,17 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
         this.regenerate();
     }//GEN-LAST:event_cmbPrincipalActionPerformed
 
+    private void cmbInvoiceActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmbInvoiceActionPerformed
+        if (this.adjusting) {
+            return;
+        }
+        // "gesamter Zeitraum" follows the entries of the selected invoice
+        if (this.cmbRange.getSelectedItem() != null && RANGE_ALL.equals(this.cmbRange.getSelectedItem().toString())) {
+            this.applyRange(RANGE_ALL);
+        }
+        this.regenerate();
+    }//GEN-LAST:event_cmbInvoiceActionPerformed
+
     private void cmdRefreshActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdRefreshActionPerformed
         this.regenerate();
     }//GEN-LAST:event_cmdRefreshActionPerformed
@@ -1334,6 +1475,7 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
     }//GEN-LAST:event_cmdCloseActionPerformed
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JComboBox cmbInvoice;
     private javax.swing.JComboBox cmbPrincipal;
     private javax.swing.JComboBox cmbRange;
     private javax.swing.JButton cmdAddToCase;
@@ -1343,6 +1485,7 @@ public class TimesheetReportDialog extends javax.swing.JDialog {
     private javax.swing.JButton cmdSaveAs;
     private javax.swing.JButton cmdToSelector;
     private javax.swing.JLabel lblFrom;
+    private javax.swing.JLabel lblInvoice;
     private javax.swing.JLabel lblPrincipal;
     private javax.swing.JLabel lblRange;
     private javax.swing.JLabel lblStatus;
