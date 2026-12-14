@@ -666,9 +666,17 @@ package com.jdimension.jlawyer.client.editors.documents.viewer;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.pojo.EdaDocumentView;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
+import java.awt.Component;
 import java.nio.charset.Charset;
+import java.text.SimpleDateFormat;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import javax.swing.Icon;
+import javax.swing.ImageIcon;
+import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
 import org.apache.log4j.Logger;
 
@@ -838,11 +846,17 @@ public class EdaPanel extends javax.swing.JPanel implements PreviewPanel {
             return;
         }
 
+        boolean messages = view.isIncoming() && !view.getMessages().isEmpty();
+
         StringBuilder header = new StringBuilder("<html>");
         header.append("<b>").append(view.isIncoming()
                 ? "Eingehende Nachricht des Mahngerichts" : "Ausgehender Antrag an das Mahngericht")
                 .append("</b>");
-        if (view.getBelartLabel() != null) {
+        if (messages) {
+            // a court's file mixes news - the heading says what is in it, failures in red, so none
+            // is overlooked among the good news
+            header.append(" - ").append(contentsOf(view));
+        } else if (view.getBelartLabel() != null) {
             header.append(" - ").append(view.getBelartLabel());
         } else if (view.getBelart() != null) {
             header.append(" - Satzart ").append(view.getBelart());
@@ -862,7 +876,21 @@ public class EdaPanel extends javax.swing.JPanel implements PreviewPanel {
 
         DefaultMutableTreeNode root = new DefaultMutableTreeNode(
                 this.docName == null ? "EDA-Datei" : this.docName);
+        DefaultMutableTreeNode messageNode = null;
+        EdaDocumentView.EdaMessageView openMessage = null;
         for (EdaDocumentView.EdaRecordView record : view.getRecords()) {
+            DefaultMutableTreeNode parent = root;
+            if (messages) {
+                EdaDocumentView.EdaMessageView message = messageAt(view, record.getPosition());
+                if (message != null && message != openMessage) {
+                    openMessage = message;
+                    messageNode = messageNode(message);
+                    root.add(messageNode);
+                }
+                if (message != null) {
+                    parent = messageNode;
+                }
+            }
             DefaultMutableTreeNode node = new DefaultMutableTreeNode(labelOf(record));
             for (EdaDocumentView.EdaFieldView field : record.getFields()) {
                 // the long name first, because that is what the reader can do something with; the
@@ -873,16 +901,137 @@ public class EdaPanel extends javax.swing.JPanel implements PreviewPanel {
                         + (field.getValue() == null || field.getValue().isEmpty()
                         ? "-" : field.getValue())));
             }
-            root.add(node);
+            parent.add(node);
         }
 
         SwingUtilities.invokeLater(() -> {
             this.lblHeader.setText(header.toString());
+            int tab = this.tabs.indexOfComponent(this.pnlApplication);
+            if (tab >= 0) {
+                this.tabs.setTitleAt(tab, view.isIncoming() ? "Nachrichten" : "Antragsdaten");
+            }
+            this.treeRecords.setCellRenderer(new MessageTreeRenderer());
             this.treeRecords.setModel(new DefaultTreeModel(root));
             // the records are what the reader came for; their fields open when wanted, because a
             // file of a hundred records with every field expanded is unreadable again
             this.treeRecords.expandRow(0);
         });
+    }
+
+    /**
+     * What a court's file contains, e.g. "8 x Mahnbescheid erlassen, 2 x Monierung", with the
+     * failures in red.
+     */
+    private static String contentsOf(EdaDocumentView view) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        Map<String, Boolean> failed = new LinkedHashMap<>();
+        for (EdaDocumentView.EdaMessageView m : view.getMessages()) {
+            counts.merge(m.getTitle(), 1, Integer::sum);
+            failed.merge(m.getTitle(), m.isFailure(), Boolean::logicalOr);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            String part = e.getValue() + " &times; " + escape(e.getKey());
+            sb.append(Boolean.TRUE.equals(failed.get(e.getKey()))
+                    ? "<font color=\"#c0392b\"><b>" + part + "</b></font>" : part);
+        }
+        return sb.toString();
+    }
+
+    private static EdaDocumentView.EdaMessageView messageAt(EdaDocumentView view, int position) {
+        for (EdaDocumentView.EdaMessageView m : view.getMessages()) {
+            if (position >= m.getFirstRecord() && position <= m.getLastRecord()) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The node of one message: what it is and which matter it concerns, then what the court says
+     * and the figures it carries, then its records.
+     */
+    private static DefaultMutableTreeNode messageNode(EdaDocumentView.EdaMessageView message) {
+        StringBuilder label = new StringBuilder();
+        label.append(message.getPosition()).append(". ").append(message.getTitle());
+        if (message.getOwnReference() != null) {
+            label.append(" - ").append(message.getOwnReference());
+        }
+        if (message.getCourtFileNumber() != null) {
+            label.append(" - Gesch.-Nr. ").append(message.getCourtFileNumber());
+        }
+        if (message.getReportedDate() != null) {
+            label.append(" - ").append(new SimpleDateFormat("dd.MM.yyyy").format(message.getReportedDate()));
+        }
+        DefaultMutableTreeNode node = new DefaultMutableTreeNode(new MessageLabel(label.toString(), message));
+        if (message.getDescription() != null) {
+            String[] parts = message.getDescription().split("\n");
+            node.add(new DefaultMutableTreeNode("Mitteilung: " + parts[0]));
+            for (int i = 1; i < parts.length; i++) {
+                if (!parts[i].trim().isEmpty()) {
+                    node.add(new DefaultMutableTreeNode(parts[i].trim()));
+                }
+            }
+        }
+        for (Map.Entry<String, String> detail : message.getDetails().entrySet()) {
+            node.add(new DefaultMutableTreeNode(detail.getKey() + ": " + detail.getValue()));
+        }
+        return node;
+    }
+
+    private static String escape(String text) {
+        return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;");
+    }
+
+    /**
+     * The label of a message node, carrying the message so the renderer can pick its icon.
+     */
+    private static final class MessageLabel {
+
+        private final String text;
+        private final EdaDocumentView.EdaMessageView message;
+
+        private MessageLabel(String text, EdaDocumentView.EdaMessageView message) {
+            this.text = text;
+            this.message = message;
+        }
+
+        @Override
+        public String toString() {
+            return this.text;
+        }
+    }
+
+    /**
+     * Marks each message the way the import of court messages does: green for good news, yellow for
+     * news that needs a look, red for a failure.
+     */
+    private static final class MessageTreeRenderer extends DefaultTreeCellRenderer {
+
+        private static final Icon ICON_SUCCESS = new ImageIcon(
+                EdaPanel.class.getResource("/icons/agt_action_success.png"));
+        private static final Icon ICON_ATTENTION = new ImageIcon(
+                EdaPanel.class.getResource("/icons/warning.png"));
+        private static final Icon ICON_FAILURE = new ImageIcon(
+                EdaPanel.class.getResource("/icons/cancel.png"));
+
+        @Override
+        public Component getTreeCellRendererComponent(JTree tree, Object value, boolean selected,
+                boolean expanded, boolean leaf, int row, boolean hasFocus) {
+            Component c = super.getTreeCellRendererComponent(tree, value, selected, expanded, leaf, row,
+                    hasFocus);
+            if (value instanceof DefaultMutableTreeNode
+                    && ((DefaultMutableTreeNode) value).getUserObject() instanceof MessageLabel) {
+                EdaDocumentView.EdaMessageView m
+                        = ((MessageLabel) ((DefaultMutableTreeNode) value).getUserObject()).message;
+                setIcon(m.isFailure() ? ICON_FAILURE
+                        : m.isNeedsAttention() ? ICON_ATTENTION : ICON_SUCCESS);
+            }
+            return c;
+        }
     }
 
     private String labelOf(EdaDocumentView.EdaRecordView record) {

@@ -809,7 +809,7 @@ public class EdaApplicationPdfWriter {
         String note = "Diese Übersicht gibt den Inhalt der Datei "
                 + (summary.getDocumentName() == null ? "" : summary.getDocumentName())
                 + " wieder. Es wird nichts berechnet und nichts ergänzt; "
-                + "was der Antrag nicht sagt, steht hier nicht.";
+                + "was die Datei nicht sagt, steht hier nicht.";
 
         // Umgebrochen wie jeder andere Text auch: der Dateiname ist so lang, wie ihn jemand nennt,
         // und in einer Zeile lief der Satz ueber den rechten Rand hinaus.

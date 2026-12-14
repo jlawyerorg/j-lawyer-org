@@ -690,6 +690,8 @@ public class DunningMessageProposal implements Serializable {
     private boolean aboutTheTransmission;
     private boolean movesProcedure;
     private String warning;
+    private boolean needsAttention;
+    private boolean failure;
 
     /**
      * @return where the message sits in the file, counted from one, so the user can find it again
@@ -823,6 +825,29 @@ public class DunningMessageProposal implements Serializable {
 
     public void setWarning(String warning) {
         this.warning = warning;
+    }
+
+    /**
+     * @return whether the news needs somebody to look at it, e.g. an objection or a monition
+     */
+    public boolean isNeedsAttention() {
+        return needsAttention;
+    }
+
+    public void setNeedsAttention(boolean needsAttention) {
+        this.needsAttention = needsAttention;
+    }
+
+    /**
+     * @return whether the message reports that something did not go through - a monition or a
+     * failed service
+     */
+    public boolean isFailure() {
+        return failure;
+    }
+
+    public void setFailure(boolean failure) {
+        this.failure = failure;
     }
 
     /**

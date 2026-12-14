@@ -818,6 +818,29 @@ public class EdaMessageInterpreter {
     }
 
     /**
+     * Whether a message reports that something did not go through: the application was monished, or
+     * the Mahnbescheid or Vollstreckungsbescheid could not be served. Other news that needs attention
+     * - an objection, a referral - is part of the ordinary course and is not a failure.
+     *
+     * @param message the message
+     * @return whether the message reports a failure
+     */
+    public boolean isFailure(EdaMessage message) {
+        if (message == null || message.getSatzart() == null) {
+            return false;
+        }
+        if (EdaMessageLayouts.SATZART_MONIERUNG.equals(message.getSatzart())) {
+            return true;
+        }
+        if (EdaMessageLayouts.SATZART_ZUSTELLUNG.equals(message.getSatzart())) {
+            String kind = message.getMessageKind() == null ? "" : message.getMessageKind().trim();
+            return EdaMessageLayouts.KIND_MB_NOT_SERVED.equals(kind)
+                    || EdaMessageLayouts.KIND_VB_NOT_SERVED.equals(kind);
+        }
+        return false;
+    }
+
+    /**
      * What the court objects to, from the monition data records (G02) and the list of error keys.
      *
      * Each error key is named once with its text, followed by what the application said in the
@@ -880,10 +903,191 @@ public class EdaMessageInterpreter {
      */
     private static String valueOf(String format, String content) {
         if ("2".equals(format) && content.matches("\\d+")) {
-            DecimalFormat amount = new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.GERMANY));
-            return amount.format(new BigDecimal(content).movePointLeft(2)) + " EUR";
+            return formatCents(content);
         }
         return content;
+    }
+
+    /**
+     * An amount the court sends in cents, without separator, as a person reads it.
+     *
+     * @param cents the digits, e.g. 0014150
+     * @return e.g. "141,50 EUR", or null where the value is empty or not a number
+     */
+    static String formatCents(String cents) {
+        if (cents == null || !cents.trim().matches("\\d+")) {
+            return null;
+        }
+        DecimalFormat amount = new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.GERMANY));
+        return amount.format(new BigDecimal(cents.trim()).movePointLeft(2)) + " EUR";
+    }
+
+    /**
+     * The court's file number as it prints it: 26999968900 becomes 26-9999689-0-0. Anything not of
+     * that shape is returned as it stands.
+     *
+     * @param fileNumber the file number from the message
+     * @return the printed form, or null for an empty one
+     */
+    public static String formatCourtFileNumber(String fileNumber) {
+        if (fileNumber == null || fileNumber.trim().isEmpty()) {
+            return null;
+        }
+        String digits = fileNumber.trim();
+        if (digits.matches("\\d{11}")) {
+            return digits.substring(0, 2) + "-" + digits.substring(2, 9) + "-" + digits.substring(9, 10)
+                    + "-" + digits.substring(10);
+        }
+        return digits;
+    }
+
+    /**
+     * What a message is, in a few words - the heading under which a reader finds it.
+     *
+     * @param message the message
+     * @return e.g. "Mahnbescheid erlassen" or "Monierung", never null
+     */
+    public String titleOf(EdaMessage message) {
+        if (message == null || message.getSatzart() == null) {
+            return "Unlesbare Nachricht";
+        }
+        switch (message.getSatzart()) {
+            case EdaMessageLayouts.SATZART_KOSTEN_ERLASS_MB:
+                return "Mahnbescheid erlassen";
+            case EdaMessageLayouts.SATZART_KOSTEN_ERLASS_VB:
+                return "Vollstreckungsbescheid erlassen";
+            case EdaMessageLayouts.SATZART_ZUSTELLUNG:
+                String kind = message.getMessageKind() == null ? "" : message.getMessageKind().trim();
+                switch (kind) {
+                    case EdaMessageLayouts.KIND_MB_SERVED:
+                        return "Mahnbescheid zugestellt";
+                    case EdaMessageLayouts.KIND_MB_NOT_SERVED:
+                        return "Mahnbescheid nicht zugestellt";
+                    case EdaMessageLayouts.KIND_VB_SERVED:
+                        return "Vollstreckungsbescheid zugestellt";
+                    case EdaMessageLayouts.KIND_VB_NOT_SERVED:
+                        return "Vollstreckungsbescheid nicht zugestellt";
+                    default:
+                        return "Zustellungsnachricht";
+                }
+            case EdaMessageLayouts.SATZART_WIDERSPRUCH:
+                return "Widerspruch";
+            case EdaMessageLayouts.SATZART_ABGABE:
+                return "Abgabe an das Streitgericht";
+            case EdaMessageLayouts.SATZART_MONIERUNG:
+                return "Monierung";
+            case EdaMessageLayouts.SATZART_EINGANGSBESTAETIGUNG:
+                return "Eingangsbestätigung";
+            default:
+                return "Nachricht der Satzart " + message.getSatzart();
+        }
+    }
+
+    /**
+     * The figures a message carries beyond what it means: for an issue notice the claim, the costs
+     * the court has set and where the court fee is to be paid; for a receipt its text. Amounts come
+     * in cents and are shown in euros; a zero amount is left out, because it says nothing.
+     *
+     * Other messages carry no figures worth a line of their own - their records remain readable
+     * field by field.
+     *
+     * @param message the message
+     * @return label to value, in reading order; empty where there is nothing to add
+     */
+    public Map<String, String> detailsOf(EdaMessage message) {
+
+        Map<String, String> details = new LinkedHashMap<>();
+        if (message == null || message.getSatzart() == null) {
+            return details;
+        }
+        boolean issue = EdaMessageLayouts.SATZART_KOSTEN_ERLASS_MB.equals(message.getSatzart())
+                || EdaMessageLayouts.SATZART_KOSTEN_ERLASS_VB.equals(message.getSatzart());
+        boolean receipt = EdaMessageLayouts.SATZART_EINGANGSBESTAETIGUNG.equals(message.getSatzart());
+        if (!issue && !receipt) {
+            return details;
+        }
+
+        EdaRecordCodec codec = new EdaRecordCodec();
+        for (String line : message.getRawRecords()) {
+            EdaRecordLayout layout = EdaMessageLayouts.findByRecordKey(line);
+            if (layout == null) {
+                continue;
+            }
+            EdaRecord record = codec.parse(layout, line);
+            String kennzeichen = layout.getKennzeichen() == null ? "" : layout.getKennzeichen().trim();
+            if (receipt) {
+                putText(details, "Text", record, "TEXT");
+                continue;
+            }
+            switch (kennzeichen) {
+                case "KS":
+                    putAmount(details, "Anspruchsbetrag", record, "ASPBET");
+                    break;
+                case "AUSGB":
+                    putAmount(details, "Gerichtskosten", record, "GERGEB");
+                    putAmount(details, "Zustellungsauslagen", record, "ZUAUSL");
+                    putAmount(details, "Gebühr Rechtsanwalt", record, "RAGEB");
+                    putAmount(details, "Auslagen Rechtsanwalt", record, "RAAUSL");
+                    putAmount(details, "Umsatzsteuer Rechtsanwalt", record, "RAMWST");
+                    putAmount(details, "Auslagen des Antragstellers", record, "ASAUSL");
+                    putAmount(details, "Nebenforderungen", record, "NEBF");
+                    putAmount(details, "Vom Gericht ausgerechnete Zinsen", record, "AUSGZI");
+                    break;
+                case "ZAW":
+                    putPayee(details, record);
+                    putText(details, "IBAN", record, "ZIBAN");
+                    putText(details, "BIC", record, "ZBIC");
+                    putAmount(details, "Zahlbetrag", record, "ZBET");
+                    putText(details, "Verwendungszweck", record, "ZVWZ");
+                    break;
+                case "RM":
+                    putText(details, "Rechtsbehelf nach", record, "RMNORM");
+                    break;
+                default:
+                    break;
+            }
+        }
+        return details;
+    }
+
+    private static void putAmount(Map<String, String> details, String label, EdaRecord record, String field) {
+        if (record.getLayout().getField(field) == null) {
+            return;
+        }
+        String value = record.get(field);
+        if (value == null || !value.trim().matches("\\d+") || new BigDecimal(value.trim()).signum() == 0) {
+            return;
+        }
+        details.put(label, formatCents(value));
+    }
+
+    /**
+     * The payee runs over two fields of 27 characters, and the court breaks it wherever the first is
+     * full - "Landesoberkasse Baden-Württ" / "emberg". A full first field therefore continues the
+     * word; one with room left ended it.
+     */
+    private static void putPayee(Map<String, String> details, EdaRecord record) {
+        EdaField first = record.getLayout().getField("ZEMPF1");
+        if (first == null) {
+            return;
+        }
+        String one = record.get("ZEMPF1") == null ? "" : record.get("ZEMPF1").trim();
+        String two = record.get("ZEMPF2") == null ? "" : record.get("ZEMPF2").trim();
+        String payee = one.length() >= first.getLength() ? one + two
+                : (one + " " + two).trim();
+        if (!payee.isEmpty()) {
+            details.put("Zahlungsempfänger", payee);
+        }
+    }
+
+    private static void putText(Map<String, String> details, String label, EdaRecord record, String field) {
+        if (record.getLayout().getField(field) == null) {
+            return;
+        }
+        String value = record.get(field);
+        if (value != null && !value.trim().isEmpty()) {
+            details.put(label, value.trim());
+        }
     }
 
     /**

@@ -836,6 +836,11 @@ public interface DunningServiceRemote {
      * Records no Satzbeschreibung covers are still returned, with their raw line and without fields,
      * so a file from a newer format version stays partly readable rather than appearing empty.
      *
+     * For a file the court sent, the records are also grouped into its messages: each with a short
+     * title, what it means (for a monition including its error keys), the matter it concerns, the
+     * figures it carries such as the costs of an issue notice, and whether it reports a failure or
+     * needs attention.
+     *
      * @param documentId the document holding the exchange file
      * @return the file as it can be shown, never null
      * @throws Exception if the document does not exist, is empty, or its case is not accessible
@@ -843,7 +848,8 @@ public interface DunningServiceRemote {
     EdaDocumentView describeEdaDocument(String documentId) throws Exception;
 
     /**
-     * Lays out the application of an exchange file as a page.
+     * Lays out an exchange file as a page: an application the firm sent, or the messages the court
+     * sent back.
      *
      * The file is a sequence of fixed-width records, which is what the viewer shows and what is
      * needed to check a file against the specification. It is not what is needed to check an
@@ -851,22 +857,27 @@ public interface DunningServiceRemote {
      * courts' own Online-Mahnantrag prints its overview - who files, for whom, against whom and
      * what is claimed - so that the two can be held side by side.
      *
+     * A file of the court is laid out with one section per message: what it is and whether it went
+     * through, the matter it concerns, what the court says and the figures it carries.
+     *
      * Nothing is computed and nothing is added: a figure the file does not carry, such as the court
-     * fee, is left out rather than worked out.
+     * fee of an application, is left out rather than worked out.
      *
      * @param documentId the document holding the exchange file
      * @return the page as a PDF
-     * @throws Exception if the document does not exist, is empty, holds no application, or its case
-     * is not accessible
+     * @throws Exception if the document does not exist, is empty, holds neither an application nor a
+     * message, or its case is not accessible
      */
     byte[] renderEdaDocument(String documentId) throws Exception;
 
     /**
-     * Lays out the application of an exchange file and files the page in the same case.
+     * Lays out an exchange file - application or messages of the court - and files the page in the
+     * same case.
      *
      * @param documentId the document holding the exchange file
      * @return the document that was created
-     * @throws Exception if the document does not exist, is empty, holds no application, belongs to
+     * @throws Exception if the document does not exist, is empty, holds neither an application nor a
+     * message, belongs to
      * no case, or its case is not accessible
      */
     ArchiveFileDocumentsBean storeEdaDocumentRendering(String documentId) throws Exception;

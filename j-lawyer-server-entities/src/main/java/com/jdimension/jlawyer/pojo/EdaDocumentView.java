@@ -664,7 +664,10 @@ package com.jdimension.jlawyer.pojo;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * An EDA exchange file as it can be shown to a reader.
@@ -691,6 +694,7 @@ public class EdaDocumentView implements Serializable {
     private String participantNumber;
     private boolean incoming = false;
     private final List<EdaRecordView> records = new ArrayList<>();
+    private final List<EdaMessageView> messages = new ArrayList<>();
 
     /**
      * @return the name of the document the file was read from
@@ -795,6 +799,158 @@ public class EdaDocumentView implements Serializable {
      */
     public List<EdaRecordView> getRecords() {
         return records;
+    }
+
+    /**
+     * The messages of a file the court sent, each with what it means. A file can carry several
+     * messages about different procedures; each spans a run of records, opened by its key record.
+     *
+     * @return the messages in the order they stand; empty for an application, never null
+     */
+    public List<EdaMessageView> getMessages() {
+        return messages;
+    }
+
+    /**
+     * One message of the court within a file, as a reader wants to see it first: what it is, which
+     * matter it concerns, and whether something went wrong.
+     */
+    public static class EdaMessageView implements Serializable {
+
+        private static final long serialVersionUID = 1L;
+
+        private int position;
+        private String title;
+        private String description;
+        private String ownReference;
+        private String courtFileNumber;
+        private Date reportedDate;
+        private boolean failure;
+        private boolean needsAttention;
+        private int firstRecord;
+        private int lastRecord;
+        private final Map<String, String> details = new LinkedHashMap<>();
+
+        /**
+         * @return where the message stands among the messages of the file, counted from one
+         */
+        public int getPosition() {
+            return position;
+        }
+
+        public void setPosition(int position) {
+            this.position = position;
+        }
+
+        /**
+         * @return what the message is in a few words, e.g. "Mahnbescheid erlassen"
+         */
+        public String getTitle() {
+            return title;
+        }
+
+        public void setTitle(String title) {
+            this.title = title;
+        }
+
+        /**
+         * @return what the message means, possibly over several lines (a monition lists its error
+         * keys)
+         */
+        public String getDescription() {
+            return description;
+        }
+
+        public void setDescription(String description) {
+            this.description = description;
+        }
+
+        /**
+         * @return the firm's own reference the court echoes, or null
+         */
+        public String getOwnReference() {
+            return ownReference;
+        }
+
+        public void setOwnReference(String ownReference) {
+            this.ownReference = ownReference;
+        }
+
+        /**
+         * @return the court's file number in its printed form, or null
+         */
+        public String getCourtFileNumber() {
+            return courtFileNumber;
+        }
+
+        public void setCourtFileNumber(String courtFileNumber) {
+            this.courtFileNumber = courtFileNumber;
+        }
+
+        /**
+         * @return the date the message reports, or null
+         */
+        public Date getReportedDate() {
+            return reportedDate;
+        }
+
+        public void setReportedDate(Date reportedDate) {
+            this.reportedDate = reportedDate;
+        }
+
+        /**
+         * @return whether the message reports that something did not go through - a monition or a
+         * failed service
+         */
+        public boolean isFailure() {
+            return failure;
+        }
+
+        public void setFailure(boolean failure) {
+            this.failure = failure;
+        }
+
+        /**
+         * @return whether the news needs somebody to look at it, e.g. an objection
+         */
+        public boolean isNeedsAttention() {
+            return needsAttention;
+        }
+
+        public void setNeedsAttention(boolean needsAttention) {
+            this.needsAttention = needsAttention;
+        }
+
+        /**
+         * @return the position of the message's first record in the file, as in
+         * {@link EdaRecordView#getPosition()}
+         */
+        public int getFirstRecord() {
+            return firstRecord;
+        }
+
+        public void setFirstRecord(int firstRecord) {
+            this.firstRecord = firstRecord;
+        }
+
+        /**
+         * @return the position of the message's last record in the file
+         */
+        public int getLastRecord() {
+            return lastRecord;
+        }
+
+        public void setLastRecord(int lastRecord) {
+            this.lastRecord = lastRecord;
+        }
+
+        /**
+         * @return the figures the message carries, label to value in reading order, e.g. the costs
+         * of an issue notice; never null
+         */
+        public Map<String, String> getDetails() {
+            return details;
+        }
     }
 
     /**

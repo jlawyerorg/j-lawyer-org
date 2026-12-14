@@ -681,6 +681,7 @@ import com.jdimension.jlawyer.eda.EdaMahnbescheidLayouts;
 import com.jdimension.jlawyer.eda.EdaMessage;
 import com.jdimension.jlawyer.eda.EdaMessageInterpreter;
 import com.jdimension.jlawyer.eda.EdaMessageReader;
+import com.jdimension.jlawyer.eda.EdaMessageSummarizer;
 import com.jdimension.jlawyer.eda.EdaStructureVerifier;
 import com.jdimension.jlawyer.eda.EdaViolation;
 import com.jdimension.jlawyer.persistence.AppUserBean;
@@ -1138,6 +1139,8 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
             proposal.setReportedDate(message.getReportedDate());
             proposal.setAboutTheTransmission(outcome.isAboutTheTransmission());
             proposal.setMovesProcedure(outcome.movesProcedure());
+            proposal.setNeedsAttention(outcome.needsAttention());
+            proposal.setFailure(interpreter.isFailure(message));
 
             if (!outcome.isAboutTheTransmission()) {
                 DunningCase match = match(message);
@@ -1282,11 +1285,17 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
             throw new Exception("Das Dokument \"" + document.getName() + "\" ist leer.");
         }
 
-        EdaApplicationSummary summary = new EdaApplicationSummarizer().summarize(
-                new String(content, Charset.forName(EdaCharset.CHARSET_NAME)), document.getName());
+        // an application is laid out as the courts' overview shows it, a file of the court as its
+        // messages; which of the two it is, the header says
+        String text = new String(content, Charset.forName(EdaCharset.CHARSET_NAME));
+        EdaDocumentView view = new EdaDocumentDescriber().describe(text, document.getName());
+        EdaApplicationSummary summary = view.isIncoming()
+                ? new EdaMessageSummarizer().summarize(view)
+                : new EdaApplicationSummarizer().summarize(text, document.getName());
         if (summary.isEmpty()) {
-            throw new Exception("Die Datei \"" + document.getName() + "\" enthält keinen Antrag, "
-                    + "der sich darstellen ließe.");
+            throw new Exception("Die Datei \"" + document.getName() + "\" enthält "
+                    + (view.isIncoming() ? "keine Nachricht, die" : "keinen Antrag, der")
+                    + " sich darstellen ließe.");
         }
 
         String name = document.getName();

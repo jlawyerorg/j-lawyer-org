@@ -478,6 +478,14 @@
       the full text as tooltip and on selection.
       *Clarified with the court:* the agreed fee under § 4 Abs. 2 RVG is printed as
       "Vergütung Inkassodienstleistung" for a lawyer too - nothing to change (K10a).
+- [x] 3.17e Court messages at a glance. The import dialog marks each position with an icon -
+      green for good news, yellow for news that needs a look or carries a warning, red for a failure
+      (monition, failed service; `EdaMessageInterpreter.isFailure`). The EDA viewer shows a court's
+      file by message as well: the heading counts what it contains (failures in red), the formatted
+      tab groups the records under one node per message with the same icons, its meaning, the
+      matter and the figures it carries (claim, costs, payee, payment in euros), and the second tab
+      ("Nachrichten") lays the messages out as a page that can be filed like the application page
+      (`EdaMessageSummarizer`, same PDF writer).
 - [x] 3.18 EDA viewer: formatted view resolving record types, section markers and fields, raw
       record view, tabbed panel and integration into the document viewer of `ArchiveFilePanel`
       (+ `.form` files). `EdaPanel` implements `PreviewPanel` and is registered in

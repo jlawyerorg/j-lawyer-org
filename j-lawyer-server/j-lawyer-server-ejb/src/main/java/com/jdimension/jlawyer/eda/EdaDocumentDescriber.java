@@ -713,7 +713,75 @@ public class EdaDocumentDescriber {
             view.getRecords().add(describeRecord(line, position));
             position++;
         }
+        if (view.isIncoming()) {
+            describeMessages(lines, view);
+        }
         return view;
+    }
+
+    /**
+     * Groups the records of a court's file into its messages and says what each means.
+     *
+     * A message begins with its key record (Kennzeichen KS) and runs up to the next one; the frame
+     * records AA and BB belong to none. Each group is read and interpreted the same way the import
+     * of court messages does it, so the viewer and the import never tell a different story.
+     */
+    private void describeMessages(List<String> lines, EdaDocumentView view) {
+
+        EdaMessageReader reader = new EdaMessageReader();
+        EdaMessageInterpreter interpreter = new EdaMessageInterpreter();
+
+        List<List<String>> groups = new ArrayList<>();
+        List<int[]> ranges = new ArrayList<>();
+        List<String> current = null;
+        int[] range = null;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.startsWith("AA") || line.startsWith("BB")) {
+                continue;
+            }
+            EdaRecordLayout layout = EdaMessageLayouts.findByRecordKey(line);
+            boolean opens = layout != null && "KS".equals(layout.getKennzeichen());
+            if (opens || current == null) {
+                current = new ArrayList<>();
+                range = new int[]{i + 1, i + 1};
+                groups.add(current);
+                ranges.add(range);
+            }
+            current.add(line);
+            range[1] = i + 1;
+        }
+
+        for (int g = 0; g < groups.size(); g++) {
+            List<EdaMessage> read;
+            try {
+                read = reader.read(String.join("\n", groups.get(g)));
+            } catch (IllegalArgumentException ex) {
+                // a damaged record leaves the message unread; its records are still in the tree
+                read = new ArrayList<>();
+            }
+            EdaDocumentView.EdaMessageView message = new EdaDocumentView.EdaMessageView();
+            message.setPosition(g + 1);
+            message.setFirstRecord(ranges.get(g)[0]);
+            message.setLastRecord(ranges.get(g)[1]);
+            if (read.isEmpty()) {
+                message.setTitle("Unlesbare Nachricht");
+                message.setNeedsAttention(true);
+            } else {
+                EdaMessage m = read.get(0);
+                EdaMessageInterpreter.Outcome outcome = interpreter.interpret(m);
+                message.setTitle(interpreter.titleOf(m));
+                message.setDescription(outcome.getDescription());
+                message.setOwnReference(m.getOwnReference() == null || m.getOwnReference().trim().isEmpty()
+                        ? null : m.getOwnReference().trim());
+                message.setCourtFileNumber(EdaMessageInterpreter.formatCourtFileNumber(m.getCourtFileNumber()));
+                message.setReportedDate(m.getReportedDate());
+                message.setFailure(interpreter.isFailure(m));
+                message.setNeedsAttention(outcome.needsAttention());
+                message.getDetails().putAll(interpreter.detailsOf(m));
+            }
+            view.getMessages().add(message);
+        }
     }
 
     /**

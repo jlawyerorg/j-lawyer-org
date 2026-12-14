@@ -930,4 +930,21 @@ public class EdaMessageInterpreterTest {
         assertTrue(description, description.contains("Fehlerschlüssel 999 (in der Liste der Fehlerschlüssel nicht enthalten)"));
         assertTrue(description, description.contains("XYZ: abc"));
     }
+
+    /** Monitions and failed services are failures; an objection needs a look but is none. */
+    @Test
+    public void monitionsAndFailedServicesAreFailures() {
+        Date d = new Date();
+        assertTrue(interpreter.isFailure(message(EdaMessageLayouts.SATZART_MONIERUNG, null, d)));
+        assertTrue(interpreter.isFailure(message(EdaMessageLayouts.SATZART_ZUSTELLUNG,
+                EdaMessageLayouts.KIND_MB_NOT_SERVED, d)));
+        assertTrue(interpreter.isFailure(message(EdaMessageLayouts.SATZART_ZUSTELLUNG,
+                EdaMessageLayouts.KIND_VB_NOT_SERVED, d)));
+        assertFalse(interpreter.isFailure(message(EdaMessageLayouts.SATZART_ZUSTELLUNG,
+                EdaMessageLayouts.KIND_MB_SERVED, d)));
+        assertFalse(interpreter.isFailure(message(EdaMessageLayouts.SATZART_KOSTEN_ERLASS_MB, null, d)));
+        assertFalse(interpreter.isFailure(message(EdaMessageLayouts.SATZART_WIDERSPRUCH, null, d)));
+        assertTrue(interpreter.interpret(message(EdaMessageLayouts.SATZART_WIDERSPRUCH, null, d)).needsAttention());
+        assertFalse(interpreter.isFailure(null));
+    }
 }

@@ -679,6 +679,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.DefaultCellEditor;
+import javax.swing.Icon;
+import javax.swing.ImageIcon;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
 import javax.swing.JTable;
@@ -716,6 +718,13 @@ public class DunningMessageImportDialog extends javax.swing.JDialog {
     private final String ledgerId;
 
     private final List<ArchiveFileDocumentsBean> documents = new ArrayList<>();
+    private static final Icon ICON_SUCCESS = new ImageIcon(
+            DunningMessageImportDialog.class.getResource("/icons/agt_action_success.png"));
+    private static final Icon ICON_ATTENTION = new ImageIcon(
+            DunningMessageImportDialog.class.getResource("/icons/warning.png"));
+    private static final Icon ICON_FAILURE = new ImageIcon(
+            DunningMessageImportDialog.class.getResource("/icons/cancel.png"));
+
     private final List<DunningMessageProposal> proposals = new ArrayList<>();
 
     /** Label shown in the assignment column to the id it stands for. */
@@ -760,7 +769,8 @@ public class DunningMessageImportDialog extends javax.swing.JDialog {
         });
 
         // a monition carries the court's reasons over several lines: the cell shows the first, the
-        // tooltip and the result area below show all of it
+        // tooltip and the result area below show all of it. An icon in front says at a glance whether
+        // the news is good, needs a look, or reports a failure.
         this.tblProposals.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
@@ -772,6 +782,8 @@ public class DunningMessageImportDialog extends javax.swing.JDialog {
                         row, column);
                 setToolTipText(lineBreak < 0 ? null : "<html>" + full.replace("&", "&amp;")
                         .replace("<", "&lt;").replace("\n", "<br>") + "</html>");
+                int modelRow = table.convertRowIndexToModel(row);
+                setIcon(modelRow < proposals.size() ? iconFor(proposals.get(modelRow)) : null);
                 return c;
             }
         });
@@ -871,6 +883,20 @@ public class DunningMessageImportDialog extends javax.swing.JDialog {
             sb.append(" (").append(c.getCourtName()).append(")");
         }
         return sb.toString();
+    }
+
+    /**
+     * The icon for a position: red for a failure (monition, failed service), yellow for news that
+     * needs a look or carries a warning (e.g. an objection), green otherwise.
+     */
+    private Icon iconFor(DunningMessageProposal p) {
+        if (p.isFailure()) {
+            return ICON_FAILURE;
+        }
+        if (p.isNeedsAttention() || p.getWarning() != null) {
+            return ICON_ATTENTION;
+        }
+        return ICON_SUCCESS;
     }
 
     /**
