@@ -665,6 +665,7 @@ package com.jdimension.jlawyer.persistence;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.Date;
+import java.util.List;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.EnumType;
@@ -878,6 +879,17 @@ public class DunningCase implements Serializable {
      */
     @Column(name = "representative_fee_amount")
     private BigDecimal representativeFeeAmount;
+
+    /**
+     * Whether the applicant declares not to be entitled to deduct input tax (C10 VORSTM).
+     *
+     * Without the declaration the court assumes an applicant who may deduct input tax: it then sets
+     * the lawyer's remuneration without VAT and treats a pre-court fee claimed with VAT as excessive.
+     * Kept as a tri-state on purpose: null means nobody has decided yet, in which case the default
+     * of {@link #defaultApplicantWithoutInputTax(List)} applies, derived from the address book.
+     */
+    @Column(name = "applicant_without_input_tax")
+    private Boolean applicantWithoutInputTax;
 
     /**
      * @return the technical identifier
@@ -1378,6 +1390,62 @@ public class DunningCase implements Serializable {
             default:
                 return null;
         }
+    }
+
+    /**
+     * @return the stored declaration on input tax, or null if it has not been made yet
+     */
+    public Boolean getApplicantWithoutInputTax() {
+        return applicantWithoutInputTax;
+    }
+
+    /**
+     * @param applicantWithoutInputTax the declaration on input tax; null leaves it to the default
+     */
+    public void setApplicantWithoutInputTax(Boolean applicantWithoutInputTax) {
+        this.applicantWithoutInputTax = applicantWithoutInputTax;
+    }
+
+    /**
+     * The declaration on input tax as it applies to an application: the stored one if it has been
+     * made, otherwise the default derived from the address book.
+     *
+     * @param parties the parties of the ledger
+     * @return whether the applicant is to be declared as not entitled to deduct input tax
+     */
+    public boolean isEffectiveApplicantWithoutInputTax(List<ClaimLedgerParty> parties) {
+        if (this.applicantWithoutInputTax != null) {
+            return this.applicantWithoutInputTax;
+        }
+        return defaultApplicantWithoutInputTax(parties);
+    }
+
+    /**
+     * The default of the declaration on input tax, taken from the address book.
+     *
+     * The contact record has a flag "vorsteuerabzugsberechtigt". The applicants are declared as not
+     * entitled to deduct input tax where there is at least one applicant and none of them carries
+     * the flag. The flag is rarely maintained, which is why a company declared this way is warned
+     * about by the validator rather than trusted.
+     *
+     * @param parties the parties of the ledger
+     * @return true if no applicant is marked as entitled to deduct input tax
+     */
+    public static boolean defaultApplicantWithoutInputTax(List<ClaimLedgerParty> parties) {
+        if (parties == null) {
+            return false;
+        }
+        boolean anyCreditor = false;
+        for (ClaimLedgerParty party : parties) {
+            if (party == null || party.getRole() != ClaimPartyRole.CREDITOR) {
+                continue;
+            }
+            anyCreditor = true;
+            if (party.getContact() != null && party.getContact().isTaxDeduction()) {
+                return false;
+            }
+        }
+        return anyCreditor;
     }
 
     /**

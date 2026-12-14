@@ -457,6 +457,27 @@
       *Open:* K10a - the agreed fee in `IKUBET` was printed as "Vergütung Inkassodienstleistung"
       without the lawyer's fee; to be clarified with the court. Error keys of monitions (`FSCHL`)
       are shown as numbers only; a Rechtspfleger monition (K9) carries no data records at all.
+- [x] 3.17d Findings of the court's second test run (14.12.2026, the ten applications again, each
+      in a case of its own). All accepted technically; eight issued, K2 and K9 monished. Fixed:
+      *Input tax (K9, key 593).* C10 `VORSTM` was mapped but never set, so the court took every
+      applicant as entitled to deduct input tax: it set the 3305 fee without VAT on all issued
+      orders and monished a 2300 fee claimed with VAT as excessive. New declaration
+      `DunningCase.applicantWithoutInputTax` (nullable, migration 3.6.0.74), a checkbox in the
+      export dialog, passed on in `representativeOf()`. Undecided, it defaults from the address
+      book: set where no applicant's contact is marked "vorsteuerabzugsberechtigt"
+      (`DunningCase.defaultApplicantWithoutInputTax`). That flag is rarely maintained, so a company
+      under the declaration is warned about.
+      *Validator.* The maximum of the 2300 fee includes VAT only under that declaration (net 248,80
+      instead of 296,07 at 2.000 €). Refuses a company without legal form and a legal representative
+      without function (K2: the court read the GmbH as a person without names and missed the
+      Vertretungsverhältnis; the clerk may confirm neither).
+      *Error keys.* The court's list (Stand 14.12.2026, 899 keys) is shipped as
+      `eda/fehlerschluessel.txt` and read by `EdaErrorKeys`; a monition now names each key with its
+      text and the values the court quotes from the application, and says so where a monition
+      through the clerk carries no data records (reasons in writing only). The import dialog shows
+      the full text as tooltip and on selection.
+      *Clarified with the court:* the agreed fee under § 4 Abs. 2 RVG is printed as
+      "Vergütung Inkassodienstleistung" for a lawyer too - nothing to change (K10a).
 - [x] 3.18 EDA viewer: formatted view resolving record types, section markers and fields, raw
       record view, tabbed panel and integration into the document viewer of `ArchiveFilePanel`
       (+ `.form` files). `EdaPanel` implements `PreviewPanel` and is registered in

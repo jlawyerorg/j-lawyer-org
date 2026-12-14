@@ -664,7 +664,15 @@ package com.jdimension.jlawyer.eda;
 
 import com.jdimension.jlawyer.persistence.DunningCase;
 import com.jdimension.jlawyer.persistence.DunningCaseStatus;
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * What a message from the dunning court means for the procedure it belongs to.
@@ -795,7 +803,7 @@ public class EdaMessageInterpreter {
                 // stands and has to be answered, which nothing but a person can do
                 return new Outcome(null, date,
                         "Das Gericht hat den Antrag moniert. Er ist zu beantworten, sonst wird er "
-                        + "nicht weiter bearbeitet.", true);
+                        + "nicht weiter bearbeitet." + describeMonition(message), true);
 
             case EdaMessageLayouts.SATZART_EINGANGSBESTAETIGUNG:
                 // about the delivery, not about any one procedure - it carries no reference at all
@@ -807,6 +815,75 @@ public class EdaMessageInterpreter {
                         "Nachricht der Satzart " + message.getSatzart()
                         + ", die noch nicht ausgewertet wird.", true);
         }
+    }
+
+    /**
+     * What the court objects to, from the monition data records (G02) and the list of error keys.
+     *
+     * Each error key is named once with its text, followed by what the application said in the
+     * fields the court asks about. A monition through the clerk (Rechtspfleger) comes without any
+     * monition data: its reasons are sent in writing only, which is said rather than left blank.
+     */
+    String describeMonition(EdaMessage message) {
+
+        EdaRecordLayout layout = EdaMessageLayouts.G02_MONIERUNG;
+        EdaRecordCodec codec = new EdaRecordCodec();
+        Map<String, List<EdaRecord>> byKey = new LinkedHashMap<>();
+        for (String line : message.getRawRecords()) {
+            if (EdaMessageLayouts.findByRecordKey(line) != layout) {
+                continue;
+            }
+            EdaRecord record = codec.parse(layout, line);
+            String key = record.get("FSCHL");
+            if (key == null) {
+                continue;
+            }
+            byKey.computeIfAbsent(key, k -> new ArrayList<>()).add(record);
+        }
+
+        if (byKey.isEmpty()) {
+            return "\nDie Nachricht enthält keine Monierungsdaten - die Begründung erhält die Kanzlei "
+                    + "ausschließlich schriftlich (Monierung über den Rechtspfleger).";
+        }
+
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, List<EdaRecord>> entry : byKey.entrySet()) {
+            EdaErrorKeys.ErrorKey key = EdaErrorKeys.find(entry.getKey());
+            sb.append("\n\nFehlerschlüssel ").append(key == null ? entry.getKey() : key.getCode());
+            if (key != null) {
+                sb.append(": ").append(key.getText());
+                if (!key.isClerkConfirmationAllowed()) {
+                    sb.append("\n(Eine Bestätigung durch den Rechtspfleger ist nicht zugelassen.)");
+                }
+            } else {
+                sb.append(" (in der Liste der Fehlerschlüssel nicht enthalten)");
+            }
+            List<String> answers = new ArrayList<>();
+            for (EdaRecord record : entry.getValue()) {
+                String content = record.get("INHALT");
+                if (content == null || content.trim().isEmpty()) {
+                    continue;
+                }
+                answers.add(EdaFieldLabels.labelOf(record.get("FELDN")) + ": "
+                        + valueOf(record.get("FORM"), content.trim()));
+            }
+            if (!answers.isEmpty()) {
+                sb.append("\nIhre Angaben: ").append(String.join("; ", answers));
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * An answer value as a person reads it. The monitions of the test runs carry amounts in format
+     * 2, in cents and without separator; anything else is shown as the court sent it.
+     */
+    private static String valueOf(String format, String content) {
+        if ("2".equals(format) && content.matches("\\d+")) {
+            DecimalFormat amount = new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.GERMANY));
+            return amount.format(new BigDecimal(content).movePointLeft(2)) + " EUR";
+        }
+        return content;
     }
 
     /**

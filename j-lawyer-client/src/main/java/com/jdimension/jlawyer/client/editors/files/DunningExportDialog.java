@@ -671,6 +671,7 @@ import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.ClaimComponent;
 import com.jdimension.jlawyer.persistence.ClaimComponentType;
 import com.jdimension.jlawyer.persistence.ClaimLedger;
+import com.jdimension.jlawyer.persistence.ClaimLedgerParty;
 import com.jdimension.jlawyer.persistence.DunningCase;
 import com.jdimension.jlawyer.persistence.DunningRepresentativeFeeMode;
 import com.jdimension.jlawyer.pojo.DunningClaimInput;
@@ -877,6 +878,32 @@ public class DunningExportDialog extends javax.swing.JDialog {
     }
 
     /**
+     * The declaration on input tax: as stored once it has been made, otherwise from the address
+     * book - set where no applicant is marked there as entitled to deduct input tax.
+     */
+    private void prefillInputTax() {
+        Boolean stored = this.dunningCase.getApplicantWithoutInputTax();
+        if (stored != null) {
+            this.chkApplicantWithoutInputTax.setSelected(stored);
+            return;
+        }
+        List<ClaimLedgerParty> parties = null;
+        try {
+            ClientSettings settings = ClientSettings.getInstance();
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+            parties = locator.lookupClaimLedgerServiceRemote().getParties(this.ledger.getId());
+        } catch (Exception ex) {
+            // only a default is lost; the declaration can still be made by hand
+            log.error("Unable to load the parties of ledger " + this.ledger.getId(), ex);
+        }
+        boolean preset = DunningCase.defaultApplicantWithoutInputTax(parties);
+        this.chkApplicantWithoutInputTax.setSelected(preset);
+        this.chkApplicantWithoutInputTax.setToolTipText(this.chkApplicantWithoutInputTax.getToolTipText()
+                + (preset ? " Vorbelegt, weil kein Antragsteller im Adressbuch als vorsteuerabzugsberechtigt markiert ist."
+                        : " Nicht vorbelegt, weil ein Antragsteller im Adressbuch als vorsteuerabzugsberechtigt markiert ist."));
+    }
+
+    /**
      * Fills the declarations from the procedure, so a repeated export starts from what was applied
      * for last time.
      */
@@ -890,6 +917,7 @@ public class DunningExportDialog extends javax.swing.JDialog {
         this.chkCounterPerformanceRendered.setSelected(this.dunningCase.isCounterPerformanceRendered());
         this.chkCounterPerformanceIndependent.setSelected(this.dunningCase.isCounterPerformanceIndependent());
         this.chkLitigationRequested.setSelected(this.dunningCase.isLitigationRequested());
+        prefillInputTax();
         switch (this.dunningCase.getRepresentativeFeeMode()) {
             case AGREED:
                 this.optFeeAgreed.setSelected(true);
@@ -1094,6 +1122,8 @@ public class DunningExportDialog extends javax.swing.JDialog {
         this.dunningCase.setOrderDate(parseDate(this.txtOrderDate.getText()));
         this.dunningCase.setOffsetAmount(parseAmount(this.txtOffsetAmount.getText()));
         this.dunningCase.setSpecialEffort(this.chkSpecialEffort.isSelected());
+        // from here on the declaration counts as made, whatever the address book says later
+        this.dunningCase.setApplicantWithoutInputTax(this.chkApplicantWithoutInputTax.isSelected());
         this.dunningCase.setCounterPerformanceRendered(this.chkCounterPerformanceRendered.isSelected());
         this.dunningCase.setCounterPerformanceIndependent(this.chkCounterPerformanceIndependent.isSelected());
         this.dunningCase.setLitigationRequested(this.chkLitigationRequested.isSelected());
@@ -1144,6 +1174,7 @@ public class DunningExportDialog extends javax.swing.JDialog {
         chkCounterPerformanceRendered = new javax.swing.JCheckBox();
         chkCounterPerformanceIndependent = new javax.swing.JCheckBox();
         chkLitigationRequested = new javax.swing.JCheckBox();
+        chkApplicantWithoutInputTax = new javax.swing.JCheckBox();
         grpFee = new javax.swing.ButtonGroup();
         lblFee = new javax.swing.JLabel();
         optFeeLegal = new javax.swing.JRadioButton();
@@ -1207,6 +1238,9 @@ public class DunningExportDialog extends javax.swing.JDialog {
 
         chkLitigationRequested.setText("Im Falle eines Widerspruchs wird die Durchführung des streitigen Verfahrens beantragt");
         chkLitigationRequested.setToolTipText("§ 696 Abs. 1 ZPO. Freiwillig.");
+
+        chkApplicantWithoutInputTax.setText("Der Antragsteller ist nicht zum Vorsteuerabzug berechtigt (Umsatzsteuer auf die Vergütung wird geltend gemacht)");
+        chkApplicantWithoutInputTax.setToolTipText("Ohne diese Erklärung setzt das Mahngericht die Vergütung ohne Umsatzsteuer fest. Vorbelegt aus dem Adressbuch: gesetzt, wenn kein Antragsteller als vorsteuerabzugsberechtigt markiert ist.");
 
         lblFee.setText("In den Mahnbescheid aufzunehmende Vergütung des Prozessbevollmächtigten:");
 
@@ -1312,6 +1346,7 @@ public class DunningExportDialog extends javax.swing.JDialog {
                             .addComponent(chkCounterPerformanceRendered, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                             .addComponent(chkCounterPerformanceIndependent, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                             .addComponent(chkLitigationRequested, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addComponent(chkApplicantWithoutInputTax, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                             .addComponent(lblFee, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                             .addComponent(optFeeLegal, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                             .addGroup(layout.createSequentialGroup()
@@ -1355,6 +1390,7 @@ public class DunningExportDialog extends javax.swing.JDialog {
                 .addComponent(chkCounterPerformanceRendered)
                 .addComponent(chkCounterPerformanceIndependent)
                 .addComponent(chkLitigationRequested)
+                .addComponent(chkApplicantWithoutInputTax)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(lblFee)
                 .addComponent(optFeeLegal)
@@ -1511,6 +1547,7 @@ public class DunningExportDialog extends javax.swing.JDialog {
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JCheckBox chkCounterPerformanceIndependent;
     private javax.swing.JCheckBox chkCounterPerformanceRendered;
+    private javax.swing.JCheckBox chkApplicantWithoutInputTax;
     private javax.swing.JCheckBox chkLitigationRequested;
     private javax.swing.JCheckBox chkSpecialEffort;
     private javax.swing.ButtonGroup grpFee;

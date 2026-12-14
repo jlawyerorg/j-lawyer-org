@@ -61,6 +61,7 @@
                           <Component id="chkCounterPerformanceRendered" alignment="0" max="32767" attributes="0"/>
                           <Component id="chkCounterPerformanceIndependent" alignment="0" max="32767" attributes="0"/>
                           <Component id="chkLitigationRequested" alignment="0" max="32767" attributes="0"/>
+                          <Component id="chkApplicantWithoutInputTax" alignment="0" max="32767" attributes="0"/>
                           <Component id="lblFee" alignment="0" max="32767" attributes="0"/>
                           <Component id="optFeeLegal" alignment="0" max="32767" attributes="0"/>
                           <Group type="102" alignment="0" attributes="0">
@@ -114,6 +115,7 @@
               <Component id="chkCounterPerformanceRendered" min="-2" max="-2" attributes="0"/>
               <Component id="chkCounterPerformanceIndependent" min="-2" max="-2" attributes="0"/>
               <Component id="chkLitigationRequested" min="-2" max="-2" attributes="0"/>
+              <Component id="chkApplicantWithoutInputTax" min="-2" max="-2" attributes="0"/>
               <EmptySpace max="-2" attributes="0"/>
               <Component id="lblFee" min="-2" max="-2" attributes="0"/>
               <Component id="optFeeLegal" min="-2" max="-2" attributes="0"/>
@@ -240,6 +242,12 @@
       <Properties>
         <Property name="text" type="java.lang.String" value="Im Falle eines Widerspruchs wird die Durchführung des streitigen Verfahrens beantragt"/>
         <Property name="toolTipText" type="java.lang.String" value="§ 696 Abs. 1 ZPO. Freiwillig."/>
+      </Properties>
+    </Component>
+    <Component class="javax.swing.JCheckBox" name="chkApplicantWithoutInputTax">
+      <Properties>
+        <Property name="text" type="java.lang.String" value="Der Antragsteller ist nicht zum Vorsteuerabzug berechtigt (Umsatzsteuer auf die Vergütung wird geltend gemacht)"/>
+        <Property name="toolTipText" type="java.lang.String" value="Ohne diese Erklärung setzt das Mahngericht die Vergütung ohne Umsatzsteuer fest. Vorbelegt aus dem Adressbuch: gesetzt, wenn kein Antragsteller als vorsteuerabzugsberechtigt markiert ist."/>
       </Properties>
     </Component>
     <Component class="javax.swing.JLabel" name="lblFee">

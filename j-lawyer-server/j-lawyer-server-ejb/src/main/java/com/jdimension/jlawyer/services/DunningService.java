@@ -903,7 +903,7 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
                     partiesOf(parties, ClaimPartyRole.CREDITOR),
                     partiesOf(parties, ClaimPartyRole.DEBTOR),
                     toClaims(claims, components, ledger),
-                    representativeOf(dunningCase),
+                    representativeOf(dunningCase, parties),
                     dunningCase.getKennziffer(), fileName, new Date());
             content = file.write(dunningCase.getKennziffer());
         } catch (EdaFieldLengthException | EdaEncodingException ex) {
@@ -1412,6 +1412,7 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
         stored.setOrderDate(dunningCase.getOrderDate());
         stored.setOffsetAmount(dunningCase.getOffsetAmount());
         stored.setSpecialEffort(dunningCase.isSpecialEffort());
+        stored.setApplicantWithoutInputTax(dunningCase.getApplicantWithoutInputTax());
         stored.setCounterPerformanceRendered(dunningCase.isCounterPerformanceRendered());
         stored.setCounterPerformanceIndependent(dunningCase.isCounterPerformanceIndependent());
         stored.setLitigationRequested(dunningCase.isLitigationRequested());
@@ -1591,15 +1592,21 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
      * the one of the lawyer actually filing rather than something entered a second time.
      *
      * @param dunningCase the procedure
+     * @param parties the parties of the ledger, for the default of the declaration on input tax
      * @return the representative, or null if there is nothing to declare and no account to name
      */
-    private EdaProcessRepresentative representativeOf(DunningCase dunningCase) {
+    private EdaProcessRepresentative representativeOf(DunningCase dunningCase,
+            List<ClaimLedgerParty> parties) {
 
         EdaProcessRepresentative representative = new EdaProcessRepresentative();
         representative.setOwnReference(dunningCase.getOwnReference());
         representative.setOrderDate(dunningCase.getOrderDate());
         representative.setOffsetAmount(dunningCase.getOffsetAmount());
         representative.setSpecialEffortDeclared(dunningCase.isSpecialEffort());
+        // without the declaration the court assumes an applicant who deducts input tax and leaves the
+        // VAT off the lawyer's remuneration; an undecided procedure takes it from the address book
+        representative.setApplicantWithoutInputTaxDeduction(
+                dunningCase.isEffectiveApplicantWithoutInputTax(parties));
         // empty, zero and an amount are three different statements in one field; the procedure
         // carries the choice by name and the entity works out which of the three to write
         representative.setAgreedFee(dunningCase.getRepresentativeFeeForFormat());

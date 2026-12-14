@@ -897,7 +897,9 @@ public class DunningApplicationValidator {
         List<ClaimComponent> selected = selected(components, claims);
         validateConsumerLoanInterest(dunningCase.getLedger(), selected, result);
         validateExpenses(selected, claims, result);
-        validatePrecourtFees(dunningCase, selected, claims, claimValue, result);
+        boolean withoutInputTax = dunningCase.isEffectiveApplicantWithoutInputTax(parties);
+        validateInputTaxDeclaration(parties, withoutInputTax, result);
+        validatePrecourtFees(dunningCase, selected, claims, claimValue, withoutInputTax, result);
         validatePropertyCourt(parties, selected, result);
 
         return result;
@@ -1032,7 +1034,8 @@ public class DunningApplicationValidator {
      * proof can carry each, which the firm knows and this class does not.
      */
     private void validatePrecourtFees(DunningCase dunningCase, List<ClaimComponent> selected,
-            List<DunningClaimInput> claims, BigDecimal claimValue, DunningValidationResult result) {
+            List<DunningClaimInput> claims, BigDecimal claimValue, boolean withoutInputTax,
+            DunningValidationResult result) {
 
         BigDecimal lawyerFee = BigDecimal.ZERO;
         BigDecimal collection = BigDecimal.ZERO;
@@ -1064,18 +1067,28 @@ public class DunningApplicationValidator {
                     .setScale(2, RoundingMode.HALF_UP);
             BigDecimal flatRate = fee.multiply(new BigDecimal("0.20")).setScale(2, RoundingMode.HALF_UP)
                     .min(EXPENSES_FLAT_RATE_MAXIMUM);
-            BigDecimal maximum = fee.add(flatRate)
-                    .multiply(BigDecimal.ONE.add(VAT_RATE.movePointLeft(2)))
-                    .setScale(2, RoundingMode.HALF_UP);
+            // the court adds VAT only for an applicant declared as not entitled to deduct input tax;
+            // without the declaration a fee claimed with VAT is excessive (monition 593 of test K9
+            // of 14.12.2026)
+            BigDecimal maximum = fee.add(flatRate);
+            if (withoutInputTax) {
+                maximum = maximum.multiply(BigDecimal.ONE.add(VAT_RATE.movePointLeft(2)));
+            }
+            maximum = maximum.setScale(2, RoundingMode.HALF_UP);
             if (lawyerFee.compareTo(maximum) > 0) {
                 result.warning("Vorgerichtliche Anwaltsvergütung",
                         "Die Gebühr nach Nr. 2300 VV RVG von " + euro(lawyerFee) + " übersteigt, was "
-                        + "eine 1,3-Gebühr aus " + euro(claimValue) + " mit Auslagenpauschale und "
-                        + "Umsatzsteuer ausmacht (" + euro(maximum) + "). Das Mahngericht moniert "
-                        + "das als überhöht, sofern nicht besonderer Umfang oder besondere "
-                        + "Schwierigkeit erklärt oder ein anderer Gegenstandswert angegeben ist. Bitte "
-                        + "auch prüfen, ob Umsatzsteuer enthalten ist, obwohl der Gläubiger zum "
-                        + "Vorsteuerabzug berechtigt ist.", null);
+                        + "eine 1,3-Gebühr aus " + euro(claimValue) + " mit Auslagenpauschale"
+                        + (withoutInputTax
+                                ? " und Umsatzsteuer ausmacht (" + euro(maximum) + "), die hier "
+                                + "enthalten sein darf, weil der Antragsteller als nicht "
+                                + "vorsteuerabzugsberechtigt erklärt ist"
+                                : " ohne Umsatzsteuer ausmacht (" + euro(maximum) + "). Umsatzsteuer "
+                                + "darf nicht enthalten sein, weil der Antragsteller nicht als "
+                                + "\"nicht vorsteuerabzugsberechtigt\" erklärt ist")
+                        + ". Das Mahngericht moniert das als überhöht, sofern nicht besonderer "
+                        + "Umfang oder besondere Schwierigkeit erklärt oder ein anderer "
+                        + "Gegenstandswert angegeben ist.", null);
             }
         }
 
@@ -1089,6 +1102,39 @@ public class DunningApplicationValidator {
                         + "aus " + euro(claimValue) + " (" + euro(maximumOffset) + "). Angerechnet "
                         + "wird die Hälfte der Geschäftsgebühr, höchstens mit einem Satz von 0,75 "
                         + "(Vorbem. 3 Abs. 4 VV RVG).", null);
+            }
+        }
+    }
+
+    /**
+     * The declaration that the applicant is not entitled to deduct input tax, against what the
+     * applicants are.
+     *
+     * The default is taken from the flag "vorsteuerabzugsberechtigt" of the contact, which is rarely
+     * maintained. A company is as a rule entitled to deduct input tax, and declaring it otherwise
+     * claims VAT the debtor does not owe - so a company under the declaration is a warning to check
+     * the declaration or the address book, not a refusal: there are companies without the right,
+     * such as small businesses or doctors.
+     */
+    private void validateInputTaxDeclaration(List<ClaimLedgerParty> parties, boolean withoutInputTax,
+            DunningValidationResult result) {
+        if (!withoutInputTax || parties == null) {
+            return;
+        }
+        for (ClaimLedgerParty party : parties) {
+            if (party.getRole() != ClaimPartyRole.CREDITOR) {
+                continue;
+            }
+            // only a company: the consumer tick of a party is about consumer protection, and a
+            // natural person without it is not thereby shown to deduct input tax
+            boolean company = party.getContact() != null && !isBlank(party.getContact().getCompany());
+            if (company) {
+                result.warning("Vorsteuerabzug",
+                        party.getEffectiveDesignation() + " ist als nicht vorsteuerabzugsberechtigt "
+                        + "erklärt, ist aber ein Unternehmen. Unternehmen sind in der Regel zum "
+                        + "Vorsteuerabzug berechtigt - dann darf keine Umsatzsteuer auf die Vergütung "
+                        + "geltend gemacht werden. Bitte die Erklärung im Exportdialog oder das "
+                        + "Merkmal \"vorsteuerabzugsberechtigt\" im Adressbuch prüfen.", party.getId());
             }
         }
     }
@@ -1455,10 +1501,12 @@ public class DunningApplicationValidator {
             if (party.getRole() == ClaimPartyRole.CREDITOR) {
                 creditors++;
                 validateAddress(party, "Antragsteller", result);
+                validateLegalForm(party, "Antragsteller", result);
                 validateRepresentatives(party, "Antragsteller", result);
             } else if (party.getRole() == ClaimPartyRole.DEBTOR) {
                 debtors++;
                 validateAddress(party, "Antragsgegner", result);
+                validateLegalForm(party, "Antragsgegner", result);
                 validateRepresentatives(party, "Antragsgegner", result);
                 if (!party.hasLitigationCourt()) {
                     result.error("Prozessgericht",
@@ -1493,6 +1541,9 @@ public class DunningApplicationValidator {
      * no list at all and nothing can be said. Where there is a list and the designation is not in it,
      * the court may monition - which the firm should hear about before filing, and then decide.
      *
+     * A person named as representative without a function is an error: the court monishes the
+     * missing Vertretungsverhältnis and the clerk may not supply it.
+     *
      * A company named as representative is not checked: its name goes into the Stellung field and no
      * function is written beside it.
      */
@@ -1523,6 +1574,13 @@ public class DunningApplicationValidator {
             }
             boolean company = !isBlank(contact.getCompany());
             String function = representative.getFunctionDesignation();
+            if (!company && isBlank(function)) {
+                // the court cannot tell in which capacity the person acts and monishes the
+                // application; the clerk may not fill it in (test K2 of 14.12.2026)
+                result.error(role, who + ": beim gesetzlichen Vertreter " + fullNameOf(contact)
+                        + " fehlt die Stellung, zum Beispiel \"Geschäftsführer\". Ohne sie moniert "
+                        + "das Mahngericht das Vertretungsverhältnis.", party.getId());
+            }
             if (!company && !isBlank(function)
                     && !directory.getFunctionsForLegalForm(legalForm).isEmpty()
                     && !directory.isAdmittedFunction(legalForm, function)) {
@@ -1536,6 +1594,32 @@ public class DunningApplicationValidator {
             // this one's legal form
             legalForm = contact.getLegalForm();
         }
+    }
+
+    /**
+     * A company needs its legal form.
+     *
+     * The legal form travels in a field of its own, and a company without one reads to the court
+     * as a natural person with neither first name nor surname - the court monishes the designation
+     * as incomplete, even where the name itself ends in "GmbH", and the clerk may not supply it
+     * (test K2 of 14.12.2026).
+     */
+    private void validateLegalForm(ClaimLedgerParty party, String role, DunningValidationResult result) {
+        AddressBean contact = party.getContact();
+        if (contact == null || isBlank(contact.getCompany())) {
+            return;
+        }
+        if (isBlank(contact.getLegalForm())) {
+            result.error(role, party.getEffectiveDesignation() + " ist ein Unternehmen ohne "
+                    + "Rechtsform. Ohne sie hält das Mahngericht die Bezeichnung für unvollständig - "
+                    + "bitte die Rechtsform im Adressbuch eintragen.", party.getId());
+        }
+    }
+
+    private static String fullNameOf(AddressBean contact) {
+        String first = contact.getFirstName() == null ? "" : contact.getFirstName().trim();
+        String last = contact.getName() == null ? "" : contact.getName().trim();
+        return (first + " " + last).trim();
     }
 
     /**

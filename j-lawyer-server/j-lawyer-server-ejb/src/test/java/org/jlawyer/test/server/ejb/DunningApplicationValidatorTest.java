@@ -1990,4 +1990,138 @@ public class DunningApplicationValidatorTest {
         assertTrue(hasIssueAbout(r, "Prozessgericht"));
     }
 
+    // --- Testlauf vom 14.12.2026: Vorsteuerabzug (K9), Rechtsform und Stellung des Vertreters (K2) ---
+
+    /**
+     * K9, Fehlerschlüssel 593: ohne die Erklärung "nicht vorsteuerabzugsberechtigt" ist die
+     * Obergrenze netto - 296,07 EUR enthalten Umsatzsteuer, die der Antragsteller nicht verlangen darf.
+     */
+    @Test
+    public void withoutTheInputTaxDeclarationThePrecourtFeeLimitIsNet() {
+        DunningCase c = completeCase();
+        c.setApplicantWithoutInputTax(false);
+        DunningValidationResult r = validateWithFees(c, Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("v1", ClaimComponentType.PRECOURT_LAWYER_FEE, "Geschäftsgebühr", "296.07")));
+        assertTrue(hasIssueAbout(r, "Vorgerichtliche Anwaltsvergütung"));
+
+        // 1,3 x 176,00 = 228,80 + 20,00 Pauschale = 248,80 netto
+        r = validateWithFees(c, Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("v1", ClaimComponentType.PRECOURT_LAWYER_FEE, "Geschäftsgebühr", "248.80")));
+        assertFalse(hasIssueAbout(r, "Vorgerichtliche Anwaltsvergütung"));
+    }
+
+    @Test
+    public void underTheInputTaxDeclarationThePrecourtFeeLimitIncludesTax() {
+        DunningCase c = completeCase();
+        c.setApplicantWithoutInputTax(true);
+        DunningValidationResult r = validateWithFees(c, Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("v1", ClaimComponentType.PRECOURT_LAWYER_FEE, "Geschäftsgebühr", "296.07")));
+        assertFalse(hasIssueAbout(r, "Vorgerichtliche Anwaltsvergütung"));
+    }
+
+    @Test
+    public void anApplicantMarkedAsDeductingInputTaxMakesTheLimitNet() {
+        // nicht erklärt: die Vorbelegung kommt aus dem Adressbuch
+        List<ClaimLedgerParty> parties = completeParties();
+        parties.get(0).getContact().setTaxDeduction(true);
+        DunningValidationResult r = withFees().validate(completeCase(), parties, Arrays.asList(
+                mainClaim("c1", "Kaufpreis", "11"),
+                ancillary("v1", ClaimComponentType.PRECOURT_LAWYER_FEE, "Geschäftsgebühr", "296.07")),
+                new BigDecimal("2000.00"), ReferenceData.getMainClaimCatalogue(), "FSR");
+        assertTrue(hasIssueAbout(r, "Vorgerichtliche Anwaltsvergütung"));
+    }
+
+    @Test
+    public void aCompanyDeclaredWithoutInputTaxIsPointedOut() {
+        List<ClaimLedgerParty> parties = completeParties();
+        parties.get(0).getContact().setCompany("Gläubiger GmbH");
+        parties.get(0).getContact().setLegalForm("GmbH");
+        DunningCase c = completeCase();
+        c.setApplicantWithoutInputTax(true);
+        DunningValidationResult r = validate(c, parties,
+                Arrays.asList(mainClaim("c1", "Kaufpreis", "11")), "5000.00");
+
+        assertTrue("a warning, not a refusal", r.isReady());
+        assertTrue(hasIssueAbout(r, "Vorsteuerabzug"));
+
+        c.setApplicantWithoutInputTax(false);
+        assertFalse(hasIssueAbout(validate(c, parties,
+                Arrays.asList(mainClaim("c1", "Kaufpreis", "11")), "5000.00"), "Vorsteuerabzug"));
+    }
+
+    @Test
+    public void aPersonDeclaredWithoutInputTaxRaisesNothing() {
+        DunningCase c = completeCase();
+        c.setApplicantWithoutInputTax(true);
+        DunningValidationResult r = validate(c, completeParties(),
+                Arrays.asList(mainClaim("c1", "Kaufpreis", "11")), "5000.00");
+        assertFalse(hasIssueAbout(r, "Vorsteuerabzug"));
+    }
+
+    /** K2: eine GmbH ohne Rechtsform liest das Gericht als Person ohne Vor- und Zunamen. */
+    @Test
+    public void aCompanyWithoutLegalFormIsRefused() {
+        List<ClaimLedgerParty> parties = completeParties();
+        parties.get(0).getContact().setCompany("Cäsar Consumer GmbH");
+        DunningValidationResult r = validate(completeCase(), parties,
+                Arrays.asList(mainClaim("c1", "Kaufpreis", "11")), "5000.00");
+
+        assertFalse(r.isReady());
+        assertTrue(blocksAbout(r, "Antragsteller"));
+
+        parties.get(0).getContact().setLegalForm("GmbH");
+        assertFalse(blocksAbout(validate(completeCase(), parties,
+                Arrays.asList(mainClaim("c1", "Kaufpreis", "11")), "5000.00"), "Antragsteller"));
+    }
+
+    /** K2: ohne Stellung des Vertreters moniert das Gericht das Vertretungsverhältnis. */
+    @Test
+    public void aRepresentativeWithoutFunctionIsRefused() {
+        DunningValidationResult r = validate(completeCase(),
+                partiesWithChain("GmbH & Co KG", rep(null, "Albert", "Antrag", null, 1)),
+                Arrays.asList(mainClaim("c1", "Kaufpreis", "11")), "5000.00");
+
+        assertFalse(r.isReady());
+        assertTrue(blocksAbout(r, "Antragsgegner"));
+    }
+
+    @Test
+    public void aCompanyAsRepresentativeNeedsNoFunction() {
+        ClaimLedgerPartyRepresentative komplementaerin = rep("Muster Verwaltungs-GmbH", null, null, null, 1);
+        komplementaerin.getContact().setLegalForm("GmbH");
+        DunningValidationResult r = validate(completeCase(),
+                partiesWithChain("GmbH & Co KG", komplementaerin),
+                Arrays.asList(mainClaim("c1", "Kaufpreis", "11")), "5000.00");
+
+        assertTrue("nichts sollte zu beanstanden sein: " + r.getIssues(), r.isEmpty());
+    }
+
+    @Test
+    public void theInputTaxDefaultComesFromTheAddressBook() {
+        assertFalse("ohne Antragsteller gibt es nichts zu erklären",
+                DunningCase.defaultApplicantWithoutInputTax(new ArrayList<ClaimLedgerParty>()));
+        assertFalse(DunningCase.defaultApplicantWithoutInputTax(null));
+
+        List<ClaimLedgerParty> parties = completeParties();
+        assertTrue(DunningCase.defaultApplicantWithoutInputTax(parties));
+
+        // der Schuldner zählt nicht
+        parties.get(1).getContact().setTaxDeduction(true);
+        assertTrue(DunningCase.defaultApplicantWithoutInputTax(parties));
+
+        parties.get(0).getContact().setTaxDeduction(true);
+        assertFalse(DunningCase.defaultApplicantWithoutInputTax(parties));
+
+        // eine ausdrückliche Erklärung geht der Vorbelegung vor
+        DunningCase c = completeCase();
+        assertFalse(c.isEffectiveApplicantWithoutInputTax(parties));
+        c.setApplicantWithoutInputTax(true);
+        assertTrue(c.isEffectiveApplicantWithoutInputTax(parties));
+        c.setApplicantWithoutInputTax(false);
+        parties.get(0).getContact().setTaxDeduction(false);
+        assertFalse(c.isEffectiveApplicantWithoutInputTax(parties));
+    }
 }

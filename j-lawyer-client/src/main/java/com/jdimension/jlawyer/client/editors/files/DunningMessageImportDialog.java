@@ -668,6 +668,7 @@ import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.DunningCase;
 import com.jdimension.jlawyer.pojo.DunningMessageProposal;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -680,6 +681,8 @@ import java.util.Map;
 import javax.swing.DefaultCellEditor;
 import javax.swing.JComboBox;
 import javax.swing.JOptionPane;
+import javax.swing.JTable;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import org.apache.log4j.Logger;
 
@@ -754,6 +757,36 @@ public class DunningMessageImportDialog extends javax.swing.JDialog {
             public boolean isCellEditable(int row, int column) {
                 return column == 5;
             }
+        });
+
+        // a monition carries the court's reasons over several lines: the cell shows the first, the
+        // tooltip and the result area below show all of it
+        this.tblProposals.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                    boolean hasFocus, int row, int column) {
+                String full = value == null ? "" : value.toString();
+                int lineBreak = full.indexOf('\n');
+                Component c = super.getTableCellRendererComponent(table,
+                        lineBreak < 0 ? full : full.substring(0, lineBreak) + " ...", isSelected, hasFocus,
+                        row, column);
+                setToolTipText(lineBreak < 0 ? null : "<html>" + full.replace("&", "&amp;")
+                        .replace("<", "&lt;").replace("\n", "<br>") + "</html>");
+                return c;
+            }
+        });
+        this.tblProposals.getSelectionModel().addListSelectionListener(e -> {
+            if (e.getValueIsAdjusting() || this.applied) {
+                return;
+            }
+            int row = this.tblProposals.getSelectedRow();
+            if (row < 0) {
+                return;
+            }
+            Object value = this.tblProposals.getModel().getValueAt(
+                    this.tblProposals.convertRowIndexToModel(row), 1);
+            this.txtResult.setText(value == null ? "" : value.toString());
+            this.txtResult.setCaretPosition(0);
         });
 
         loadDocuments();

@@ -665,6 +665,9 @@ package org.jlawyer.test.server.ejb;
 import com.jdimension.jlawyer.eda.EdaMessage;
 import com.jdimension.jlawyer.eda.EdaMessageInterpreter;
 import com.jdimension.jlawyer.eda.EdaMessageLayouts;
+import com.jdimension.jlawyer.eda.EdaMessageReader;
+import com.jdimension.jlawyer.eda.EdaRecord;
+import com.jdimension.jlawyer.eda.EdaRecordCodec;
 import com.jdimension.jlawyer.persistence.DunningCase;
 import com.jdimension.jlawyer.persistence.DunningCaseStatus;
 import java.time.LocalDate;
@@ -855,5 +858,76 @@ public class EdaMessageInterpreterTest {
         assertFalse("guessing which order was served would be worse than reporting it",
                 outcome.movesProcedure());
         assertTrue(outcome.needsAttention());
+    }
+
+    private static EdaRecord monitionKey(String ownReference) {
+        EdaRecord r = new EdaRecord(EdaMessageLayouts.G01_MONIERUNG);
+        r.set("ASGZ", ownReference);
+        r.set("GNR1", "26999969706");
+        r.set("MOD", "261214");
+        r.set("AND", "261213");
+        return r;
+    }
+
+    private static EdaRecord monitionData(String key, String field, String format, String content) {
+        EdaRecord r = new EdaRecord(EdaMessageLayouts.G02_MONIERUNG);
+        r.set("FSCHL", key);
+        r.set("FELDN", field);
+        r.set("MAS", "1");
+        r.set("MAZ", "2");
+        r.set("MAZPOS", "1");
+        r.set("FORM", format);
+        r.set("INHALT", content);
+        return r;
+    }
+
+    /**
+     * K9 of 14.12.2026: the monition names its reason only by key 593. The import has to say what
+     * that means and what the application claimed, or nobody can answer it without the letter.
+     */
+    @Test
+    public void aMonitionNamesTheErrorKeyWithItsTextAndTheQuotedValues() throws Exception {
+        EdaRecordCodec codec = new EdaRecordCodec();
+        String content = codec.write(monitionKey("00042/26"))
+                + codec.write(monitionData("593", "VV2400RVGM", "5", "Y"))
+                + codec.write(monitionData("593", "VV2300RVGNBET", "2", "0000029607"))
+                + codec.write(monitionData("593", "MBNFZISA", "3", null))
+                + codec.write(monitionData("593", "VV2300RVGNMBET", "2", "0000011440"));
+        EdaMessage message = new EdaMessageReader().read(content).get(0);
+
+        String description = interpreter.interpret(message).getDescription();
+
+        assertTrue(description, description.contains("Fehlerschlüssel 593"));
+        assertTrue(description, description.contains("erscheint überhöht"));
+        assertTrue("an amount in format 2 is shown in euros: " + description,
+                description.contains("VV2300RVGNBET: 296,07 EUR"));
+        assertTrue(description, description.contains("VV2300RVGNMBET: 114,40 EUR"));
+        assertFalse("the key is named once, not per field: " + description,
+                description.indexOf("Fehlerschlüssel 593") != description.lastIndexOf("Fehlerschlüssel 593"));
+        assertFalse("a field the court asks about but quotes nothing for is left out: " + description,
+                description.contains("MBNFZISA"));
+    }
+
+    /** K2 of 14.12.2026: through the clerk, a monition comes without any data records. */
+    @Test
+    public void aMonitionWithoutDataSaysTheReasonsComeInWriting() throws Exception {
+        EdaMessage message = new EdaMessageReader().read(
+                new EdaRecordCodec().write(monitionKey("00035/26"))).get(0);
+
+        String description = interpreter.interpret(message).getDescription();
+
+        assertTrue(description, description.contains("ausschließlich schriftlich"));
+    }
+
+    @Test
+    public void anUnknownErrorKeyIsNamedByItsNumber() throws Exception {
+        EdaRecordCodec codec = new EdaRecordCodec();
+        EdaMessage message = new EdaMessageReader().read(codec.write(monitionKey("X"))
+                + codec.write(monitionData("999", "XYZ", "1", "abc"))).get(0);
+
+        String description = interpreter.interpret(message).getDescription();
+
+        assertTrue(description, description.contains("Fehlerschlüssel 999 (in der Liste der Fehlerschlüssel nicht enthalten)"));
+        assertTrue(description, description.contains("XYZ: abc"));
     }
 }
