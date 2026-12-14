@@ -679,6 +679,8 @@ import java.util.Map;
  * never run unattended are not defined here at all: web access (web_search, fetch_url), destructive
  * tools (delete_document, move_document_to_case), sending e-mail (send_email) and creating invoices
  * or time entries (create_invoice, create_invoice_position, create_timesheet_position).
+ * delete_scan is deliberately allowed: a scheduled prompt that files new scans may clean up the
+ * scan folder afterwards, and it only runs if the schedule's owner ticked it.
  *
  * When a tool definition changes in ToolRegistry, change it here as well; ServerToolDefinitionsTest
  * checks names and parameter names against the client.
@@ -925,11 +927,12 @@ public final class ServerToolDefinitions {
                         new ToolParameter("reference", "string", "Aktenzeichen des Beteiligten (optional)", false)),
                 ToolDefinition.RISK_MEDIUM));
 
-        add(new ToolDefinition("create_instant_message", "Erstellt eine Verfügung/Sofortnachricht in einer Akte.",
+        add(new ToolDefinition("create_instant_message", "Erstellt eine Verfügung/Sofortnachricht in einer Akte oder, ohne caseId, eine allgemeine Kanzlei-Nachricht ohne Aktenbezug.",
                 Arrays.asList(
-                        new ToolParameter("caseId", "string", "Interne ID der Akte", true),
+                        new ToolParameter("caseId", "string", "Interne ID der Akte (optional; ohne caseId entsteht eine allgemeine Nachricht ohne Aktenbezug)", false),
                         new ToolParameter("content", "string", "Inhalt der Nachricht", true),
                         new ToolParameter("recipient", "string", "Benutzername des Empfängers (optional, wird als @Erwähnung hinzugefügt)", false),
+                        new ToolParameter("recipients", "string", "Mehrere Benutzernamen, kommagetrennt (optional, werden jeweils als @Erwähnung hinzugefügt)", false),
                         new ToolParameter("documentId", "string", "ID eines Dokuments der Akte, auf das sich die Nachricht bezieht (optional)", false)),
                 ToolDefinition.RISK_MEDIUM));
 
@@ -999,8 +1002,11 @@ public final class ServerToolDefinitions {
                 ToolDefinition.RISK_MEDIUM));
 
 
-        add(new ToolDefinition("get_open_timesheets", "Gibt alle offenen Timesheets zurück, mit caseId nur die offenen Timesheets dieser Akte.",
-                Arrays.asList(new ToolParameter("caseId", "string", "Interne ID der Akte (optional, Standard: alle offenen Timesheets)", false))));
+        add(new ToolDefinition("get_open_timesheets", "Gibt alle offenen Timesheets zurück, mit caseId nur die offenen Timesheets dieser Akte. "
+                + "Mit unbilledOlderThanDays nur Timesheets, die noch nicht abgerechnete Zeiteinträge haben, die vor mehr als dieser Anzahl Tagen begonnen wurden; "
+                + "dann je Timesheet zusätzlich Anzahl, Summe und ältestes Datum dieser Einträge sowie die erfassenden Benutzer.",
+                Arrays.asList(new ToolParameter("caseId", "string", "Interne ID der Akte (optional, Standard: alle offenen Timesheets)", false),
+                        new ToolParameter("unbilledOlderThanDays", "integer", "Nur Timesheets mit nicht abgerechneten Zeiteinträgen, die älter als diese Anzahl Tage sind (optional)", false))));
 
         add(new ToolDefinition("get_timesheet_positions", "Gibt alle erfassten Zeiteinträge eines Timesheets zurück.",
                 Arrays.asList(new ToolParameter("timesheetId", "string", "ID des Timesheets", true))));
@@ -1176,7 +1182,7 @@ public final class ServerToolDefinitions {
                         new ToolParameter("bcc", "string", "Blindkopie-Empfänger, kommagetrennt (optional)", false),
                         new ToolParameter("subject", "string", "Betreff", true),
                         new ToolParameter("body", "string", "Nachrichtentext, ohne Signatur", true),
-                        new ToolParameter("html", "string", "true, wenn body HTML ist (Standard: false, Klartext)", false),
+                        new ToolParameter("html", "string", "Nur true, wenn body tatsächlich HTML-Markup enthält (z. B. <p>, <br>, <ul>). Für normalen Text mit Zeilenumbrüchen weglassen (Standard: false, Klartext; Zeilenumbrüche bleiben erhalten). Klartext mit html=true wird automatisch in HTML umgewandelt.", false),
                         new ToolParameter("useSignature", "string", "false, um die Signatur des Postfachs nicht anzuhängen (Standard: true)", false),
                         new ToolParameter("attachmentDocumentIds", "string", "Kommagetrennte IDs von Dokumenten aus Akten, die als Anhang beigefügt werden (optional)", false),
                         new ToolParameter("caseId", "string", "Interne ID der Akte, in der der Entwurf abgelegt wird (aus search_cases)", true),
@@ -1184,6 +1190,97 @@ public final class ServerToolDefinitions {
                         new ToolParameter("tags", "string", "Kommagetrennte weitere Dokument-Etiketten für den Entwurf (optional, aus list_reference_data, kind=document_tags); 'Entwurf' wird immer gesetzt", false),
                         new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte für den Entwurf (optional)", false)),
                 ToolDefinition.RISK_MEDIUM));
+
+        // mailbox folders, beA and the central scan folder
+        add(new ToolDefinition("list_email_folders",
+                "Listet die Ordner eines E-Mail-Postfachs mit folderId, Name, übergeordnetem Ordner (parentFolderId), Art (type: inbox, sentitems, deleteditems, drafts) und Anzahl ungelesener Nachrichten. Die folderId wird für move_email_to_folder benötigt.",
+                Arrays.asList(
+                        new ToolParameter("mailboxId", "string", "ID des Postfachs (aus list_reference_data, kind=mailboxes, oder aus dem Kontext)", true))));
+
+        add(new ToolDefinition("move_email_to_folder",
+                "Verschiebt eine E-Mail in einen anderen Ordner desselben Postfachs, z. B. nach dem Ablegen in einer Akte in einen Unterordner 'Erledigt' des Posteingangs. Zielordner über folderId oder über folderName als direkten Unterordner von parentFolderId (Standard: Posteingang); mit createIfMissing=true wird ein fehlender Ordner angelegt. Nach dem Verschieben ist die bisherige messageRef ungültig - die E-Mail deshalb zuerst lesen bzw. in der Akte ablegen und erst danach verschieben.",
+                Arrays.asList(
+                        new ToolParameter("mailboxId", "string", "ID des Postfachs", true),
+                        new ToolParameter("messageRef", "string", "Referenz der Nachricht aus search_emails oder aus dem Kontext (messageRef)", true),
+                        new ToolParameter("folderId", "string", "ID des Zielordners aus list_email_folders (alternativ zu folderName)", false),
+                        new ToolParameter("folderName", "string", "Name des Zielordners als direkter Unterordner von parentFolderId, z. B. 'Erledigt' (alternativ zu folderId)", false),
+                        new ToolParameter("parentFolderId", "string", "Nur mit folderName: ID des übergeordneten Ordners aus list_email_folders (Standard: Posteingang)", false),
+                        new ToolParameter("createIfMissing", "string", "Nur mit folderName: true, um einen fehlenden Ordner anzulegen (Standard: false)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        add(new ToolDefinition("search_bea_messages",
+                "Sucht beA-Nachrichten in den beA-Postfächern des Benutzers (mit dessen beA-Zertifikat). Standard: Posteingang aller Postfächer, neueste zuerst. Mit folder wird ein anderer Ordner nach Namen oder Art gewählt (z. B. 'Gesendet', SENT oder ein eigener Ordner), mit fromDate/toDate ein Eingangszeitraum (beide Grenzen einschließlich), mit sender ein Teil des Absendernamens. Gibt je Nachricht safeId, messageId, Betreff, Absender, Eingang, Aktenzeichen der Justiz und des Absenders und den Lesestatus zurück (max. 50 Treffer); den Inhalt liefert get_bea_message.",
+                Arrays.asList(
+                        new ToolParameter("safeId", "string", "SAFE-ID des beA-Postfachs (optional, Standard: alle Postfächer des Benutzers; aus list_bea_folders)", false),
+                        new ToolParameter("folder", "string", "Name oder Art des Ordners, z. B. 'Gesendet' oder SENT (optional, Standard: Posteingang)", false),
+                        new ToolParameter("fromDate", "string", "Nur Nachrichten mit Eingang ab diesem Datum (einschließlich), Format yyyy-MM-dd (optional)", false),
+                        new ToolParameter("toDate", "string", "Nur Nachrichten mit Eingang bis zu diesem Datum (einschließlich), Format yyyy-MM-dd (optional)", false),
+                        new ToolParameter("sender", "string", "Teil des Absendernamens (optional)", false),
+                        new ToolParameter("unreadOnly", "string", "'true', um nur ungelesene Nachrichten zu berücksichtigen (optional)", false),
+                        new ToolParameter("maxResults", "integer", "Maximale Trefferzahl. Standard und Obergrenze: 50", false))));
+
+        add(new ToolDefinition("get_bea_message",
+                "Lädt eine beA-Nachricht mit Nachrichtentext, Absender, Empfängern, Aktenzeichen, Eingang, eEB-Anforderung und der Liste der Anhänge (ohne deren Inhalt). safeId und messageId stammen aus search_bea_messages oder aus dem Kontext. Den Text eines Anhangs liefert get_document_text, nachdem die Nachricht mit save_bea_message_to_case (saveAttachments=true) abgelegt wurde.",
+                Arrays.asList(
+                        new ToolParameter("safeId", "string", "SAFE-ID des beA-Postfachs", true),
+                        new ToolParameter("messageId", "string", "ID der Nachricht", true),
+                        new ToolParameter("maxChars", "integer", "Optional: maximale Zeichenzahl des Nachrichtentexts. Standard und Obergrenze: 30000", false))));
+
+        add(new ToolDefinition("list_bea_folders",
+                "Listet die beA-Postfächer des Benutzers (safeId, Name) und deren Ordner mit folderId, Name, übergeordnetem Ordner (parentFolderId), Art (type: INBOX, SENT, DRAFT, OUTBOX, TRASH, CUSTOM) und Anzahl ungelesener Nachrichten. Die folderId wird für move_bea_message_to_folder benötigt.",
+                Arrays.asList(
+                        new ToolParameter("safeId", "string", "SAFE-ID eines beA-Postfachs (optional, Standard: alle Postfächer des Benutzers)", false))));
+
+        add(new ToolDefinition("move_bea_message_to_folder",
+                "Verschiebt eine beA-Nachricht in einen anderen Ordner desselben beA-Postfachs, z. B. nach dem Ablegen in einer Akte in einen Unterordner 'in Akte importiert' des Posteingangs. Zielordner über folderId oder über folderName als direkten Unterordner von parentFolderId (Standard: Posteingang); mit createIfMissing=true wird ein fehlender Ordner angelegt.",
+                Arrays.asList(
+                        new ToolParameter("safeId", "string", "SAFE-ID des beA-Postfachs", true),
+                        new ToolParameter("messageId", "string", "ID der Nachricht", true),
+                        new ToolParameter("folderId", "string", "ID des Zielordners aus list_bea_folders (alternativ zu folderName)", false),
+                        new ToolParameter("folderName", "string", "Name des Zielordners als direkter Unterordner von parentFolderId, z. B. 'in Akte importiert' (alternativ zu folderId)", false),
+                        new ToolParameter("parentFolderId", "string", "Nur mit folderName: ID des übergeordneten Ordners aus list_bea_folders (Standard: Posteingang)", false),
+                        new ToolParameter("createIfMissing", "string", "Nur mit folderName: true, um einen fehlenden Ordner anzulegen (Standard: false)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        add(new ToolDefinition("save_bea_message_to_case",
+                "Speichert eine beA-Nachricht samt Anhängen als .bea-Datei in einer Akte, wie das Speichern aus dem beA-Posteingang im Client: mit dem Prüfprotokoll der Signaturen, dem Betreff als Bezeichnung, dem Eingang als Datum und dem Absender (eingehend) bzw. ersten Empfänger (ausgehend) als Von/An. Mit saveAttachments=true werden die Anhänge zusätzlich als eigene Dokumente abgelegt, die der Nachricht als Anlagen zugeordnet sind. Die Nachricht bleibt im beA-Postfach; zum Wegsortieren move_bea_message_to_folder verwenden.",
+                Arrays.asList(
+                        new ToolParameter("safeId", "string", "SAFE-ID des beA-Postfachs", true),
+                        new ToolParameter("messageId", "string", "ID der Nachricht", true),
+                        new ToolParameter("caseId", "string", "Interne ID der Akte", true),
+                        new ToolParameter("folderId", "string", "ID des Zielordners in der Akte (optional, aus list_case_folders). Ohne Angabe landet die Datei im Wurzelordner der Akte.", false),
+                        new ToolParameter("tags", "string", "Kommagetrennte Dokument-Etiketten für die Nachricht (optional, aus list_reference_data, kind=document_tags). Nur einfache Etiketten ohne Wert; Mehrwert-Etiketten über set_tag (target=document) setzen.", false),
+                        new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte für die Nachricht (optional)", false),
+                        new ToolParameter("saveAttachments", "string", "true, um die Anhänge (ohne technische Dateien wie Signaturen) zusätzlich als eigene Dokumente abzulegen (Standard: false)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        add(new ToolDefinition("list_scans",
+                "Listet die Dateien im zentralen Scanordner mit Dateiname, Zeitpunkt der letzten Änderung, Größe, Status der Texterkennung (ocrStatus: done, none, notSupported, processing, open) und Quelle, neueste zuerst. Der Dateiname ist die Referenz für get_scan_text, assign_scan_to_case und delete_scan.",
+                Arrays.asList()));
+
+        add(new ToolDefinition("get_scan_text",
+                "Extrahiert den Text eines Scans aus dem zentralen Scanordner (bei PDF-Scans erst nach abgeschlossener Texterkennung, siehe ocrStatus in list_scans).",
+                Arrays.asList(
+                        new ToolParameter("fileName", "string", "Dateiname des Scans aus list_scans oder aus dem Kontext", true),
+                        new ToolParameter("maxChars", "integer", "Optional: maximale Zeichenzahl. Standard und Obergrenze: 30000", false))));
+
+        add(new ToolDefinition("assign_scan_to_case",
+                "Legt einen Scan aus dem zentralen Scanordner als Dokument in einer Akte ab. Ohne newFileName bleibt der Dateiname erhalten; existiert der Name in der Akte bereits, wird eine Nummer angehängt. Mit deleteScan=true wird der Scan danach aus dem Scanordner gelöscht (Standard: false, der Scan bleibt liegen).",
+                Arrays.asList(
+                        new ToolParameter("fileName", "string", "Dateiname des Scans aus list_scans oder aus dem Kontext", true),
+                        new ToolParameter("caseId", "string", "Interne ID der Akte", true),
+                        new ToolParameter("newFileName", "string", "Neuer Dateiname des Dokuments in der Akte (optional); die Dateiendung des Scans bleibt erhalten", false),
+                        new ToolParameter("folderId", "string", "ID des Zielordners in der Akte (optional, aus list_case_folders). Ohne Angabe landet das Dokument im Wurzelordner der Akte.", false),
+                        new ToolParameter("tags", "string", "Kommagetrennte Dokument-Etiketten (optional, aus list_reference_data, kind=document_tags). Nur einfache Etiketten ohne Wert; Mehrwert-Etiketten über set_tag (target=document) setzen.", false),
+                        new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte (optional)", false),
+                        new ToolParameter("deleteScan", "string", "true, um den Scan nach dem Ablegen aus dem Scanordner zu löschen (Standard: false)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        add(new ToolDefinition("delete_scan",
+                "Löscht einen Scan endgültig aus dem zentralen Scanordner (ohne Papierkorb). Nur verwenden, wenn der Scan bereits in einer Akte abgelegt wurde oder ausdrücklich verworfen werden soll.",
+                Arrays.asList(
+                        new ToolParameter("fileName", "string", "Dateiname des Scans aus list_scans oder aus dem Kontext", true)),
+                ToolDefinition.RISK_HIGH));
     }
 
     /**

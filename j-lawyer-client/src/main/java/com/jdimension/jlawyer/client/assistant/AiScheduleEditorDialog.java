@@ -666,16 +666,20 @@ import com.jdimension.jlawyer.ai.AiCapability;
 import com.jdimension.jlawyer.ai.ToolDefinition;
 import com.jdimension.jlawyer.client.editors.documents.SearchAndAssignDialog;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
+import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.utils.DesktopDateEntry;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.persistence.AiPromptSchedule;
 import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
+import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.AssistantConfig;
 import com.jdimension.jlawyer.persistence.AssistantPrompt;
+import com.jdimension.jlawyer.persistence.MailboxSetup;
 import com.jdimension.jlawyer.services.AiScheduleServiceRemote;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
+import com.jdimension.jlawyer.services.bea.rest.BeaPostbox;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
@@ -684,6 +688,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -695,6 +700,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableModel;
 import org.apache.log4j.Logger;
 
 /**
@@ -708,14 +714,32 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
 
     private static final Logger log = Logger.getLogger(AiScheduleEditorDialog.class.getName());
 
-    private static final String[] TRIGGER_TYPES = new String[]{AiPromptSchedule.TRIGGER_ONCE, AiPromptSchedule.TRIGGER_DAILY, AiPromptSchedule.TRIGGER_MONTHLY, AiPromptSchedule.TRIGGER_INTERVAL};
-    private static final String[] TRIGGER_LABELS = new String[]{"Einmalig", "Täglich", "Monatlich", "Alle N Stunden"};
+    private static final String[] TRIGGER_TYPES = new String[]{AiPromptSchedule.TRIGGER_ONCE, AiPromptSchedule.TRIGGER_DAILY, AiPromptSchedule.TRIGGER_MONTHLY, AiPromptSchedule.TRIGGER_INTERVAL,
+        AiPromptSchedule.TRIGGER_NEW_EMAIL, AiPromptSchedule.TRIGGER_NEW_BEA, AiPromptSchedule.TRIGGER_NEW_SCAN};
+    private static final String[] TRIGGER_LABELS = new String[]{"Einmalig", "Täglich", "Monatlich", "Alle N Stunden",
+        "Bei neuer E-Mail", "Bei neuer beA-Nachricht", "Bei neuem Scan"};
+    /** tools suggested for a new schedule with the trigger "new e-mail" */
+    private static final String[] EMAIL_TRIGGER_TOOLS = new String[]{"get_email", "save_email_to_case", "list_email_folders", "move_email_to_folder"};
+    /** tools suggested for a new schedule with the trigger "new beA message" */
+    private static final String[] BEA_TRIGGER_TOOLS = new String[]{"get_bea_message", "save_bea_message_to_case", "list_bea_folders", "move_bea_message_to_folder"};
+    /** tools suggested for a new schedule with the trigger "new scan"; delete_scan is never suggested */
+    private static final String[] SCAN_TRIGGER_TOOLS = new String[]{"get_scan_text", "assign_scan_to_case"};
     private static final String[] TARGET_TYPES = new String[]{AiPromptSchedule.TARGET_NONE, AiPromptSchedule.TARGET_CASE, AiPromptSchedule.TARGET_CASE_FILTER, AiPromptSchedule.TARGET_DOCUMENT, AiPromptSchedule.TARGET_NEW_DOCUMENTS};
+    /** initial size of the dialog, so that the trigger and target rows have room when shown */
+    private static final int MIN_WIDTH = 1150;
+    private static final int MIN_HEIGHT = 820;
+
     private static final String[] TARGET_LABELS = new String[]{"Ohne Kontext", "Akte", "Akten mit Etikett", "Dokument", "Neue Dokumente"};
 
     private static final Color WRITE_TOOL_FG = new Color(190, 90, 0);
 
     private final AiPromptSchedule schedule;
+    /** mailbox ids / SAFE ids of the edited schedule's source filter */
+    private Set<String> selectedSources = new LinkedHashSet<>();
+    /** trigger type the source table was filled for */
+    private String sourcesFilledFor = null;
+    /** name of the prompt last selected; the schedule name follows the prompt while it equals this name */
+    private String promptNameAsName = null;
     private AiPromptSchedule savedSchedule = null;
 
     private Map<AssistantConfig, List<AiCapability>> capabilities = null;
@@ -836,6 +860,7 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
         this.updateTriggerFields();
         this.updateTargetFields();
         this.pack();
+        this.growToContent(MIN_WIDTH, MIN_HEIGHT);
     }
 
     /**
@@ -866,8 +891,8 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
             this.documentId = presetDocument.getId();
             this.txtDocument.setText(AiScheduleDialog.LabelCache.documentLabel(presetDocument, presetCase));
         }
-        this.fillTagTable(this.tblCaseTags, ClientSettings.getInstance().getArchiveFileTagDtos(), null);
-        this.fillTagTable(this.tblDocumentTags, ClientSettings.getInstance().getDocumentTagDtos(), null);
+        this.fillTagTable(this.tblCaseTags, ClientSettings.getInstance().getArchiveFileTagDtos(), ClientSettings.getInstance().getArchiveFileMvTagDefs(), OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX, null);
+        this.fillTagTable(this.tblDocumentTags, ClientSettings.getInstance().getDocumentTagDtos(), ClientSettings.getInstance().getDocumentMvTagDefs(), OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX, null);
         this.chkExcludeArchived.setSelected(true);
 
         this.fillToolsTable(new LinkedHashSet<>(defaultTools));
@@ -881,6 +906,7 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
     }
 
     private void initExisting(AiPromptSchedule s) {
+        this.selectedSources = splitToSet(s.getSourceFilter());
         this.txtName.setText(s.getName());
         for (int i = 0; i < this.cmbPrompt.getItemCount(); i++) {
             PromptItem pi = (PromptItem) this.cmbPrompt.getItemAt(i);
@@ -889,6 +915,8 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
                 break;
             }
         }
+        AssistantPrompt selected = this.getSelectedPrompt();
+        this.promptNameAsName = selected == null ? null : selected.getName();
         this.promptChanged(s.getAssistantConfigId());
 
         int triggerIndex = indexOf(TRIGGER_TYPES, s.getTriggerType());
@@ -935,8 +963,8 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
             this.rdNewDocsCase.setSelected(byCase);
             this.rdNewDocsTags.setSelected(!byCase);
         }
-        this.fillTagTable(this.tblCaseTags, ClientSettings.getInstance().getArchiveFileTagDtos(), s.getCaseTagFilter());
-        this.fillTagTable(this.tblDocumentTags, ClientSettings.getInstance().getDocumentTagDtos(), s.getDocumentTagFilter());
+        this.fillTagTable(this.tblCaseTags, ClientSettings.getInstance().getArchiveFileTagDtos(), ClientSettings.getInstance().getArchiveFileMvTagDefs(), OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX, s.getCaseTagFilter());
+        this.fillTagTable(this.tblDocumentTags, ClientSettings.getInstance().getDocumentTagDtos(), ClientSettings.getInstance().getDocumentMvTagDefs(), OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX, s.getDocumentTagFilter());
         this.chkExcludeArchived.setSelected(s.isExcludeArchived());
 
         this.fillToolsTable(splitToSet(s.getAllowedTools()));
@@ -1046,15 +1074,118 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
         boolean daily = AiPromptSchedule.TRIGGER_DAILY.equals(type);
         boolean monthly = AiPromptSchedule.TRIGGER_MONTHLY.equals(type);
         boolean interval = AiPromptSchedule.TRIGGER_INTERVAL.equals(type);
+        boolean event = AiPromptSchedule.isEventTrigger(type);
+        boolean withSources = AiPromptSchedule.TRIGGER_NEW_EMAIL.equals(type) || AiPromptSchedule.TRIGGER_NEW_BEA.equals(type);
 
         this.lblDate.setText(interval ? "Erste Ausführung am:" : "Datum:");
         setRowVisible(once || interval, this.lblDate, this.dtDate);
-        setRowVisible(true, this.lblTime, this.cmbTime);
+        setRowVisible(!event, this.lblTime, this.cmbTime);
         setRowVisible(daily, this.lblWeekdays, this.pnlWeekdays);
         setRowVisible(monthly, this.lblDayOfMonth, this.spnDayOfMonth);
         setRowVisible(interval, this.lblIntervalHours, this.spnIntervalHours);
+        setRowVisible(event, this.lblEventHint);
+        setRowVisible(withSources, this.lblSources, this.scrollSources);
+        if (withSources && !type.equals(this.sourcesFilledFor)) {
+            if (this.sourcesFilledFor != null) {
+                // the ids of e-mail mailboxes and beA postboxes are unrelated
+                this.selectedSources = new LinkedHashSet<>();
+            }
+            this.fillSourcesTable(type);
+        }
+
+        // the new e-mail, beA message or scan is the target of an event trigger
+        if (event) {
+            this.cmbTargetType.setSelectedIndex(indexOf(TARGET_TYPES, AiPromptSchedule.TARGET_NONE));
+            if (this.schedule == null) {
+                if (AiPromptSchedule.TRIGGER_NEW_EMAIL.equals(type)) {
+                    this.checkTools(EMAIL_TRIGGER_TOOLS);
+                } else if (AiPromptSchedule.TRIGGER_NEW_BEA.equals(type)) {
+                    this.checkTools(BEA_TRIGGER_TOOLS);
+                } else {
+                    this.checkTools(SCAN_TRIGGER_TOOLS);
+                }
+            }
+        }
+        this.cmbTargetType.setEnabled(!event);
+        this.cmbTargetType.setToolTipText(event ? "Ziel ist die neue E-Mail, beA-Nachricht bzw. der neue Scan" : null);
         this.pnlTrigger.revalidate();
         this.pnlTrigger.repaint();
+        this.growToContent(0, 0);
+    }
+
+    /**
+     * Fills the table of mailboxes (e-mail) or beA postboxes the trigger may be restricted to. No
+     * box ticked means all boxes the schedule owner may access.
+     */
+    private void fillSourcesTable(String triggerType) {
+        DefaultTableModel model = checkModel(new String[]{"", "Postfach", "ID"});
+        Set<String> listed = new LinkedHashSet<>();
+        if (AiPromptSchedule.TRIGGER_NEW_EMAIL.equals(triggerType)) {
+            try {
+                UserSettings us = UserSettings.getInstance();
+                for (MailboxSetup ms : us.getMailboxes(us.getCurrentUser().getPrincipalId())) {
+                    String name = ms.getDisplayName() + (ms.getEmailAddress() == null ? "" : " <" + ms.getEmailAddress() + ">");
+                    model.addRow(new Object[]{this.selectedSources.contains(ms.getId()), name, ms.getId()});
+                    listed.add(ms.getId());
+                }
+            } catch (Throwable t) {
+                log.error("Unable to list mailboxes", t);
+            }
+        } else {
+            this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+            try {
+                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+                for (BeaPostbox pb : locator.lookupBeaServiceRemote().getPostboxes()) {
+                    model.addRow(new Object[]{this.selectedSources.contains(pb.getSafeId()), pb.getDisplayName(), pb.getSafeId()});
+                    listed.add(pb.getSafeId());
+                }
+            } catch (Throwable t) {
+                log.warn("Unable to list beA postboxes", t);
+                model.addRow(new Object[]{false, "beA nicht verfügbar: " + AiScheduleDialog.rootMessage(t), ""});
+            } finally {
+                this.setCursor(java.awt.Cursor.getDefaultCursor());
+            }
+        }
+        // keep boxes of the filter that are not listed, so that saving does not drop them silently
+        for (String id : this.selectedSources) {
+            if (!listed.contains(id)) {
+                model.addRow(new Object[]{true, "Postfach nicht mehr verfügbar", id});
+            }
+        }
+        this.tblSources.setModel(model);
+        // the id (mailbox id / SAFE-ID) stays in the model for saving, but is not shown
+        this.tblSources.removeColumn(this.tblSources.getColumnModel().getColumn(2));
+        this.tblSources.getColumnModel().getColumn(0).setMaxWidth(30);
+        this.tblSources.setToolTipText("Kein Postfach angehakt: alle Postfächer, die der Eigentümer abrufen darf");
+        this.sourcesFilledFor = triggerType;
+    }
+
+    /**
+     * @return the ids of the ticked mailboxes / postboxes, comma separated
+     */
+    private String checkedSources() {
+        if (this.tblSources.isEditing()) {
+            this.tblSources.getCellEditor().stopCellEditing();
+        }
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < this.tblSources.getModel().getRowCount(); i++) {
+            Object id = this.tblSources.getModel().getValueAt(i, 2);
+            if (Boolean.TRUE.equals(this.tblSources.getModel().getValueAt(i, 0)) && id != null && !id.toString().isEmpty()) {
+                ids.add(id.toString());
+            }
+        }
+        return String.join(",", ids);
+    }
+
+    private void checkTools(String[] toolIds) {
+        TableModel model = this.tblTools.getModel();
+        for (int i = 0; i < model.getRowCount(); i++) {
+            for (String id : toolIds) {
+                if (id.equals(model.getValueAt(i, 1))) {
+                    model.setValueAt(Boolean.TRUE, i, 0);
+                }
+            }
+        }
     }
 
     private void updateTargetFields() {
@@ -1071,6 +1202,36 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
         this.chkExcludeArchived.setVisible(byTags);
         this.pnlTarget.revalidate();
         this.pnlTarget.repaint();
+        this.growToContent(0, 0);
+    }
+
+    /**
+     * Enlarges the dialog (never shrinks it) so that it is at least minWidth x minHeight and shows
+     * all visible rows with their preferred size, e.g. the mailbox table of an e-mail or beA
+     * trigger, which is hidden while the dialog is packed. Limited to the usable screen area.
+     */
+    private void growToContent(int minWidth, int minHeight) {
+        if (!this.isDisplayable()) {
+            return;
+        }
+        java.awt.GraphicsConfiguration gc = this.getGraphicsConfiguration();
+        java.awt.Rectangle screen = gc.getBounds();
+        java.awt.Insets insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        int maxWidth = screen.width - insets.left - insets.right;
+        int maxHeight = screen.height - insets.top - insets.bottom;
+
+        java.awt.Dimension preferred = this.getPreferredSize();
+        int width = Math.min(maxWidth, Math.max(this.getWidth(), Math.max(minWidth, preferred.width)));
+        int height = Math.min(maxHeight, Math.max(this.getHeight(), Math.max(minHeight, preferred.height)));
+        if (width == this.getWidth() && height == this.getHeight()) {
+            return;
+        }
+        this.setSize(width, height);
+        // keep the enlarged dialog on screen
+        int x = Math.max(screen.x + insets.left, Math.min(this.getX(), screen.x + screen.width - insets.right - width));
+        int y = Math.max(screen.y + insets.top, Math.min(this.getY(), screen.y + screen.height - insets.bottom - height));
+        this.setLocation(x, y);
+        this.validate();
     }
 
     private static void setRowVisible(boolean visible, Component... components) {
@@ -1128,8 +1289,20 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
         };
     }
 
-    private void fillTagTable(JTable table, AppOptionGroupBean[] tags, String selectedCsv) {
-        Set<String> selected = splitToSet(selectedCsv);
+    /** separator between name and value of a list tag in a tag filter, as on the server */
+    private static final String LIST_TAG_SEPARATOR = "=";
+
+    /**
+     * Fills a tag table: one row per plain tag and one row per value of a list tag. List tags can
+     * only be selected with a concrete value; they are stored as "name=value" in the filter.
+     */
+    private void fillTagTable(JTable table, AppOptionGroupBean[] tags, Map<String, AppOptionGroupBean[]> listTagDefs, String listTagPrefix, String selectedCsv) {
+        Set<String> selected = new LinkedHashSet<>();
+        for (String entry : splitToSet(selectedCsv)) {
+            selected.add(normaliseTagEntry(entry));
+        }
+        // entry -> {name, value}; sorted by name, list tag values in their defined order
+        Map<String, String[]> rows = new LinkedHashMap<>();
         Set<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         if (tags != null) {
             for (AppOptionGroupBean t : tags) {
@@ -1138,14 +1311,77 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
                 }
             }
         }
-        // keep tags of the filter that no longer exist, so that saving does not drop them silently
-        names.addAll(selected);
-        DefaultTableModel model = checkModel(new String[]{"", "Etikett"});
+        Map<String, List<String>> listTags = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        if (listTagDefs != null) {
+            for (Map.Entry<String, AppOptionGroupBean[]> e : listTagDefs.entrySet()) {
+                if (e.getKey() == null || !e.getKey().startsWith(listTagPrefix) || e.getValue() == null) {
+                    continue;
+                }
+                String name = e.getKey().substring(listTagPrefix.length());
+                List<String> values = new ArrayList<>();
+                for (AppOptionGroupBean v : e.getValue()) {
+                    if (v.getValue() != null && !v.getValue().trim().isEmpty()) {
+                        values.add(v.getValue());
+                    }
+                }
+                if (!name.isEmpty() && !values.isEmpty()) {
+                    listTags.put(name, values);
+                }
+            }
+        }
         for (String n : names) {
-            model.addRow(new Object[]{selected.contains(n), n});
+            // list tags are selectable with a concrete value only
+            if (!listTags.containsKey(n)) {
+                rows.put(n, new String[]{n, ""});
+            }
+        }
+        for (Map.Entry<String, List<String>> e : listTags.entrySet()) {
+            for (String v : e.getValue()) {
+                rows.put(e.getKey() + LIST_TAG_SEPARATOR + v, new String[]{e.getKey(), v});
+            }
+        }
+        // keep tags of the filter that no longer exist, so that saving does not drop them silently
+        for (String entry : selected) {
+            if (!rows.containsKey(entry)) {
+                int i = entry.indexOf(LIST_TAG_SEPARATOR);
+                rows.put(entry, i < 0 ? new String[]{entry, ""} : new String[]{entry.substring(0, i), entry.substring(i + LIST_TAG_SEPARATOR.length())});
+            }
+        }
+        DefaultTableModel model = checkModel(new String[]{"", "Etikett", "Wert"});
+        for (Map.Entry<String, String[]> r : rows.entrySet()) {
+            model.addRow(new Object[]{selected.contains(r.getKey()), r.getValue()[0], r.getValue()[1]});
         }
         table.setModel(model);
         table.getColumnModel().getColumn(0).setMaxWidth(30);
+    }
+
+    private static String normaliseTagEntry(String entry) {
+        int i = entry.indexOf(LIST_TAG_SEPARATOR);
+        if (i < 0) {
+            return entry.trim();
+        }
+        return entry.substring(0, i).trim() + LIST_TAG_SEPARATOR + entry.substring(i + LIST_TAG_SEPARATOR.length()).trim();
+    }
+
+    /**
+     * @return the checked rows of a tag table as filter: plain tags by name, list tags as "name=value"
+     */
+    private static String checkedTags(JTable table) {
+        if (table.isEditing()) {
+            table.getCellEditor().stopCellEditing();
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < table.getModel().getRowCount(); i++) {
+            if (Boolean.TRUE.equals(table.getModel().getValueAt(i, 0))) {
+                Object value = table.getModel().getValueAt(i, 2);
+                String entry = table.getModel().getValueAt(i, 1) + (value == null || value.toString().isEmpty() ? "" : LIST_TAG_SEPARATOR + value);
+                if (sb.length() > 0) {
+                    sb.append(",");
+                }
+                sb.append(entry);
+            }
+        }
+        return sb.toString();
     }
 
     private static String checkedValues(JTable table) {
@@ -1270,6 +1506,29 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
         s.setTriggerType(triggerType);
         s.setRunOnceAt(null);
         s.setIntervalAnchor(null);
+        s.setSourceFilter(null);
+        if (AiPromptSchedule.isEventTrigger(triggerType)) {
+            // no time fields and no target: the new e-mail, beA message or scan is the target
+            if (!AiPromptSchedule.TRIGGER_NEW_SCAN.equals(triggerType)) {
+                String sources = this.checkedSources();
+                s.setSourceFilter(sources.isEmpty() ? null : sources);
+            }
+            s.setTimeOfDay(null);
+            s.setWeekdays(null);
+            s.setTargetType(AiPromptSchedule.TARGET_NONE);
+            s.setTargetCaseId(null);
+            s.setTargetDocumentId(null);
+            s.setCaseTagFilter(null);
+            s.setDocumentTagFilter(null);
+            if (AiCapability.REQUESTTYPE_CHAT.equals(prompt.getRequestType())) {
+                s.setAllowedTools(checkedValues(this.tblTools));
+            } else {
+                s.setAllowedTools("");
+            }
+            s.setNotifyOnSuccess(this.chkNotifyOnSuccess.isSelected());
+            s.setActive(this.chkActive.isSelected());
+            return null;
+        }
         s.setTimeOfDay((String) this.cmbTime.getSelectedItem());
         if (AiPromptSchedule.TRIGGER_ONCE.equals(triggerType) || AiPromptSchedule.TRIGGER_INTERVAL.equals(triggerType)) {
             if (!DesktopDateEntry.checkChooser(this, this.dtDate, this.lblDate.getText().replace(":", ""))) {
@@ -1309,7 +1568,7 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
         s.setCaseTagFilter(null);
         s.setDocumentTagFilter(null);
         s.setExcludeArchived(this.chkExcludeArchived.isSelected());
-        String caseTags = checkedValues(this.tblCaseTags);
+        String caseTags = checkedTags(this.tblCaseTags);
         switch (targetType) {
             case AiPromptSchedule.TARGET_CASE:
                 if (this.caseId == null) {
@@ -1341,7 +1600,7 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
                     }
                     s.setCaseTagFilter(caseTags);
                 }
-                String docTags = checkedValues(this.tblDocumentTags);
+                String docTags = checkedTags(this.tblDocumentTags);
                 s.setDocumentTagFilter(docTags.isEmpty() ? null : docTags);
                 break;
             default:
@@ -1397,6 +1656,10 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
         spnDayOfMonth = new javax.swing.JSpinner();
         lblIntervalHours = new javax.swing.JLabel();
         spnIntervalHours = new javax.swing.JSpinner();
+        lblEventHint = new javax.swing.JLabel();
+        lblSources = new javax.swing.JLabel();
+        scrollSources = new javax.swing.JScrollPane();
+        tblSources = new javax.swing.JTable();
         pnlTarget = new javax.swing.JPanel();
         lblTargetType = new javax.swing.JLabel();
         cmbTargetType = new javax.swing.JComboBox();
@@ -1437,28 +1700,11 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
 
         pnlGeneral.setBorder(javax.swing.BorderFactory.createTitledBorder("Allgemein"));
         pnlGeneral.setLayout(new java.awt.GridBagLayout());
-        lblName.setText("Name:");
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 0;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
-        pnlGeneral.add(lblName, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 0;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
-        pnlGeneral.add(txtName, gridBagConstraints);
         lblPrompt.setText("Prompt:");
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridy = 0;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
         pnlGeneral.add(lblPrompt, gridBagConstraints);
@@ -1470,12 +1716,29 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridy = 0;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
         pnlGeneral.add(cmbPrompt, gridBagConstraints);
+        lblName.setText("Name:");
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlGeneral.add(lblName, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlGeneral.add(txtName, gridBagConstraints);
         lblAssistant.setText("Assistent:");
 
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -1637,6 +1900,40 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
         pnlTrigger.add(spnIntervalHours, gridBagConstraints);
+        lblEventHint.setText("<html>Wird bei jedem Durchlauf (alle 5 Minuten) geprüft. Beim ersten Lauf wird nur der Ausgangspunkt gesetzt, Vorhandenes wird nicht verarbeitet.</html>");
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 6;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlTrigger.add(lblEventHint, gridBagConstraints);
+        lblSources.setText("Postfächer:");
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 7;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlTrigger.add(lblSources, gridBagConstraints);
+
+        scrollSources.setMinimumSize(new java.awt.Dimension(260, 90));
+        scrollSources.setPreferredSize(new java.awt.Dimension(260, 90));
+
+        scrollSources.setViewportView(tblSources);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 7;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 0.5;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlTrigger.add(scrollSources, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -1763,6 +2060,7 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
         gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
         pnlTarget.add(lblCaseTags, gridBagConstraints);
+        scrollCaseTags.setMinimumSize(new java.awt.Dimension(260, 110));
         scrollCaseTags.setPreferredSize(new java.awt.Dimension(260, 110));
 
         scrollCaseTags.setViewportView(tblCaseTags);
@@ -1784,6 +2082,7 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
         gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
         pnlTarget.add(lblDocumentTags, gridBagConstraints);
+        scrollDocumentTags.setMinimumSize(new java.awt.Dimension(260, 110));
         scrollDocumentTags.setPreferredSize(new java.awt.Dimension(260, 110));
 
         scrollDocumentTags.setViewportView(tblDocumentTags);
@@ -1914,9 +2213,14 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
 
     private void cmbPromptActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmbPromptActionPerformed
         this.promptChanged(null);
+        // the name follows the selected prompt as long as the user has not entered a name of their own
         AssistantPrompt p = this.getSelectedPrompt();
-        if (p != null && this.schedule == null && this.txtName.getText().trim().isEmpty()) {
-            this.txtName.setText(p.getName());
+        if (p != null) {
+            String current = this.txtName.getText().trim();
+            if (current.isEmpty() || current.equals(this.promptNameAsName)) {
+                this.txtName.setText(p.getName());
+            }
+            this.promptNameAsName = p.getName();
         }
     }//GEN-LAST:event_cmbPromptActionPerformed
 
@@ -2058,6 +2362,10 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
     private javax.swing.JScrollPane scrollTools;
     private javax.swing.JSpinner spnDayOfMonth;
     private javax.swing.JSpinner spnIntervalHours;
+    private javax.swing.JLabel lblEventHint;
+    private javax.swing.JLabel lblSources;
+    private javax.swing.JScrollPane scrollSources;
+    private javax.swing.JTable tblSources;
     private javax.swing.JTable tblCaseTags;
     private javax.swing.JTable tblDocumentTags;
     private javax.swing.JTable tblTools;

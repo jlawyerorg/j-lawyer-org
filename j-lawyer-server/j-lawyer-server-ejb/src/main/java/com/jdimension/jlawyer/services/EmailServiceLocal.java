@@ -923,6 +923,19 @@ public interface EmailServiceLocal {
      * @return list of message metadata
      * @throws Exception if access fails
      */
+    /**
+     * Lists the messages of a mailbox's inbox received after a point in time, oldest first, for the
+     * scheduled prompts with the trigger "new e-mail". Checks the caller's access to the mailbox,
+     * reads directly from the backend and does not reset the mailbox's "new messages" flag.
+     *
+     * @param mailboxId the mailbox
+     * @param since only messages received strictly after this time
+     * @param max maximum number of messages to read from the backend (newest first)
+     * @return the messages, oldest first
+     * @throws Exception if the caller has no access or the backend fails
+     */
+    List<MailMessageDTO> listInboxMessagesSince(String mailboxId, java.util.Date since, int max) throws Exception;
+
     List<MailMessageDTO> listMessagesInternal(String mailboxId, String folderId, int top, int offset, java.util.Date sinceDate, boolean unreadOnly, String searchTerm) throws Exception;
 
     /**

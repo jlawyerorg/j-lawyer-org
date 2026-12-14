@@ -59,10 +59,13 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
 
     private static final String MODEL_DEFAULT = "(Standard)";
 
-    private static final int COL_SCHEDULED = 2;
-    private static final int COL_DEFAULT = 3;
+    static final int COL_SCHEDULED = 1;
+    static final int COL_DEFAULT = 2;
+    static final int COL_SUBMENU = 3;
+    static final int COL_FUNCTION = 4;
 
     private JTable tblPrompts;
+    private JSplitPane splitMain;
     private JTextField txtName;
     private JComboBox<String> cmbSubMenu;
     private JComboBox<String> cmbRequestType;
@@ -146,7 +149,8 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                     return name1.toLowerCase().compareTo(name2.toLowerCase());
                 }
             });
-            sorter.setComparator(1, new CaseInsensitiveStringComparator());
+            sorter.setComparator(COL_SUBMENU, new CaseInsensitiveStringComparator());
+            sorter.setComparator(COL_FUNCTION, new CaseInsensitiveStringComparator());
             this.tblPrompts.setRowSorter(sorter);
             this.tblPrompts.getRowSorter().toggleSortOrder(0);
 
@@ -158,7 +162,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             return;
         }
 
-        ComponentUtils.autoSizeColumns(tblPrompts);
+        ComponentUtils.autoSizeColumns(tblPrompts, 0);
 
         this.cmbRequestType.addActionListener(e -> {
             updateAnonymizeCheckBox();
@@ -315,7 +319,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
      * whether it is a default prompt for document title or keywords.
      */
     private static Object[] toRow(AssistantPrompt ap) {
-        return new Object[]{ap, ap.getRequestType(), ap.isScheduledOnly(), isDefaultPrompt(ap)};
+        return new Object[]{ap, ap.isScheduledOnly(), isDefaultPrompt(ap), ap.getSubMenu() != null ? ap.getSubMenu() : "", ap.getRequestType()};
     }
 
     private void resetDetails() {
@@ -566,9 +570,9 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         tblPrompts = new JTable();
         tblPrompts.setModel(new DefaultTableModel(
                 new Object[][]{},
-                new String[]{"Name", "Funktion", "zeitgesteuert", "Standardprompt"}
+                new String[]{"Name", "zeitgesteuert", "Standard", "Untermen\u00fc", "Funktion"}
         ) {
-            boolean[] canEdit = new boolean[]{false, false, false, false};
+            boolean[] canEdit = new boolean[]{false, false, false, false, false};
 
             @Override
             public Class<?> getColumnClass(int columnIndex) {
@@ -629,7 +633,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                 jPanel1Layout.createParallelGroup(GroupLayout.Alignment.LEADING)
                         .addGroup(jPanel1Layout.createSequentialGroup()
                                 .addContainerGap()
-                                .addComponent(jScrollPane1, GroupLayout.DEFAULT_SIZE, 441, Short.MAX_VALUE)
+                                .addComponent(jScrollPane1, 150, 441, Short.MAX_VALUE)
                                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
                                 .addGroup(jPanel1Layout.createParallelGroup(GroupLayout.Alignment.LEADING)
                                         .addComponent(cmdAdd)
@@ -765,18 +769,17 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         JScrollPane configScrollPane = new JScrollPane(pnlConfig);
         configScrollPane.setBorder(BorderFactory.createTitledBorder("Modell-Konfiguration"));
 
-        // === Main Layout ===
+        // === Main Layout: prompt table left, details right ===
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("Assistent Ingo - eigene Prompts");
 
-        GroupLayout layout = new GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
+        JPanel pnlDetails = new JPanel();
+        GroupLayout layout = new GroupLayout(pnlDetails);
+        pnlDetails.setLayout(layout);
         layout.setHorizontalGroup(
                 layout.createParallelGroup(GroupLayout.Alignment.LEADING)
                         .addGroup(layout.createSequentialGroup()
                                 .addContainerGap()
-                                .addComponent(jPanel1, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
-                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
                                 .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
                                         .addGroup(layout.createSequentialGroup()
                                                 .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
@@ -829,7 +832,6 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                         .addGroup(layout.createSequentialGroup()
                                 .addContainerGap()
                                 .addGroup(layout.createParallelGroup(GroupLayout.Alignment.LEADING)
-                                        .addComponent(jPanel1, GroupLayout.DEFAULT_SIZE, GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                                         .addGroup(layout.createSequentialGroup()
                                                 .addComponent(jLabel5)
                                                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
@@ -891,8 +893,19 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                                 .addContainerGap())
         );
 
+        splitMain = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, jPanel1, pnlDetails);
+        splitMain.setResizeWeight(0.4);
+        splitMain.setContinuousLayout(true);
+        splitMain.setOneTouchExpandable(true);
+        splitMain.setBorder(BorderFactory.createEmptyBorder(6, 6, 0, 0));
+        getContentPane().setLayout(new java.awt.BorderLayout());
+        getContentPane().add(splitMain, java.awt.BorderLayout.CENTER);
+
         pack();
+        ComponentUtils.restoreSplitPane(splitMain, this.getClass(), "splitMain");
+        ComponentUtils.persistSplitPane(splitMain, this.getClass(), "splitMain");
     }
+
 
     private void cmdCloseActionPerformed(java.awt.event.ActionEvent evt) {
         this.setVisible(false);
@@ -996,7 +1009,8 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                 AssistantAccess.getInstance().flushCustomPrompts();
                 row = this.tblPrompts.convertRowIndexToModel(row);
                 ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(savedPrompt, row, 0);
-                ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(savedPrompt.getRequestType(), row, 1);
+                ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(savedPrompt.getSubMenu() != null ? savedPrompt.getSubMenu() : "", row, COL_SUBMENU);
+                ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(savedPrompt.getRequestType(), row, COL_FUNCTION);
                 ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(savedPrompt.isScheduledOnly(), row, COL_SCHEDULED);
                 ((DefaultTableModel) this.tblPrompts.getModel()).setValueAt(isDefaultPrompt(savedPrompt), row, COL_DEFAULT);
                 this.syncDefaultFlags(savedPrompt);

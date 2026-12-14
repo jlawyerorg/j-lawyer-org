@@ -662,19 +662,33 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.ai.schedule;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Date;
+
 /**
- * One context a scheduled prompt runs in: nothing, a case or a document.
+ * One context a scheduled prompt runs in: nothing, a case, a document, or - for the event
+ * triggers - a new e-mail, beA message or scan.
  */
 public class ScheduleTarget {
 
     public static final String TYPE_NONE = "NONE";
     public static final String TYPE_CASE = "CASE";
     public static final String TYPE_DOCUMENT = "DOCUMENT";
+    public static final String TYPE_EMAIL = "EMAIL";
+    public static final String TYPE_BEA = "BEA";
+    public static final String TYPE_SCAN = "SCAN";
 
     private final String type;
     private final String caseId;
     private final String documentId;
     private final String label;
+
+    // event targets only
+    private String sourceId;
+    private String itemRef;
+    private Date itemDate;
+    private String itemKey;
 
     public ScheduleTarget(String type, String caseId, String documentId, String label) {
         this.type = type;
@@ -684,7 +698,34 @@ public class ScheduleTarget {
     }
 
     /**
-     * @return TYPE_NONE, TYPE_CASE or TYPE_DOCUMENT
+     * Creates the target of an event trigger.
+     *
+     * @param type TYPE_EMAIL, TYPE_BEA or TYPE_SCAN
+     * @param sourceId mailbox id (e-mail), SAFE id (beA) or null (scan)
+     * @param itemRef reference to fetch the item: messageRef (e-mail), message id (beA) or file name (scan)
+     * @param itemKey stable identity of the item, e.g. the Message-ID header of an e-mail
+     * @param itemDate when the item was received
+     * @param label a human readable description for the run history
+     * @return the target
+     */
+    public static ScheduleTarget event(String type, String sourceId, String itemRef, String itemKey, Date itemDate, String label) {
+        ScheduleTarget t = new ScheduleTarget(type, null, null, label);
+        t.sourceId = sourceId;
+        t.itemRef = itemRef;
+        t.itemKey = itemKey;
+        t.itemDate = itemDate;
+        return t;
+    }
+
+    /**
+     * @return true for the targets of the event triggers
+     */
+    public boolean isEvent() {
+        return TYPE_EMAIL.equals(type) || TYPE_BEA.equals(type) || TYPE_SCAN.equals(type);
+    }
+
+    /**
+     * @return TYPE_NONE, TYPE_CASE, TYPE_DOCUMENT, TYPE_EMAIL, TYPE_BEA or TYPE_SCAN
      */
     public String getType() {
         return type;
@@ -705,7 +746,30 @@ public class ScheduleTarget {
     }
 
     /**
-     * @return id of the document for a document target, of the case for a case target, or null
+     * @return mailbox id or SAFE id of an event target, or null
+     */
+    public String getSourceId() {
+        return sourceId;
+    }
+
+    /**
+     * @return reference to fetch the item of an event target, or null
+     */
+    public String getItemRef() {
+        return itemRef;
+    }
+
+    /**
+     * @return when the item of an event target was received, or null
+     */
+    public Date getItemDate() {
+        return itemDate;
+    }
+
+    /**
+     * @return id of the document for a document target, of the case for a case target, a hash of
+     * type, source and item identity for an event target (fits the 50 characters of the run
+     * history), or null
      */
     public String getTargetId() {
         if (TYPE_DOCUMENT.equals(type)) {
@@ -714,7 +778,31 @@ public class ScheduleTarget {
         if (TYPE_CASE.equals(type)) {
             return caseId;
         }
+        if (isEvent()) {
+            return eventTargetId(type, sourceId, itemKey);
+        }
         return null;
+    }
+
+    /**
+     * @param type the event target type
+     * @param sourceId mailbox id, SAFE id or null
+     * @param itemKey stable identity of the item
+     * @return a 40 character hex SHA-1 of type, source and item identity
+     */
+    public static String eventTargetId(String type, String sourceId, String itemKey) {
+        String raw = type + "|" + (sourceId == null ? "" : sourceId) + "|" + (itemKey == null ? "" : itemKey);
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-1").digest(raw.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : hash) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (Exception ex) {
+            // SHA-1 is always available
+            throw new IllegalStateException(ex);
+        }
     }
 
     /**

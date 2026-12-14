@@ -684,7 +684,8 @@ import org.apache.log4j.Logger;
 /**
  * Submenu "Zeitgesteuerte Prompts" for the context menus of a case or a document. It offers the
  * existing schedules of all users that target a single case (or a single document) as templates,
- * one checkbox per prompt and trigger. Ticking an entry creates a schedule of the current user for
+ * one checkbox per prompt and trigger. The case menu additionally offers the schedules for new
+ * documents, which then watch the new documents of this case. Ticking an entry creates a schedule of the current user for
  * this case or document, unticking it removes that schedule again. The last entry opens the detailed
  * configuration.
  */
@@ -772,8 +773,20 @@ public final class ScheduleOfferMenu {
                 if (offers.isEmpty()) {
                     menu.add(disabledItem("keine Vorlagen vorhanden"));
                 }
+                boolean newDocumentsHeader = false;
                 for (AiScheduleOffer o : offers) {
-                    menu.add(offerItem(parent, o, targetType, targetId));
+                    // an offer applies to its template's target type: the case menu also offers
+                    // schedules for new documents in the case, listed after the case schedules
+                    String offerTargetType = o.getTemplate() != null && o.getTemplate().getTargetType() != null
+                            ? o.getTemplate().getTargetType() : targetType;
+                    if (AiPromptSchedule.TARGET_NEW_DOCUMENTS.equals(offerTargetType) && !newDocumentsHeader) {
+                        if (menu.getMenuComponentCount() > 0) {
+                            menu.add(new JSeparator());
+                        }
+                        menu.add(disabledItem("für neue Dokumente in dieser Akte:"));
+                        newDocumentsHeader = true;
+                    }
+                    menu.add(offerItem(parent, o, offerTargetType, targetId));
                 }
             }
         } catch (Exception ex) {
@@ -828,11 +841,17 @@ public final class ScheduleOfferMenu {
 
     /**
      * @param o an offer
-     * @return e.g. "Fristenprüfung, täglich 07:00 Mo–Fr"
+     * @return e.g. "Fristenprüfung, täglich 07:00 Mo–Fr"; for new documents with a document tag
+     * filter e.g. "Posteingang klassifizieren, stündlich (Etiketten: Posteingang)"
      */
     static String label(AiScheduleOffer o) {
         String trigger = o.getTemplate() == null ? "" : AiScheduleDialog.describeTrigger(o.getTemplate(), false);
-        return o.getPromptName() + (trigger.isEmpty() ? "" : ", " + trigger);
+        String label = o.getPromptName() + (trigger.isEmpty() ? "" : ", " + trigger);
+        if (o.getTemplate() != null && AiPromptSchedule.TARGET_NEW_DOCUMENTS.equals(o.getTemplate().getTargetType())
+                && o.getTemplate().getDocumentTagFilter() != null && !o.getTemplate().getDocumentTagFilter().trim().isEmpty()) {
+            label = label + " (Etiketten: " + o.getTemplate().getDocumentTagFilter().trim() + ")";
+        }
+        return label;
     }
 
     private static JMenuItem disabledItem(String text) {

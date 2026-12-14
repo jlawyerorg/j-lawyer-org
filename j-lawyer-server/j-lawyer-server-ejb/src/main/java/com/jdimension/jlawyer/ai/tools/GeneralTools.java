@@ -1220,10 +1220,85 @@ public class GeneralTools implements ServerToolHandler {
     // =========================================================================
 
     private String executeGetOpenTimesheets(JsonObject args, ToolContext ctx) throws Exception {
+        if (args.get("unbilledOlderThanDays") != null) {
+            return executeGetTimesheetsWithOldUnbilledPositions(args, ctx);
+        }
         if (hasArg(args, "caseId")) {
             return executeGetOpenTimesheetsForCase(args, ctx);
         }
         return executeGetAllOpenTimesheets(ctx);
+    }
+
+    /**
+     * Open timesheets having positions without invoice that started more than the given number of
+     * days ago, with count, sum and oldest date of these positions and the users who recorded them.
+     */
+    private String executeGetTimesheetsWithOldUnbilledPositions(JsonObject args, ToolContext ctx) throws Exception {
+        Integer days = ToolJson.toInteger(args.get("unbilledOlderThanDays"));
+        if (days == null || days < 0) {
+            return ToolJson.error("unbilledOlderThanDays muss eine nicht-negative ganze Zahl sein");
+        }
+        Date cutoff = new Date(System.currentTimeMillis() - days * 24L * 60L * 60L * 1000L);
+
+        ArchiveFileServiceLocal svc = ctx.getServices().archiveFile();
+        List<Timesheet> timesheets;
+        if (hasArg(args, "caseId")) {
+            timesheets = svc.getOpenTimesheets(((String) args.get("caseId")).trim());
+        } else {
+            timesheets = svc.getOpenTimesheets();
+        }
+
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"timesheets\": [");
+        int matches = 0;
+        for (Timesheet ts : timesheets) {
+            int count = 0;
+            java.math.BigDecimal total = java.math.BigDecimal.ZERO;
+            Date oldest = null;
+            List<String> principals = new ArrayList<>();
+            for (TimesheetPosition pos : svc.getTimesheetPositions(ts.getId())) {
+                if (pos.getInvoice() != null || pos.getStarted() == null || !pos.getStarted().before(cutoff)) {
+                    continue;
+                }
+                count++;
+                if (pos.getTotal() != null) {
+                    total = total.add(pos.getTotal());
+                }
+                if (oldest == null || pos.getStarted().before(oldest)) {
+                    oldest = pos.getStarted();
+                }
+                if (pos.getPrincipal() != null && !principals.contains(pos.getPrincipal())) {
+                    principals.add(pos.getPrincipal());
+                }
+            }
+            if (count == 0) {
+                continue;
+            }
+            matches++;
+            if (matches > 50) {
+                continue;
+            }
+            if (matches > 1) {
+                sb.append(",");
+            }
+            appendTimesheetJson(sb, ts);
+            // re-open the object written by appendTimesheetJson to add the unbilled details
+            sb.setLength(sb.length() - 1);
+            sb.append(", \"unbilledPositions\": ").append(count);
+            sb.append(", \"unbilledTotal\": ").append(total.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
+            sb.append(", \"oldestUnbilled\": \"").append(sdf.format(oldest)).append("\"");
+            sb.append(", \"principals\": \"").append(ToolJson.escapeJson(String.join(",", principals))).append("\"");
+            sb.append("}");
+        }
+        sb.append("], \"totalTimesheets\": ").append(matches);
+        if (matches > 50) {
+            sb.append(", \"truncated\": true");
+        }
+        sb.append(", \"unbilledOlderThanDays\": ").append(days);
+        sb.append(", \"cutoffDate\": \"").append(sdf.format(cutoff)).append("\"");
+        sb.append("}");
+        return sb.toString();
     }
 
     private String executeGetAllOpenTimesheets(ToolContext ctx) throws Exception {

@@ -695,7 +695,9 @@ public class ServerToolExecutor {
             new CalendarTools(),
             new NetworkTools(),
             new LegalResearchTools(),
-            new MailTools());
+            new MailTools(),
+            new BeaTools(),
+            new ScanTools());
 
     private static final Map<String, ServerToolHandler> HANDLER_BY_TOOL = new HashMap<>();
 

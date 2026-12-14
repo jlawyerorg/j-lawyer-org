@@ -668,11 +668,21 @@ import com.jdimension.jlawyer.persistence.AiPromptScheduleRunFacadeLocal;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.DocumentTagsBean;
+import com.jdimension.jlawyer.persistence.MailboxSetup;
+import com.jdimension.jlawyer.pojo.FileMetadata;
+import com.jdimension.jlawyer.services.BeaServiceLocal;
+import com.jdimension.jlawyer.services.EmailServiceLocal;
+import com.jdimension.jlawyer.services.MailMessageDTO;
+import com.jdimension.jlawyer.services.bea.rest.BeaFolder;
+import com.jdimension.jlawyer.services.bea.rest.BeaMessageFilter;
+import com.jdimension.jlawyer.services.bea.rest.BeaMessageHeader;
+import com.jdimension.jlawyer.services.bea.rest.BeaPostbox;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -720,10 +730,190 @@ public final class ScheduleTargets {
     }
 
     /**
-     * Splits a comma separated tag filter.
+     * The targets of an event trigger found in one run.
+     */
+    public static class EventTargets {
+
+        /** new items not processed successfully yet, oldest first */
+        public final List<ScheduleTarget> targets = new ArrayList<>();
+        /** true if items may have been left out (read limit reached, scan still in OCR) */
+        public boolean incomplete = false;
+        /** sources that could not be read, e.g. an unreachable mailbox */
+        public final List<String> errors = new ArrayList<>();
+    }
+
+    /**
+     * Number of items read per mailbox or postbox and run; more new items than this in one poll
+     * interval leave the run incomplete.
+     */
+    static final int EVENT_READ_LIMIT = 200;
+
+    /**
+     * Resolves the new e-mails, beA messages or scans of a schedule with an event trigger: items
+     * received after the schedule's watermark that have not been processed successfully yet. Must
+     * run as the schedule owner. A schedule without watermark (first run) has no targets.
+     *
+     * @param s the schedule
+     * @param services service access
+     * @param runFacade to skip items already processed
+     * @return the targets, oldest first
+     * @throws Exception if the source cannot be read at all, e.g. no beA certificate
+     */
+    public static EventTargets resolveEvents(AiPromptSchedule s, ToolServices services, AiPromptScheduleRunFacadeLocal runFacade) throws Exception {
+        EventTargets result = new EventTargets();
+        Date since = s.getLastSuccessWatermark();
+        if (since == null) {
+            return result;
+        }
+        List<ScheduleTarget> found = new ArrayList<>();
+        Set<String> sources = new LinkedHashSet<>(parseList(s.getSourceFilter()));
+        if (AiPromptSchedule.TRIGGER_NEW_EMAIL.equals(s.getTriggerType())) {
+            newEmails(s, since, sources, services, found, result);
+        } else if (AiPromptSchedule.TRIGGER_NEW_BEA.equals(s.getTriggerType())) {
+            newBeaMessages(since, sources, services, found, result);
+        } else if (AiPromptSchedule.TRIGGER_NEW_SCAN.equals(s.getTriggerType())) {
+            newScans(since, services, found, result);
+        }
+        found.sort(Comparator.comparing(t -> t.getItemDate() == null ? new Date(0) : t.getItemDate()));
+        for (ScheduleTarget t : found) {
+            if (!runFacade.hasSucceededForTarget(s.getId(), t.getTargetId())) {
+                result.targets.add(t);
+            }
+        }
+        return result;
+    }
+
+    private static void newEmails(AiPromptSchedule s, Date since, Set<String> sources, ToolServices services, List<ScheduleTarget> found, EventTargets result) throws Exception {
+        EmailServiceLocal email = services.email();
+        List<MailboxSetup> boxes = services.security().getMailboxesForUser(s.getOwner());
+        if (boxes == null) {
+            return;
+        }
+        for (MailboxSetup box : boxes) {
+            if (!sources.isEmpty() && !sources.contains(box.getId())) {
+                continue;
+            }
+            List<MailMessageDTO> messages;
+            try {
+                messages = email.listInboxMessagesSince(box.getId(), since, EVENT_READ_LIMIT);
+            } catch (Throwable t) {
+                result.errors.add("Postfach " + box.getDisplayName() + ": " + t.getMessage());
+                result.incomplete = true;
+                continue;
+            }
+            if (messages.size() >= EVENT_READ_LIMIT) {
+                result.incomplete = true;
+            }
+            for (MailMessageDTO m : messages) {
+                Date received = m.getReceivedDate() != null ? m.getReceivedDate() : m.getDate();
+                String key = m.getMessageId() != null && !m.getMessageId().trim().isEmpty() ? m.getMessageId().trim() : m.getMessageRef();
+                String label = "E-Mail \"" + nvl(m.getSubject()) + "\" von " + nvl(m.getFrom()) + " (" + box.getDisplayName() + ")";
+                found.add(ScheduleTarget.event(ScheduleTarget.TYPE_EMAIL, box.getId(), m.getMessageRef(), key, received, label));
+            }
+        }
+    }
+
+    private static void newBeaMessages(Date since, Set<String> sources, ToolServices services, List<ScheduleTarget> found, EventTargets result) throws Exception {
+        BeaServiceLocal bea = services.bea();
+        // throws if the owner has no beA certificate - the run fails with that message
+        List<BeaPostbox> boxes = bea.getPostboxes();
+        if (boxes == null) {
+            return;
+        }
+        for (BeaPostbox box : boxes) {
+            if (!sources.isEmpty() && !sources.contains(box.getSafeId())) {
+                continue;
+            }
+            try {
+                for (BeaFolder f : bea.getFolders(box.getSafeId())) {
+                    if (!BeaFolder.TYPE_INBOX.equals(f.getType())) {
+                        continue;
+                    }
+                    BeaMessageFilter filter = new BeaMessageFilter();
+                    filter.setReceivedFrom(since);
+                    filter.setLimit(EVENT_READ_LIMIT);
+                    filter.setSortCriterion("RECEIVED");
+                    filter.setSortDirection("ASC");
+                    List<BeaMessageHeader> headers = bea.searchMessages(box.getSafeId(), f.getId(), filter);
+                    if (headers == null) {
+                        continue;
+                    }
+                    if (headers.size() >= EVENT_READ_LIMIT) {
+                        result.incomplete = true;
+                    }
+                    for (BeaMessageHeader h : headers) {
+                        if (h.getReceptionTime() == null || !h.getReceptionTime().after(since)) {
+                            continue;
+                        }
+                        String label = "beA \"" + nvl(h.getSubject()) + "\" von " + nvl(h.getSender()) + " (" + nvl(box.getDisplayName()) + ")";
+                        found.add(ScheduleTarget.event(ScheduleTarget.TYPE_BEA, box.getSafeId(), h.getId(), h.getId(), h.getReceptionTime(), label));
+                    }
+                }
+            } catch (Throwable t) {
+                result.errors.add("beA-Postfach " + nvl(box.getDisplayName()) + ": " + t.getMessage());
+                result.incomplete = true;
+            }
+        }
+    }
+
+    private static void newScans(Date since, ToolServices services, List<ScheduleTarget> found, EventTargets result) throws Exception {
+        java.util.Map<FileMetadata, Date> files = services.singleton().getObservedFiles();
+        if (files == null) {
+            return;
+        }
+        for (java.util.Map.Entry<FileMetadata, Date> e : files.entrySet()) {
+            FileMetadata meta = e.getKey();
+            Date modified = e.getValue();
+            if (meta == null || meta.getFileName() == null || modified == null || !modified.after(since)) {
+                continue;
+            }
+            if (isOcrPending(meta.getOcrStatus())) {
+                // processed once the text recognition is done; the watermark waits for it
+                result.incomplete = true;
+                continue;
+            }
+            String key = meta.getFileName() + "|" + modified.getTime();
+            found.add(ScheduleTarget.event(ScheduleTarget.TYPE_SCAN, null, meta.getFileName(), key, modified, "Scan \"" + meta.getFileName() + "\""));
+        }
+    }
+
+    /**
+     * @param ocrStatus OCR status of a scan, see FileMetadata
+     * @return true while the text recognition of a scan is still to be done
+     */
+    public static boolean isOcrPending(int ocrStatus) {
+        return ocrStatus == FileMetadata.OCRSTATUS_OPEN || ocrStatus == FileMetadata.OCRSTATUS_PROCESSING;
+    }
+
+    /**
+     * Splits a comma separated list of ids, e.g. the source filter of an event trigger.
+     *
+     * @param list comma separated ids, may be null
+     * @return the trimmed, non-empty ids
+     */
+    public static List<String> parseList(String list) {
+        List<String> result = new ArrayList<>();
+        if (list == null) {
+            return result;
+        }
+        for (String t : list.split(",")) {
+            if (!t.trim().isEmpty() && !result.contains(t.trim())) {
+                result.add(t.trim());
+            }
+        }
+        return result;
+    }
+
+    private static String nvl(String s) {
+        return s == null ? "" : s;
+    }
+
+    /**
+     * Splits a comma separated tag filter. Entries are plain tag names or list tags with one of
+     * their values as "name=value"; blanks around the separator are removed.
      *
      * @param filter comma separated tag names, may be null
-     * @return the tag names
+     * @return the entries
      */
     public static List<String> parseTags(String filter) {
         List<String> tags = new ArrayList<>();
@@ -731,8 +921,13 @@ public final class ScheduleTargets {
             return tags;
         }
         for (String t : filter.split(",")) {
-            if (!t.trim().isEmpty()) {
-                tags.add(t.trim());
+            String entry = t.trim();
+            int i = entry.indexOf(LIST_TAG_SEPARATOR);
+            if (i >= 0) {
+                entry = listTag(entry.substring(0, i).trim(), entry.substring(i + LIST_TAG_SEPARATOR.length()).trim());
+            }
+            if (!entry.isEmpty()) {
+                tags.add(entry);
             }
         }
         return tags;
@@ -773,7 +968,12 @@ public final class ScheduleTargets {
         if (tags.isEmpty()) {
             return result;
         }
-        ArchiveFileBean[] found = cases.searchEnhanced("", !s.isExcludeArchived(), tags.toArray(new String[0]), null);
+        // list tags are given as "name=value"; the search takes their names plus the wanted values
+        String[] tagNames = tagNames(tags).toArray(new String[0]);
+        HashMap<String, String[]> tagValues = tagValues(tags);
+        ArchiveFileBean[] found = tagValues.isEmpty()
+                ? cases.searchEnhanced("", !s.isExcludeArchived(), tagNames, null)
+                : cases.searchEnhanced("", !s.isExcludeArchived(), tagNames, null, tagValues, null);
         if (found != null) {
             for (ArchiveFileBean c : found) {
                 if (s.isExcludeArchived() && c.isArchived()) {
@@ -837,10 +1037,75 @@ public final class ScheduleTargets {
             return false;
         }
         for (DocumentTagsBean t : tags) {
-            if (t.getTagName() != null && wanted.contains(t.getTagName())) {
+            if (t.getTagName() == null) {
+                continue;
+            }
+            if (wanted.contains(t.getTagName())) {
+                return true;
+            }
+            // a list tag matches with one of the wanted values only
+            if (t.getTagValue() != null && wanted.contains(listTag(t.getTagName(), t.getTagValue()))) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Separator between name and value of a list tag in a tag filter, e.g. "Status=offen".
+     */
+    public static final String LIST_TAG_SEPARATOR = "=";
+
+    /**
+     * @param name name of a list tag
+     * @param value one of its values
+     * @return the filter entry for this value, e.g. "Status=offen"
+     */
+    public static String listTag(String name, String value) {
+        return name + LIST_TAG_SEPARATOR + value;
+    }
+
+    /**
+     * @param tags entries of a tag filter: plain tag names and list tags as "name=value"
+     * @return the distinct tag names, for list tags their name only
+     */
+    public static List<String> tagNames(List<String> tags) {
+        List<String> names = new ArrayList<>();
+        for (String t : tags) {
+            int i = t.indexOf(LIST_TAG_SEPARATOR);
+            String name = i < 0 ? t : t.substring(0, i).trim();
+            if (!name.isEmpty() && !names.contains(name)) {
+                names.add(name);
+            }
+        }
+        return names;
+    }
+
+    /**
+     * @param tags entries of a tag filter: plain tag names and list tags as "name=value"
+     * @return the wanted values per list tag name; empty if the filter has no list tags
+     */
+    public static HashMap<String, String[]> tagValues(List<String> tags) {
+        HashMap<String, List<String>> values = new HashMap<>();
+        for (String t : tags) {
+            int i = t.indexOf(LIST_TAG_SEPARATOR);
+            if (i <= 0) {
+                continue;
+            }
+            String name = t.substring(0, i).trim();
+            String value = t.substring(i + LIST_TAG_SEPARATOR.length()).trim();
+            if (name.isEmpty() || value.isEmpty()) {
+                continue;
+            }
+            List<String> list = values.computeIfAbsent(name, k -> new ArrayList<>());
+            if (!list.contains(value)) {
+                list.add(value);
+            }
+        }
+        HashMap<String, String[]> result = new HashMap<>();
+        for (java.util.Map.Entry<String, List<String>> e : values.entrySet()) {
+            result.put(e.getKey(), e.getValue().toArray(new String[0]));
+        }
+        return result;
     }
 }

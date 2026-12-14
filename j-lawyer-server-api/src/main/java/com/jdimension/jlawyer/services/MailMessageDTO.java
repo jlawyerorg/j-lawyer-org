@@ -678,6 +678,7 @@ public class MailMessageDTO implements Serializable {
     private String[] to;
     private String[] cc;
     private Date date;
+    private Date receivedDate;
     private boolean read;
     private boolean hasAttachments;
     private String body;
@@ -710,6 +711,22 @@ public class MailMessageDTO implements Serializable {
 
     public Date getDate() { return date; }
     public void setDate(Date date) { this.date = date; }
+
+    /**
+     * Returns the time the message arrived in the mailbox: the IMAP INTERNALDATE or the Microsoft
+     * Graph receivedDateTime. Unlike {@link #getDate()}, which prefers the sent date, this is the
+     * time to compare with when looking for messages received since a point in time.
+     *
+     * @return the time of receipt, or null if the backend did not provide it
+     */
+    public Date getReceivedDate() { return receivedDate; }
+
+    /**
+     * Sets the time the message arrived in the mailbox.
+     *
+     * @param receivedDate the time of receipt, may be null
+     */
+    public void setReceivedDate(Date receivedDate) { this.receivedDate = receivedDate; }
 
     public boolean isRead() { return read; }
     public void setRead(boolean read) { this.read = read; }

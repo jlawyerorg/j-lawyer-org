@@ -775,12 +775,15 @@ public interface AiScheduleServiceRemote {
 
     /**
      * Returns the scheduled prompts offered in the context menu of a case. Every schedule of any
-     * user that targets a single case and has a recurring trigger serves as a template; schedules
-     * with the same prompt, assistant configuration and trigger form one offer. Each offer tells
-     * whether the caller and other users have a matching schedule for the given case.
+     * user that targets a single case, or the new documents of cases, and has a recurring trigger
+     * serves as a template; schedules with the same target type, prompt, assistant configuration
+     * and trigger (and, for new documents, the same document tag filter) form one offer. Each offer
+     * tells whether the caller and other users have a matching schedule for the given case. The
+     * target type of an offer is the target type of its template.
      *
      * @param caseId id of the case
-     * @return the offers, ordered by prompt name
+     * @return the offers for the case itself ordered by prompt name, followed by the offers for new
+     * documents in the case ordered by prompt name
      * @throws Exception if the caller lacks the AI agent role
      */
     List<AiScheduleOffer> getScheduleOffersForCase(String caseId) throws Exception;
@@ -800,12 +803,14 @@ public interface AiScheduleServiceRemote {
     /**
      * Enables an offer for a case or a document: resumes the caller's matching schedule for the
      * target if one exists, otherwise copies the most recently modified template of the offer onto
-     * the target, with the caller as owner. The copy is validated like any other schedule.
+     * the target, with the caller as owner. A copy for new documents watches the given case only and
+     * processes documents added after it was created. The copy is validated like any other schedule.
      *
      * @param signature the signature of the offer, see {@link AiScheduleOffer#getSignature()}
-     * @param targetType {@link com.jdimension.jlawyer.persistence.AiPromptSchedule#TARGET_CASE} or
+     * @param targetType {@link com.jdimension.jlawyer.persistence.AiPromptSchedule#TARGET_CASE},
+     * {@link com.jdimension.jlawyer.persistence.AiPromptSchedule#TARGET_NEW_DOCUMENTS} or
      * {@link com.jdimension.jlawyer.persistence.AiPromptSchedule#TARGET_DOCUMENT}
-     * @param targetId id of the case or document
+     * @param targetId id of the case or document; the case for new documents
      * @return the caller's schedule for the target
      * @throws Exception if the offer does not exist (any more), validation fails or the caller lacks
      * the AI agent role
@@ -817,9 +822,10 @@ public interface AiScheduleServiceRemote {
      * the target. Schedules of other users are not touched.
      *
      * @param signature the signature of the offer, see {@link AiScheduleOffer#getSignature()}
-     * @param targetType {@link com.jdimension.jlawyer.persistence.AiPromptSchedule#TARGET_CASE} or
+     * @param targetType {@link com.jdimension.jlawyer.persistence.AiPromptSchedule#TARGET_CASE},
+     * {@link com.jdimension.jlawyer.persistence.AiPromptSchedule#TARGET_NEW_DOCUMENTS} or
      * {@link com.jdimension.jlawyer.persistence.AiPromptSchedule#TARGET_DOCUMENT}
-     * @param targetId id of the case or document
+     * @param targetId id of the case or document; the case for new documents
      * @throws Exception if the caller lacks the AI agent role
      */
     void disableScheduleOffer(String signature, String targetType, String targetId) throws Exception;

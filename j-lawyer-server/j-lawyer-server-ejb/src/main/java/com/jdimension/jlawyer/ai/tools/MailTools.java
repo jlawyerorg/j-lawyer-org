@@ -666,6 +666,7 @@ import org.json.simple.JsonObject;
 import com.jdimension.jlawyer.documents.DocumentKeywords;
 import com.jdimension.jlawyer.documents.ServerTemplatesUtil;
 import com.jdimension.jlawyer.email.CommonMailUtils;
+import com.jdimension.jlawyer.email.FolderMatch;
 import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
@@ -715,7 +716,7 @@ public class MailTools implements ServerToolHandler {
     private static final Logger log = Logger.getLogger(MailTools.class.getName());
 
     private static final List<String> TOOL_IDS = Collections.unmodifiableList(Arrays.asList(
-            "search_emails", "get_email", "save_email_to_case", "save_email_draft_to_case"));
+            "search_emails", "get_email", "save_email_to_case", "save_email_draft_to_case", "list_email_folders", "move_email_to_folder"));
 
     /** Document tag of e-mail drafts, same as the client's send dialog. */
     private static final String DRAFT_TAG = "Entwurf";
@@ -753,6 +754,10 @@ public class MailTools implements ServerToolHandler {
                 return executeSaveEmailToCase(args, ctx);
             case "save_email_draft_to_case":
                 return executeSaveEmailDraftToCase(args, ctx);
+            case "list_email_folders":
+                return executeListEmailFolders(args, ctx);
+            case "move_email_to_folder":
+                return executeMoveEmailToFolder(args, ctx);
             default:
                 return ToolJson.error("Unbekanntes Werkzeug: " + toolId);
         }
@@ -1343,6 +1348,144 @@ public class MailTools implements ServerToolHandler {
     }
 
     // =========================================================================
+    // list_email_folders, move_email_to_folder
+    // =========================================================================
+
+    private String executeListEmailFolders(JsonObject args, ToolContext ctx) throws Exception {
+        String mailboxId = stringArg(args, "mailboxId");
+        if (mailboxId == null || mailboxId.trim().isEmpty()) {
+            return ToolJson.error("Postfach-ID fehlt");
+        }
+        MailboxSetup mailbox = findAccessibleMailbox(ctx, mailboxId.trim());
+        if (mailbox == null) {
+            return ToolJson.error("Postfach nicht gefunden oder kein Zugriff: " + mailboxId);
+        }
+        List<MailFolderDTO> folders = ctx.getServices().email().listFolders(mailbox.getId());
+        return folderListJson(mailbox, folders);
+    }
+
+    /**
+     * JSON of the folders of a mailbox, shared with the client's list_email_folders.
+     */
+    static String folderListJson(MailboxSetup mailbox, List<MailFolderDTO> folders) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"mailboxId\": \"").append(ToolJson.escapeJson(mailbox.getId())).append("\"");
+        sb.append(", \"mailbox\": \"").append(ToolJson.escapeJson(mailbox.getEmailAddress())).append("\"");
+        sb.append(", \"folders\": [");
+        boolean first = true;
+        if (folders != null) {
+            for (MailFolderDTO f : folders) {
+                if (!first) {
+                    sb.append(", ");
+                }
+                first = false;
+                sb.append("{\"folderId\": \"").append(ToolJson.escapeJson(f.getFolderId())).append("\"");
+                sb.append(", \"name\": \"").append(ToolJson.escapeJson(f.getDisplayName())).append("\"");
+                if (f.getParentFolderId() != null) {
+                    sb.append(", \"parentFolderId\": \"").append(ToolJson.escapeJson(f.getParentFolderId())).append("\"");
+                }
+                if (f.getWellKnownName() != null) {
+                    sb.append(", \"type\": \"").append(ToolJson.escapeJson(f.getWellKnownName())).append("\"");
+                }
+                sb.append(", \"unread\": ").append(f.getUnreadCount());
+                sb.append("}");
+            }
+        }
+        sb.append("]}");
+        return sb.toString();
+    }
+
+    private String executeMoveEmailToFolder(JsonObject args, ToolContext ctx) throws Exception {
+        String mailboxId = stringArg(args, "mailboxId");
+        if (mailboxId == null || mailboxId.trim().isEmpty()) {
+            return ToolJson.error("Postfach-ID fehlt");
+        }
+        String messageRef = stringArg(args, "messageRef");
+        if (messageRef == null || messageRef.trim().isEmpty()) {
+            return ToolJson.error("Nachrichtenreferenz fehlt");
+        }
+        MailboxSetup mailbox = findAccessibleMailbox(ctx, mailboxId.trim());
+        if (mailbox == null) {
+            return ToolJson.error("Postfach nicht gefunden oder kein Zugriff: " + mailboxId);
+        }
+        EmailServiceLocal svc = ctx.getServices().email();
+        List<MailFolderDTO> folders = svc.listFolders(mailbox.getId());
+
+        String folderId = stringArg(args, "folderId");
+        String folderName = stringArg(args, "folderName");
+        boolean create = "true".equalsIgnoreCase(String.valueOf(args.get("createIfMissing")).trim());
+        MailFolderDTO target;
+        boolean created = false;
+        if (folderId != null && !folderId.trim().isEmpty()) {
+            target = FolderMatch.byId(folders, folderId, MailFolderDTO::getFolderId);
+            if (target == null) {
+                return ToolJson.error("Ordner nicht gefunden: " + folderId + " - die Ordner liefert list_email_folders.");
+            }
+        } else {
+            String nameError = FolderMatch.checkNewFolderName(folderName);
+            if (nameError != null) {
+                return ToolJson.error("Bitte folderId oder folderName angeben. " + nameError);
+            }
+            MailFolderDTO parent;
+            String parentFolderId = stringArg(args, "parentFolderId");
+            if (parentFolderId != null && !parentFolderId.trim().isEmpty()) {
+                parent = FolderMatch.byId(folders, parentFolderId, MailFolderDTO::getFolderId);
+            } else {
+                parent = inboxOf(folders);
+            }
+            if (parent == null) {
+                return ToolJson.error("Übergeordneter Ordner nicht gefunden: " + (parentFolderId == null ? "Posteingang" : parentFolderId));
+            }
+            target = FolderMatch.childByName(folders, parent.getFolderId(), folderName, MailFolderDTO::getParentFolderId, MailFolderDTO::getDisplayName);
+            if (target == null) {
+                if (!create) {
+                    return ToolJson.error("Im Ordner '" + parent.getDisplayName() + "' gibt es keinen Unterordner '" + folderName.trim()
+                            + "'. Mit createIfMissing=true wird er angelegt.");
+                }
+                target = svc.createFolder(mailbox.getId(), parent.getFolderId(), folderName.trim());
+                if (target == null) {
+                    return ToolJson.error("Ordner konnte nicht angelegt werden: " + folderName);
+                }
+                if (target.getParentFolderId() == null) {
+                    target.setParentFolderId(parent.getFolderId());
+                }
+                created = true;
+            }
+        }
+
+        svc.moveMessage(mailbox.getId(), messageRef.trim(), target.getFolderId());
+        return moveResultJson(mailbox.getId(), target, created);
+    }
+
+    static String moveResultJson(String mailboxId, MailFolderDTO target, boolean created) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"success\": true");
+        sb.append(", \"mailboxId\": \"").append(ToolJson.escapeJson(mailboxId)).append("\"");
+        sb.append(", \"folderId\": \"").append(ToolJson.escapeJson(target.getFolderId())).append("\"");
+        sb.append(", \"folderName\": \"").append(ToolJson.escapeJson(target.getDisplayName())).append("\"");
+        sb.append(", \"folderCreated\": ").append(created);
+        sb.append(", \"messageRefValid\": false");
+        sb.append(", \"note\": \"Die E-Mail wurde verschoben; die bisherige messageRef ist nicht mehr gültig.\"}");
+        return sb.toString();
+    }
+
+    static MailFolderDTO inboxOf(List<MailFolderDTO> folders) {
+        if (folders != null) {
+            for (MailFolderDTO f : folders) {
+                if (f.isInbox()) {
+                    return f;
+                }
+            }
+            for (MailFolderDTO f : folders) {
+                if ("INBOX".equalsIgnoreCase(f.getFolderId())) {
+                    return f;
+                }
+            }
+        }
+        return null;
+    }
+
+    // =========================================================================
     // save_email_draft_to_case
     // =========================================================================
 
@@ -1471,7 +1614,11 @@ public class MailTools implements ServerToolHandler {
             }
         }
 
-        // body with the mailbox signature
+        // body with the mailbox signature; models often flag plain text as HTML, whose line breaks
+        // would collapse, so such a body is converted
+        if (html) {
+            body = CommonMailUtils.ensureHtmlBody(body);
+        }
         String contentType = html ? "text/html" : "text/plain";
         String text = body;
         if (useSignature) {
@@ -1653,7 +1800,7 @@ public class MailTools implements ServerToolHandler {
      * The documents.name column holds 250 characters, and a long mail subject exceeds that
      * easily. Shorten the stem, always keep the extension.
      */
-    private static String limitDocumentNameLength(String docName) {
+    static String limitDocumentNameLength(String docName) {
         if (docName.length() <= MAX_DOCUMENT_NAME_CHARS) {
             return docName;
         }
@@ -1665,7 +1812,7 @@ public class MailTools implements ServerToolHandler {
         return docName.substring(0, MAX_DOCUMENT_NAME_CHARS - extension.length()) + extension;
     }
 
-    private static String appendNameIndex(String docName, int index) {
+    static String appendNameIndex(String docName, int index) {
         String extension = "";
         String stem = docName;
         int dotIndex = docName.lastIndexOf('.');
@@ -1723,7 +1870,7 @@ public class MailTools implements ServerToolHandler {
         return sb.toString();
     }
 
-    private static String validateTag(String tagName, String tagValue, AppOptionGroupBean[] boolTags,
+    static String validateTag(String tagName, String tagValue, AppOptionGroupBean[] boolTags,
             HashMap<String, AppOptionGroupBean[]> mvGroups, String mvPrefix) {
         // Check if it's a boolean tag
         if (boolTags != null) {
@@ -1791,7 +1938,7 @@ public class MailTools implements ServerToolHandler {
      * Returns the mailboxes the schedule owner has been granted access to. This implicitly
      * enforces the mailbox ACL for all e-mail tools.
      */
-    private static List<MailboxSetup> getAccessibleMailboxes(ToolContext ctx) {
+    static List<MailboxSetup> getAccessibleMailboxes(ToolContext ctx) {
         try {
             List<MailboxSetup> mailboxes = ctx.getServices().security().getMailboxesForUser(ctx.getPrincipalId());
             return mailboxes == null ? new ArrayList<>() : mailboxes;
@@ -1801,7 +1948,7 @@ public class MailTools implements ServerToolHandler {
         }
     }
 
-    private static MailboxSetup findAccessibleMailbox(ToolContext ctx, String mailboxId) {
+    static MailboxSetup findAccessibleMailbox(ToolContext ctx, String mailboxId) {
         for (MailboxSetup mb : getAccessibleMailboxes(ctx)) {
             if (mailboxId.equals(mb.getId()) || mailboxId.equals(mb.getEmailAddress())) {
                 return mb;

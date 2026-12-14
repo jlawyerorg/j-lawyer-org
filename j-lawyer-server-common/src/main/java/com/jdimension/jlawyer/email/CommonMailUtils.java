@@ -1222,6 +1222,39 @@ public class CommonMailUtils {
         return null;
     }
     
+    /**
+     * Common HTML tags whose presence marks a text as HTML markup - a plain text that merely
+     * contains '<' or '>' (e.g. "Betrag < 100 EUR") does not match.
+     */
+    private static final Pattern HTML_MARKUP = Pattern.compile(
+            "<\\s*/?\\s*(html|head|body|p|br|div|span|table|thead|tbody|tr|td|th|ul|ol|li|h[1-6]|b|i|u|strong|em|a|img|blockquote|pre|hr|font|style)(\\s[^>]*)?/?\\s*>",
+            Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Whether the text contains HTML markup.
+     *
+     * @param text the text to check
+     * @return true if at least one common HTML tag is found
+     */
+    public static boolean containsHtmlMarkup(String text) {
+        return text != null && HTML_MARKUP.matcher(text).find();
+    }
+
+    /**
+     * Returns a body that is meant to be sent as HTML. A body without any HTML markup is plain
+     * text - its line breaks would collapse in HTML, so it is escaped and its line breaks are
+     * turned into &lt;br&gt;. A body with markup is returned unchanged.
+     *
+     * @param body the body, HTML or plain text
+     * @return the body as HTML
+     */
+    public static String ensureHtmlBody(String body) {
+        if (body == null || containsHtmlMarkup(body)) {
+            return body;
+        }
+        return text2Html(body.replace("\r\n", "\n").replace('\r', '\n'));
+    }
+
     public static String text2Html(String text) {
         if (text == null) {
             return null;

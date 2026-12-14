@@ -1796,43 +1796,69 @@ public class CaseContactTools implements ServerToolHandler {
     private String executeCreateInstantMessage(JsonObject args, ToolContext ctx) throws Exception {
         String caseId = (String) args.get("caseId");
         String content = (String) args.get("content");
-        String recipient = (String) args.get("recipient");
+        String documentId = (String) args.get("documentId");
 
-        if (caseId == null || caseId.trim().isEmpty()) {
-            return ToolJson.error("Akten-ID fehlt");
-        }
         if (content == null || content.trim().isEmpty()) {
             return ToolJson.error("Nachrichteninhalt fehlt");
+        }
+        boolean withCase = caseId != null && !caseId.trim().isEmpty();
+        if (!withCase && documentId != null && !documentId.trim().isEmpty()) {
+            return ToolJson.error("documentId kann nur zusammen mit caseId angegeben werden");
         }
 
         ArchiveFileServiceLocal svc = ctx.getServices().archiveFile();
 
-        ArchiveFileBean caseBean = svc.getArchiveFile(caseId);
-        if (caseBean == null) {
-            return ToolJson.error("Akte nicht gefunden: " + caseId);
+        ArchiveFileBean caseBean = null;
+        if (withCase) {
+            caseBean = svc.getArchiveFile(caseId.trim());
+            if (caseBean == null) {
+                return ToolJson.error("Akte nicht gefunden: " + caseId);
+            }
         }
 
-        // If recipient is provided, validate and prepend @mention
-        String messageContent = content.trim();
-        if (recipient != null && !recipient.trim().isEmpty()) {
-            List<AppUserBean> users = ctx.getServices().security().getUsersHavingRole("loginRole");
-            boolean found = false;
-            for (AppUserBean u : users) {
-                if (u.getPrincipalId().equalsIgnoreCase(recipient.trim())) {
-                    recipient = u.getPrincipalId();
-                    found = true;
-                    break;
+        // recipients (recipient and/or the comma separated recipients) are validated and prepended as @mentions
+        List<String> requested = new ArrayList<>();
+        for (String key : new String[]{"recipient", "recipients"}) {
+            String value = (String) args.get(key);
+            if (value != null) {
+                for (String r : value.split(",")) {
+                    String name = r.trim();
+                    if (name.startsWith("@")) {
+                        name = name.substring(1).trim();
+                    }
+                    if (!name.isEmpty()) {
+                        requested.add(name);
+                    }
                 }
             }
-            if (!found) {
-                return ToolJson.error("Empfänger nicht gefunden: " + recipient + ". Verfügbare Benutzer: " + userIds(users));
-            }
-            messageContent = "@" + recipient + " " + messageContent;
         }
+        List<String> recipients = new ArrayList<>();
+        if (!requested.isEmpty()) {
+            List<AppUserBean> users = ctx.getServices().security().getUsersHavingRole("loginRole");
+            for (String name : requested) {
+                String resolved = null;
+                for (AppUserBean u : users) {
+                    if (u.getPrincipalId().equalsIgnoreCase(name)) {
+                        resolved = u.getPrincipalId();
+                        break;
+                    }
+                }
+                if (resolved == null) {
+                    return ToolJson.error("Empfänger nicht gefunden: " + name + ". Verfügbare Benutzer: " + userIds(users));
+                }
+                if (!recipients.contains(resolved)) {
+                    recipients.add(resolved);
+                }
+            }
+        }
+        StringBuilder mentions = new StringBuilder();
+        for (String r : recipients) {
+            mentions.append("@").append(r).append(" ");
+        }
+        String messageContent = mentions + content.trim();
 
         ArchiveFileDocumentsBean documentContext = null;
-        String documentId = (String) args.get("documentId");
-        if (documentId != null && !documentId.trim().isEmpty()) {
+        if (withCase && documentId != null && !documentId.trim().isEmpty()) {
             documentContext = svc.getDocument(documentId.trim());
             if (documentContext == null || documentContext.isDeleted()) {
                 return ToolJson.error("Dokument nicht gefunden: " + documentId);
@@ -1845,7 +1871,9 @@ public class CaseContactTools implements ServerToolHandler {
         String currentUser = ctx.getPrincipalId();
 
         InstantMessage msg = new InstantMessage();
-        msg.setCaseContext(caseBean);
+        if (caseBean != null) {
+            msg.setCaseContext(caseBean);
+        }
         if (documentContext != null) {
             msg.setDocumentContext(documentContext);
         }
@@ -1860,9 +1888,13 @@ public class CaseContactTools implements ServerToolHandler {
         sb.append("{\"success\": true");
         sb.append(", \"id\": \"").append(ToolJson.escapeJson(created.getId())).append("\"");
         sb.append(", \"sender\": \"").append(ToolJson.escapeJson(currentUser)).append("\"");
-        sb.append(", \"caseFileNumber\": \"").append(ToolJson.escapeJson(caseBean.getFileNumber())).append("\"");
-        if (recipient != null && !recipient.trim().isEmpty()) {
-            sb.append(", \"recipient\": \"").append(ToolJson.escapeJson(recipient)).append("\"");
+        if (caseBean != null) {
+            sb.append(", \"caseFileNumber\": \"").append(ToolJson.escapeJson(caseBean.getFileNumber())).append("\"");
+        } else {
+            sb.append(", \"general\": true");
+        }
+        if (!recipients.isEmpty()) {
+            sb.append(", \"recipients\": \"").append(ToolJson.escapeJson(String.join(",", recipients))).append("\"");
         }
         if (documentContext != null) {
             sb.append(", \"documentId\": \"").append(ToolJson.escapeJson(documentContext.getId())).append("\"");

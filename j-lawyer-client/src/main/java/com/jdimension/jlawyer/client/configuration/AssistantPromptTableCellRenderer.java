@@ -696,22 +696,25 @@ public class AssistantPromptTableCellRenderer extends DefaultTableCellRenderer {
                     label = label + " (Standard: Schlagworte)";
                 }
                 ((JLabel) ((Component) returnRenderer)).setText(label);
+                ((JLabel) ((Component) returnRenderer)).setToolTipText(label);
                 break;
-            case 1:
+            case AssistantPromptV2SetupDialog.COL_FUNCTION:
                 ((JLabel) ((Component) returnRenderer)).setText(ap.getRequestType());
+                ((JLabel) ((Component) returnRenderer)).setToolTipText(null);
                 break;
             default:
+                ((JLabel) ((Component) returnRenderer)).setToolTipText(null);
                 break;
         }
 
         if (isSelected) {
             ((JLabel) ((Component) returnRenderer)).setForeground(Color.WHITE);
-            if (column != 1) {
+            if (column != AssistantPromptV2SetupDialog.COL_FUNCTION) {
                 ((JLabel) ((Component) returnRenderer)).setBackground(DefaultColorTheme.COLOR_LOGO_BLUE);
             }
         } else {
             ((JLabel) ((Component) returnRenderer)).setForeground(Color.BLACK);
-            if (column != 1) {
+            if (column != AssistantPromptV2SetupDialog.COL_FUNCTION) {
                 ((JLabel) ((Component) returnRenderer)).setBackground(Color.WHITE);
             }
         }

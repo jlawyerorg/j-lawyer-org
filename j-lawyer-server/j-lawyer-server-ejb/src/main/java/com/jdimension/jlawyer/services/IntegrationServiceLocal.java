@@ -740,4 +740,36 @@ public interface IntegrationServiceLocal {
     // used by the server-side AI tools
     String extractText(byte[] data, String fileName, int maxChars) throws Exception;
 
+    // used by the scheduled prompts with the trigger "new scan"
+    String getObservedFileText(String fileName, int maxChars) throws Exception;
+
+    // used by the server-side AI tools for scans (list_scans, assign_scan_to_case, delete_scan)
+
+    /**
+     * Lists the files in the central scan folder.
+     *
+     * @return the files with their last modification date; empty if directory observation is
+     * switched off
+     */
+    java.util.HashMap<com.jdimension.jlawyer.pojo.FileMetadata, java.util.Date> getObservedDirectoryContent();
+
+    /**
+     * Deletes a file from the central scan folder, together with its metadata file.
+     *
+     * @param fileName name of the file in the scan folder
+     * @return true if the file was found and deleted
+     */
+    boolean removeObservedFile(String fileName);
+
+    /**
+     * Stores a file of the central scan folder as a document of a case. The scan itself is kept.
+     *
+     * @param fileName name of the file in the scan folder
+     * @param archiveFileId id of the case
+     * @param renameTo name of the new document
+     * @return id of the new document, or null if the file was not found
+     * @throws Exception if the document cannot be created
+     */
+    String assignObservedFile(String fileName, String archiveFileId, String renameTo) throws Exception;
+
 }

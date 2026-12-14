@@ -784,4 +784,23 @@ public class ScheduleTriggerTest {
         s.setIntervalHours(0);
         assertNotNull(ScheduleTrigger.validate(s));
     }
+
+    @Test
+    public void eventTriggersAreDueOnEveryPoll() {
+        Date now = new Date(1_800_000_000_000L);
+        for (String type : new String[]{AiPromptSchedule.TRIGGER_NEW_EMAIL, AiPromptSchedule.TRIGGER_NEW_BEA, AiPromptSchedule.TRIGGER_NEW_SCAN}) {
+            AiPromptSchedule s = new AiPromptSchedule();
+            s.setTriggerType(type);
+            // no time fields needed
+            assertNull(ScheduleTrigger.validate(s));
+            Date next = ScheduleTrigger.nextRun(s, now);
+            assertNotNull(next);
+            // shorter than the five minute poll interval, so the next poll picks it up
+            long delay = next.getTime() - now.getTime();
+            assertEquals(ScheduleTrigger.EVENT_TRIGGER_DELAY_MILLIS, delay);
+            org.junit.Assert.assertTrue(delay > 0 && delay < 5L * 60L * 1000L);
+            org.junit.Assert.assertTrue(AiPromptSchedule.isEventTrigger(type));
+        }
+        org.junit.Assert.assertFalse(AiPromptSchedule.isEventTrigger(AiPromptSchedule.TRIGGER_INTERVAL));
+    }
 }

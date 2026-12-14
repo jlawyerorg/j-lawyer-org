@@ -682,6 +682,7 @@ import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -1308,6 +1309,42 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     public List<MailMessageDTO> listMessages(String mailboxId, String folderId, int top, int offset, Date sinceDate, boolean unreadOnly, String searchTerm) throws Exception {
         this.checkMailboxAccess(mailboxId);
         return doListMessages(mailboxId, folderId, top, offset, sinceDate, unreadOnly, searchTerm);
+    }
+
+    @Override
+    @RolesAllowed({"loginRole"})
+    public List<MailMessageDTO> listInboxMessagesSince(String mailboxId, Date since, int max) throws Exception {
+        this.checkMailboxAccess(mailboxId);
+        MailboxSetup ms = getMailboxOrThrow(mailboxId);
+        String inboxId = null;
+        for (MailFolderDTO f : doListFolders(mailboxId)) {
+            if (MailFolderDTO.WELL_KNOWN_INBOX.equals(f.getWellKnownName())) {
+                inboxId = f.getFolderId();
+                break;
+            }
+        }
+        if (inboxId == null) {
+            if (ms.isMsExchange()) {
+                throw new Exception("Posteingang des Postfachs " + ms.getDisplayName() + " nicht gefunden");
+            }
+            inboxId = "INBOX";
+        }
+        // IMAP searches by day only: ask one day earlier and filter exactly by the time of receipt.
+        // Directly against the backend - no cache, and the "new messages" flag the users' clients
+        // poll stays untouched.
+        Date query = new Date(since.getTime() - 24L * 60L * 60L * 1000L);
+        List<MailMessageDTO> listed = ms.isMsExchange()
+                ? graphListMessages(ms, inboxId, max, 0, query, false, null)
+                : imapListMessages(ms, inboxId, max, 0, query, false, null);
+        List<MailMessageDTO> result = new ArrayList<>();
+        for (MailMessageDTO m : listed) {
+            Date received = m.getReceivedDate() != null ? m.getReceivedDate() : m.getDate();
+            if (received != null && received.after(since)) {
+                result.add(m);
+            }
+        }
+        result.sort(Comparator.comparing(m -> m.getReceivedDate() != null ? m.getReceivedDate() : m.getDate()));
+        return result;
     }
 
     @Override
@@ -2248,6 +2285,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                     dto.setMessageRef(buildImapRef(folderId, uid, uidValidity));
                     dto.setSubject(msg.getSubject());
                     dto.setDate(getMessageDate(msg));
+                    dto.setReceivedDate(msg.getReceivedDate());
                     dto.setRead(msg.isSet(Flags.Flag.SEEN));
                     // Skip hasAttachments check in list view - too expensive (requires body parsing)
                     String[] msgIdHeader = msg.getHeader("Message-ID");
@@ -2301,6 +2339,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                 dto.setMessageRef(messageRef);
                 dto.setSubject(msg.getSubject());
                 dto.setDate(getMessageDate(msg));
+                dto.setReceivedDate(msg.getReceivedDate());
                 dto.setRead(msg.isSet(Flags.Flag.SEEN));
                 dto.setHasAttachments(hasAttachments(msg));
                 String[] h = msg.getHeader("Message-ID");
@@ -3094,6 +3133,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                 if (receivedDateTime != null) {
                     try {
                         dto.setDate(parseGraphDateTime(receivedDateTime));
+                        dto.setReceivedDate(dto.getDate());
                     } catch (Exception e) {
                     }
                 }
@@ -3131,6 +3171,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         if (receivedDateTime != null) {
             try {
                 dto.setDate(parseGraphDateTime(receivedDateTime));
+                dto.setReceivedDate(dto.getDate());
             } catch (Exception e) {
             }
         }

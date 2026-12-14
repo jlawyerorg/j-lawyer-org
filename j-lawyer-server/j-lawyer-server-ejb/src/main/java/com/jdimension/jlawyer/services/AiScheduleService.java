@@ -785,6 +785,15 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
             target = this.findManageable(schedule.getId());
         }
 
+        // an event trigger starts from scratch when it is new or watches another source: its first run
+        // only sets the starting point instead of processing everything since an old watermark
+        String sourceFilter = normaliseIdList(schedule.getSourceFilter());
+        if (AiPromptSchedule.isEventTrigger(schedule.getTriggerType())
+                && (create || !schedule.getTriggerType().equals(target.getTriggerType())
+                || !java.util.Objects.equals(sourceFilter, target.getSourceFilter()))) {
+            target.setLastSuccessWatermark(null);
+        }
+
         // copy the editable fields; owner, creation time, watermark and failure counter stay
         target.setName(schedule.getName() == null ? null : schedule.getName().trim());
         target.setPromptId(schedule.getPromptId());
@@ -804,7 +813,26 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
         target.setDocumentTagFilter(normaliseList(schedule.getDocumentTagFilter()));
         target.setExcludeArchived(schedule.isExcludeArchived());
         target.setNotifyOnSuccess(schedule.isNotifyOnSuccess());
+        target.setSourceFilter(sourceFilter);
         target.setLastModified(now);
+
+        if (AiPromptSchedule.isEventTrigger(target.getTriggerType())) {
+            // the new e-mail, beA message or scan is the target; no time fields, no other target
+            target.setTargetType(AiPromptSchedule.TARGET_NONE);
+            target.setTargetCaseId(null);
+            target.setTargetDocumentId(null);
+            target.setCaseTagFilter(null);
+            target.setDocumentTagFilter(null);
+            target.setRunOnceAt(null);
+            target.setTimeOfDay(null);
+            target.setWeekdays(null);
+            target.setIntervalAnchor(null);
+            if (AiPromptSchedule.TRIGGER_NEW_SCAN.equals(target.getTriggerType())) {
+                target.setSourceFilter(null);
+            }
+        } else {
+            target.setSourceFilter(null);
+        }
 
         if (AiPromptSchedule.TRIGGER_INTERVAL.equals(target.getTriggerType()) && target.getIntervalAnchor() == null) {
             target.setIntervalAnchor(nextFiveMinutes(now));
@@ -928,7 +956,10 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
     @RolesAllowed({"loginRole"})
     public List<AiScheduleOffer> getScheduleOffersForCase(String caseId) throws Exception {
         this.checkAiRole();
-        return this.offers(AiPromptSchedule.TARGET_CASE, this.scheduleFacade.findByTargetCase(caseId));
+        List<AiPromptSchedule> forCase = this.scheduleFacade.findByTargetCase(caseId);
+        List<AiScheduleOffer> result = this.offers(AiPromptSchedule.TARGET_CASE, forCase);
+        result.addAll(this.offers(AiPromptSchedule.TARGET_NEW_DOCUMENTS, forCase));
+        return result;
     }
 
     @Override
@@ -961,13 +992,16 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
         AiPromptSchedule copy = templateCopy(template);
         copy.setActive(true);
         String targetLabel;
-        if (AiPromptSchedule.TARGET_CASE.equals(targetType)) {
+        if (AiPromptSchedule.TARGET_CASE.equals(targetType) || AiPromptSchedule.TARGET_NEW_DOCUMENTS.equals(targetType)) {
             ArchiveFileBean c = targetId == null ? null : this.archiveFileService.getArchiveFile(targetId);
             if (c == null) {
                 throw new Exception("Die Akte existiert nicht (mehr).");
             }
+            // a template for new documents may select its cases by tag; the copy watches this case only
             copy.setTargetCaseId(targetId);
-            targetLabel = c.getFileNumber();
+            copy.setCaseTagFilter(null);
+            targetLabel = AiPromptSchedule.TARGET_NEW_DOCUMENTS.equals(targetType)
+                    ? "neue Dokumente in " + c.getFileNumber() : c.getFileNumber();
         } else {
             ArchiveFileDocumentsBean doc = targetId == null ? null : this.archiveFileService.getDocument(targetId);
             if (doc == null || doc.isDeleted()) {
@@ -1096,7 +1130,8 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
      */
     private Map<String, AiPromptSchedule> templates(String targetType) {
         Map<String, AiPromptSchedule> result = new LinkedHashMap<>();
-        if (!AiPromptSchedule.TARGET_CASE.equals(targetType) && !AiPromptSchedule.TARGET_DOCUMENT.equals(targetType)) {
+        if (!AiPromptSchedule.TARGET_CASE.equals(targetType) && !AiPromptSchedule.TARGET_DOCUMENT.equals(targetType)
+                && !AiPromptSchedule.TARGET_NEW_DOCUMENTS.equals(targetType)) {
             return result;
         }
         for (AiPromptSchedule s : this.scheduleFacade.findByTargetType(targetType)) {
@@ -1113,11 +1148,12 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
     }
 
     /**
-     * @return the caller's schedules for a case or document matching a signature
+     * @return the caller's schedules for a case or document matching a signature; for new
+     * documents, targetId is the case
      */
     private List<AiPromptSchedule> ownOfferSchedules(String signature, String targetType, String targetId) throws Exception {
         List<AiPromptSchedule> forTarget;
-        if (AiPromptSchedule.TARGET_CASE.equals(targetType)) {
+        if (AiPromptSchedule.TARGET_CASE.equals(targetType) || AiPromptSchedule.TARGET_NEW_DOCUMENTS.equals(targetType)) {
             forTarget = this.scheduleFacade.findByTargetCase(targetId);
         } else if (AiPromptSchedule.TARGET_DOCUMENT.equals(targetType)) {
             forTarget = this.scheduleFacade.findByTargetDocument(targetId);
@@ -1136,7 +1172,7 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
 
     /**
      * @return a detached copy of a template: prompt, assistant configuration, trigger, target type,
-     * allowed tools and notification; no id, name, owner, targets or run state
+     * document tag filter, allowed tools and notification; no id, name, owner, targets or run state
      */
     private static AiPromptSchedule templateCopy(AiPromptSchedule t) {
         AiPromptSchedule c = new AiPromptSchedule();
@@ -1149,6 +1185,7 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
         c.setDayOfMonth(t.getDayOfMonth());
         c.setIntervalHours(t.getIntervalHours());
         c.setTargetType(t.getTargetType());
+        c.setDocumentTagFilter(t.getDocumentTagFilter());
         c.setAllowedTools(t.getAllowedTools());
         c.setNotifyOnSuccess(t.isNotifyOnSuccess());
         return c;
@@ -1235,6 +1272,9 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
             throw new Exception("Der Prompt \"" + prompt.getName() + "\" benötigt Eingaben beim Start und kann nicht zeitgesteuert ausgeführt werden.");
         }
         boolean chat = AiCapability.REQUESTTYPE_CHAT.equals(c.getRequestType());
+        if (AiPromptSchedule.isEventTrigger(s.getTriggerType()) && !chat) {
+            throw new Exception("Bei neuen E-Mails, beA-Nachrichten oder Scans können nur Chat-Prompts ausgeführt werden.");
+        }
         boolean documentTarget = AiPromptSchedule.TARGET_DOCUMENT.equals(targetType) || AiPromptSchedule.TARGET_NEW_DOCUMENTS.equals(targetType);
         if (!chat) {
             if (documentTarget) {
@@ -1281,6 +1321,11 @@ public class AiScheduleService implements AiScheduleServiceRemote, AiScheduleSer
 
     private static String emptyToNull(String s) {
         return (s == null || s.trim().isEmpty()) ? null : s.trim();
+    }
+
+    private static String normaliseIdList(String s) {
+        List<String> ids = ScheduleTargets.parseList(s);
+        return ids.isEmpty() ? null : String.join(",", ids);
     }
 
     private static String normaliseList(String s) {

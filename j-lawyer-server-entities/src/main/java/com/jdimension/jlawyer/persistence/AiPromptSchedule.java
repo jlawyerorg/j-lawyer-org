@@ -699,6 +699,12 @@ public class AiPromptSchedule implements Serializable {
     public static final String TRIGGER_DAILY = "DAILY";
     public static final String TRIGGER_MONTHLY = "MONTHLY";
     public static final String TRIGGER_INTERVAL = "INTERVAL";
+    /** runs on every poll of the queue for e-mails received since the last run */
+    public static final String TRIGGER_NEW_EMAIL = "NEW_EMAIL";
+    /** runs on every poll of the queue for beA messages received since the last run */
+    public static final String TRIGGER_NEW_BEA = "NEW_BEA";
+    /** runs on every poll of the queue for scans added since the last run */
+    public static final String TRIGGER_NEW_SCAN = "NEW_SCAN";
     
     public static final String TARGET_NONE = "NONE";
     public static final String TARGET_CASE = "CASE";
@@ -769,6 +775,10 @@ public class AiPromptSchedule implements Serializable {
 
     @Column(name = "exclude_archived")
     private boolean excludeArchived = true;
+
+    /** comma separated mailbox ids (e-mail) or SAFE ids (beA) for the event triggers; empty = all */
+    @Column(name = "source_filter", length = 2000)
+    private String sourceFilter;
 
     @Column(name = "allowed_tools", columnDefinition = "TEXT")
     private String allowedTools;
@@ -944,6 +954,22 @@ public class AiPromptSchedule implements Serializable {
 
     public void setDocumentTagFilter(String documentTagFilter) {
         this.documentTagFilter = documentTagFilter;
+    }
+
+    public String getSourceFilter() {
+        return sourceFilter;
+    }
+
+    public void setSourceFilter(String sourceFilter) {
+        this.sourceFilter = sourceFilter;
+    }
+
+    /**
+     * @param triggerType a trigger type
+     * @return true for the triggers that react to new e-mails, beA messages or scans
+     */
+    public static boolean isEventTrigger(String triggerType) {
+        return TRIGGER_NEW_EMAIL.equals(triggerType) || TRIGGER_NEW_BEA.equals(triggerType) || TRIGGER_NEW_SCAN.equals(triggerType);
     }
 
     public boolean isExcludeArchived() {

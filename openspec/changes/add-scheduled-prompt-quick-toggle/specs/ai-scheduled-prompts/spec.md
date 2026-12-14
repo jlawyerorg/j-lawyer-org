@@ -4,15 +4,18 @@
 The desktop client SHALL show a submenu "Zeitgesteuerte Prompts" in the Ingo context menus of a
 case and in the context menu of a single selected document, for users with the AI agent role.
 Existing schedules of all users that target a single case and have a recurring trigger SHALL serve
-as templates for cases. Schedules that target a single document and have a recurring trigger SHALL
-serve as templates for documents. Schedules with a one-time trigger, schedules with other target
+as templates for cases. Recurring schedules for new documents SHALL also serve as templates for
+cases, whether they watch a single case or cases selected by tags; the case menu SHALL list them
+after the case templates under the heading "für neue Dokumente in dieser Akte:". Schedules that
+target a single document and have a recurring trigger SHALL serve as templates for documents. Schedules with a one-time trigger, schedules with other target
 types and schedules whose prompt no longer exists SHALL NOT be offered. The submenu SHALL also
 contain the entry that opens the detailed schedule configuration.
 
 #### Scenario: Case menu lists case templates
 - **WHEN** a user with the AI agent role opens the submenu for a case
 - **THEN** every recurring schedule that targets a single case SHALL be offered as a template
-- **AND** schedules that target documents, tag filters or new documents SHALL NOT be offered
+- **AND** every recurring schedule for new documents SHALL be offered in a separate group for new documents in the case
+- **AND** schedules that target single documents or cases selected by tags SHALL NOT be offered
 
 #### Scenario: Document menu lists document templates
 - **WHEN** a user with the AI agent role opens the submenu for a single document
@@ -24,7 +27,9 @@ contain the entry that opens the detailed schedule configuration.
 
 ### Requirement: Offer Grouping by Prompt and Trigger
 Template schedules with the same target type, prompt, assistant configuration and trigger SHALL
-form a single offer, regardless of name, owner, concrete target and interval start. Weekday
+form a single offer, regardless of name, owner, concrete target and interval start. For new
+documents, the document tag filter SHALL also be part of the grouping, compared independently of
+order and spacing, and SHALL be appended to the label, e.g. "(Etiketten: Posteingang)". Weekday
 selections SHALL be compared independently of their order. Selecting all seven weekdays SHALL be
 treated as selecting no restriction. Each offer SHALL be shown as a checkbox labelled with the
 prompt name and a human-readable description of the trigger, e.g. "Fristenprüfung, täglich 07:00
@@ -45,6 +50,11 @@ matching schedules for the target and SHALL NOT affect schedules of other users.
 #### Scenario: Enable for a case
 - **WHEN** a user ticks an offer in the submenu of a case
 - **THEN** a schedule for this case with the user as owner SHALL be created and its next due time calculated
+
+#### Scenario: Enable new documents for a case
+- **WHEN** a user ticks an offer for new documents in the submenu of a case
+- **THEN** a schedule for new documents with this case as its only scope SHALL be created, keeping the template's document tag filter and without a case tag filter
+- **AND** it SHALL process only documents added to the case after its creation
 
 #### Scenario: Disable for a case
 - **WHEN** a user unticks an offer they had enabled for a case

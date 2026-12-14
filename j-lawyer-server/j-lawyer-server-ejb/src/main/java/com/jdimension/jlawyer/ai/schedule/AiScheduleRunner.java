@@ -695,10 +695,16 @@ import com.jdimension.jlawyer.persistence.AssistantPromptFacadeLocal;
 import com.jdimension.jlawyer.persistence.InstantMessage;
 import com.jdimension.jlawyer.persistence.utils.StringGenerator;
 import com.jdimension.jlawyer.server.services.settings.ServerSettingsKeys;
+import com.jdimension.jlawyer.email.CommonMailUtils;
+import com.jdimension.jlawyer.persistence.MailboxSetup;
 import com.jdimension.jlawyer.services.AiChatServiceLocal;
 import com.jdimension.jlawyer.services.AiChatSummary;
 import com.jdimension.jlawyer.services.IntegrationServiceLocal;
 import com.jdimension.jlawyer.services.SystemManagementLocal;
+import com.jdimension.jlawyer.services.MailMessageDTO;
+import com.jdimension.jlawyer.services.bea.rest.BeaAttachment;
+import com.jdimension.jlawyer.services.bea.rest.BeaMessage;
+import com.jdimension.jlawyer.services.bea.rest.BeaRecipient;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -852,6 +858,20 @@ public class AiScheduleRunner implements AiScheduleRunnerLocal {
             return;
         }
 
+        // event triggers: the very first run only sets the starting point - what is already in the
+        // mailbox or scan folder must not trigger anything
+        if (AiPromptSchedule.isEventTrigger(s.getTriggerType()) && s.getLastSuccessWatermark() == null) {
+            AiPromptSchedule fresh = this.scheduleFacade.find(s.getId());
+            if (fresh != null) {
+                fresh.setLastSuccessWatermark(runStart);
+                fresh.setConsecutiveFailures(0);
+                this.scheduleFacade.edit(fresh);
+            }
+            this.finishRun(run, AiPromptScheduleRun.STATUS_SUCCESS, "Erster Lauf: Ausgangspunkt gesetzt, es wurde nichts verarbeitet.");
+            log.info(logPrefix + " finished: first run of an event trigger, starting point set after " + seconds(runStart) + " s");
+            return;
+        }
+
         RunOutcome outcome;
         try {
             outcome = ScheduleIdentity.runAs(owner, () -> this.executeAsOwner(run, s, prompt, runStart));
@@ -864,7 +884,13 @@ public class AiScheduleRunner implements AiScheduleRunnerLocal {
         // the poller may have cancelled the run because it exceeded the maximum run time
         AiPromptScheduleRun current = this.runFacade.find(runId);
         boolean cancelled = current == null || !AiPromptScheduleRun.STATUS_RUNNING.equals(current.getStatus());
-        if (current != null && !cancelled) {
+        // event triggers poll every five minutes: a check that found nothing new leaves no entry in
+        // the run history
+        boolean emptyEventCheck = AiPromptSchedule.isEventTrigger(s.getTriggerType()) && !cancelled && outcome.error == null
+                && outcome.succeeded == 0 && outcome.failed == 0 && outcome.skipped == 0;
+        if (current != null && emptyEventCheck) {
+            this.runFacade.remove(current);
+        } else if (current != null && !cancelled) {
             this.finishRun(current, outcome.status(), outcome.summary());
         }
         String finalStatus = cancelled ? AiPromptScheduleRun.STATUS_FAILED : outcome.status();
@@ -889,8 +915,10 @@ public class AiScheduleRunner implements AiScheduleRunnerLocal {
         } else if (AiPromptScheduleRun.STATUS_SUCCESS.equals(finalStatus)) {
             fresh.setConsecutiveFailures(0);
         }
-        // design D8: the watermark only moves forward when every new document was processed
-        if (AiPromptSchedule.TARGET_NEW_DOCUMENTS.equals(fresh.getTargetType()) && !cancelled
+        // design D8: the watermark only moves forward when every new document (e-mail, beA message,
+        // scan) was processed
+        boolean watermarked = AiPromptSchedule.TARGET_NEW_DOCUMENTS.equals(fresh.getTargetType()) || AiPromptSchedule.isEventTrigger(fresh.getTriggerType());
+        if (watermarked && !cancelled
                 && outcome.failed == 0 && outcome.error == null && outcome.complete) {
             fresh.setLastSuccessWatermark(runStart);
         }
@@ -954,7 +982,19 @@ public class AiScheduleRunner implements AiScheduleRunnerLocal {
         int maxMinutes = this.queue.getIntSetting(ServerSettingsKeys.SERVERCONF_AI_SCHEDULES_MAXRUNTIME_MINUTES, AiScheduleQueue.DEFAULT_MAX_RUNTIME_MINUTES);
         long deadline = runStart.getTime() + maxMinutes * 60L * 1000L;
 
-        List<ScheduleTarget> targets = ScheduleTargets.resolve(s, services, this.runFacade);
+        List<ScheduleTarget> targets;
+        if (AiPromptSchedule.isEventTrigger(s.getTriggerType())) {
+            ScheduleTargets.EventTargets events = ScheduleTargets.resolveEvents(s, services, this.runFacade);
+            targets = events.targets;
+            if (events.incomplete) {
+                outcome.complete = false;
+            }
+            if (!events.errors.isEmpty()) {
+                outcome.error = String.join("; ", events.errors);
+            }
+        } else {
+            targets = ScheduleTargets.resolve(s, services, this.runFacade);
+        }
         int index = 0;
         for (ScheduleTarget target : targets) {
             index++;
@@ -1057,6 +1097,18 @@ public class AiScheduleRunner implements AiScheduleRunnerLocal {
                         inputs.add(i);
                     }
                 }
+            } else if (target.isEvent()) {
+                String eventText = this.eventContext(target, s.getOwner(), services);
+                if (chat) {
+                    promptText = promptText + System.lineSeparator() + System.lineSeparator() + eventText;
+                } else {
+                    InputData i = new InputData();
+                    i.setType(InputData.TYPE_STRING);
+                    i.setBase64(false);
+                    i.setStringData(eventText);
+                    inputs = new ArrayList<>();
+                    inputs.add(i);
+                }
             } else if (caseBean != null && chat) {
                 // same hint the client gives when a chat is started from a case
                 promptText = promptText + System.lineSeparator() + System.lineSeparator()
@@ -1096,6 +1148,8 @@ public class AiScheduleRunner implements AiScheduleRunnerLocal {
             String title = s.getName() + " – " + new SimpleDateFormat("dd.MM.yyyy HH:mm").format(new Date());
             if (docBean != null && docBean.getName() != null) {
                 title = title + " – " + docBean.getName();
+            } else if (target.isEvent() && target.getLabel() != null) {
+                title = limit(title + " – " + target.getLabel(), 250);
             }
             AiChatServiceLocal chats = services.lookup("AiChatService", AiChatServiceLocal.class);
             String chatId = chats.createScheduledChat(caseBean == null ? null : caseBean.getId(), s.getId(), title, meta, result.getMessages());
@@ -1187,6 +1241,116 @@ public class AiScheduleRunner implements AiScheduleRunnerLocal {
         return "Nutze für die folgende Konversation den Benutzer mit Benutzername " + owner
                 + (displayName == null ? "" : " (" + displayName + ")")
                 + ". Dieser Prompt wird zeitgesteuert in seinem Namen und mit seinen Berechtigungen ausgeführt.";
+    }
+
+    /** maximum length of the text of an e-mail, beA message or scan passed as context */
+    static final int EVENT_TEXT_MAX_CHARS = 30000;
+
+    /**
+     * The new e-mail, beA message or scan of an event trigger as context: its metadata, the
+     * references the tools need and its text.
+     */
+    private String eventContext(ScheduleTarget target, String owner, ToolServices services) throws Exception {
+        String nl = System.lineSeparator();
+        SimpleDateFormat df = new SimpleDateFormat("dd.MM.yyyy HH:mm");
+        StringBuilder sb = new StringBuilder();
+        String text = "";
+        if (ScheduleTarget.TYPE_EMAIL.equals(target.getType())) {
+            MailMessageDTO m = services.email().getMessage(target.getSourceId(), target.getItemRef(), true);
+            String mailbox = target.getSourceId();
+            List<MailboxSetup> boxes = services.security().getMailboxesForUser(owner);
+            if (boxes != null) {
+                for (MailboxSetup b : boxes) {
+                    if (b.getId().equals(target.getSourceId())) {
+                        mailbox = b.getDisplayName() + (b.getEmailAddress() == null ? "" : " <" + b.getEmailAddress() + ">");
+                    }
+                }
+            }
+            sb.append("Neue E-Mail im Postfach ").append(mailbox).append(nl);
+            sb.append("mailboxId: ").append(target.getSourceId()).append(nl);
+            sb.append("messageRef: ").append(target.getItemRef()).append(nl);
+            sb.append("(mailboxId und messageRef verwenden die Werkzeuge get_email, save_email_to_case und move_email_to_folder; nach dem Verschieben ist die messageRef ungültig, daher zuletzt verschieben.)").append(nl);
+            sb.append("Von: ").append(nvl(m.getFrom())).append(nl);
+            if (m.getTo() != null) {
+                sb.append("An: ").append(String.join(", ", m.getTo())).append(nl);
+            }
+            if (m.getCc() != null && m.getCc().length > 0) {
+                sb.append("Kopie: ").append(String.join(", ", m.getCc())).append(nl);
+            }
+            sb.append("Betreff: ").append(nvl(m.getSubject())).append(nl);
+            if (target.getItemDate() != null) {
+                sb.append("Eingegangen: ").append(df.format(target.getItemDate())).append(nl);
+            }
+            if (m.getAttachments() != null && !m.getAttachments().isEmpty()) {
+                List<String> names = new ArrayList<>();
+                for (com.jdimension.jlawyer.services.MailAttachmentDTO a : m.getAttachments()) {
+                    names.add(a.getName());
+                }
+                sb.append("Anhänge: ").append(String.join(", ", names)).append(nl);
+            }
+            text = m.getBody() == null ? "" : m.getBody();
+            if (m.getBodyContentType() != null && m.getBodyContentType().toLowerCase().contains("html")) {
+                text = CommonMailUtils.html2Text(text);
+            }
+        } else if (ScheduleTarget.TYPE_BEA.equals(target.getType())) {
+            BeaMessage m = services.bea().getMessage(target.getSourceId(), target.getItemRef(), false);
+            sb.append("Neue beA-Nachricht im Postfach ").append(target.getSourceId()).append(nl);
+            sb.append("SAFE-ID (safeId): ").append(target.getSourceId()).append(nl);
+            sb.append("Nachrichten-ID (messageId): ").append(target.getItemRef()).append(nl);
+            sb.append("(safeId und messageId verwenden die Werkzeuge get_bea_message, save_bea_message_to_case und move_bea_message_to_folder.)").append(nl);
+            sb.append("Von: ").append(nvl(m.getSenderName())).append(m.getSenderSafeId() == null ? "" : " (" + m.getSenderSafeId() + ")").append(nl);
+            if (m.getRecipients() != null && !m.getRecipients().isEmpty()) {
+                List<String> names = new ArrayList<>();
+                for (BeaRecipient r : m.getRecipients()) {
+                    names.add(nvl(r.getName()));
+                }
+                sb.append("An: ").append(String.join(", ", names)).append(nl);
+            }
+            sb.append("Betreff: ").append(nvl(m.getSubject())).append(nl);
+            if (m.getReferenceJustice() != null && !m.getReferenceJustice().isEmpty()) {
+                sb.append("Aktenzeichen Justiz: ").append(m.getReferenceJustice()).append(nl);
+            }
+            if (m.getReferenceNumber() != null && !m.getReferenceNumber().isEmpty()) {
+                sb.append("Aktenzeichen Absender: ").append(m.getReferenceNumber()).append(nl);
+            }
+            Date received = m.getReceptionTime() != null ? m.getReceptionTime() : target.getItemDate();
+            if (received != null) {
+                sb.append("Eingegangen: ").append(df.format(received)).append(nl);
+            }
+            if (m.isEebRequested()) {
+                sb.append("Ein elektronisches Empfangsbekenntnis (eEB) wird angefordert.").append(nl);
+            }
+            if (m.getAttachments() != null && !m.getAttachments().isEmpty()) {
+                List<String> names = new ArrayList<>();
+                for (BeaAttachment a : m.getAttachments()) {
+                    if (!a.isTechnicalAttachment()) {
+                        names.add(a.getAlias() != null && !a.getAlias().isEmpty() ? a.getAlias() : a.getName());
+                    }
+                }
+                if (!names.isEmpty()) {
+                    sb.append("Anhänge: ").append(String.join(", ", names)).append(nl);
+                }
+            }
+            text = m.getBody() == null ? "" : m.getBody();
+        } else if (ScheduleTarget.TYPE_SCAN.equals(target.getType())) {
+            sb.append("Neuer Scan im Scanordner: \"").append(target.getItemRef()).append("\"").append(nl);
+            sb.append("fileName: ").append(target.getItemRef()).append(nl);
+            sb.append("(Den Dateinamen verwenden die Werkzeuge get_scan_text, assign_scan_to_case und delete_scan.)").append(nl);
+            if (target.getItemDate() != null) {
+                sb.append("Eingegangen: ").append(df.format(target.getItemDate())).append(nl);
+            }
+            text = services.integration().getObservedFileText(target.getItemRef(), EVENT_TEXT_MAX_CHARS);
+        }
+        sb.append("************************").append(nl).append(nl);
+        if (text != null) {
+            sb.append(text.length() > EVENT_TEXT_MAX_CHARS ? text.substring(0, EVENT_TEXT_MAX_CHARS) : text);
+        }
+        sb.append(nl).append(nl);
+        return sb.toString();
+    }
+
+    private static String nvl(String s) {
+        return s == null ? "" : s;
     }
 
     /**

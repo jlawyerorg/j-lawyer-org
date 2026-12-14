@@ -684,6 +684,12 @@ import java.util.Set;
  */
 public final class ScheduleTrigger {
 
+    /**
+     * Delay of the next due time of an event trigger. Shorter than the poll interval of the queue,
+     * so an event trigger is due on every poll.
+     */
+    public static final long EVENT_TRIGGER_DELAY_MILLIS = 60L * 1000L;
+
     private ScheduleTrigger() {
     }
 
@@ -724,6 +730,11 @@ public final class ScheduleTrigger {
                 if (s.getIntervalHours() < 1) {
                     return "Das Intervall muss mindestens eine Stunde betragen.";
                 }
+                return null;
+            case AiPromptSchedule.TRIGGER_NEW_EMAIL:
+            case AiPromptSchedule.TRIGGER_NEW_BEA:
+            case AiPromptSchedule.TRIGGER_NEW_SCAN:
+                // checked on every poll, no time fields
                 return null;
             default:
                 return "Unbekannter Auslöser: " + type;
@@ -767,6 +778,11 @@ public final class ScheduleTrigger {
                 return nextMonthly(s, ref);
             case AiPromptSchedule.TRIGGER_INTERVAL:
                 return nextInterval(s, ref);
+            case AiPromptSchedule.TRIGGER_NEW_EMAIL:
+            case AiPromptSchedule.TRIGGER_NEW_BEA:
+            case AiPromptSchedule.TRIGGER_NEW_SCAN:
+                // due again on the next poll of the queue (every five minutes)
+                return new Date(after.getTime() + EVENT_TRIGGER_DELAY_MILLIS);
             default:
                 return null;
         }

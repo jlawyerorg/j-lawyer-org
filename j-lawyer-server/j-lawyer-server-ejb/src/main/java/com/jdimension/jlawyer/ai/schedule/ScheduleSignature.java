@@ -673,8 +673,9 @@ import java.util.Set;
 /**
  * Computes the signature of a schedule that may serve as a template for other cases or documents.
  *
- * Schedules with the same target type, prompt, assistant configuration and trigger share a
- * signature, regardless of their name, owner, concrete target and interval anchor. The context
+ * Schedules with the same target type, prompt, assistant configuration and trigger (and, for new
+ * documents, the same document tag filter) share a signature, regardless of their name, owner,
+ * concrete target and interval anchor. The context
  * menus of cases and documents offer one entry per signature; ticking it copies a representative of
  * the signature onto the case or document.
  */
@@ -687,8 +688,8 @@ public final class ScheduleSignature {
 
     /**
      * @param s a schedule
-     * @return true if the schedule may serve as a template: it targets a single case or a single
-     * document and has a recurring trigger
+     * @return true if the schedule may serve as a template: it targets a single case, a single
+     * document or the new documents of cases, and has a recurring trigger
      */
     public static boolean isTemplate(AiPromptSchedule s) {
         if (s == null || s.getPromptId() == null || s.getTriggerType() == null) {
@@ -697,7 +698,8 @@ public final class ScheduleSignature {
         if (AiPromptSchedule.TRIGGER_ONCE.equals(s.getTriggerType())) {
             return false;
         }
-        return AiPromptSchedule.TARGET_CASE.equals(s.getTargetType()) || AiPromptSchedule.TARGET_DOCUMENT.equals(s.getTargetType());
+        return AiPromptSchedule.TARGET_CASE.equals(s.getTargetType()) || AiPromptSchedule.TARGET_DOCUMENT.equals(s.getTargetType())
+                || AiPromptSchedule.TARGET_NEW_DOCUMENTS.equals(s.getTargetType());
     }
 
     /**
@@ -727,7 +729,22 @@ public final class ScheduleSignature {
             default:
                 break;
         }
+        if (AiPromptSchedule.TARGET_NEW_DOCUMENTS.equals(s.getTargetType())) {
+            // the document tag filter decides which new documents are processed
+            sb.append(SEP).append(tags(s.getDocumentTagFilter()));
+        }
         return sb.toString();
+    }
+
+    private static String tags(String filter) {
+        List<String> tags = new ArrayList<>();
+        for (String t : ScheduleTargets.parseTags(filter)) {
+            if (!tags.contains(t)) {
+                tags.add(t);
+            }
+        }
+        Collections.sort(tags, String.CASE_INSENSITIVE_ORDER);
+        return String.join(",", tags);
     }
 
     private static String time(String timeOfDay) {

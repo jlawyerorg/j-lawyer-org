@@ -1213,9 +1213,32 @@ public class AiScheduleDialog extends javax.swing.JDialog {
             case AiPromptSchedule.TRIGGER_INTERVAL:
                 String every = s.getIntervalHours() == 1 ? "stündlich" : "alle " + s.getIntervalHours() + " Stunden";
                 return every + (withAnchor && s.getIntervalAnchor() != null ? " ab " + formatDate(s.getIntervalAnchor()) : "");
+            case AiPromptSchedule.TRIGGER_NEW_EMAIL:
+                return "bei neuer E-Mail" + describeSources(s.getSourceFilter());
+            case AiPromptSchedule.TRIGGER_NEW_BEA:
+                return "bei neuer beA-Nachricht" + describeSources(s.getSourceFilter());
+            case AiPromptSchedule.TRIGGER_NEW_SCAN:
+                return "bei neuem Scan";
             default:
                 return type;
         }
+    }
+
+    /**
+     * @param sourceFilter comma separated mailbox ids or SAFE ids, may be empty
+     * @return e.g. " (2 Postfächer)", or an empty string for all mailboxes
+     */
+    static String describeSources(String sourceFilter) {
+        if (sourceFilter == null || sourceFilter.trim().isEmpty()) {
+            return "";
+        }
+        int n = 0;
+        for (String id : sourceFilter.split(",")) {
+            if (!id.trim().isEmpty()) {
+                n++;
+            }
+        }
+        return n == 0 ? "" : (n == 1 ? " (1 Postfach)" : " (" + n + " Postfächer)");
     }
 
     /**
@@ -1276,6 +1299,13 @@ public class AiScheduleDialog extends javax.swing.JDialog {
      * @return the target in human readable form
      */
     static String describeTarget(AiPromptSchedule s, LabelCache labels) {
+        if (AiPromptSchedule.TRIGGER_NEW_EMAIL.equals(s.getTriggerType())) {
+            return "jede neue E-Mail";
+        } else if (AiPromptSchedule.TRIGGER_NEW_BEA.equals(s.getTriggerType())) {
+            return "jede neue beA-Nachricht";
+        } else if (AiPromptSchedule.TRIGGER_NEW_SCAN.equals(s.getTriggerType())) {
+            return "jeder neue Scan";
+        }
         String type = s.getTargetType();
         if (type == null) {
             return "";

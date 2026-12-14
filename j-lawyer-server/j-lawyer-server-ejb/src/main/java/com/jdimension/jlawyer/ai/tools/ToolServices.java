@@ -664,6 +664,7 @@ package com.jdimension.jlawyer.ai.tools;
 
 import com.jdimension.jlawyer.services.AddressServiceLocal;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
+import com.jdimension.jlawyer.services.BeaServiceLocal;
 import com.jdimension.jlawyer.services.CalendarServiceLocal;
 import com.jdimension.jlawyer.services.EmailServiceLocal;
 import com.jdimension.jlawyer.services.FormsServiceLocal;
@@ -672,6 +673,7 @@ import com.jdimension.jlawyer.services.InvoiceServiceLocal;
 import com.jdimension.jlawyer.services.MessagingServiceLocal;
 import com.jdimension.jlawyer.services.SearchServiceLocal;
 import com.jdimension.jlawyer.services.SecurityServiceLocal;
+import com.jdimension.jlawyer.services.SingletonServiceLocal;
 import com.jdimension.jlawyer.services.SystemManagementLocal;
 import com.jdimension.jlawyer.services.TimesheetServiceLocal;
 import java.util.HashMap;
@@ -758,5 +760,13 @@ public class ToolServices {
 
     public SearchServiceLocal search() throws Exception {
         return lookup("SearchService", SearchServiceLocal.class);
+    }
+
+    public BeaServiceLocal bea() throws Exception {
+        return lookup("BeaService", BeaServiceLocal.class);
+    }
+
+    public SingletonServiceLocal singleton() throws Exception {
+        return lookup("SingletonService", SingletonServiceLocal.class);
     }
 }

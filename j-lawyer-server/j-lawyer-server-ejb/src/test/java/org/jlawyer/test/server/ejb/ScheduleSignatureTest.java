@@ -741,7 +741,7 @@ public class ScheduleSignatureTest {
     }
 
     @Test
-    public void onlyRecurringCaseAndDocumentSchedulesAreTemplates() {
+    public void onlyRecurringCaseDocumentAndNewDocumentSchedulesAreTemplates() {
         assertTrue(ScheduleSignature.isTemplate(daily("p1", "07:00", null)));
         AiPromptSchedule once = caseSchedule("p1", AiPromptSchedule.TRIGGER_ONCE);
         once.setRunOnceAt(new Date());
@@ -751,9 +751,44 @@ public class ScheduleSignatureTest {
         assertFalse(ScheduleSignature.isTemplate(filter));
         AiPromptSchedule newDocs = daily("p1", "07:00", null);
         newDocs.setTargetType(AiPromptSchedule.TARGET_NEW_DOCUMENTS);
-        assertFalse(ScheduleSignature.isTemplate(newDocs));
+        assertTrue(ScheduleSignature.isTemplate(newDocs));
         AiPromptSchedule doc = daily("p1", "07:00", null);
         doc.setTargetType(AiPromptSchedule.TARGET_DOCUMENT);
         assertTrue(ScheduleSignature.isTemplate(doc));
+    }
+
+    @Test
+    public void documentTagFilterMattersForNewDocumentsOnly() {
+        AiPromptSchedule a = caseSchedule("p1", AiPromptSchedule.TRIGGER_INTERVAL);
+        a.setIntervalHours(1);
+        a.setTargetType(AiPromptSchedule.TARGET_NEW_DOCUMENTS);
+        a.setDocumentTagFilter("Posteingang, beA");
+        a.setTargetCaseId("case1");
+        AiPromptSchedule b = caseSchedule("p1", AiPromptSchedule.TRIGGER_INTERVAL);
+        b.setIntervalHours(1);
+        b.setTargetType(AiPromptSchedule.TARGET_NEW_DOCUMENTS);
+        b.setDocumentTagFilter("beA,Posteingang");
+        b.setCaseTagFilter("Mandat");
+        // tag order, spacing and the case scope do not matter
+        assertEquals(ScheduleSignature.of(a), ScheduleSignature.of(b));
+        b.setDocumentTagFilter("Posteingang");
+        assertNotEquals(ScheduleSignature.of(a), ScheduleSignature.of(b));
+        // differs from a schedule on the case itself
+        AiPromptSchedule c = caseSchedule("p1", AiPromptSchedule.TRIGGER_INTERVAL);
+        c.setIntervalHours(1);
+        assertNotEquals(ScheduleSignature.of(a), ScheduleSignature.of(c));
+        // the filter is ignored for other target types
+        c.setDocumentTagFilter("Posteingang");
+        AiPromptSchedule d = caseSchedule("p1", AiPromptSchedule.TRIGGER_INTERVAL);
+        d.setIntervalHours(1);
+        assertEquals(ScheduleSignature.of(c), ScheduleSignature.of(d));
+    }
+
+    @Test
+    public void eventTriggersAreNoTemplates() {
+        // event triggers are stored without target (NONE), so the context menus never offer them
+        AiPromptSchedule s = caseSchedule("p1", AiPromptSchedule.TRIGGER_NEW_EMAIL);
+        s.setTargetType(AiPromptSchedule.TARGET_NONE);
+        assertFalse(ScheduleSignature.isTemplate(s));
     }
 }

@@ -54,6 +54,7 @@ import com.jdimension.jlawyer.services.MessagingServiceRemote;
 import com.jdimension.jlawyer.services.EmailServiceRemote;
 import com.jdimension.jlawyer.services.MailAttachmentDTO;
 import com.jdimension.jlawyer.services.MailFolderDTO;
+import com.jdimension.jlawyer.email.FolderMatch;
 import com.jdimension.jlawyer.services.MailMessageDTO;
 import com.jdimension.jlawyer.persistence.MailboxSetup;
 import com.jdimension.jlawyer.email.CommonMailUtils;
@@ -396,11 +397,12 @@ public class ToolRegistry {
                         new ToolParameter("taxRate", "string", "Steuersatz in Prozent (Standard: 19.0)", false)),
                 ToolDefinition.RISK_MEDIUM));
 
-        TOOLS.add(new ToolDefinition("create_instant_message", "Erstellt eine Verfügung/Sofortnachricht in einer Akte.",
+        TOOLS.add(new ToolDefinition("create_instant_message", "Erstellt eine Verfügung/Sofortnachricht in einer Akte oder, ohne caseId, eine allgemeine Kanzlei-Nachricht ohne Aktenbezug.",
                 Arrays.asList(
-                        new ToolParameter("caseId", "string", "Interne ID der Akte", true),
+                        new ToolParameter("caseId", "string", "Interne ID der Akte (optional; ohne caseId entsteht eine allgemeine Nachricht ohne Aktenbezug)", false),
                         new ToolParameter("content", "string", "Inhalt der Nachricht", true),
                         new ToolParameter("recipient", "string", "Benutzername des Empfängers (optional, wird als @Erwähnung hinzugefügt)", false),
+                        new ToolParameter("recipients", "string", "Mehrere Benutzernamen, kommagetrennt (optional, werden jeweils als @Erwähnung hinzugefügt)", false),
                         new ToolParameter("documentId", "string", "ID eines Dokuments der Akte, auf das sich die Nachricht bezieht (optional)", false)),
                 ToolDefinition.RISK_MEDIUM));
 
@@ -470,8 +472,11 @@ public class ToolRegistry {
                 ToolDefinition.RISK_MEDIUM));
 
         // Timesheet tools
-        TOOLS.add(new ToolDefinition("get_open_timesheets", "Gibt alle offenen Timesheets zurück, mit caseId nur die offenen Timesheets dieser Akte.",
-                Arrays.asList(new ToolParameter("caseId", "string", "Interne ID der Akte (optional, Standard: alle offenen Timesheets)", false))));
+        TOOLS.add(new ToolDefinition("get_open_timesheets", "Gibt alle offenen Timesheets zurück, mit caseId nur die offenen Timesheets dieser Akte. "
+                + "Mit unbilledOlderThanDays nur Timesheets, die noch nicht abgerechnete Zeiteinträge haben, die vor mehr als dieser Anzahl Tagen begonnen wurden; "
+                + "dann je Timesheet zusätzlich Anzahl, Summe und ältestes Datum dieser Einträge sowie die erfassenden Benutzer.",
+                Arrays.asList(new ToolParameter("caseId", "string", "Interne ID der Akte (optional, Standard: alle offenen Timesheets)", false),
+                        new ToolParameter("unbilledOlderThanDays", "integer", "Nur Timesheets mit nicht abgerechneten Zeiteinträgen, die älter als diese Anzahl Tage sind (optional)", false))));
 
         TOOLS.add(new ToolDefinition("get_timesheet_positions", "Gibt alle erfassten Zeiteinträge eines Timesheets zurück.",
                 Arrays.asList(new ToolParameter("timesheetId", "string", "ID des Timesheets", true))));
@@ -679,7 +684,7 @@ public class ToolRegistry {
                         new ToolParameter("bcc", "string", "Blindkopie-Empfänger, kommagetrennt (optional)", false),
                         new ToolParameter("subject", "string", "Betreff", true),
                         new ToolParameter("body", "string", "Nachrichtentext, ohne Signatur", true),
-                        new ToolParameter("html", "string", "true, wenn body HTML ist (Standard: false, Klartext)", false),
+                        new ToolParameter("html", "string", "Nur true, wenn body tatsächlich HTML-Markup enthält (z. B. <p>, <br>, <ul>). Für normalen Text mit Zeilenumbrüchen weglassen (Standard: false, Klartext; Zeilenumbrüche bleiben erhalten). Klartext mit html=true wird automatisch in HTML umgewandelt.", false),
                         new ToolParameter("useSignature", "string", "false, um die Signatur des Postfachs nicht anzuhängen (Standard: true)", false),
                         new ToolParameter("attachmentDocumentIds", "string", "Kommagetrennte IDs von Dokumenten aus Akten, die als Anhang mitgeschickt werden (optional)", false),
                         new ToolParameter("caseId", "string", "Interne ID der Akte, in der die versandte E-Mail abgelegt wird (optional, aus search_cases; Pflicht bei saveDraftOnly=true). Ohne Angabe wird nichts abgelegt.", false),
@@ -688,6 +693,97 @@ public class ToolRegistry {
                         new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte für die abgelegte E-Mail (optional, nur mit caseId)", false),
                         new ToolParameter("saveDraftOnly", "string", "true, um die E-Mail NICHT zu senden, sondern nur als Entwurf in der Akte abzulegen (Etikett 'Entwurf'); caseId ist dann Pflicht (Standard: false)", false)),
                 ToolDefinition.RISK_MEDIUM));
+
+        // mailbox folders, beA and the central scan folder
+        TOOLS.add(new ToolDefinition("list_email_folders",
+                "Listet die Ordner eines E-Mail-Postfachs mit folderId, Name, übergeordnetem Ordner (parentFolderId), Art (type: inbox, sentitems, deleteditems, drafts) und Anzahl ungelesener Nachrichten. Die folderId wird für move_email_to_folder benötigt.",
+                Arrays.asList(
+                        new ToolParameter("mailboxId", "string", "ID des Postfachs (aus list_reference_data, kind=mailboxes, oder aus dem Kontext)", true))));
+
+        TOOLS.add(new ToolDefinition("move_email_to_folder",
+                "Verschiebt eine E-Mail in einen anderen Ordner desselben Postfachs, z. B. nach dem Ablegen in einer Akte in einen Unterordner 'Erledigt' des Posteingangs. Zielordner über folderId oder über folderName als direkten Unterordner von parentFolderId (Standard: Posteingang); mit createIfMissing=true wird ein fehlender Ordner angelegt. Nach dem Verschieben ist die bisherige messageRef ungültig - die E-Mail deshalb zuerst lesen bzw. in der Akte ablegen und erst danach verschieben.",
+                Arrays.asList(
+                        new ToolParameter("mailboxId", "string", "ID des Postfachs", true),
+                        new ToolParameter("messageRef", "string", "Referenz der Nachricht aus search_emails oder aus dem Kontext (messageRef)", true),
+                        new ToolParameter("folderId", "string", "ID des Zielordners aus list_email_folders (alternativ zu folderName)", false),
+                        new ToolParameter("folderName", "string", "Name des Zielordners als direkter Unterordner von parentFolderId, z. B. 'Erledigt' (alternativ zu folderId)", false),
+                        new ToolParameter("parentFolderId", "string", "Nur mit folderName: ID des übergeordneten Ordners aus list_email_folders (Standard: Posteingang)", false),
+                        new ToolParameter("createIfMissing", "string", "Nur mit folderName: true, um einen fehlenden Ordner anzulegen (Standard: false)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        TOOLS.add(new ToolDefinition("search_bea_messages",
+                "Sucht beA-Nachrichten in den beA-Postfächern des Benutzers (mit dessen beA-Zertifikat). Standard: Posteingang aller Postfächer, neueste zuerst. Mit folder wird ein anderer Ordner nach Namen oder Art gewählt (z. B. 'Gesendet', SENT oder ein eigener Ordner), mit fromDate/toDate ein Eingangszeitraum (beide Grenzen einschließlich), mit sender ein Teil des Absendernamens. Gibt je Nachricht safeId, messageId, Betreff, Absender, Eingang, Aktenzeichen der Justiz und des Absenders und den Lesestatus zurück (max. 50 Treffer); den Inhalt liefert get_bea_message.",
+                Arrays.asList(
+                        new ToolParameter("safeId", "string", "SAFE-ID des beA-Postfachs (optional, Standard: alle Postfächer des Benutzers; aus list_bea_folders)", false),
+                        new ToolParameter("folder", "string", "Name oder Art des Ordners, z. B. 'Gesendet' oder SENT (optional, Standard: Posteingang)", false),
+                        new ToolParameter("fromDate", "string", "Nur Nachrichten mit Eingang ab diesem Datum (einschließlich), Format yyyy-MM-dd (optional)", false),
+                        new ToolParameter("toDate", "string", "Nur Nachrichten mit Eingang bis zu diesem Datum (einschließlich), Format yyyy-MM-dd (optional)", false),
+                        new ToolParameter("sender", "string", "Teil des Absendernamens (optional)", false),
+                        new ToolParameter("unreadOnly", "string", "'true', um nur ungelesene Nachrichten zu berücksichtigen (optional)", false),
+                        new ToolParameter("maxResults", "integer", "Maximale Trefferzahl. Standard und Obergrenze: 50", false))));
+
+        TOOLS.add(new ToolDefinition("get_bea_message",
+                "Lädt eine beA-Nachricht mit Nachrichtentext, Absender, Empfängern, Aktenzeichen, Eingang, eEB-Anforderung und der Liste der Anhänge (ohne deren Inhalt). safeId und messageId stammen aus search_bea_messages oder aus dem Kontext. Den Text eines Anhangs liefert get_document_text, nachdem die Nachricht mit save_bea_message_to_case (saveAttachments=true) abgelegt wurde.",
+                Arrays.asList(
+                        new ToolParameter("safeId", "string", "SAFE-ID des beA-Postfachs", true),
+                        new ToolParameter("messageId", "string", "ID der Nachricht", true),
+                        new ToolParameter("maxChars", "integer", "Optional: maximale Zeichenzahl des Nachrichtentexts. Standard und Obergrenze: 30000", false))));
+
+        TOOLS.add(new ToolDefinition("list_bea_folders",
+                "Listet die beA-Postfächer des Benutzers (safeId, Name) und deren Ordner mit folderId, Name, übergeordnetem Ordner (parentFolderId), Art (type: INBOX, SENT, DRAFT, OUTBOX, TRASH, CUSTOM) und Anzahl ungelesener Nachrichten. Die folderId wird für move_bea_message_to_folder benötigt.",
+                Arrays.asList(
+                        new ToolParameter("safeId", "string", "SAFE-ID eines beA-Postfachs (optional, Standard: alle Postfächer des Benutzers)", false))));
+
+        TOOLS.add(new ToolDefinition("move_bea_message_to_folder",
+                "Verschiebt eine beA-Nachricht in einen anderen Ordner desselben beA-Postfachs, z. B. nach dem Ablegen in einer Akte in einen Unterordner 'in Akte importiert' des Posteingangs. Zielordner über folderId oder über folderName als direkten Unterordner von parentFolderId (Standard: Posteingang); mit createIfMissing=true wird ein fehlender Ordner angelegt.",
+                Arrays.asList(
+                        new ToolParameter("safeId", "string", "SAFE-ID des beA-Postfachs", true),
+                        new ToolParameter("messageId", "string", "ID der Nachricht", true),
+                        new ToolParameter("folderId", "string", "ID des Zielordners aus list_bea_folders (alternativ zu folderName)", false),
+                        new ToolParameter("folderName", "string", "Name des Zielordners als direkter Unterordner von parentFolderId, z. B. 'in Akte importiert' (alternativ zu folderId)", false),
+                        new ToolParameter("parentFolderId", "string", "Nur mit folderName: ID des übergeordneten Ordners aus list_bea_folders (Standard: Posteingang)", false),
+                        new ToolParameter("createIfMissing", "string", "Nur mit folderName: true, um einen fehlenden Ordner anzulegen (Standard: false)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        TOOLS.add(new ToolDefinition("save_bea_message_to_case",
+                "Speichert eine beA-Nachricht samt Anhängen als .bea-Datei in einer Akte, wie das Speichern aus dem beA-Posteingang im Client: mit dem Prüfprotokoll der Signaturen, dem Betreff als Bezeichnung, dem Eingang als Datum und dem Absender (eingehend) bzw. ersten Empfänger (ausgehend) als Von/An. Mit saveAttachments=true werden die Anhänge zusätzlich als eigene Dokumente abgelegt, die der Nachricht als Anlagen zugeordnet sind. Die Nachricht bleibt im beA-Postfach; zum Wegsortieren move_bea_message_to_folder verwenden.",
+                Arrays.asList(
+                        new ToolParameter("safeId", "string", "SAFE-ID des beA-Postfachs", true),
+                        new ToolParameter("messageId", "string", "ID der Nachricht", true),
+                        new ToolParameter("caseId", "string", "Interne ID der Akte", true),
+                        new ToolParameter("folderId", "string", "ID des Zielordners in der Akte (optional, aus list_case_folders). Ohne Angabe landet die Datei im Wurzelordner der Akte.", false),
+                        new ToolParameter("tags", "string", "Kommagetrennte Dokument-Etiketten für die Nachricht (optional, aus list_reference_data, kind=document_tags). Nur einfache Etiketten ohne Wert; Mehrwert-Etiketten über set_tag (target=document) setzen.", false),
+                        new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte für die Nachricht (optional)", false),
+                        new ToolParameter("saveAttachments", "string", "true, um die Anhänge (ohne technische Dateien wie Signaturen) zusätzlich als eigene Dokumente abzulegen (Standard: false)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        TOOLS.add(new ToolDefinition("list_scans",
+                "Listet die Dateien im zentralen Scanordner mit Dateiname, Zeitpunkt der letzten Änderung, Größe, Status der Texterkennung (ocrStatus: done, none, notSupported, processing, open) und Quelle, neueste zuerst. Der Dateiname ist die Referenz für get_scan_text, assign_scan_to_case und delete_scan.",
+                Arrays.asList()));
+
+        TOOLS.add(new ToolDefinition("get_scan_text",
+                "Extrahiert den Text eines Scans aus dem zentralen Scanordner (bei PDF-Scans erst nach abgeschlossener Texterkennung, siehe ocrStatus in list_scans).",
+                Arrays.asList(
+                        new ToolParameter("fileName", "string", "Dateiname des Scans aus list_scans oder aus dem Kontext", true),
+                        new ToolParameter("maxChars", "integer", "Optional: maximale Zeichenzahl. Standard und Obergrenze: 30000", false))));
+
+        TOOLS.add(new ToolDefinition("assign_scan_to_case",
+                "Legt einen Scan aus dem zentralen Scanordner als Dokument in einer Akte ab. Ohne newFileName bleibt der Dateiname erhalten; existiert der Name in der Akte bereits, wird eine Nummer angehängt. Mit deleteScan=true wird der Scan danach aus dem Scanordner gelöscht (Standard: false, der Scan bleibt liegen).",
+                Arrays.asList(
+                        new ToolParameter("fileName", "string", "Dateiname des Scans aus list_scans oder aus dem Kontext", true),
+                        new ToolParameter("caseId", "string", "Interne ID der Akte", true),
+                        new ToolParameter("newFileName", "string", "Neuer Dateiname des Dokuments in der Akte (optional); die Dateiendung des Scans bleibt erhalten", false),
+                        new ToolParameter("folderId", "string", "ID des Zielordners in der Akte (optional, aus list_case_folders). Ohne Angabe landet das Dokument im Wurzelordner der Akte.", false),
+                        new ToolParameter("tags", "string", "Kommagetrennte Dokument-Etiketten (optional, aus list_reference_data, kind=document_tags). Nur einfache Etiketten ohne Wert; Mehrwert-Etiketten über set_tag (target=document) setzen.", false),
+                        new ToolParameter("keywords", "string", "Kommagetrennte Schlagworte (optional)", false),
+                        new ToolParameter("deleteScan", "string", "true, um den Scan nach dem Ablegen aus dem Scanordner zu löschen (Standard: false)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        TOOLS.add(new ToolDefinition("delete_scan",
+                "Löscht einen Scan endgültig aus dem zentralen Scanordner (ohne Papierkorb). Nur verwenden, wenn der Scan bereits in einer Akte abgelegt wurde oder ausdrücklich verworfen werden soll.",
+                Arrays.asList(
+                        new ToolParameter("fileName", "string", "Dateiname des Scans aus list_scans oder aus dem Kontext", true)),
+                ToolDefinition.RISK_HIGH));
 
         initToolGroups();
     }
@@ -720,8 +816,12 @@ public class ToolRegistry {
         addGroup("finance", "Rechnungen und Rechnungspositionen, Zeiterfassung (Timesheets und Zeiteinträge)",
                 "search_invoices", "create_invoice", "create_invoice_position", "get_open_timesheets",
                 "get_timesheet_positions", "create_timesheet_position");
-        addGroup("mail", "E-Mails suchen, lesen, in Akten ablegen und senden",
-                "search_emails", "get_email", "save_email_to_case", "send_email");
+        addGroup("mail", "E-Mails suchen, lesen, in Akten ablegen, senden und in Postfachordner verschieben",
+                "search_emails", "get_email", "save_email_to_case", "send_email", "list_email_folders", "move_email_to_folder");
+        addGroup("bea", "beA-Nachrichten suchen, lesen, in Akten ablegen und in Postfachordner verschieben",
+                "search_bea_messages", "get_bea_message", "list_bea_folders", "move_bea_message_to_folder", "save_bea_message_to_case");
+        addGroup("scans", "Scans im zentralen Scanordner auflisten, lesen, Akten zuordnen und löschen",
+                "list_scans", "get_scan_text", "assign_scan_to_case", "delete_scan");
         addGroup("research", "Websuche, Webseiten abrufen, Gesetzestexte, Rechtsprechung und Gesetzgebung recherchieren",
                 "web_search", "fetch_url", "get_law_norm", "search_case_law", "get_court_decision", "search_legislation");
 
@@ -1062,7 +1162,9 @@ public class ToolRegistry {
             }
             case "create_document_from_template":
             case "create_note":
-            case "save_email_to_case": {
+            case "save_email_to_case":
+            case "save_bea_message_to_case":
+            case "assign_scan_to_case": {
                 String caseFileNumber = jsonString(json, "caseFileNumber");
                 addCreatedDocument(items, json, caseFileNumber);
                 Object attachments = json.get("attachments");
@@ -1257,6 +1359,24 @@ public class ToolRegistry {
                     return executeSaveEmailToCase(args);
                 case "send_email":
                     return executeSendEmail(args);
+                case "list_email_folders":
+                    return executeListEmailFolders(args);
+                case "move_email_to_folder":
+                    return executeMoveEmailToFolder(args);
+                case "search_bea_messages":
+                case "get_bea_message":
+                case "list_bea_folders":
+                case "move_bea_message_to_folder":
+                case "save_bea_message_to_case":
+                    return new BeaToolSupport(this).execute(toolId, args);
+                case "list_scans":
+                    return new ScanToolSupport(this).listScans();
+                case "get_scan_text":
+                    return new ScanToolSupport(this).getScanText(args);
+                case "assign_scan_to_case":
+                    return new ScanToolSupport(this).assignScanToCase(args);
+                case "delete_scan":
+                    return new ScanToolSupport(this).deleteScan(args);
                 default:
                     return ToolJsonUtils.error("Unbekanntes Werkzeug: " + toolId);
             }
@@ -1344,6 +1464,9 @@ public class ToolRegistry {
     }
 
     private String executeGetOpenTimesheets(JsonObject args) throws Exception {
+        if (args.get("unbilledOlderThanDays") != null) {
+            return executeGetTimesheetsWithOldUnbilledPositions(args);
+        }
         if (hasArg(args, "caseId")) {
             return executeGetOpenTimesheetsForCase(args);
         }
@@ -1612,7 +1735,10 @@ public class ToolRegistry {
                 case "create_invoice_position":
                     return "Rechnungsposition: " + args.getOrDefault("name", "");
                 case "create_instant_message":
-                    return "Verfügung erstellen in Akte: " + args.getOrDefault("caseId", "");
+                    if (hasArg(args, "caseId")) {
+                        return "Verfügung erstellen in Akte: " + args.get("caseId");
+                    }
+                    return "Allgemeine Nachricht erstellen";
                 case "create_case":
                     return "Akte erstellen: " + args.getOrDefault("name", "");
                 case "create_contact":
@@ -1622,6 +1748,9 @@ public class ToolRegistry {
                 case "update_contact":
                     return "Kontakt aktualisieren: " + args.getOrDefault("contactId", "");
                 case "get_open_timesheets":
+                    if (args.get("unbilledOlderThanDays") != null) {
+                        return "Timesheets mit nicht abgerechneten Einträgen älter als " + args.get("unbilledOlderThanDays") + " Tage";
+                    }
                     if (hasArg(args, "caseId")) {
                         return "Offene Timesheets der Akte: " + args.get("caseId");
                     }
@@ -1684,6 +1813,31 @@ public class ToolRegistry {
                         return "E-Mail-Entwurf in Akte speichern: " + args.getOrDefault("subject", "");
                     }
                     return "E-Mail senden an " + args.getOrDefault("to", "") + ": " + args.getOrDefault("subject", "");
+                case "list_email_folders":
+                    return "E-Mail-Ordner auflisten";
+                case "move_email_to_folder":
+                    return "E-Mail verschieben nach " + (hasArg(args, "folderName") ? "'" + args.get("folderName") + "'" : args.getOrDefault("folderId", ""))
+                            + ("true".equalsIgnoreCase(String.valueOf(args.get("createIfMissing")).trim()) ? " (Ordner ggf. anlegen)" : "");
+                case "search_bea_messages":
+                    return "beA-Nachrichten suchen" + (hasArg(args, "folder") ? " in '" + args.get("folder") + "'" : "");
+                case "get_bea_message":
+                    return "beA-Nachricht lesen: " + args.getOrDefault("messageId", "");
+                case "list_bea_folders":
+                    return "beA-Ordner auflisten";
+                case "move_bea_message_to_folder":
+                    return "beA-Nachricht verschieben nach " + (hasArg(args, "folderName") ? "'" + args.get("folderName") + "'" : args.getOrDefault("folderId", ""))
+                            + ("true".equalsIgnoreCase(String.valueOf(args.get("createIfMissing")).trim()) ? " (Ordner ggf. anlegen)" : "");
+                case "save_bea_message_to_case":
+                    return "beA-Nachricht in Akte speichern: " + args.getOrDefault("caseId", "");
+                case "list_scans":
+                    return "Scans auflisten";
+                case "get_scan_text":
+                    return "Scan lesen: " + args.getOrDefault("fileName", "");
+                case "assign_scan_to_case":
+                    return "Scan in Akte ablegen: " + args.getOrDefault("fileName", "")
+                            + ("true".equalsIgnoreCase(String.valueOf(args.get("deleteScan")).trim()) ? " (danach löschen)" : "");
+                case "delete_scan":
+                    return "Scan löschen: " + args.getOrDefault("fileName", "");
                 default:
                     return tc.getToolName() + ": " + tc.getArguments();
             }
@@ -4426,50 +4580,72 @@ public class ToolRegistry {
     private String executeCreateInstantMessage(JsonObject args) throws Exception {
         String caseId = (String) args.get("caseId");
         String content = (String) args.get("content");
-        String recipient = (String) args.get("recipient");
+        String documentId = (String) args.get("documentId");
 
-        if (caseId == null || caseId.trim().isEmpty()) {
-            return ToolJsonUtils.error("Akten-ID fehlt");
-        }
         if (content == null || content.trim().isEmpty()) {
             return ToolJsonUtils.error("Nachrichteninhalt fehlt");
+        }
+        boolean withCase = caseId != null && !caseId.trim().isEmpty();
+        if (!withCase && documentId != null && !documentId.trim().isEmpty()) {
+            return ToolJsonUtils.error("documentId kann nur zusammen mit caseId angegeben werden");
         }
 
         JLawyerServiceLocator locator = ToolJsonUtils.getLocator();
         ArchiveFileServiceRemote svc = locator.lookupArchiveFileServiceRemote();
 
-        ArchiveFileBean caseBean = svc.getArchiveFile(caseId);
-        if (caseBean == null) {
-            return ToolJsonUtils.error("Akte nicht gefunden: " + caseId);
+        ArchiveFileBean caseBean = null;
+        if (withCase) {
+            caseBean = svc.getArchiveFile(caseId.trim());
+            if (caseBean == null) {
+                return ToolJsonUtils.error("Akte nicht gefunden: " + caseId);
+            }
         }
 
-        // If recipient is provided, validate and prepend @mention
-        String messageContent = content.trim();
-        if (recipient != null && !recipient.trim().isEmpty()) {
-            boolean found = false;
-            for (AppUserBean u : getCachedUsers()) {
-                if (u.getPrincipalId().equalsIgnoreCase(recipient.trim())) {
-                    recipient = u.getPrincipalId();
-                    found = true;
-                    break;
-                }
+        // recipients (recipient and/or the comma separated recipients) are validated and prepended as @mentions
+        List<String> recipients = new ArrayList<>();
+        for (String key : new String[]{"recipient", "recipients"}) {
+            String value = (String) args.get(key);
+            if (value == null) {
+                continue;
             }
-            if (!found) {
-                StringBuilder userNames = new StringBuilder();
+            for (String r : value.split(",")) {
+                String name = r.trim();
+                if (name.startsWith("@")) {
+                    name = name.substring(1).trim();
+                }
+                if (name.isEmpty()) {
+                    continue;
+                }
+                String resolved = null;
                 for (AppUserBean u : getCachedUsers()) {
-                    if (userNames.length() > 0) {
-                        userNames.append(", ");
+                    if (u.getPrincipalId().equalsIgnoreCase(name)) {
+                        resolved = u.getPrincipalId();
+                        break;
                     }
-                    userNames.append(u.getPrincipalId());
                 }
-                return ToolJsonUtils.error("Empfänger nicht gefunden: " + recipient + ". Verfügbare Benutzer: " + userNames.toString());
+                if (resolved == null) {
+                    StringBuilder userNames = new StringBuilder();
+                    for (AppUserBean u : getCachedUsers()) {
+                        if (userNames.length() > 0) {
+                            userNames.append(", ");
+                        }
+                        userNames.append(u.getPrincipalId());
+                    }
+                    return ToolJsonUtils.error("Empfänger nicht gefunden: " + name + ". Verfügbare Benutzer: " + userNames.toString());
+                }
+                if (!recipients.contains(resolved)) {
+                    recipients.add(resolved);
+                }
             }
-            messageContent = "@" + recipient + " " + messageContent;
         }
+        StringBuilder mentions = new StringBuilder();
+        for (String r : recipients) {
+            mentions.append("@").append(r).append(" ");
+        }
+        String messageContent = mentions + content.trim();
 
         ArchiveFileDocumentsBean documentContext = null;
-        String documentId = (String) args.get("documentId");
-        if (documentId != null && !documentId.trim().isEmpty()) {
+        if (withCase && documentId != null && !documentId.trim().isEmpty()) {
             documentContext = svc.getDocument(documentId.trim());
             if (documentContext == null || documentContext.isDeleted()) {
                 return ToolJsonUtils.error("Dokument nicht gefunden: " + documentId);
@@ -4482,7 +4658,9 @@ public class ToolRegistry {
         String currentUser = UserSettings.getInstance().getCurrentUser().getPrincipalId();
 
         InstantMessage msg = new InstantMessage();
-        msg.setCaseContext(caseBean);
+        if (caseBean != null) {
+            msg.setCaseContext(caseBean);
+        }
         if (documentContext != null) {
             msg.setDocumentContext(documentContext);
         }
@@ -4498,9 +4676,13 @@ public class ToolRegistry {
         sb.append("{\"success\": true");
         sb.append(", \"id\": \"").append(ToolJsonUtils.escapeJson(created.getId())).append("\"");
         sb.append(", \"sender\": \"").append(ToolJsonUtils.escapeJson(currentUser)).append("\"");
-        sb.append(", \"caseFileNumber\": \"").append(ToolJsonUtils.escapeJson(caseBean.getFileNumber())).append("\"");
-        if (recipient != null && !recipient.trim().isEmpty()) {
-            sb.append(", \"recipient\": \"").append(ToolJsonUtils.escapeJson(recipient)).append("\"");
+        if (caseBean != null) {
+            sb.append(", \"caseFileNumber\": \"").append(ToolJsonUtils.escapeJson(caseBean.getFileNumber())).append("\"");
+        } else {
+            sb.append(", \"general\": true");
+        }
+        if (!recipients.isEmpty()) {
+            sb.append(", \"recipients\": \"").append(ToolJsonUtils.escapeJson(String.join(",", recipients))).append("\"");
         }
         if (documentContext != null) {
             sb.append(", \"documentId\": \"").append(ToolJsonUtils.escapeJson(documentContext.getId())).append("\"");
@@ -5925,6 +6107,79 @@ public class ToolRegistry {
         return sb.toString();
     }
 
+    /**
+     * Open timesheets having positions without invoice that started more than the given number of
+     * days ago, with count, sum and oldest date of these positions and the users who recorded them.
+     */
+    private String executeGetTimesheetsWithOldUnbilledPositions(JsonObject args) throws Exception {
+        Integer days = ToolJsonUtils.toInteger(args.get("unbilledOlderThanDays"));
+        if (days == null || days < 0) {
+            return ToolJsonUtils.error("unbilledOlderThanDays muss eine nicht-negative ganze Zahl sein");
+        }
+        Date cutoff = new Date(System.currentTimeMillis() - days * 24L * 60L * 60L * 1000L);
+
+        JLawyerServiceLocator locator = ToolJsonUtils.getLocator();
+        ArchiveFileServiceRemote svc = locator.lookupArchiveFileServiceRemote();
+        List<Timesheet> timesheets;
+        if (hasArg(args, "caseId")) {
+            timesheets = svc.getOpenTimesheets(((String) args.get("caseId")).trim());
+        } else {
+            timesheets = svc.getOpenTimesheets();
+        }
+
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"timesheets\": [");
+        int matches = 0;
+        for (Timesheet ts : timesheets) {
+            int count = 0;
+            java.math.BigDecimal total = java.math.BigDecimal.ZERO;
+            Date oldest = null;
+            List<String> principals = new ArrayList<>();
+            for (TimesheetPosition pos : svc.getTimesheetPositions(ts.getId())) {
+                if (pos.getInvoice() != null || pos.getStarted() == null || !pos.getStarted().before(cutoff)) {
+                    continue;
+                }
+                count++;
+                if (pos.getTotal() != null) {
+                    total = total.add(pos.getTotal());
+                }
+                if (oldest == null || pos.getStarted().before(oldest)) {
+                    oldest = pos.getStarted();
+                }
+                if (pos.getPrincipal() != null && !principals.contains(pos.getPrincipal())) {
+                    principals.add(pos.getPrincipal());
+                }
+            }
+            if (count == 0) {
+                continue;
+            }
+            matches++;
+            if (matches > 50) {
+                continue;
+            }
+            if (matches > 1) {
+                sb.append(",");
+            }
+            appendTimesheetJson(sb, ts);
+            // re-open the object written by appendTimesheetJson to add the unbilled details
+            sb.setLength(sb.length() - 1);
+            sb.append(", \"unbilledPositions\": ").append(count);
+            sb.append(", \"unbilledTotal\": ").append(total.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
+            sb.append(", \"oldestUnbilled\": \"").append(sdf.format(oldest)).append("\"");
+            sb.append(", \"principals\": \"").append(ToolJsonUtils.escapeJson(String.join(",", principals))).append("\"");
+            sb.append("}");
+        }
+        sb.append("], \"totalTimesheets\": ").append(matches);
+        if (matches > 50) {
+            sb.append(", \"truncated\": true");
+        }
+        sb.append(", \"unbilledOlderThanDays\": ").append(days);
+        sb.append(", \"cutoffDate\": \"").append(sdf.format(cutoff)).append("\"");
+        sb.append("}");
+        return sb.toString();
+    }
+
     private String executeGetOpenTimesheetsForCase(JsonObject args) throws Exception {
         String caseId = (String) args.get("caseId");
         if (caseId == null || caseId.trim().isEmpty()) {
@@ -6882,7 +7137,11 @@ public class ToolRegistry {
             return ToolJsonUtils.error("folderId, tags und keywords gelten nur zusammen mit caseId");
         }
 
-        // body with the mailbox signature
+        // body with the mailbox signature; models often flag plain text as HTML, whose line breaks
+        // would collapse, so such a body is converted
+        if (html) {
+            body = CommonMailUtils.ensureHtmlBody(body);
+        }
         String contentType = html ? "text/html" : "text/plain";
         String text = body;
         if (useSignature) {
@@ -7169,6 +7428,229 @@ public class ToolRegistry {
             stem = stem.substring(0, maxStem);
         }
         return stem + suffix + extension;
+    }
+
+    // =========================================================================
+    // list_email_folders, move_email_to_folder
+    // =========================================================================
+
+    private String executeListEmailFolders(JsonObject args) throws Exception {
+        String mailboxId = (String) args.get("mailboxId");
+        if (mailboxId == null || mailboxId.trim().isEmpty()) {
+            return ToolJsonUtils.error("Postfach-ID fehlt");
+        }
+        MailboxSetup mailbox = findAccessibleMailbox(mailboxId.trim());
+        if (mailbox == null) {
+            return ToolJsonUtils.error("Postfach nicht gefunden oder kein Zugriff: " + mailboxId);
+        }
+        List<MailFolderDTO> folders = ToolJsonUtils.getLocator().lookupEmailServiceRemote().listFolders(mailbox.getId());
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"mailboxId\": \"").append(ToolJsonUtils.escapeJson(mailbox.getId())).append("\"");
+        sb.append(", \"mailbox\": \"").append(ToolJsonUtils.escapeJson(mailbox.getEmailAddress())).append("\"");
+        sb.append(", \"folders\": [");
+        boolean first = true;
+        if (folders != null) {
+            for (MailFolderDTO f : folders) {
+                if (!first) {
+                    sb.append(", ");
+                }
+                first = false;
+                sb.append("{\"folderId\": \"").append(ToolJsonUtils.escapeJson(f.getFolderId())).append("\"");
+                sb.append(", \"name\": \"").append(ToolJsonUtils.escapeJson(f.getDisplayName())).append("\"");
+                if (f.getParentFolderId() != null) {
+                    sb.append(", \"parentFolderId\": \"").append(ToolJsonUtils.escapeJson(f.getParentFolderId())).append("\"");
+                }
+                if (f.getWellKnownName() != null) {
+                    sb.append(", \"type\": \"").append(ToolJsonUtils.escapeJson(f.getWellKnownName())).append("\"");
+                }
+                sb.append(", \"unread\": ").append(f.getUnreadCount());
+                sb.append("}");
+            }
+        }
+        sb.append("]}");
+        return sb.toString();
+    }
+
+    private String executeMoveEmailToFolder(JsonObject args) throws Exception {
+        String mailboxId = (String) args.get("mailboxId");
+        if (mailboxId == null || mailboxId.trim().isEmpty()) {
+            return ToolJsonUtils.error("Postfach-ID fehlt");
+        }
+        String messageRef = (String) args.get("messageRef");
+        if (messageRef == null || messageRef.trim().isEmpty()) {
+            return ToolJsonUtils.error("Nachrichtenreferenz fehlt");
+        }
+        MailboxSetup mailbox = findAccessibleMailbox(mailboxId.trim());
+        if (mailbox == null) {
+            return ToolJsonUtils.error("Postfach nicht gefunden oder kein Zugriff: " + mailboxId);
+        }
+        EmailServiceRemote svc = ToolJsonUtils.getLocator().lookupEmailServiceRemote();
+        List<MailFolderDTO> folders = svc.listFolders(mailbox.getId());
+
+        String folderId = (String) args.get("folderId");
+        String folderName = (String) args.get("folderName");
+        boolean create = "true".equalsIgnoreCase(String.valueOf(args.get("createIfMissing")).trim());
+        MailFolderDTO target;
+        boolean created = false;
+        if (folderId != null && !folderId.trim().isEmpty()) {
+            target = FolderMatch.byId(folders, folderId, MailFolderDTO::getFolderId);
+            if (target == null) {
+                return ToolJsonUtils.error("Ordner nicht gefunden: " + folderId + " - die Ordner liefert list_email_folders.");
+            }
+        } else {
+            String nameError = FolderMatch.checkNewFolderName(folderName);
+            if (nameError != null) {
+                return ToolJsonUtils.error("Bitte folderId oder folderName angeben. " + nameError);
+            }
+            String parentFolderId = (String) args.get("parentFolderId");
+            MailFolderDTO parent = parentFolderId != null && !parentFolderId.trim().isEmpty()
+                    ? FolderMatch.byId(folders, parentFolderId, MailFolderDTO::getFolderId)
+                    : inboxOf(folders);
+            if (parent == null) {
+                return ToolJsonUtils.error("Übergeordneter Ordner nicht gefunden: " + (parentFolderId == null ? "Posteingang" : parentFolderId));
+            }
+            target = FolderMatch.childByName(folders, parent.getFolderId(), folderName, MailFolderDTO::getParentFolderId, MailFolderDTO::getDisplayName);
+            if (target == null) {
+                if (!create) {
+                    return ToolJsonUtils.error("Im Ordner '" + parent.getDisplayName() + "' gibt es keinen Unterordner '" + folderName.trim()
+                            + "'. Mit createIfMissing=true wird er angelegt.");
+                }
+                target = svc.createFolder(mailbox.getId(), parent.getFolderId(), folderName.trim());
+                if (target == null) {
+                    return ToolJsonUtils.error("Ordner konnte nicht angelegt werden: " + folderName);
+                }
+                created = true;
+            }
+        }
+        svc.moveMessage(mailbox.getId(), messageRef.trim(), target.getFolderId());
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"success\": true");
+        sb.append(", \"mailboxId\": \"").append(ToolJsonUtils.escapeJson(mailbox.getId())).append("\"");
+        sb.append(", \"folderId\": \"").append(ToolJsonUtils.escapeJson(target.getFolderId())).append("\"");
+        sb.append(", \"folderName\": \"").append(ToolJsonUtils.escapeJson(target.getDisplayName())).append("\"");
+        sb.append(", \"folderCreated\": ").append(created);
+        sb.append(", \"messageRefValid\": false");
+        sb.append(", \"note\": \"Die E-Mail wurde verschoben; die bisherige messageRef ist nicht mehr gültig.\"}");
+        return sb.toString();
+    }
+
+    private static MailFolderDTO inboxOf(List<MailFolderDTO> folders) {
+        if (folders != null) {
+            for (MailFolderDTO f : folders) {
+                if (f.isInbox()) {
+                    return f;
+                }
+            }
+            for (MailFolderDTO f : folders) {
+                if ("INBOX".equalsIgnoreCase(f.getFolderId())) {
+                    return f;
+                }
+            }
+        }
+        return null;
+    }
+
+    // =========================================================================
+    // filing into a case, shared by the beA and scan tools
+    // =========================================================================
+
+    /**
+     * @return the error result if the case cannot be written to, null otherwise
+     */
+    static String checkCaseWritable(ArchiveFileBean caseBean, String caseId) {
+        if (caseBean == null) {
+            return ToolJsonUtils.error("Akte nicht gefunden: " + caseId);
+        }
+        if (caseBean.isArchived()) {
+            return ToolJsonUtils.error("Akte ist archiviert (abgelegt). Bitte die Akte zuerst reaktivieren.");
+        }
+        return null;
+    }
+
+    /**
+     * Validates document tags before anything is written.
+     *
+     * @param tagNames receives the valid tag names
+     * @return the error result, or null if all tags are valid
+     */
+    String validateDocumentTags(String tagsArg, List<String> tagNames) throws Exception {
+        if (tagsArg == null || tagsArg.trim().isEmpty()) {
+            return null;
+        }
+        SystemManagementRemote sys = ToolJsonUtils.getLocator().lookupSystemManagementRemote();
+        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
+        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        for (String tagName : tagsArg.split(",")) {
+            tagName = tagName.trim();
+            if (tagName.isEmpty()) {
+                continue;
+            }
+            String validationError = validateTag(tagName, null, boolTags, mvGroups, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+            if (validationError != null) {
+                return validationError;
+            }
+            tagNames.add(tagName);
+        }
+        return null;
+    }
+
+    /**
+     * @return the name, with a number appended if it exists in the case already; null if no free
+     * name was found
+     */
+    String uniqueDocumentName(ArchiveFileServiceRemote afs, String caseId, String name) throws Exception {
+        String base = limitDocumentNameLength(name);
+        String unique = base;
+        int index = 2;
+        while (afs.doesDocumentExist(caseId, unique) && index <= MAX_NAME_CLASH_RETRIES) {
+            unique = appendNameIndex(base, index);
+            index++;
+        }
+        return afs.doesDocumentExist(caseId, unique) ? null : unique;
+    }
+
+    /**
+     * Moves a new document into a folder of the case, sets its tags and tells the open case.
+     *
+     * @return the document as stored
+     */
+    static ArchiveFileDocumentsBean fileDocument(ArchiveFileServiceRemote afs, ArchiveFileDocumentsBean doc, String folderId, List<String> tagNames) throws Exception {
+        if (folderId != null && !folderId.trim().isEmpty()) {
+            afs.moveDocumentsToFolder(Arrays.asList(doc.getId()), folderId.trim());
+        }
+        if (tagNames != null) {
+            for (String tagName : tagNames) {
+                DocumentTagsBean tag = new DocumentTagsBean();
+                tag.setTagName(tagName);
+                afs.setDocumentTag(doc.getId(), tag, true);
+            }
+        }
+        ArchiveFileDocumentsBean stored = afs.getDocument(doc.getId());
+        ArchiveFileDocumentsBean result = stored != null ? stored : doc;
+        EventBroker.getInstance().publishEvent(new DocumentAddedEvent(result));
+        return result;
+    }
+
+    /**
+     * Starts the result of a filing tool; the caller appends further fields and closes it.
+     */
+    static StringBuilder filingResult(ArchiveFileDocumentsBean doc, ArchiveFileBean caseBean, String folderId, List<String> tagNames, int attachmentCount) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"success\": true");
+        sb.append(", \"documentId\": \"").append(ToolJsonUtils.escapeJson(doc.getId())).append("\"");
+        // "name" next to "documentId" lets the chat panel offer to open the document
+        sb.append(", \"name\": \"").append(ToolJsonUtils.escapeJson(doc.getName())).append("\"");
+        sb.append(", \"fileName\": \"").append(ToolJsonUtils.escapeJson(doc.getName())).append("\"");
+        sb.append(", \"caseId\": \"").append(ToolJsonUtils.escapeJson(caseBean.getId())).append("\"");
+        sb.append(", \"caseFileNumber\": \"").append(ToolJsonUtils.escapeJson(caseBean.getFileNumber())).append("\"");
+        if (folderId != null && !folderId.trim().isEmpty()) {
+            sb.append(", \"folderId\": \"").append(ToolJsonUtils.escapeJson(folderId.trim())).append("\"");
+        }
+        if (tagNames != null && !tagNames.isEmpty()) {
+            sb.append(", \"tags\": ").append(DocumentToolSupport.stringArray(tagNames));
+        }
+        DocumentToolSupport.appendMetadata(sb, doc, null, attachmentCount);
+        return sb;
     }
 
     /**
