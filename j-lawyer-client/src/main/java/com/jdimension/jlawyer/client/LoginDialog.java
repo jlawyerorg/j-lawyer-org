@@ -940,7 +940,7 @@ public class LoginDialog extends javax.swing.JFrame {
             String p = settings.getConfiguration(ClientSettings.CONF_LASTSSHPWD, "");
             try {
                 if (p.length() > 0) {
-                    p = this.connections.getCrypto().decrypt(p);
+                    p = this.connections.decryptSshPassword(p);
                 }
             } catch (Throwable t) {
                 log.error("Unable to decrypt tunnel SSH password", t);

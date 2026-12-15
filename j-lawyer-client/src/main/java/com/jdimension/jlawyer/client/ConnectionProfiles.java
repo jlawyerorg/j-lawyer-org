@@ -670,12 +670,17 @@ import java.awt.Component;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.StringReader;
 import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
+import java.util.Set;
+import javax.crypto.AEADBadTagException;
 import javax.swing.JOptionPane;
 import org.apache.log4j.Logger;
 
@@ -689,14 +694,33 @@ public class ConnectionProfiles {
     private static ConnectionProfiles instance = null;
 
     private final String connectionDir = System.getProperty("user.home") + File.separator + ClientSettings.JLAWYERCLIENT_SETTINGDIR + File.separator + "connections";
+    // key used for encryption: derived from the lower-cased OS user name, because Windows returns
+    // user.name in the case typed at logon, which may differ from one logon to the next
     private CachingCrypto crypto=null;
+    // key passwords of former key derivations, tried only when decryption with the current key fails
+    private final List<String> legacyKeyPasswords=new ArrayList<>();
+    // keys derived from legacyKeyPasswords, created on first use (PBKDF2 is expensive)
+    private List<CachingCrypto> legacyCryptos=null;
 
     private ConnectionProfiles() throws GeneralSecurityException {
         File dir = new File(connectionDir);
         if (!dir.exists()) {
             dir.mkdirs();
         }
-        this.crypto=CryptoProvider.newCrypto(System.getProperty("user.name").toCharArray());
+        String userName=System.getProperty("user.name", "");
+        String currentKeyPassword=userName.toLowerCase(Locale.ROOT);
+        this.crypto=CryptoProvider.newCrypto(currentKeyPassword.toCharArray());
+
+        // profiles written by former versions are encrypted with the user name as returned at that time,
+        // case-sensitive. The name of the profile directory reflects the case of the very first logon.
+        Set<String> candidates=new LinkedHashSet<>();
+        candidates.add(userName);
+        String homeDirName=new File(System.getProperty("user.home", "")).getName();
+        if (homeDirName.length() > 0) {
+            candidates.add(homeDirName);
+        }
+        candidates.remove(currentKeyPassword);
+        this.legacyKeyPasswords.addAll(candidates);
     }
 
     public static synchronized ConnectionProfiles getInstance() throws GeneralSecurityException {
@@ -738,11 +762,82 @@ public class ConnectionProfiles {
         Properties props = new Properties();
         try ( FileInputStream fis = new FileInputStream(p)) {
             props.load(fis);
-            return loadProfile(props);
         } catch (Exception ex) {
             log.error("Could not load connection profile from file " + p.getName(), ex);
             return new ConnectionProfile();
         }
+        ConnectionProfile profile = loadProfile(props);
+        this.migrateSshPasswordEncryption(p, props, profile);
+        return profile;
+    }
+
+    /**
+     * Re-encrypts the SSH password of a profile file with the current key, if it has been encrypted with
+     * a legacy key. Without this, the password would be re-encrypted only when the profile is saved.
+     *
+     * @param p the profile file
+     * @param props the properties loaded from the file
+     * @param profile the profile loaded from the properties, holding the decrypted SSH password
+     */
+    private void migrateSshPasswordEncryption(File p, Properties props, ConnectionProfile profile) {
+        String encrypted = props.getProperty("sshpwd");
+        String plain = profile.getSshPassword();
+        if (encrypted == null || encrypted.trim().length() == 0 || plain == null || plain.length() == 0) {
+            return;
+        }
+        try {
+            this.crypto.decrypt(encrypted.trim());
+            // already encrypted with the current key
+            return;
+        } catch (Throwable t) {
+            // encrypted with a legacy key - migrate below
+        }
+        try {
+            props.setProperty("sshpwd", this.crypto.encrypt(plain));
+            try (FileOutputStream fos = new FileOutputStream(p)) {
+                props.store(fos, "Connection profile: " + profile.getName());
+            }
+            log.info("Re-encrypted SSH password of connection profile " + profile.getName() + " with the current key");
+        } catch (Exception ex) {
+            log.warn("Could not re-encrypt SSH password of connection profile " + profile.getName(), ex);
+        }
+    }
+
+    /**
+     * Decrypts an SSH password of a connection profile. Tries the current key first, then the keys
+     * of former key derivations, so that profiles written by older versions remain readable.
+     *
+     * @param encrypted the encrypted, Base64 encoded password
+     * @return the decrypted password
+     * @throws GeneralSecurityException if the password cannot be decrypted with any of the keys
+     * @throws IOException if the value is not valid Base64
+     */
+    public String decryptSshPassword(String encrypted) throws GeneralSecurityException, IOException {
+        try {
+            return this.crypto.decrypt(encrypted);
+        } catch (AEADBadTagException tagMismatch) {
+            for (CachingCrypto legacy : this.getLegacyCryptos()) {
+                try {
+                    String plain = legacy.decrypt(encrypted);
+                    log.info("Decrypted SSH password using a legacy key");
+                    return plain;
+                } catch (AEADBadTagException ignored) {
+                    // try the next key
+                }
+            }
+            throw tagMismatch;
+        }
+    }
+
+    private synchronized List<CachingCrypto> getLegacyCryptos() throws GeneralSecurityException {
+        if (this.legacyCryptos == null) {
+            List<CachingCrypto> cryptos = new ArrayList<>();
+            for (String keyPassword : this.legacyKeyPasswords) {
+                cryptos.add(CryptoProvider.newCrypto(keyPassword.toCharArray()));
+            }
+            this.legacyCryptos = cryptos;
+        }
+        return this.legacyCryptos;
     }
     
     private ConnectionProfile loadProfile(Properties props) {
@@ -761,7 +856,7 @@ public class ConnectionProfiles {
             String pwd = props.getProperty("sshpwd").trim();
             try {
                 if (pwd.length() > 0) {
-                    pwd = getCrypto().decrypt(pwd);
+                    pwd = decryptSshPassword(pwd);
                 }
             } catch (Throwable t) {
                 log.error("Unable to decrypt tunnel SSH password", t);
