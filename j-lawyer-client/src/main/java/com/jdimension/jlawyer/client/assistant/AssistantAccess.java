@@ -1525,6 +1525,38 @@ public class AssistantAccess {
         }
     }
 
+    /**
+     * Shows a popup menu below the given invoker with the support chats only: chat capabilities
+     * (without input) of usage type "support", e.g. the handbook based support chat. Selecting an
+     * entry starts a new chat without case context.
+     *
+     * @param invoker component the popup is shown below, also used as parent for messages
+     */
+    public void showSupportChatMenu(Component invoker) {
+        try {
+            Map<AssistantConfig, List<AiCapability>> supportCapabilities = this.filterCapabilities(AiCapability.REQUESTTYPE_CHAT, AiCapability.INPUTTYPE_NONE, AiCapability.USAGETYPE_SUPPORT);
+            if (supportCapabilities.isEmpty()) {
+                JOptionPane.showMessageDialog(invoker, "Es ist kein Support-Assistent konfiguriert.", "Hilfe", JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+
+            AssistantInputAdapter emptyAdapter = new AssistantInputAdapter() {
+                @Override
+                public List<InputData> getInputs(AiCapability c) { return java.util.Collections.emptyList(); }
+                @Override
+                public List<Message> getMessages(AiCapability c) { return java.util.Collections.emptyList(); }
+            };
+
+            JPopupMenu popup = new JPopupMenu();
+            this.populateMenu(popup, supportCapabilities, emptyAdapter, null, EditorsRegistry.getInstance().getMainWindow(), false);
+            popup.show(invoker, 0, invoker.getHeight());
+
+        } catch (Exception ex) {
+            log.error("Error loading Ingo support capabilities", ex);
+            JOptionPane.showMessageDialog(invoker, "Fehler beim Laden der Support-Assistenten: " + ex.getMessage(), "Hilfe", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     public void populateMenu(JMenu menu, Map<AssistantConfig, List<AiCapability>> capabilities, AssistantInputAdapter adapter, ArchiveFileBean selectedCase) {
 
         addCapabilityItems(targetOf(menu), capabilities, (config, c) -> {

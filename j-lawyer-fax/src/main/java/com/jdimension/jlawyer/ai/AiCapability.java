@@ -27,6 +27,8 @@ public class AiCapability implements Serializable {
     
     public static final String USAGETYPE_INTERACTIVE="interactive";
     public static final String USAGETYPE_AUTOMATED="automated";
+    // only offered through dedicated entry points (e.g. the help button), never in the general Ingo menus
+    public static final String USAGETYPE_SUPPORT="support";
     
     public static final String INPUTTYPE_STRING="STRING";
     public static final String INPUTTYPE_FILE="FILE";

@@ -746,6 +746,7 @@ import javax.swing.SwingUtilities;
 import org.apache.log4j.Logger;
 import com.jdimension.jlawyer.client.ui.theme.GlassCardPanel;
 import com.jdimension.jlawyer.client.ui.theme.EditorStyle;
+import com.jdimension.jlawyer.client.modulebar.SidebarIcon;
 import com.jdimension.jlawyer.client.ui.theme.UiColors;
 import com.jdimension.jlawyer.client.ui.theme.UiFonts;
 import themes.colors.DefaultColorTheme;
@@ -1137,6 +1138,9 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
      */
     private void applyModernLook() {
         EditorStyle.styleHeaderButtons(this.cmdIngoChat, this.cmdGlobalSearch, this.cmdEditDesktop);
+        // the help button stands out from the white header icons: same rendering, j-lawyer green
+        EditorStyle.styleHeaderButtonsKeepIcons(this.cmdSupportChat);
+        this.cmdSupportChat.setIcon(new SidebarIcon(this.cmdSupportChat.getIcon(), UiColors.ACCENT, 22));
         EditorStyle.styleCardTitle(this.jLabel5);
         EditorStyle.styleCardTitle(this.jLabel6);
         EditorStyle.styleCardTitle(this.jLabel9);
@@ -1700,6 +1704,7 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
         cmdEditDesktop = new javax.swing.JButton();
         cmdGlobalSearch = new javax.swing.JButton();
         cmdIngoChat = new javax.swing.JButton();
+        cmdSupportChat = new javax.swing.JButton();
         lblDay = new javax.swing.JLabel();
         pnlGridContainer = new javax.swing.JPanel();
         lblUserName = new javax.swing.JLabel();
@@ -2221,6 +2226,14 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
             }
         });
 
+        cmdSupportChat.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons32/material/baseline_help_green_36dp.png"))); // NOI18N
+        cmdSupportChat.setToolTipText("Frag Ingo! (Handbuch)");
+        cmdSupportChat.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdSupportChatActionPerformed(evt);
+            }
+        });
+
         org.jdesktop.layout.GroupLayout desktopWidgetPanel2Layout = new org.jdesktop.layout.GroupLayout(desktopWidgetPanel2);
         desktopWidgetPanel2.setLayout(desktopWidgetPanel2Layout);
         desktopWidgetPanel2Layout.setHorizontalGroup(
@@ -2231,7 +2244,9 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(cmdGlobalSearch)
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                .add(cmdEditDesktop))
+                .add(cmdEditDesktop)
+                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                .add(cmdSupportChat))
         );
         desktopWidgetPanel2Layout.setVerticalGroup(
             desktopWidgetPanel2Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
@@ -2239,7 +2254,8 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
                 .add(desktopWidgetPanel2Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
                     .add(cmdEditDesktop)
                     .add(cmdGlobalSearch)
-                    .add(cmdIngoChat))
+                    .add(cmdIngoChat)
+                    .add(cmdSupportChat))
                 .addContainerGap(org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
 
@@ -2483,6 +2499,11 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
         AssistantAccess.getInstance().showNewToolChatMenu(this.cmdIngoChat, true);
     }//GEN-LAST:event_cmdIngoChatActionPerformed
 
+    private void cmdSupportChatActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSupportChatActionPerformed
+        // offers the support chats only (usage type "support"), never the general Ingo actions
+        AssistantAccess.getInstance().showSupportChatMenu(this.cmdSupportChat);
+    }//GEN-LAST:event_cmdSupportChatActionPerformed
+
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton cmdDocumentTagFilter;
@@ -2493,6 +2514,7 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
     private javax.swing.JButton cmdRefreshLastChanged;
     private javax.swing.JButton cmdRefreshRevDue;
     private javax.swing.JButton cmdRefreshTagged;
+    private javax.swing.JButton cmdSupportChat;
     private javax.swing.JButton cmdTagFilter;
     private javax.swing.JButton cmdUserFilter;
     private javax.swing.JButton cmdUserFilterLastchanged;

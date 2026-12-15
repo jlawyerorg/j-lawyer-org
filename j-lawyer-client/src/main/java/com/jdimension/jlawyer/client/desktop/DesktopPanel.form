@@ -1042,6 +1042,8 @@
                   <Component id="cmdGlobalSearch" min="-2" max="-2" attributes="0"/>
                   <EmptySpace max="-2" attributes="0"/>
                   <Component id="cmdEditDesktop" min="-2" max="-2" attributes="0"/>
+                  <EmptySpace max="-2" attributes="0"/>
+                  <Component id="cmdSupportChat" min="-2" max="-2" attributes="0"/>
               </Group>
           </Group>
         </DimensionLayout>
@@ -1052,6 +1054,7 @@
                       <Component id="cmdEditDesktop" min="-2" max="-2" attributes="0"/>
                       <Component id="cmdGlobalSearch" min="-2" max="-2" attributes="0"/>
                       <Component id="cmdIngoChat" min="-2" max="-2" attributes="0"/>
+                      <Component id="cmdSupportChat" min="-2" max="-2" attributes="0"/>
                   </Group>
                   <EmptySpace max="32767" attributes="0"/>
               </Group>
@@ -1088,6 +1091,17 @@
           </Properties>
           <Events>
             <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdIngoChatActionPerformed"/>
+          </Events>
+        </Component>
+        <Component class="javax.swing.JButton" name="cmdSupportChat">
+          <Properties>
+            <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+              <Image iconType="3" name="/icons32/material/baseline_help_green_36dp.png"/>
+            </Property>
+            <Property name="toolTipText" type="java.lang.String" value="Frag Ingo! (Handbuch)"/>
+          </Properties>
+          <Events>
+            <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdSupportChatActionPerformed"/>
           </Events>
         </Component>
       </SubComponents>
