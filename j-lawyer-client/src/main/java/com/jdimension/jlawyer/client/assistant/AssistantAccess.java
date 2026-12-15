@@ -1540,6 +1540,19 @@ public class AssistantAccess {
                 return;
             }
 
+            // the configuration of this installation (party types, case data sheets, ...) lets the
+            // support chat apply the handbook to this installation
+            String context = SupportChatContext.build();
+            Map<AssistantConfig, List<AiCapability>> withContext = new HashMap<>();
+            for (Map.Entry<AssistantConfig, List<AiCapability>> e : supportCapabilities.entrySet()) {
+                List<AiCapability> caps = new ArrayList<>();
+                for (AiCapability c : e.getValue()) {
+                    caps.add(SupportChatContext.withContext(c, context));
+                }
+                withContext.put(e.getKey(), caps);
+            }
+            supportCapabilities = withContext;
+
             AssistantInputAdapter emptyAdapter = new AssistantInputAdapter() {
                 @Override
                 public List<InputData> getInputs(AiCapability c) { return java.util.Collections.emptyList(); }
