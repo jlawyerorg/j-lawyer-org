@@ -164,7 +164,7 @@ public class ToolRegistry {
         TOOLS.add(new ToolDefinition("search_cases", "Sucht nach Akten anhand eines Suchbegriffs. Gibt eine Liste von Akten mit Aktenzeichen, Kurzrubrum und Sachgebiet zurück.",
                 Arrays.asList(new ToolParameter("query", "string", "Suchbegriff für die Aktensuche", true))));
 
-        TOOLS.add(new ToolDefinition("get_case", "Ruft Details einer Akte ab, einschließlich Beteiligte und Aktennotiz. Die Akte wird entweder über das Aktenzeichen (fileNumber) oder über die interne ID (caseId) bestimmt; genau einer der beiden Parameter ist anzugeben.",
+        TOOLS.add(new ToolDefinition("get_case", "Ruft Details einer Akte ab, einschließlich Beteiligte, Aktennotiz und Eigentümergruppe (group). Die Akte wird entweder über das Aktenzeichen (fileNumber) oder über die interne ID (caseId) bestimmt; genau einer der beiden Parameter ist anzugeben.",
                 Arrays.asList(
                         new ToolParameter("fileNumber", "string", "Aktenzeichen der Akte (alternativ zu caseId)", false),
                         new ToolParameter("caseId", "string", "Interne ID der Akte (alternativ zu fileNumber)", false))));
@@ -297,12 +297,14 @@ public class ToolRegistry {
                 + "Ohne Filter: alle offenen Rechnungen seitenweise (20 pro Seite); gibt totalInvoices, page, totalPages und hasMore zurück. "
                 + "Mit query: Textsuche (case-insensitiv, contains) in Rechnungsnummer, Name, Vorname und Firma des Kontakts; Ergebnisse auf 50 begrenzt. "
                 + "Mit fromDate und toDate: offene Rechnungen, deren Erstellungsdatum in dem Zeitraum liegt, seitenweise (20 pro Seite); gibt totalInvoices, page, totalPages und hasMore zurück. "
-                + "query und Zeitraum können nicht kombiniert werden.",
+                + "Mit caseId: alle offenen Rechnungen dieser Akte, ohne Seiten. "
+                + "caseId, query und Zeitraum können nicht miteinander kombiniert werden.",
                 Arrays.asList(
-                        new ToolParameter("query", "string", "Suchbegriff (optional, nicht mit fromDate/toDate kombinierbar)", false),
+                        new ToolParameter("query", "string", "Suchbegriff (optional, nicht mit fromDate/toDate oder caseId kombinierbar)", false),
                         new ToolParameter("fromDate", "string", "Startdatum im Format yyyy-MM-dd (optional, nur zusammen mit toDate)", false),
                         new ToolParameter("toDate", "string", "Enddatum im Format yyyy-MM-dd (optional, nur zusammen mit fromDate)", false),
-                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1); gilt ohne Filter und mit fromDate/toDate", false))));
+                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1); gilt ohne Filter und mit fromDate/toDate", false),
+                        new ToolParameter("caseId", "string", "Interne ID der Akte (optional): nur die offenen Rechnungen dieser Akte, nicht mit query oder fromDate/toDate kombinierbar", false))));
 
         TOOLS.add(new ToolDefinition("get_document_content", "Gibt den Inhalt eines Dokuments als Base64-kodierten String zurück.",
                 Arrays.asList(new ToolParameter("documentId", "string", "ID des Dokuments", true))));
@@ -1451,8 +1453,15 @@ public class ToolRegistry {
         }
         boolean byDate = hasArg(args, "fromDate");
         boolean byQuery = hasArg(args, "query");
+        boolean byCase = hasArg(args, "caseId");
         if (byDate && byQuery) {
             return ToolJsonUtils.error("Entweder query oder fromDate/toDate angeben, nicht beides");
+        }
+        if (byCase && (byDate || byQuery)) {
+            return ToolJsonUtils.error("caseId kann nicht mit query oder fromDate/toDate kombiniert werden");
+        }
+        if (byCase) {
+            return executeSearchInvoicesForCase(args);
         }
         if (byDate) {
             return executeSearchInvoicesByDate(args);
@@ -1707,6 +1716,9 @@ public class ToolRegistry {
                 case "find_free_slots":
                     return "Freie Termine suchen: " + args.getOrDefault("fromDate", "") + " - " + args.getOrDefault("toDate", "");
                 case "search_invoices":
+                    if (hasArg(args, "caseId")) {
+                        return "Offene Rechnungen der Akte";
+                    }
                     if (hasArg(args, "query")) {
                         return "Rechnungssuche: '" + args.get("query") + "'";
                     }
@@ -3746,6 +3758,51 @@ public class ToolRegistry {
             sb.append(", \"contactName\": \"").append(ToolJsonUtils.escapeJson(inv.getContact().toDisplayName())).append("\"");
         }
         sb.append("}");
+    }
+
+    private String executeSearchInvoicesForCase(JsonObject args) throws Exception {
+        String caseId = String.valueOf(args.get("caseId")).trim();
+        ArchiveFileServiceRemote afSvc = ToolJsonUtils.getLocator().lookupArchiveFileServiceRemote();
+        if (afSvc.getArchiveFile(caseId) == null) {
+            return ToolJsonUtils.error("Akte nicht gefunden: " + caseId);
+        }
+
+        List<Invoice> openInvoices = new ArrayList<>();
+        List<Invoice> invoices = afSvc.getInvoices(caseId);
+        if (invoices != null) {
+            for (Invoice inv : invoices) {
+                if (isOpenInvoice(inv)) {
+                    openInvoices.add(inv);
+                }
+            }
+        }
+
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"caseId\": \"").append(ToolJsonUtils.escapeJson(caseId)).append("\"");
+        sb.append(", \"invoices\": [");
+        for (int i = 0; i < openInvoices.size(); i++) {
+            if (i > 0) {
+                sb.append(",");
+            }
+            appendInvoiceJson(sb, openInvoices.get(i), sdf);
+        }
+        sb.append("], \"totalInvoices\": ").append(openInvoices.size());
+        sb.append("}");
+        return sb.toString();
+    }
+
+    private static boolean isOpenInvoice(Invoice inv) {
+        switch (inv.getStatus()) {
+            case Invoice.STATUS_OPEN:
+            case Invoice.STATUS_OPEN_REMINDER1:
+            case Invoice.STATUS_OPEN_REMINDER2:
+            case Invoice.STATUS_OPEN_REMINDER3:
+            case Invoice.STATUS_OPEN_NONENFORCEABLE:
+                return true;
+            default:
+                return false;
+        }
     }
 
     private List<Invoice> getOpenInvoices() throws Exception {
@@ -5939,6 +5996,17 @@ public class ToolRegistry {
     // Shared helpers
     // =========================================================================
 
+    private static void appendGroupJson(StringBuilder sb, Group g) {
+        sb.append("{\"id\": \"").append(ToolJsonUtils.escapeJson(g.getId())).append("\"");
+        if (g.getName() != null) {
+            sb.append(", \"name\": \"").append(ToolJsonUtils.escapeJson(g.getName())).append("\"");
+        }
+        if (g.getAbbreviation() != null && !g.getAbbreviation().isEmpty()) {
+            sb.append(", \"abbreviation\": \"").append(ToolJsonUtils.escapeJson(g.getAbbreviation())).append("\"");
+        }
+        sb.append("}");
+    }
+
     private String buildCaseJson(ArchiveFileBean caseBean, ArchiveFileServiceRemote svc) throws Exception {
         StringBuilder sb = new StringBuilder();
         sb.append("{\"id\": \"").append(ToolJsonUtils.escapeJson(caseBean.getId())).append("\"");
@@ -5964,6 +6032,12 @@ public class ToolRegistry {
         }
         sb.append(", \"claimValue\": ").append(caseBean.getClaimValue());
         sb.append(", \"archived\": ").append(caseBean.isArchived());
+
+        // owner group of the case
+        if (caseBean.getGroup() != null) {
+            sb.append(", \"group\": ");
+            appendGroupJson(sb, caseBean.getGroup());
+        }
 
         // Add involved parties
         try {

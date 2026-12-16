@@ -1001,8 +1001,15 @@ public class GeneralTools implements ServerToolHandler {
         }
         boolean byDate = hasArg(args, "fromDate");
         boolean byQuery = hasArg(args, "query");
+        boolean byCase = hasArg(args, "caseId");
         if (byDate && byQuery) {
             return ToolJson.error("Entweder query oder fromDate/toDate angeben, nicht beides");
+        }
+        if (byCase && (byDate || byQuery)) {
+            return ToolJson.error("caseId kann nicht mit query oder fromDate/toDate kombiniert werden");
+        }
+        if (byCase) {
+            return executeSearchInvoicesForCase(args, ctx);
         }
         if (byDate) {
             return executeSearchInvoicesByDate(args, ctx);
@@ -1011,6 +1018,51 @@ public class GeneralTools implements ServerToolHandler {
             return executeSearchInvoices(args, ctx);
         }
         return executeGetAllOpenInvoices(args, ctx);
+    }
+
+    private String executeSearchInvoicesForCase(JsonObject args, ToolContext ctx) throws Exception {
+        String caseId = String.valueOf(args.get("caseId")).trim();
+        ArchiveFileServiceLocal svc = ctx.getServices().archiveFile();
+        if (svc.getArchiveFile(caseId) == null) {
+            return ToolJson.error("Akte nicht gefunden: " + caseId);
+        }
+
+        List<Invoice> openInvoices = new ArrayList<>();
+        List<Invoice> invoices = svc.getInvoices(caseId);
+        if (invoices != null) {
+            for (Invoice inv : invoices) {
+                if (isOpenInvoice(inv)) {
+                    openInvoices.add(inv);
+                }
+            }
+        }
+
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"caseId\": \"").append(ToolJson.escapeJson(caseId)).append("\"");
+        sb.append(", \"invoices\": [");
+        for (int i = 0; i < openInvoices.size(); i++) {
+            if (i > 0) {
+                sb.append(",");
+            }
+            appendInvoiceJson(sb, openInvoices.get(i), sdf);
+        }
+        sb.append("], \"totalInvoices\": ").append(openInvoices.size());
+        sb.append("}");
+        return sb.toString();
+    }
+
+    private static boolean isOpenInvoice(Invoice inv) {
+        switch (inv.getStatus()) {
+            case Invoice.STATUS_OPEN:
+            case Invoice.STATUS_OPEN_REMINDER1:
+            case Invoice.STATUS_OPEN_REMINDER2:
+            case Invoice.STATUS_OPEN_REMINDER3:
+            case Invoice.STATUS_OPEN_NONENFORCEABLE:
+                return true;
+            default:
+                return false;
+        }
     }
 
     private static int pageArg(JsonObject args) {

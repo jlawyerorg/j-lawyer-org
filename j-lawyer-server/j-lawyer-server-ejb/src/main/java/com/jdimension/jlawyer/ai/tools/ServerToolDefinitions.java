@@ -719,7 +719,7 @@ public final class ServerToolDefinitions {
         add(new ToolDefinition("search_cases", "Sucht nach Akten anhand eines Suchbegriffs. Gibt eine Liste von Akten mit Aktenzeichen, Kurzrubrum und Sachgebiet zurück.",
                 Arrays.asList(new ToolParameter("query", "string", "Suchbegriff für die Aktensuche", true))));
 
-        add(new ToolDefinition("get_case", "Ruft Details einer Akte ab, einschließlich Beteiligte und Aktennotiz. Die Akte wird entweder über das Aktenzeichen (fileNumber) oder über die interne ID (caseId) bestimmt; genau einer der beiden Parameter ist anzugeben.",
+        add(new ToolDefinition("get_case", "Ruft Details einer Akte ab, einschließlich Beteiligte, Aktennotiz und Eigentümergruppe (group). Die Akte wird entweder über das Aktenzeichen (fileNumber) oder über die interne ID (caseId) bestimmt; genau einer der beiden Parameter ist anzugeben.",
                 Arrays.asList(
                         new ToolParameter("fileNumber", "string", "Aktenzeichen der Akte (alternativ zu caseId)", false),
                         new ToolParameter("caseId", "string", "Interne ID der Akte (alternativ zu fileNumber)", false))));
@@ -852,12 +852,14 @@ public final class ServerToolDefinitions {
                 + "Ohne Filter: alle offenen Rechnungen seitenweise (20 pro Seite); gibt totalInvoices, page, totalPages und hasMore zurück. "
                 + "Mit query: Textsuche (case-insensitiv, contains) in Rechnungsnummer, Name, Vorname und Firma des Kontakts; Ergebnisse auf 50 begrenzt. "
                 + "Mit fromDate und toDate: offene Rechnungen, deren Erstellungsdatum in dem Zeitraum liegt, seitenweise (20 pro Seite); gibt totalInvoices, page, totalPages und hasMore zurück. "
-                + "query und Zeitraum können nicht kombiniert werden.",
+                + "Mit caseId: alle offenen Rechnungen dieser Akte, ohne Seiten. "
+                + "caseId, query und Zeitraum können nicht miteinander kombiniert werden.",
                 Arrays.asList(
-                        new ToolParameter("query", "string", "Suchbegriff (optional, nicht mit fromDate/toDate kombinierbar)", false),
+                        new ToolParameter("query", "string", "Suchbegriff (optional, nicht mit fromDate/toDate oder caseId kombinierbar)", false),
                         new ToolParameter("fromDate", "string", "Startdatum im Format yyyy-MM-dd (optional, nur zusammen mit toDate)", false),
                         new ToolParameter("toDate", "string", "Enddatum im Format yyyy-MM-dd (optional, nur zusammen mit fromDate)", false),
-                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1); gilt ohne Filter und mit fromDate/toDate", false))));
+                        new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1); gilt ohne Filter und mit fromDate/toDate", false),
+                        new ToolParameter("caseId", "string", "Interne ID der Akte (optional): nur die offenen Rechnungen dieser Akte, nicht mit query oder fromDate/toDate kombinierbar", false))));
 
         add(new ToolDefinition("get_document_content", "Gibt den Inhalt eines Dokuments als Base64-kodierten String zurück.",
                 Arrays.asList(new ToolParameter("documentId", "string", "ID des Dokuments", true))));

@@ -1978,6 +1978,17 @@ public class CaseContactTools implements ServerToolHandler {
         }
     }
 
+    private static void appendGroupJson(StringBuilder sb, Group g) {
+        sb.append("{\"id\": \"").append(ToolJson.escapeJson(g.getId())).append("\"");
+        if (g.getName() != null) {
+            sb.append(", \"name\": \"").append(ToolJson.escapeJson(g.getName())).append("\"");
+        }
+        if (g.getAbbreviation() != null && !g.getAbbreviation().isEmpty()) {
+            sb.append(", \"abbreviation\": \"").append(ToolJson.escapeJson(g.getAbbreviation())).append("\"");
+        }
+        sb.append("}");
+    }
+
     private String buildCaseJson(ArchiveFileBean caseBean, ArchiveFileServiceLocal svc) throws Exception {
         StringBuilder sb = new StringBuilder();
         sb.append("{\"id\": \"").append(ToolJson.escapeJson(caseBean.getId())).append("\"");
@@ -2003,6 +2014,12 @@ public class CaseContactTools implements ServerToolHandler {
         }
         sb.append(", \"claimValue\": ").append(caseBean.getClaimValue());
         sb.append(", \"archived\": ").append(caseBean.isArchived());
+
+        // owner group of the case
+        if (caseBean.getGroup() != null) {
+            sb.append(", \"group\": ");
+            appendGroupJson(sb, caseBean.getGroup());
+        }
 
         // Add involved parties
         try {
