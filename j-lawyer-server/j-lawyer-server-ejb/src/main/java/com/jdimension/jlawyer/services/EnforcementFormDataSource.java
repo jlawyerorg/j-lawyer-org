@@ -665,6 +665,7 @@ package com.jdimension.jlawyer.services;
 import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.AttachedClaimType;
 import com.jdimension.jlawyer.persistence.ClaimLedgerParty;
+import com.jdimension.jlawyer.persistence.ClaimLedgerPartyRepresentative;
 import com.jdimension.jlawyer.persistence.EnforcementMeasure;
 import com.jdimension.jlawyer.persistence.EnforcementThirdPartyDebtor;
 import com.jdimension.jlawyer.persistence.EnforcementTitle;
@@ -678,6 +679,7 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -810,6 +812,11 @@ public class EnforcementFormDataSource {
         addressee(values, measure);
         party(values, "glaeubiger", first(creditors));
         party(values, "schuldner", first(debtors));
+        further(values, "glaeubiger", creditors);
+        further(values, "schuldner", debtors);
+        legalRepresentatives(values, "glaeubiger", first(creditors));
+        legalRepresentatives(values, "schuldner", first(debtors));
+        authorisedRepresentative(values, "schuldner.bevollmaechtigter", first(debtors));
         representative(values, filedBy);
         title(values, title);
         amounts(values, itemisation);
@@ -877,6 +884,21 @@ public class EnforcementFormDataSource {
         // wurde - eine Umdeutung koennte aus einem unvollstaendigen Datum ein falsches machen
         values.put(prefix + ".geburtsdatum", contact == null ? EMPTY : nonNull(contact.getBirthDate()));
 
+        // Geburtsort sowie Registergericht und -nummer fragen die Parteibloecke der Anlagen 1, 3
+        // und 5 ab; das Hinweisblatt zum Vollstreckungsauftrag (2.5) verlangt Registergericht und
+        // Registernummer bei Unternehmen wegen einer Eintragung ins Schuldnerverzeichnis (§ 882b
+        // Abs. 2 Nr. 1 und 2 ZPO). Sie stehen am Kontakt und gehen so aufs Formular, wie sie
+        // erfasst wurden.
+        values.put(prefix + ".geburtsort", contact == null ? EMPTY : nonNull(contact.getPlaceOfBirth()));
+        values.put(prefix + ".registergericht",
+                contact == null ? EMPTY : nonNull(contact.getCompanyRegistrationCourt()));
+        values.put(prefix + ".registernummer",
+                contact == null ? EMPTY : nonNull(contact.getCompanyRegistrationNumber()));
+        // "Sonstige" verlangt eine Bezeichnung daneben - die Rechtsform ist die einzige Angabe des
+        // Kontakts, die sagt, was die Partei ist, wenn sie weder Herr, Frau noch Unternehmen ist.
+        values.put(prefix + ".sonstige_bezeichnung", contact != null && !company && !male && !female
+                ? nonNull(contact.getLegalForm()) : EMPTY);
+
         // Die Bezeichnung, die gegenüber dem Gericht verwendet wurde, geht vor der aktuellen des
         // Kontakts: ein Verfahren bleibt sonst nicht nachvollziehbar, wenn die Adresse gepflegt wird.
         if (party != null && notEmpty(party.getSnapshotDesignation())) {
@@ -912,6 +934,14 @@ public class EnforcementFormDataSource {
         values.put("bevollmaechtigter.ort", present ? nonNull(filedBy.getCity()) : EMPTY);
         values.put("bevollmaechtigter.telefon", present ? nonNull(filedBy.getPhone()) : EMPTY);
         values.put("bevollmaechtigter.email", present ? nonNull(filedBy.getEmail()) : EMPTY);
+        // Fax und SAFE-ID fragt der Block "Kontaktdaten des Auftraggebers" ab; die SAFE-ID nennt das
+        // Hinweisblatt zum Vollstreckungsauftrag (2.3) ausdruecklich.
+        values.put("glaeubiger.bevollmaechtigter.ziffer", present ? nonNull(values.get("glaeubiger.ziffer")) : EMPTY);
+        values.put("bevollmaechtigter.fax", present ? nonNull(filedBy.getFax()) : EMPTY);
+        values.put("bevollmaechtigter.safe_id", present ? nonNull(filedBy.getBeaSafeId()) : EMPTY);
+        values.put("bevollmaechtigter.land", foreignCountry(filedBy));
+        values.put("bevollmaechtigter.ist_sonstige", tick(present && !anrede.isCompany(filedBy)
+                && !anrede.isMale(filedBy) && !anrede.isFemale(filedBy)));
     }
 
     private void title(Map<String, String> values, EnforcementTitle title) {
@@ -922,6 +952,14 @@ public class EnforcementFormDataSource {
         values.put("titel.datum", format(title == null ? null : title.getIssueDate()));
         values.put("titel.zustellung", format(title == null ? null : title.getServiceDate()));
         values.put("titel.gegenstand", title == null ? EMPTY : nonNull(title.getSubjectMatter()));
+        values.put("titel.klausel", format(title == null ? null : title.getClauseDate()));
+        values.put("titel.rechtskraft", format(title == null ? null : title.getFinalityDate()));
+        // "zuzueglich Zustellungsnachweis" ist ein Ankreuzfeld; titel.zustellung liefert ein Datum,
+        // das der Fueller fuer ein Ankreuzfeld zu Recht abweist. Angekreuzt wird, wenn die Zustellung
+        // erfasst ist - ohne sie laesst die Massnahmenplanung den Auftrag ohnehin nicht zu
+        // (§ 750 Abs. 1 ZPO).
+        values.put("titel.ist_zustellungsnachweis",
+                tick(title != null && title.getServiceDate() != null));
     }
 
     /**
@@ -1165,6 +1203,179 @@ public class EnforcementFormDataSource {
         values.put(prefix + ".plz", contact == null ? EMPTY : nonNull(contact.getZipCode()));
         values.put(prefix + ".ort", contact == null ? EMPTY : nonNull(contact.getCity()));
         values.put(prefix + ".land", foreignCountry(contact));
+    }
+
+    /**
+     * Whether there are further parties of one side than the form has a block for.
+     *
+     * The forms have one block for the creditor and one for the debtor. Further ones go into an
+     * annex (Hinweisblatt zum Vollstreckungsauftrag 2.5, § 3 Abs. 2 ZVFV); the form then says so with
+     * a tick, and the blocks are numbered so that the annex can continue the numbering.
+     */
+    private void further(Map<String, String> values, String prefix, List<ClaimLedgerParty> parties) {
+        int count = parties == null ? 0 : parties.size();
+        values.put(prefix + ".ist_weitere", tick(count > 1));
+        values.put(prefix + ".ziffer", count > 1 ? "1" : EMPTY);
+        values.put(prefix + ".anzahl", count == 0 ? EMPTY : String.valueOf(count));
+        StringBuilder names = new StringBuilder();
+        for (int i = 1; i < count; i++) {
+            names.append(names.length() == 0 ? "" : ", ").append(designationOf(parties.get(i)));
+        }
+        values.put(prefix + ".weitere", names.toString());
+    }
+
+    /**
+     * The legal representatives of a party as the blocks "vertreten durch" ask for them.
+     *
+     * The ledger keeps them as a chain, outermost first: a GmbH &amp; Co. KG represented by its
+     * general partner GmbH, that one by its managing director. Two places of the forms are filled:
+     * up to two natural persons as "gesetzlicher Vertreter", and a box for a firm or function that
+     * is itself represented ("Firma oder Funktion ... diese vertreten durch").
+     *
+     * <ul>
+     * <li>A first link that is a company goes into "Firma oder Funktion"; the next link is the
+     * person it is represented by.</li>
+     * <li>Otherwise natural persons fill the two blocks "gesetzlicher Vertreter" in order. A natural
+     * person cannot itself be represented by another, so a second natural person in the chain is a
+     * second representative beside the first - both parents of a child.</li>
+     * </ul>
+     *
+     * The third place, the block for a court-appointed custodian who has declared to act alone
+     * (§ 53 Abs. 2 ZPO), is deliberately left empty: whether such a declaration was made is not
+     * recorded, and a custodian without it is a legal representative like any other - he goes into
+     * the "gesetzlicher Vertreter" block.
+     *
+     * Every key is answered even without representatives, so that a profile never clears a field by
+     * pointing at a key that does not exist.
+     */
+    private void legalRepresentatives(Map<String, String> values, String prefix,
+            ClaimLedgerParty party) {
+
+        List<ClaimLedgerPartyRepresentative> chain = new ArrayList<>();
+        if (party != null && party.getRepresentatives() != null) {
+            for (ClaimLedgerPartyRepresentative r : party.getRepresentatives()) {
+                if (r != null && r.getContact() != null) {
+                    chain.add(r);
+                }
+            }
+            chain.sort(Comparator.comparingInt(ClaimLedgerPartyRepresentative::getSequenceNumber));
+        }
+        ContactSalutation anrede = new ContactSalutation();
+
+        ClaimLedgerPartyRepresentative organ = null;
+        ClaimLedgerPartyRepresentative organPerson = null;
+        List<ClaimLedgerPartyRepresentative> persons = new ArrayList<>();
+
+        if (!chain.isEmpty()) {
+            ClaimLedgerPartyRepresentative head = chain.get(0);
+            if (anrede.isCompany(head.getContact())) {
+                organ = head;
+                organPerson = chain.size() > 1 && !anrede.isCompany(chain.get(1).getContact())
+                        ? chain.get(1) : null;
+            } else {
+                for (ClaimLedgerPartyRepresentative r : chain) {
+                    if (!anrede.isCompany(r.getContact())) {
+                        persons.add(r);
+                    }
+                }
+            }
+        }
+
+        person(values, prefix + ".gv1", persons.size() > 0 ? persons.get(0) : null, anrede);
+        values.put(prefix + ".gv1.ist_gesetzlicher_vertreter", tick(persons.size() > 0));
+        person(values, prefix + ".gv2", persons.size() > 1 ? persons.get(1) : null, anrede);
+        values.put(prefix + ".gv2.ist_gesetzlicher_vertreter", tick(persons.size() > 1));
+
+        values.put(prefix + ".organ.ist_firma_funktion", tick(organ != null));
+        values.put(prefix + ".organ.firma_funktion", organ == null ? EMPTY
+                : nonNull(organ.getContact().getCompany()));
+        values.put(prefix + ".organ.ist_vertreten_durch", tick(organPerson != null));
+        values.put(prefix + ".organ.funktion", organPerson == null ? EMPTY
+                : nonNull(organPerson.getFunctionDesignation()));
+        values.put(prefix + ".organ.name", organPerson == null ? EMPTY
+                : nonNull(organPerson.getContact().getName()));
+        values.put(prefix + ".organ.vorname", organPerson == null ? EMPTY
+                : nonNull(organPerson.getContact().getFirstName()));
+
+        // "(zu Ziffer ...) vertreten durch" traegt die Nummer nur, wenn es mehrere Beteiligte gibt
+        // und der Block ueberhaupt etwas sagt.
+        values.put(prefix + ".vertreter.ziffer", chain.isEmpty() ? EMPTY : nonNull(values.get(prefix + ".ziffer")));
+
+        // Mehr Vertreter, als das Formular Plaetze hat, werden genannt statt verschwiegen.
+        int placed = (organ != null ? 1 : 0) + (organPerson != null ? 1 : 0)
+                + Math.min(persons.size(), 2);
+        values.put(prefix + ".vertreter.ist_weitere", tick(chain.size() > placed));
+    }
+
+    /**
+     * A natural person in one of the representative blocks: salutation, name and address.
+     */
+    private void person(Map<String, String> values, String prefix,
+            ClaimLedgerPartyRepresentative representative, ContactSalutation anrede) {
+
+        AddressBean contact = representative == null ? null : representative.getContact();
+        boolean male = anrede.isMale(contact);
+        boolean female = anrede.isFemale(contact);
+        values.put(prefix + ".ist_herr", tick(male));
+        values.put(prefix + ".ist_frau", tick(female));
+        values.put(prefix + ".ist_sonstige", tick(contact != null && !male && !female));
+        values.put(prefix + ".name", contact == null ? EMPTY
+                : (anrede.isCompany(contact) ? nonNull(contact.getCompany()) : nonNull(contact.getName())));
+        values.put(prefix + ".vorname", contact == null || anrede.isCompany(contact)
+                ? EMPTY : nonNull(contact.getFirstName()));
+        values.put(prefix + ".funktion", representative == null ? EMPTY
+                : nonNull(representative.getFunctionDesignation()));
+        address(values, prefix, contact);
+    }
+
+    /**
+     * The lawyer acting for the debtor, as the block "Schuldner vertreten durch den
+     * Bevollmächtigten" asks for him. The ledger keeps him at the party.
+     */
+    private void authorisedRepresentative(Map<String, String> values, String prefix,
+            ClaimLedgerParty party) {
+
+        AddressBean contact = party == null ? null : party.getAuthorisedRepresentative();
+        values.put(prefix + ".ziffer", contact == null ? EMPTY : nonNull(values.get("schuldner.ziffer")));
+        ContactSalutation anrede = new ContactSalutation();
+        boolean company = anrede.isCompany(contact);
+        boolean male = anrede.isMale(contact);
+        boolean female = anrede.isFemale(contact);
+        values.put(prefix + ".ist_herr", tick(male));
+        values.put(prefix + ".ist_frau", tick(female));
+        values.put(prefix + ".ist_unternehmen", tick(company));
+        values.put(prefix + ".ist_sonstige", tick(contact != null && !company && !male && !female));
+        values.put(prefix + ".name", contact == null ? EMPTY
+                : company ? nonNull(contact.getCompany()) : nonNull(contact.getName()));
+        values.put(prefix + ".vorname", contact == null || company ? EMPTY : nonNull(contact.getFirstName()));
+        address(values, prefix, contact);
+    }
+
+    private void address(Map<String, String> values, String prefix, AddressBean contact) {
+        values.put(prefix + ".strasse", contact == null ? EMPTY : nonNull(contact.getStreet()));
+        values.put(prefix + ".hausnummer", contact == null ? EMPTY : nonNull(contact.getStreetNumber()));
+        values.put(prefix + ".plz", contact == null ? EMPTY : nonNull(contact.getZipCode()));
+        values.put(prefix + ".ort", contact == null ? EMPTY : nonNull(contact.getCity()));
+        values.put(prefix + ".land", foreignCountry(contact));
+    }
+
+    private String designationOf(ClaimLedgerParty party) {
+        if (party == null) {
+            return EMPTY;
+        }
+        if (notEmpty(party.getSnapshotDesignation())) {
+            return party.getSnapshotDesignation().trim();
+        }
+        AddressBean contact = party.getContact();
+        if (contact == null) {
+            return EMPTY;
+        }
+        if (notEmpty(contact.getCompany())) {
+            return contact.getCompany().trim();
+        }
+        String first = nonNull(contact.getFirstName());
+        String last = nonNull(contact.getName());
+        return (first + " " + last).trim();
     }
 
     /**

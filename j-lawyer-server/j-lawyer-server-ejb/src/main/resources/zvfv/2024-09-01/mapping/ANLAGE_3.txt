@@ -2,6 +2,15 @@
 #
 # Spalten: Feldname <TAB> Schluessel <TAB> Pflicht (0/1) <TAB> Bezeichnung
 #
+# Nachtrag: Die Vertreterbloecke sind inzwischen zugeordnet. Die Vertretungskette der Partei wird
+# so gelesen: ein Unternehmen als erstes Glied geht in "Firma oder Funktion", das naechste Glied in
+# "diese vertreten durch"; sonst fuellen natuerliche Personen die beiden Bloecke "gesetzlicher
+# Vertreter" (Kind: Mutter, Vater). Der Block fuer den Betreuer mit Ausschliesslichkeitserklaerung
+# (§ 53 Abs. 2 ZPO) bleibt leer: ob sie abgegeben ist, fuehrt das Konto nicht, und ein Betreuer
+# ohne sie ist gesetzlicher Vertreter wie jeder andere.
+# Was in den Absaetzen unten als offen beschrieben ist, gilt nur noch, soweit es nicht unten in der
+# Ergaenzung steht.
+#
 # Der Feldname ist der Name im PDF und sagt fuer sich nichts. Der Schluessel benennt, woraus
 # gefuellt wird; das Vokabular dazu ist EnforcementFormDataSource. Die Bezeichnung ist der Tooltip
 # des Formulars und der Beleg dafuer, dass die Zuordnung das meint, was sie behauptet.
@@ -62,3 +71,93 @@ Textfeld 953	schuldner.plz	0	Postleitzahl
 Textfeld 952	schuldner.ort	0	Ort
 Textfeld 951	schuldner.land	0	Land (wenn nicht Deutschland)
 Textfeld 949	schuldner.geburtsdatum	0	Geburtsdatum
+
+# --- Ergaenzt: Titel, Vertreter, Bevollmaechtigte, weitere Beteiligte (Beitrag eines Anwenders) ---
+Textfeld 1a 7	glaeubiger.vertreter.ziffer	0	Ziffer
+Kontrollkästchen 15c 8	glaeubiger.organ.ist_firma_funktion	0	Firma oder Funktion
+Textfeld 28c 6	glaeubiger.organ.firma_funktion	0	Firma/Funktion
+Kontrollkästchen 3a 7	glaeubiger.gv1.ist_herr	0	Herr
+Kontrollkästchen 4a 7	glaeubiger.gv1.ist_frau	0	Frau
+Kontrollkästchen 5a 7	glaeubiger.gv1.ist_sonstige	0	Sonstige
+Textfeld 4a 7	glaeubiger.gv1.name	0	Name
+Textfeld 5a 7	glaeubiger.gv1.vorname	0	Vorname(n)
+Textfeld 6a 6	glaeubiger.gv1.strasse	0	Straße
+Textfeld 7a 6	glaeubiger.gv1.hausnummer	0	Hausnummer
+Textfeld 8a 6	glaeubiger.gv1.plz	0	Postleitzahl
+Textfeld 9a 6	glaeubiger.gv1.ort	0	Ort
+Textfeld 10a 7	glaeubiger.gv1.land	0	Land (wenn nicht Deutschland)
+Kontrollkästchen 2a 7	glaeubiger.gv1.ist_gesetzlicher_vertreter	0	gesetzlicher Vertreter
+Kontrollkästchen 7a 5	glaeubiger.gv2.ist_herr	0	Herr
+Kontrollkästchen 8a 5	glaeubiger.gv2.ist_frau	0	Frau
+Kontrollkästchen 9a 5	glaeubiger.gv2.ist_sonstige	0	Sonstige
+Textfeld 13a 5	glaeubiger.gv2.name	0	Name
+Textfeld 14a 5	glaeubiger.gv2.vorname	0	Vorname(n)
+Textfeld 16a 7	glaeubiger.gv2.hausnummer	0	Hausnummer
+Textfeld 15a 6	glaeubiger.gv2.strasse	0	Straße
+Textfeld 18a 8	glaeubiger.gv2.ort	0	Ort
+Textfeld 17a 7	glaeubiger.gv2.plz	0	Postleitzahl
+Textfeld 19a 4	glaeubiger.gv2.land	0	Land (wenn nicht Deutschland)
+Kontrollkästchen 6a 5	glaeubiger.gv2.ist_gesetzlicher_vertreter	0	gesetzlicher Vertreter
+Kontrollkästchen 16c 6	glaeubiger.organ.ist_vertreten_durch	0	vertreten durch
+Textfeld 29c 6	glaeubiger.organ.funktion	0	Funktion
+Textfeld 30c 6	glaeubiger.organ.name	0	Name
+Textfeld 31c 6	glaeubiger.organ.vorname	0	ggf. Vorname(n)
+Textfeld 857	glaeubiger.ziffer	0	Ziffer
+Textfeld 856	glaeubiger.sonstige_bezeichnung	0	Sonstige
+Textfeld 848	glaeubiger.registergericht	0	Registergericht
+Textfeld 847	glaeubiger.registernummer	0	Registernummer
+Kontrollkästchen 337	glaeubiger.ist_weitere	0	Gläubiger gemäß Anlage
+Textfeld 1a 5	glaeubiger.bevollmaechtigter.ziffer	0	Ziffer
+Kontrollkästchen 371	bevollmaechtigter.ist_sonstige	0	Sonstige
+Textfeld 10100	bevollmaechtigter.land	0	Land (wenn nicht Deutschland)
+Textfeld 959	schuldner.ziffer	0	Ziffer
+Textfeld 958	schuldner.sonstige_bezeichnung	0	Sonstige
+Textfeld 948	schuldner.geburtsort	0	Geburtsort
+Textfeld 947	schuldner.registergericht	0	Registergericht
+Textfeld 946	schuldner.registernummer	0	Registernummer
+Kontrollkästchen 362	schuldner.ist_weitere	0	Schuldner gemäß Anlage
+Textfeld 1a 9	schuldner.vertreter.ziffer	0	Ziffer
+Kontrollkästchen 15c 9	schuldner.organ.ist_firma_funktion	0	Firma oder Funktion
+Textfeld 28c 7	schuldner.organ.firma_funktion	0	Firma/Funktion
+Kontrollkästchen 3a 9	schuldner.gv1.ist_herr	0	Herr
+Kontrollkästchen 4a 9	schuldner.gv1.ist_frau	0	Frau
+Kontrollkästchen 5a 9	schuldner.gv1.ist_sonstige	0	Sonstige
+Textfeld 4a 9	schuldner.gv1.name	0	Name
+Textfeld 5a 9	schuldner.gv1.vorname	0	Vorname(n)
+Textfeld 6a 8	schuldner.gv1.strasse	0	Straße
+Textfeld 7a 8	schuldner.gv1.hausnummer	0	Hausnummer
+Textfeld 8a 8	schuldner.gv1.plz	0	Postleitzahl
+Textfeld 9a 8	schuldner.gv1.ort	0	Ort
+Textfeld 10a 9	schuldner.gv1.land	0	Land (wenn nicht Deutschland)
+Kontrollkästchen 2a 9	schuldner.gv1.ist_gesetzlicher_vertreter	0	gesetzlicher Vertreter
+Kontrollkästchen 7a 7	schuldner.gv2.ist_herr	0	Herr
+Kontrollkästchen 8a 7	schuldner.gv2.ist_frau	0	Frau
+Kontrollkästchen 9a 7	schuldner.gv2.ist_sonstige	0	Sonstige
+Textfeld 13a 7	schuldner.gv2.name	0	Name
+Textfeld 14a 7	schuldner.gv2.vorname	0	Vorname(n)
+Textfeld 16a 9	schuldner.gv2.hausnummer	0	Hausnummer
+Textfeld 15a 8	schuldner.gv2.strasse	0	Straße
+Textfeld 18a 10	schuldner.gv2.ort	0	Ort
+Textfeld 17a 9	schuldner.gv2.plz	0	Postleitzahl
+Textfeld 19a 6	schuldner.gv2.land	0	Land (wenn nicht Deutschland)
+Kontrollkästchen 6a 7	schuldner.gv2.ist_gesetzlicher_vertreter	0	gesetzlicher Vertreter
+Kontrollkästchen 16c 7	schuldner.organ.ist_vertreten_durch	0	vertreten durch
+Textfeld 29c 7	schuldner.organ.funktion	0	Funktion
+Textfeld 30c 7	schuldner.organ.name	0	Name
+Textfeld 31c 7	schuldner.organ.vorname	0	ggf. Vorname(n)
+Textfeld 5012	titel.art	0	Art
+Textfeld 5011	titel.gericht	0	Gericht/Notar/Behörde
+Textfeld 5010	titel.datum	0	Datum
+Textfeld 509	titel.aktenzeichen	0	Geschäftszeichen
+Textfeld 1a 6	schuldner.bevollmaechtigter.ziffer	0	Ziffer
+Kontrollkästchen 378	schuldner.bevollmaechtigter.ist_herr	0	Herr
+Kontrollkästchen 377	schuldner.bevollmaechtigter.ist_frau	0	Frau
+Kontrollkästchen 376	schuldner.bevollmaechtigter.ist_unternehmen	0	Unternehmen
+Kontrollkästchen 375	schuldner.bevollmaechtigter.ist_sonstige	0	Sonstige
+Textfeld 11022	schuldner.bevollmaechtigter.name	0	Name/Firma
+Textfeld 11021	schuldner.bevollmaechtigter.vorname	0	ggf. Vorname(n)
+Textfeld 11020	schuldner.bevollmaechtigter.strasse	0	Straße
+Textfeld 11019	schuldner.bevollmaechtigter.hausnummer	0	Hausnummer
+Textfeld 17a 12	schuldner.bevollmaechtigter.plz	0	Postleitzahl
+Textfeld 18a 14	schuldner.bevollmaechtigter.ort	0	Ort
+Textfeld 10102	schuldner.bevollmaechtigter.land	0	Land (wenn nicht Deutschland)

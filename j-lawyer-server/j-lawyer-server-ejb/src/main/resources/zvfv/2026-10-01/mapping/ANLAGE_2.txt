@@ -28,8 +28,8 @@
 # Akte. Ein Kreuz, das die Software von sich aus setzt, ist eine Erklaerung, die niemand abgegeben
 # hat - bei der Versicherung nach § 752a Abs. 1 ZPO sogar eine anwaltliche.
 #
-# Ebenfalls offen: "gesetzlicher Vertreter" im Antragstellerblock und das Faxfeld - beides hat im
-# Vokabular keine Entsprechung.
+# Ebenfalls offen: "gesetzlicher Vertreter" im Antragstellerblock - der Antrag kommt von der
+# Kanzlei oder vom Glaeubiger selbst. Das Faxfeld ist inzwischen zugeordnet.
 
 Textfeld 838	empfaenger.name	1	Bezeichnung des Amtsgerichts
 Textfeld 837	empfaenger.strasse	0	Straße und Hausnummer oder gegebenenfalls Postfach
@@ -55,3 +55,7 @@ Textfeld 835	bevollmaechtigter.telefon	0	Telefon
 Textfeld 834	bevollmaechtigter.email	0	E-Mail
 Textfeld 345	akte.zeichen	0	Geschäftszeichen
 Textfeld 839	glaeubiger.name	0	Namen
+
+# --- Ergaenzt: Titel, Vertreter, Bevollmaechtigte, weitere Beteiligte (Beitrag eines Anwenders) ---
+Textfeld 832	schuldner.sonstige_bezeichnung	0	Sonstige
+Textfeld 833	bevollmaechtigter.fax	0	Fax

@@ -746,7 +746,7 @@ public class Anlage1MappingTest {
     @Test
     public void theProfileIsNotEmpty() throws Exception {
         assertFalse("ohne Zuordnungen fuellt das Profil nichts", profile().isEmpty());
-        assertEquals(47, profile().size());
+        assertEquals(149, profile().size());
     }
 
     @Test

@@ -666,6 +666,7 @@ import com.jdimension.jlawyer.documents.AcroFormFieldDescription;
 import com.jdimension.jlawyer.documents.AcroFormFillResult;
 import com.jdimension.jlawyer.documents.AcroFormFieldComparison;
 import com.jdimension.jlawyer.documents.AcroFormFiller;
+import com.jdimension.jlawyer.documents.FurtherPartiesPdfWriter;
 import com.jdimension.jlawyer.documents.ThirdPartyDebtorListPdfWriter;
 import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
@@ -1579,6 +1580,22 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
             }
         }
 
+        // Die Formulare haben je einen Block fuer Glaeubiger und Schuldner. Weitere Beteiligte
+        // gehoeren in eine weitere Anlage (Hinweisblatt zum Vollstreckungsauftrag 2.5, § 3 Abs. 2
+        // ZVFV); das Formular kreuzt "gemaess weiterer Anlage" an, und die Anlage liegt daneben.
+        // Auch sie wird vor dem ersten Dokument geschrieben.
+        byte[] furtherParties = null;
+        if (namesParties(forms)) {
+            List<ClaimLedgerParty> parties = this.claimLedgerService.getParties(ledger.getId());
+            List<ClaimLedgerParty> creditors = creditorsOf(parties);
+            List<ClaimLedgerParty> debtors = debtorsOf(measure, parties);
+            if (FurtherPartiesPdfWriter.isNeeded(creditors, debtors)) {
+                furtherParties = new FurtherPartiesPdfWriter().write(creditors, debtors,
+                        measure.getMeasureType() == null ? null : measure.getMeasureType().getName(),
+                        ledger.getArchiveFileKey().getFileNumber(), day);
+            }
+        }
+
         List<ArchiveFileDocumentsBean> documents = new ArrayList<>();
         EnforcementFormTemplate used = null;
 
@@ -1605,6 +1622,15 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
             link(measure, list, null, null);
         }
 
+        if (furtherParties != null) {
+            String name = this.formPreparation.documentName(measure, null, null);
+            name = name.substring(0, name.length() - ".pdf".length()) + " - weitere Beteiligte.pdf";
+            ArchiveFileDocumentsBean list = this.archiveFileService.addDocument(
+                    ledger.getArchiveFileKey().getId(), name, furtherParties, null, null);
+            documents.add(list);
+            link(measure, list, null, null);
+        }
+
         // Welche Fassung benutzt wurde, gehört an die Maßnahme: nach einer Ablösung des Formulars
         // muss eine Einreichung nachvollziehbar bleiben.
         measure.setFormTemplate(used);
@@ -1612,6 +1638,64 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
         this.measuresFacade.edit(measure);
 
         return documents;
+    }
+
+    /**
+     * Whether the forms of a measure include one with full blocks for creditor and debtor - the
+     * bailiff order (Anlage 1) and the two drafts the court adopts (Anlagen 3 and 5). Only these
+     * offer the tick "gemäß weiterer Anlage".
+     */
+    private static boolean namesParties(List<EnforcementMeasureTypeForm> forms) {
+        for (EnforcementMeasureTypeForm form : forms) {
+            String key = form.getFormKey();
+            if ("ANLAGE_1".equals(key) || "ANLAGE_3".equals(key) || "ANLAGE_5".equals(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<ClaimLedgerParty> creditorsOf(List<ClaimLedgerParty> parties) {
+        List<ClaimLedgerParty> creditors = new ArrayList<>();
+        for (ClaimLedgerParty party : parties) {
+            if (party.getRole() == ClaimPartyRole.CREDITOR) {
+                creditors.add(party);
+            }
+        }
+        return creditors;
+    }
+
+    /**
+     * The debtors a measure is directed against, as the ledger holds them.
+     *
+     * The measure names its debtors; the ledger's copies carry the chain of legal representatives,
+     * which the measure's own references do not load. Without them the blocks "vertreten durch"
+     * would stay empty for exactly the debtor the measure is against.
+     */
+    private static List<ClaimLedgerParty> debtorsOf(EnforcementMeasure measure,
+            List<ClaimLedgerParty> parties) {
+
+        List<ClaimLedgerParty> debtors = new ArrayList<>();
+        // Gegen wen die Maßnahme läuft, sagt die Maßnahme - nicht das Forderungskonto. Sie kann
+        // gegen einen Gesamtschuldner betrieben werden und gegen den anderen nicht.
+        for (ClaimLedgerParty named : measure.getDebtors()) {
+            ClaimLedgerParty loaded = named;
+            for (ClaimLedgerParty party : parties) {
+                if (party.getId() != null && party.getId().equals(named.getId())) {
+                    loaded = party;
+                    break;
+                }
+            }
+            debtors.add(loaded);
+        }
+        if (debtors.isEmpty()) {
+            for (ClaimLedgerParty party : parties) {
+                if (party.getRole() == ClaimPartyRole.DEBTOR) {
+                    debtors.add(party);
+                }
+            }
+        }
+        return debtors;
     }
 
     /**
@@ -2121,22 +2205,8 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
             boolean itemised) throws Exception {
 
         List<ClaimLedgerParty> parties = this.claimLedgerService.getParties(ledger.getId());
-        List<ClaimLedgerParty> creditors = new ArrayList<>();
-        for (ClaimLedgerParty party : parties) {
-            if (party.getRole() == ClaimPartyRole.CREDITOR) {
-                creditors.add(party);
-            }
-        }
-        // Gegen wen die Maßnahme läuft, sagt die Maßnahme - nicht das Forderungskonto. Sie kann
-        // gegen einen Gesamtschuldner betrieben werden und gegen den anderen nicht.
-        List<ClaimLedgerParty> debtors = new ArrayList<>(measure.getDebtors());
-        if (debtors.isEmpty()) {
-            for (ClaimLedgerParty party : parties) {
-                if (party.getRole() == ClaimPartyRole.DEBTOR) {
-                    debtors.add(party);
-                }
-            }
-        }
+        List<ClaimLedgerParty> creditors = creditorsOf(parties);
+        List<ClaimLedgerParty> debtors = debtorsOf(measure, parties);
 
         ClaimStatement statement =
                 this.claimLedgerService.assembleClaimStatement(ledger.getId(), day, false);

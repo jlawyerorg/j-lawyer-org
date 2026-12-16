@@ -51,3 +51,8 @@ Textfeld 845	bevollmaechtigter.vorname	0	ggf. Vorname(n)
 Textfeld 842	bevollmaechtigter.telefon	0	Telefon
 Textfeld 841	bevollmaechtigter.email	0	E-Mail
 Textfeld 839	akte.zeichen	0	Geschäftszeichen
+
+# --- Ergaenzt: Titel, Vertreter, Bevollmaechtigte, weitere Beteiligte (Beitrag eines Anwenders) ---
+Textfeld 854	schuldner.sonstige_bezeichnung	0	Sonstige
+Textfeld 840	bevollmaechtigter.fax	0	Fax
+Textfeld 209	bevollmaechtigter.safe_id	0	SAFE-ID
