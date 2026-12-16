@@ -89,7 +89,7 @@ jobs:
         # SonarCloud is a quality signal, not a build gate: a SonarCloud outage or a slow
         # report upload must not turn the pull request build red.
         continue-on-error: true
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@v9
         with:
           # socketTimeout: the ~40 MB report upload regularly takes close to the scanner's
           # default of 60s, which made the step fail intermittently with "request timed out".
