@@ -386,7 +386,9 @@ public class ToolRegistry {
                         new ToolParameter("caseId", "string", "Interne ID der Akte", true),
                         new ToolParameter("invoicePool", "string", "Name des Rechnungskreises", true),
                         new ToolParameter("invoiceType", "string", "Name des Rechnungstyps", true),
-                        new ToolParameter("currency", "string", "Währung im ISO-4217-Format (z.B. EUR)", true)),
+                        new ToolParameter("currency", "string", "Währung im ISO-4217-Format (z.B. EUR)", true),
+                        new ToolParameter("description", "string", "Beschreibung bzw. Einleitungstext der Rechnung (optional)", false),
+                        new ToolParameter("sender", "string", "Benutzername (principalId) des Rechnungsabsenders (optional; Standard: Anwalt der Akte, sonst der angemeldete Benutzer; gültige Werte über list_reference_data kind=users)", false)),
                 ToolDefinition.RISK_MEDIUM));
 
         TOOLS.add(new ToolDefinition("create_invoice_position", "Fügt eine Position zu einer bestehenden Rechnung hinzu.",
@@ -1743,6 +1745,9 @@ public class ToolRegistry {
                 case "add_party_to_case":
                     return "Beteiligten hinzufügen: " + args.getOrDefault("partyType", "");
                 case "create_invoice":
+                    if (hasArg(args, "sender")) {
+                        return "Rechnung erstellen: " + args.getOrDefault("invoiceType", "") + ", Absender: " + args.get("sender");
+                    }
                     return "Rechnung erstellen: " + args.getOrDefault("invoiceType", "");
                 case "create_invoice_position":
                     return "Rechnungsposition: " + args.getOrDefault("name", "");
@@ -4484,6 +4489,8 @@ public class ToolRegistry {
         String poolName = (String) args.get("invoicePool");
         String typeName = (String) args.get("invoiceType");
         String currency = (String) args.get("currency");
+        String description = (String) args.get("description");
+        String senderArg = (String) args.get("sender");
 
         if (caseId == null || caseId.trim().isEmpty()) {
             return ToolJsonUtils.error("Akten-ID fehlt");
@@ -4544,7 +4551,37 @@ public class ToolRegistry {
             return ToolJsonUtils.error("Akte nicht gefunden: " + caseId);
         }
 
+        // Resolve the invoice sender before creating the invoice, so an invalid sender leaves no half-done invoice.
+        // Same candidates and default as the sender combobox in InvoiceDialog.
+        List<AppUserBean> senderCandidates = UserSettings.getInstance().getLoginEnabledUsers();
+        String resolvedSender = null;
+        if (senderArg != null && !senderArg.trim().isEmpty()) {
+            resolvedSender = findLoginEnabledUser(senderCandidates, senderArg.trim());
+            if (resolvedSender == null) {
+                StringBuilder names = new StringBuilder();
+                for (AppUserBean u : senderCandidates) {
+                    if (names.length() > 0) {
+                        names.append(", ");
+                    }
+                    names.append(u.getPrincipalId());
+                }
+                return ToolJsonUtils.error("Rechnungsabsender nicht gefunden: " + senderArg + ". Verfügbare Benutzer: " + names.toString());
+            }
+        } else {
+            if (caseBean.getLawyer() != null && !caseBean.getLawyer().trim().isEmpty()) {
+                resolvedSender = findLoginEnabledUser(senderCandidates, caseBean.getLawyer().trim());
+            }
+            if (resolvedSender == null) {
+                resolvedSender = UserSettings.getInstance().getCurrentUser().getPrincipalId();
+            }
+        }
+
         Invoice created = svc.addInvoice(caseId, matchedPool, matchedType, currency.trim());
+        created.setSender(resolvedSender);
+        if (description != null && !description.trim().isEmpty()) {
+            created.setDescription(description.trim());
+        }
+        created = svc.updateInvoice(caseId, created);
 
         StringBuilder sb = new StringBuilder();
         sb.append("{\"success\": true");
@@ -4557,9 +4594,34 @@ public class ToolRegistry {
         }
         sb.append(", \"status\": \"").append(ToolJsonUtils.escapeJson(created.getStatusString())).append("\"");
         sb.append(", \"currency\": \"").append(ToolJsonUtils.escapeJson(created.getCurrency())).append("\"");
+        if (created.getSender() != null) {
+            sb.append(", \"sender\": \"").append(ToolJsonUtils.escapeJson(created.getSender())).append("\"");
+        }
+        if (created.getDescription() != null && !created.getDescription().isEmpty()) {
+            sb.append(", \"description\": \"").append(ToolJsonUtils.escapeJson(created.getDescription())).append("\"");
+        }
         sb.append(", \"caseFileNumber\": \"").append(ToolJsonUtils.escapeJson(caseBean.getFileNumber())).append("\"");
         sb.append("}");
         return sb.toString();
+    }
+
+    /**
+     * Finds a login-enabled user by principal id, ignoring case.
+     *
+     * @param users the login-enabled users
+     * @param principalId the principal id to look for
+     * @return the correctly spelled principal id, or null if there is no such user
+     */
+    private static String findLoginEnabledUser(List<AppUserBean> users, String principalId) {
+        if (users == null) {
+            return null;
+        }
+        for (AppUserBean u : users) {
+            if (u.getPrincipalId() != null && u.getPrincipalId().equalsIgnoreCase(principalId)) {
+                return u.getPrincipalId();
+            }
+        }
+        return null;
     }
 
     private String executeCreateInvoicePosition(JsonObject args) throws Exception {
