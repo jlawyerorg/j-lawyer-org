@@ -59,12 +59,18 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
 
     private static final String MODEL_DEFAULT = "(Standard)";
 
+    /** share of the width for the prompt list unless the user moved the divider */
+    private static final double DEFAULT_SPLIT_RATIO = 0.4;
+    /** the prompt list is never narrower than this when the dialog opens */
+    private static final int MIN_LIST_WIDTH = 200;
+
     static final int COL_SCHEDULED = 1;
     static final int COL_DEFAULT = 2;
     static final int COL_SUBMENU = 3;
     static final int COL_FUNCTION = 4;
 
     private JTable tblPrompts;
+    private JTextField txtSearch;
     private JSplitPane splitMain;
     private JTextField txtName;
     private JComboBox<String> cmbSubMenu;
@@ -97,6 +103,8 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
     public AssistantPromptV2SetupDialog(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        // 80 % of the screen, centered; the split pane is laid out once it has its real width
+        FrameUtils.fitDialogToScreen(this, 80f);
 
         this.resetDetails();
 
@@ -308,6 +316,66 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             model.setValueAt(isDefaultPrompt(other), i, COL_DEFAULT);
         }
         this.tblPrompts.repaint();
+    }
+
+    /**
+     * Filters the prompt table by the search field: every whitespace separated term must occur,
+     * case-insensitively, in the name, the prompt text or the system prompt.
+     */
+    @SuppressWarnings("unchecked")
+    private void applySearchFilter() {
+        if (!(this.tblPrompts.getRowSorter() instanceof TableRowSorter)) {
+            return;
+        }
+        TableRowSorter<TableModel> sorter = (TableRowSorter<TableModel>) this.tblPrompts.getRowSorter();
+        String text = this.txtSearch.getText();
+        if (text == null || text.trim().isEmpty()) {
+            sorter.setRowFilter(null);
+            return;
+        }
+        final String[] terms = text.trim().toLowerCase().split("\\s+");
+        sorter.setRowFilter(new RowFilter<TableModel, Integer>() {
+            @Override
+            public boolean include(RowFilter.Entry<? extends TableModel, ? extends Integer> entry) {
+                Object value = entry.getValue(0);
+                if (!(value instanceof AssistantPrompt)) {
+                    return false;
+                }
+                AssistantPrompt ap = (AssistantPrompt) value;
+                String haystack = (nullToEmpty(ap.getName()) + "\n" + nullToEmpty(ap.getPrompt()) + "\n"
+                        + nullToEmpty(ap.getSystemPrompt())).toLowerCase();
+                for (String term : terms) {
+                    if (!haystack.contains(term)) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        });
+    }
+
+    private static String nullToEmpty(String s) {
+        return s == null ? "" : s;
+    }
+
+    /**
+     * Selects the most recently added prompt (last model row) and scrolls to it. If the search
+     * filter hides it, the search is cleared first.
+     */
+    private void selectLastModelRow() {
+        int modelRow = this.tblPrompts.getModel().getRowCount() - 1;
+        if (modelRow < 0) {
+            return;
+        }
+        int viewRow = this.tblPrompts.convertRowIndexToView(modelRow);
+        if (viewRow < 0 && this.txtSearch != null && !this.txtSearch.getText().isEmpty()) {
+            this.txtSearch.setText("");
+            viewRow = this.tblPrompts.convertRowIndexToView(modelRow);
+        }
+        if (viewRow >= 0) {
+            this.tblPrompts.getSelectionModel().setSelectionInterval(viewRow, viewRow);
+            this.tblPrompts.scrollRectToVisible(this.tblPrompts.getCellRect(viewRow, 0, true));
+        }
     }
 
     private static boolean isDefaultPrompt(AssistantPrompt ap) {
@@ -604,6 +672,27 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         JScrollPane jScrollPane1 = new JScrollPane();
         jScrollPane1.setViewportView(tblPrompts);
 
+        txtSearch = new JTextField();
+        txtSearch.putClientProperty("JTextField.placeholderText", "Suche: Name, Prompt, Systemprompt");
+        txtSearch.putClientProperty("JTextField.showClearButton", true);
+        txtSearch.setToolTipText("Durchsucht Name, Prompt-Text und Systemprompt; mehrere Begriffe müssen alle vorkommen");
+        txtSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                applySearchFilter();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                applySearchFilter();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                applySearchFilter();
+            }
+        });
+
         cmdAdd = new JButton();
         cmdAdd.setIcon(new ImageIcon(getClass().getResource("/icons/edit_add.png")));
         cmdAdd.addActionListener(e -> cmdAddActionPerformed(e));
@@ -633,7 +722,9 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                 jPanel1Layout.createParallelGroup(GroupLayout.Alignment.LEADING)
                         .addGroup(jPanel1Layout.createSequentialGroup()
                                 .addContainerGap()
-                                .addComponent(jScrollPane1, 150, 441, Short.MAX_VALUE)
+                                .addGroup(jPanel1Layout.createParallelGroup(GroupLayout.Alignment.LEADING)
+                                        .addComponent(txtSearch, 150, 441, Short.MAX_VALUE)
+                                        .addComponent(jScrollPane1, 150, 441, Short.MAX_VALUE))
                                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
                                 .addGroup(jPanel1Layout.createParallelGroup(GroupLayout.Alignment.LEADING)
                                         .addComponent(cmdAdd)
@@ -648,7 +739,10 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
                         .addGroup(jPanel1Layout.createSequentialGroup()
                                 .addContainerGap()
                                 .addGroup(jPanel1Layout.createParallelGroup(GroupLayout.Alignment.LEADING)
-                                        .addComponent(jScrollPane1, GroupLayout.DEFAULT_SIZE, 528, Short.MAX_VALUE)
+                                        .addGroup(jPanel1Layout.createSequentialGroup()
+                                                .addComponent(txtSearch, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
+                                                .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
+                                                .addComponent(jScrollPane1, GroupLayout.DEFAULT_SIZE, 528, Short.MAX_VALUE))
                                         .addGroup(jPanel1Layout.createSequentialGroup()
                                                 .addComponent(cmdAdd)
                                                 .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
@@ -896,14 +990,54 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
         splitMain = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, jPanel1, pnlDetails);
         splitMain.setResizeWeight(0.4);
         splitMain.setContinuousLayout(true);
-        splitMain.setOneTouchExpandable(true);
-        splitMain.setBorder(BorderFactory.createEmptyBorder(6, 6, 0, 0));
+        // same look as the other assistant dialogs: slim dark divider, no one-touch arrows, no border
+        ComponentUtils.decorateSplitPane(splitMain);
         getContentPane().setLayout(new java.awt.BorderLayout());
         getContentPane().add(splitMain, java.awt.BorderLayout.CENTER);
 
         pack();
-        ComponentUtils.restoreSplitPane(splitMain, this.getClass(), "splitMain");
-        ComponentUtils.persistSplitPane(splitMain, this.getClass(), "splitMain");
+        this.initSplitPaneDivider(pnlDetails);
+        ComponentUtils.persistSplitPaneRatio(splitMain, this.getClass(), "splitMain");
+    }
+
+    /**
+     * Places the divider of the main split pane once the pane has its real width: at the stored
+     * ratio (default 40 % for the prompt list), but never so far right that the details on the
+     * right side do not fit completely.
+     *
+     * @param pnlDetails the details panel on the right side
+     */
+    private void initSplitPaneDivider(JPanel pnlDetails) {
+        double storedRatio = DEFAULT_SPLIT_RATIO;
+        try {
+            String ratioStr = ClientSettings.getInstance().getConfiguration("split.ratio." + this.getClass().getName() + ".splitMain", "");
+            if (!ratioStr.isEmpty()) {
+                storedRatio = Double.parseDouble(ratioStr);
+            }
+        } catch (Exception ex) {
+            log.warn("Invalid divider ratio for the prompt dialog, using the default", ex);
+        }
+        final double ratio = (storedRatio > 0.05 && storedRatio < 0.95) ? storedRatio : DEFAULT_SPLIT_RATIO;
+        splitMain.addComponentListener(new java.awt.event.ComponentAdapter() {
+            private boolean applied = false;
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                int width = splitMain.getWidth();
+                if (applied || width <= 0) {
+                    return;
+                }
+                applied = true;
+                int location = (int) (width * ratio);
+                // the details need their preferred width; the list keeps at least its minimum
+                int maxLocation = width - pnlDetails.getPreferredSize().width - splitMain.getDividerSize()
+                        - splitMain.getInsets().left - splitMain.getInsets().right;
+                int minLocation = MIN_LIST_WIDTH;
+                location = Math.min(location, maxLocation);
+                location = Math.max(location, minLocation);
+                splitMain.setDividerLocation(location);
+            }
+        });
     }
 
 
@@ -961,7 +1095,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             this.syncDefaultFlags(savedPrompt);
 
             ((DefaultTableModel) this.tblPrompts.getModel()).addRow(toRow(savedPrompt));
-            this.tblPrompts.getSelectionModel().setSelectionInterval(this.tblPrompts.getRowCount() - 1, this.tblPrompts.getRowCount() - 1);
+            this.selectLastModelRow();
             this.refreshSubMenuModel();
 
         } catch (Exception ex) {
@@ -1077,7 +1211,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             AssistantAccess.getInstance().flushCustomPrompts();
 
             ((DefaultTableModel) this.tblPrompts.getModel()).addRow(toRow(savedPrompt));
-            this.tblPrompts.getSelectionModel().setSelectionInterval(this.tblPrompts.getRowCount() - 1, this.tblPrompts.getRowCount() - 1);
+            this.selectLastModelRow();
             this.updatedUI(savedPrompt);
 
         } catch (Exception ex) {
@@ -1234,10 +1368,7 @@ public class AssistantPromptV2SetupDialog extends javax.swing.JDialog {
             this.syncDefaultFlags(savedPrompt);
 
             ((DefaultTableModel) this.tblPrompts.getModel()).addRow(toRow(savedPrompt));
-            int modelRow = this.tblPrompts.getModel().getRowCount() - 1;
-            int viewRow = this.tblPrompts.convertRowIndexToView(modelRow);
-            this.tblPrompts.getSelectionModel().setSelectionInterval(viewRow, viewRow);
-            this.tblPrompts.scrollRectToVisible(this.tblPrompts.getCellRect(viewRow, 0, true));
+            this.selectLastModelRow();
             this.refreshSubMenuModel();
             this.updatedUI(savedPrompt);
 
