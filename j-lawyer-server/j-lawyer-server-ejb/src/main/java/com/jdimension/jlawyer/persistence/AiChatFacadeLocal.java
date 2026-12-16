@@ -716,4 +716,13 @@ public interface AiChatFacadeLocal {
      * @return the owner's chats without case
      */
     List<AiChat> findByOwnerWithoutCase(String owner);
+
+    /**
+     * Deletes the chats produced by scheduled prompts whose last activity lies before the cutoff.
+     * Their messages are removed by the foreign key cascade.
+     *
+     * @param cutoff chats last active before this point in time are deleted
+     * @return the number of deleted chats
+     */
+    int removeScheduledInactiveBefore(java.util.Date cutoff);
 }

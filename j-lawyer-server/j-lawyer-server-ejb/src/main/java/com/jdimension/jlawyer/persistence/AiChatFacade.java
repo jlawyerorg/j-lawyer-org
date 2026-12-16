@@ -728,4 +728,11 @@ public class AiChatFacade extends AbstractFacade<AiChat> implements AiChatFacade
         return em.createNamedQuery("AiChat.findByOwnerWithoutCase", AiChat.class)
                 .setParameter("owner", owner).getResultList();
     }
+
+    @Override
+    public int removeScheduledInactiveBefore(java.util.Date cutoff) {
+        // bulk delete: the messages go with the ON DELETE CASCADE of ai_chat_messages.chat_id
+        return em.createQuery("DELETE FROM AiChat c WHERE c.scheduleId IS NOT NULL AND c.lastActivity < :cutoff")
+                .setParameter("cutoff", cutoff).executeUpdate();
+    }
 }

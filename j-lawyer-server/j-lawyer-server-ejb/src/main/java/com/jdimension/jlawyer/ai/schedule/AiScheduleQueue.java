@@ -662,6 +662,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.ai.schedule;
 
+import com.jdimension.jlawyer.persistence.AiChatFacadeLocal;
 import com.jdimension.jlawyer.persistence.AiPromptSchedule;
 import com.jdimension.jlawyer.persistence.AiPromptScheduleFacadeLocal;
 import com.jdimension.jlawyer.persistence.AiPromptScheduleRun;
@@ -717,6 +718,9 @@ public class AiScheduleQueue implements AiScheduleQueueLocal {
     /** finished runs are kept this many days in the run history */
     static final int RUN_HISTORY_RETENTION_DAYS = 14;
 
+    /** chats of scheduled prompts are kept this many days after their last activity, unless configured */
+    static final int DEFAULT_CHAT_RETENTION_DAYS = 90;
+
     /** the run history is cleaned up at most this often */
     private static final long CLEANUP_INTERVAL_MILLIS = 60L * 60L * 1000L;
 
@@ -736,6 +740,9 @@ public class AiScheduleQueue implements AiScheduleQueueLocal {
 
     @EJB
     private ServerSettingsBeanFacadeLocal settingsFacade;
+
+    @EJB
+    private AiChatFacadeLocal chatFacade;
 
     @EJB
     private AiScheduleRunnerLocal runner;
@@ -824,6 +831,48 @@ public class AiScheduleQueue implements AiScheduleQueueLocal {
         } catch (Throwable t) {
             log.error("Could not clean up the run history of scheduled prompts", t);
         }
+        this.cleanupScheduledChats(now);
+    }
+
+    /**
+     * Deletes chats of scheduled prompts that have been inactive for longer than the configured
+     * retention period. A retention of 0 days keeps them forever.
+     *
+     * @param now the current time in milliseconds
+     */
+    private void cleanupScheduledChats(long now) {
+        try {
+            int days = this.getChatRetentionDays();
+            if (days <= 0) {
+                return;
+            }
+            java.util.Date cutoff = new java.util.Date(now - days * 24L * 60L * 60L * 1000L);
+            int removed = this.chatFacade.removeScheduledInactiveBefore(cutoff);
+            if (removed > 0) {
+                log.info("Removed " + removed + " scheduled chats without activity for more than " + days + " days");
+            }
+        } catch (Throwable t) {
+            log.error("Could not clean up the chats of scheduled prompts", t);
+        }
+    }
+
+    /**
+     * Reads the retention period for chats of scheduled prompts. Unlike {@link #getIntSetting},
+     * 0 is a valid value here: it keeps the chats forever.
+     *
+     * @return the retention in days, 0 or less to keep the chats
+     */
+    private int getChatRetentionDays() {
+        String key = ServerSettingsKeys.SERVERCONF_AI_SCHEDULES_CHAT_RETENTION_DAYS;
+        try {
+            ServerSettingsBean s = this.settingsFacade.find(key);
+            if (s != null && s.getSettingValue() != null && !s.getSettingValue().trim().isEmpty()) {
+                return Integer.parseInt(s.getSettingValue().trim());
+            }
+        } catch (Exception ex) {
+            log.warn("Invalid value for server setting " + key + ", using " + DEFAULT_CHAT_RETENTION_DAYS);
+        }
+        return DEFAULT_CHAT_RETENTION_DAYS;
     }
 
     private void failHangingRuns() {

@@ -926,6 +926,9 @@ public class ServerSettingsKeys {
     public static final String SERVERCONF_AI_SCHEDULES_MAXTOOLROUNDS="jlawyer.server.ai.schedules.maxtoolrounds";
     @SettingAccess(read = SettingRole.LOGIN, write = SettingRole.ADMIN)
     public static final String SERVERCONF_AI_SCHEDULES_MAXRUNTIME_MINUTES="jlawyer.server.ai.schedules.maxruntime.minutes";
+    // chats produced by scheduled prompts are deleted after this many days without activity; 0 keeps them
+    @SettingAccess(read = SettingRole.LOGIN, write = SettingRole.ADMIN)
+    public static final String SERVERCONF_AI_SCHEDULES_CHAT_RETENTION_DAYS="jlawyer.server.ai.schedules.chatretention.days";
 
     // In-browser Office editing (OpenSpec add-web-client, Decision 6): connection to the external
     // document server (Collabora / OnlyOffice). provider = none|collabora|onlyoffice.

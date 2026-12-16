@@ -802,6 +802,8 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
         spnSchedulesMaxToolRounds = new javax.swing.JSpinner();
         lblSchedulesMaxRuntime = new javax.swing.JLabel();
         spnSchedulesMaxRuntime = new javax.swing.JSpinner();
+        lblSchedulesChatRetention = new javax.swing.JLabel();
+        spnSchedulesChatRetention = new javax.swing.JSpinner();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         setTitle("Assistent Ingo");
@@ -1121,6 +1123,29 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
         pnlSchedules.add(spnSchedulesMaxRuntime, gridBagConstraints);
+        lblSchedulesChatRetention.setText("Chats aufbewahren (Tage, 0 = unbegrenzt):");
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 15, 3, 3);
+        pnlSchedules.add(lblSchedulesChatRetention, gridBagConstraints);
+        spnSchedulesChatRetention.setModel(new javax.swing.SpinnerNumberModel(90, 0, 3650, 1));
+        spnSchedulesChatRetention.setToolTipText("Chats aus zeitgesteuerten Prompts werden nach dieser Zahl von Tagen ohne Aktivität automatisch gelöscht");
+        spnSchedulesChatRetention.addChangeListener(new javax.swing.event.ChangeListener() {
+            public void stateChanged(javax.swing.event.ChangeEvent evt) {
+                spnSchedulesChatRetentionStateChanged(evt);
+            }
+        });
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 3);
+        pnlSchedules.add(spnSchedulesChatRetention, gridBagConstraints);
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
@@ -1205,6 +1230,10 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
         this.storeScheduleLimit(ServerSettings.SERVERCONF_AI_SCHEDULES_MAXRUNTIME_MINUTES, this.spnSchedulesMaxRuntime);
     }//GEN-LAST:event_spnSchedulesMaxRuntimeStateChanged
 
+    private void spnSchedulesChatRetentionStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_spnSchedulesChatRetentionStateChanged
+        this.storeScheduleLimit(ServerSettings.SERVERCONF_AI_SCHEDULES_CHAT_RETENTION_DAYS, this.spnSchedulesChatRetention);
+    }//GEN-LAST:event_spnSchedulesChatRetentionStateChanged
+
     /**
      * Loads the global settings for scheduled prompts into the dialog.
      */
@@ -1216,6 +1245,7 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
             this.spnSchedulesMaxTargets.setValue(clampSetting(ss, ServerSettings.SERVERCONF_AI_SCHEDULES_MAXTARGETS, 50, 1, 1000));
             this.spnSchedulesMaxToolRounds.setValue(clampSetting(ss, ServerSettings.SERVERCONF_AI_SCHEDULES_MAXTOOLROUNDS, 15, 1, 100));
             this.spnSchedulesMaxRuntime.setValue(clampSetting(ss, ServerSettings.SERVERCONF_AI_SCHEDULES_MAXRUNTIME_MINUTES, 30, 1, 600));
+            this.spnSchedulesChatRetention.setValue(clampSetting(ss, ServerSettings.SERVERCONF_AI_SCHEDULES_CHAT_RETENTION_DAYS, 90, 0, 3650));
         } catch (Throwable t) {
             log.warn("Unable to load the settings for scheduled prompts", t);
         } finally {
@@ -1479,12 +1509,14 @@ public class AssistantSetupDialog extends javax.swing.JDialog {
     private javax.swing.JSpinner spnPreSaveLimit;
     private javax.swing.JSpinner spnReadTimeout;
     private javax.swing.JCheckBox chkSchedulesEnabled;
+    private javax.swing.JLabel lblSchedulesChatRetention;
     private javax.swing.JLabel lblSchedulesMaxRuntime;
     private javax.swing.JLabel lblSchedulesMaxTargets;
     private javax.swing.JLabel lblSchedulesMaxToolRounds;
     private javax.swing.JPanel pnlAuth;
     private javax.swing.JPanel pnlConfig;
     private javax.swing.JPanel pnlSchedules;
+    private javax.swing.JSpinner spnSchedulesChatRetention;
     private javax.swing.JSpinner spnSchedulesMaxRuntime;
     private javax.swing.JSpinner spnSchedulesMaxTargets;
     private javax.swing.JSpinner spnSchedulesMaxToolRounds;
