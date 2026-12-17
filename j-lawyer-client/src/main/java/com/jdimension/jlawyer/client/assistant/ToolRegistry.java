@@ -67,7 +67,9 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.SocketTimeoutException;
 import java.net.URLEncoder;
+import java.math.RoundingMode;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Arrays;
@@ -128,6 +130,11 @@ public class ToolRegistry {
     private static final int MAX_MAIL_PAGES = 10;
     private static final int MAX_MAIL_BODY_CHARS = 30000;
     private static final int MAX_DOCUMENT_NAME_CHARS = 250;
+    /** Display names of contacts shown in tool call summaries, by contact id. */
+    private final java.util.Map<String, String> contactDisplayNameCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Invoice descriptions can be long cover letters - keep result lists of search_invoices compact. */
+    private static final int MAX_INVOICE_DESCRIPTION_CHARS = 500;
     private static final int MAX_NAME_CLASH_RETRIES = 5;
 
     private static final List<ToolDefinition> TOOLS = new ArrayList<>();
@@ -298,13 +305,20 @@ public class ToolRegistry {
                 + "Mit query: Textsuche (case-insensitiv, contains) in Rechnungsnummer, Name, Vorname und Firma des Kontakts; Ergebnisse auf 50 begrenzt. "
                 + "Mit fromDate und toDate: offene Rechnungen, deren Erstellungsdatum in dem Zeitraum liegt, seitenweise (20 pro Seite); gibt totalInvoices, page, totalPages und hasMore zurück. "
                 + "Mit caseId: alle offenen Rechnungen dieser Akte, ohne Seiten. "
-                + "caseId, query und Zeitraum können nicht miteinander kombiniert werden.",
+                + "caseId, query und Zeitraum können nicht miteinander kombiniert werden. "
+                + "Je Rechnung u. a. description (Beschreibung, auf " + MAX_INVOICE_DESCRIPTION_CHARS + " Zeichen gekürzt; dann descriptionTruncated=true) "
+                + "und sender (Benutzername des Rechnungsabsenders), außerdem Leistungszeitraum (periodFrom, periodTo), paymentType "
+                + "sowie die Dokument-IDs des Rechnungsdokuments (invoiceDocumentId) und der E-Rechnung (electronicInvoiceDocumentId), sofern bereits erzeugt.",
                 Arrays.asList(
                         new ToolParameter("query", "string", "Suchbegriff (optional, nicht mit fromDate/toDate oder caseId kombinierbar)", false),
                         new ToolParameter("fromDate", "string", "Startdatum im Format yyyy-MM-dd (optional, nur zusammen mit toDate)", false),
                         new ToolParameter("toDate", "string", "Enddatum im Format yyyy-MM-dd (optional, nur zusammen mit fromDate)", false),
                         new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1); gilt ohne Filter und mit fromDate/toDate", false),
                         new ToolParameter("caseId", "string", "Interne ID der Akte (optional): nur die offenen Rechnungen dieser Akte, nicht mit query oder fromDate/toDate kombinierbar", false))));
+
+        TOOLS.add(new ToolDefinition("get_invoice_positions", "Gibt die Positionen einer Rechnung in ihrer Reihenfolge zurück: je Position Bezeichnung, Beschreibung, Menge, Einzelpreis, Steuersatz und Nettobetrag (total). "
+                + "Die Rechnungs-ID liefert search_invoices.",
+                Arrays.asList(new ToolParameter("invoiceId", "string", "ID der Rechnung", true))));
 
         TOOLS.add(new ToolDefinition("get_document_content", "Gibt den Inhalt eines Dokuments als Base64-kodierten String zurück.",
                 Arrays.asList(new ToolParameter("documentId", "string", "ID des Dokuments", true))));
@@ -388,17 +402,23 @@ public class ToolRegistry {
                         new ToolParameter("invoiceType", "string", "Name des Rechnungstyps", true),
                         new ToolParameter("currency", "string", "Währung im ISO-4217-Format (z.B. EUR)", true),
                         new ToolParameter("description", "string", "Beschreibung bzw. Einleitungstext der Rechnung (optional)", false),
-                        new ToolParameter("sender", "string", "Benutzername (principalId) des Rechnungsabsenders (optional; Standard: Anwalt der Akte, sonst der angemeldete Benutzer; gültige Werte über list_reference_data kind=users)", false)),
+                        new ToolParameter("sender", "string", "Benutzername (principalId) des Rechnungsabsenders (optional; Standard: Anwalt der Akte, sonst der angemeldete Benutzer; gültige Werte über list_reference_data kind=users)", false),
+                        new ToolParameter("recipientContactId", "string", "ID des Kontakts, der die Rechnung erhält; muss Beteiligter der Akte sein, siehe get_parties_for_case (optional; Standard: der Mandant der Akte, wenn es genau einen gibt, sonst bleibt der Empfänger leer)", false),
+                        new ToolParameter("name", "string", "Bezeichnung der Rechnung (optional; Standard: Wegen der Akte)", false),
+                        new ToolParameter("dueDate", "string", "Fälligkeitsdatum im Format yyyy-MM-dd (optional; Standard: heute plus Zahlungsziel des Rechnungskreises)", false),
+                        new ToolParameter("periodFrom", "string", "Beginn des Leistungszeitraums im Format yyyy-MM-dd (optional; Standard: Anlagedatum der Akte)", false),
+                        new ToolParameter("periodTo", "string", "Ende des Leistungszeitraums im Format yyyy-MM-dd (optional; Standard: heute)", false),
+                        new ToolParameter("paymentType", "string", "Zahlungsart: BANKTRANSFER (Überweisung), DIRECTDEBIT (Lastschrift, nur wenn beim Empfänger ein Lastschriftmandat hinterlegt ist) oder OTHER (Sonstige) (optional; Standard: BANKTRANSFER)", false)),
                 ToolDefinition.RISK_MEDIUM));
 
-        TOOLS.add(new ToolDefinition("create_invoice_position", "Fügt eine Position zu einer bestehenden Rechnung hinzu.",
+        TOOLS.add(new ToolDefinition("create_invoice_position", "Fügt eine Position am Ende einer bestehenden Rechnung hinzu.",
                 Arrays.asList(
                         new ToolParameter("invoiceId", "string", "ID der Rechnung", true),
                         new ToolParameter("name", "string", "Bezeichnung der Position", true),
                         new ToolParameter("units", "string", "Menge (Dezimalzahl)", true),
                         new ToolParameter("unitPrice", "string", "Einzelpreis (Dezimalzahl)", true),
                         new ToolParameter("description", "string", "Beschreibung (optional)", false),
-                        new ToolParameter("taxRate", "string", "Steuersatz in Prozent (Standard: 19.0)", false)),
+                        new ToolParameter("taxRate", "string", "Steuersatz in Prozent; nur die in den Einstellungen konfigurierten Steuersätze sind erlaubt (Standard: 19, wenn konfiguriert, sonst der erste konfigurierte Satz)", false)),
                 ToolDefinition.RISK_MEDIUM));
 
         TOOLS.add(new ToolDefinition("create_instant_message", "Erstellt eine Verfügung/Sofortnachricht in einer Akte oder, ohne caseId, eine allgemeine Kanzlei-Nachricht ohne Aktenbezug.",
@@ -818,7 +838,7 @@ public class ToolRegistry {
         addGroup("calendar", "Kalender: Wiedervorlagen, Fristen und Termine lesen, anlegen und ändern, freie Zeitfenster finden",
                 "get_events_for_case", "get_open_events", "find_free_slots", "create_event", "update_event");
         addGroup("finance", "Rechnungen und Rechnungspositionen, Zeiterfassung (Timesheets und Zeiteinträge)",
-                "search_invoices", "create_invoice", "create_invoice_position", "get_open_timesheets",
+                "search_invoices", "get_invoice_positions", "create_invoice", "create_invoice_position", "get_open_timesheets",
                 "get_timesheet_positions", "create_timesheet_position");
         addGroup("mail", "E-Mails suchen, lesen, in Akten ablegen, senden und in Postfachordner verschieben",
                 "search_emails", "get_email", "save_email_to_case", "send_email", "list_email_folders", "move_email_to_folder");
@@ -1305,6 +1325,8 @@ public class ToolRegistry {
                     return executeCreateInvoice(args);
                 case "create_invoice_position":
                     return executeCreateInvoicePosition(args);
+                case "get_invoice_positions":
+                    return executeGetInvoicePositions(args);
                 case "create_instant_message":
                     return executeCreateInstantMessage(args);
                 case "create_case":
@@ -1744,11 +1766,18 @@ public class ToolRegistry {
                     return "Kontakt erstellen/suchen: " + args.getOrDefault("name", args.getOrDefault("company", ""));
                 case "add_party_to_case":
                     return "Beteiligten hinzufügen: " + args.getOrDefault("partyType", "");
-                case "create_invoice":
+                case "create_invoice": {
+                    StringBuilder summary = new StringBuilder("Rechnung erstellen: ").append(args.getOrDefault("invoiceType", ""));
                     if (hasArg(args, "sender")) {
-                        return "Rechnung erstellen: " + args.getOrDefault("invoiceType", "") + ", Absender: " + args.get("sender");
+                        summary.append(", Absender: ").append(args.get("sender"));
                     }
-                    return "Rechnung erstellen: " + args.getOrDefault("invoiceType", "");
+                    if (hasArg(args, "recipientContactId")) {
+                        summary.append(", Empfänger: ").append(resolveContactDisplayName(args.get("recipientContactId").toString().trim()));
+                    } else {
+                        summary.append(", Empfänger: Mandant der Akte");
+                    }
+                    return summary.toString();
+                }
                 case "create_invoice_position":
                     return "Rechnungsposition: " + args.getOrDefault("name", "");
                 case "create_instant_message":
@@ -1774,6 +1803,8 @@ public class ToolRegistry {
                     return "Alle offenen Timesheets";
                 case "get_timesheet_positions":
                     return "Zeiteinträge: " + args.getOrDefault("timesheetId", "");
+                case "get_invoice_positions":
+                    return "Rechnungspositionen: " + args.getOrDefault("invoiceId", "");
                 case "create_timesheet_position":
                     return "Zeiteintrag erstellen: " + args.getOrDefault("name", "");
                 case "list_case_folders":
@@ -3762,6 +3793,36 @@ public class ToolRegistry {
             sb.append(", \"contactId\": \"").append(ToolJsonUtils.escapeJson(inv.getContact().getId())).append("\"");
             sb.append(", \"contactName\": \"").append(ToolJsonUtils.escapeJson(inv.getContact().toDisplayName())).append("\"");
         }
+        if (inv.getSender() != null && !inv.getSender().trim().isEmpty()) {
+            sb.append(", \"sender\": \"").append(ToolJsonUtils.escapeJson(inv.getSender())).append("\"");
+        }
+        if (inv.getPeriodFrom() != null) {
+            sb.append(", \"periodFrom\": \"").append(sdf.format(inv.getPeriodFrom())).append("\"");
+        }
+        if (inv.getPeriodTo() != null) {
+            sb.append(", \"periodTo\": \"").append(sdf.format(inv.getPeriodTo())).append("\"");
+        }
+        if (inv.getPaymentType() != null) {
+            sb.append(", \"paymentType\": \"").append(ToolJsonUtils.escapeJson(inv.getPaymentType())).append("\"");
+        }
+        if (inv.getInvoiceDocument() != null) {
+            sb.append(", \"invoiceDocumentId\": \"").append(ToolJsonUtils.escapeJson(inv.getInvoiceDocument().getId())).append("\"");
+        }
+        if (inv.getElectronicInvoiceDocument() != null) {
+            sb.append(", \"electronicInvoiceDocumentId\": \"").append(ToolJsonUtils.escapeJson(inv.getElectronicInvoiceDocument().getId())).append("\"");
+        }
+        String description = inv.getDescription();
+        if (description != null && !description.trim().isEmpty()) {
+            description = description.trim();
+            boolean truncated = description.length() > MAX_INVOICE_DESCRIPTION_CHARS;
+            if (truncated) {
+                description = description.substring(0, MAX_INVOICE_DESCRIPTION_CHARS);
+            }
+            sb.append(", \"description\": \"").append(ToolJsonUtils.escapeJson(description)).append("\"");
+            if (truncated) {
+                sb.append(", \"descriptionTruncated\": true");
+            }
+        }
         sb.append("}");
     }
 
@@ -4491,6 +4552,9 @@ public class ToolRegistry {
         String currency = (String) args.get("currency");
         String description = (String) args.get("description");
         String senderArg = (String) args.get("sender");
+        String recipientArg = (String) args.get("recipientContactId");
+        String nameArg = (String) args.get("name");
+        String paymentTypeArg = (String) args.get("paymentType");
 
         if (caseId == null || caseId.trim().isEmpty()) {
             return ToolJsonUtils.error("Akten-ID fehlt");
@@ -4503,6 +4567,25 @@ public class ToolRegistry {
         }
         if (currency == null || currency.trim().isEmpty()) {
             return ToolJsonUtils.error("Währung fehlt");
+        }
+
+        Date dueDate;
+        Date periodFrom;
+        Date periodTo;
+        try {
+            dueDate = parseInvoiceDate(args, "dueDate");
+            periodFrom = parseInvoiceDate(args, "periodFrom");
+            periodTo = parseInvoiceDate(args, "periodTo");
+        } catch (IllegalArgumentException iae) {
+            return ToolJsonUtils.error(iae.getMessage());
+        }
+
+        String paymentType = null;
+        if (paymentTypeArg != null && !paymentTypeArg.trim().isEmpty()) {
+            paymentType = paymentTypeArg.trim().toUpperCase();
+            if (!Invoice.PAYMENTTYPES.contains(paymentType)) {
+                return ToolJsonUtils.error("Ungültige Zahlungsart: " + paymentTypeArg + ". Erlaubt: " + String.join(", ", Invoice.PAYMENTTYPES));
+            }
         }
 
         // Validate invoice pool
@@ -4576,10 +4659,76 @@ public class ToolRegistry {
             }
         }
 
+        // Resolve the recipient before creating the invoice, so an invalid recipient leaves no half-done invoice.
+        // Candidates are the case parties, as in the recipient popup of InvoiceDialog.
+        List<ArchiveFileAddressesBean> parties = svc.getInvolvementDetailsForCase(caseId);
+        AddressBean recipient = null;
+        boolean recipientDefaulted = false;
+        if (recipientArg != null && !recipientArg.trim().isEmpty()) {
+            for (ArchiveFileAddressesBean p : parties) {
+                if (p.getAddressKey() != null && recipientArg.trim().equals(p.getAddressKey().getId())) {
+                    recipient = p.getAddressKey();
+                    break;
+                }
+            }
+            if (recipient == null) {
+                return ToolJsonUtils.error("Empfänger ist kein Beteiligter der Akte: " + recipientArg + ". Beteiligte über get_parties_for_case ermitteln.");
+            }
+        } else {
+            AddressBean singleClient = null;
+            int clientCount = 0;
+            for (ArchiveFileAddressesBean p : parties) {
+                if (p.getAddressKey() != null && p.getReferenceType() != null
+                        && "MANDANT".equalsIgnoreCase(p.getReferenceType().getPlaceHolder())) {
+                    // the same contact may be involved several times in the client role
+                    if (singleClient == null || !singleClient.getId().equals(p.getAddressKey().getId())) {
+                        clientCount++;
+                    }
+                    singleClient = p.getAddressKey();
+                }
+            }
+            if (clientCount == 1) {
+                recipient = singleClient;
+                recipientDefaulted = true;
+            }
+        }
+
+        // Same rule as InvoiceDialog: direct debit is only offered for recipients with a SEPA mandate
+        if (Invoice.PAYMENTTYPE_DIRECTDEBIT.equals(paymentType)
+                && (recipient == null || recipient.getSepaReference() == null || recipient.getSepaReference().trim().isEmpty())) {
+            return ToolJsonUtils.error("Zahlungsart DIRECTDEBIT nur möglich, wenn beim Empfänger ein Lastschriftmandat hinterlegt ist");
+        }
+
+        // Validate the service period against the defaults addInvoice applies (case creation date resp. today)
+        LocalDate effectivePeriodFrom = toLocalDate(periodFrom != null ? periodFrom
+                : (caseBean.getDateCreated() != null ? caseBean.getDateCreated() : new Date()));
+        LocalDate effectivePeriodTo = toLocalDate(periodTo != null ? periodTo : new Date());
+        if (effectivePeriodFrom.isAfter(effectivePeriodTo)) {
+            return ToolJsonUtils.error("Beginn des Leistungszeitraums (" + effectivePeriodFrom + ") liegt nach dessen Ende (" + effectivePeriodTo + ")");
+        }
+
         Invoice created = svc.addInvoice(caseId, matchedPool, matchedType, currency.trim());
         created.setSender(resolvedSender);
         if (description != null && !description.trim().isEmpty()) {
             created.setDescription(description.trim());
+        }
+        if (recipient != null) {
+            created.setContact(recipient);
+        }
+        if (nameArg != null && !nameArg.trim().isEmpty()) {
+            created.setName(nameArg.trim());
+        }
+        if (dueDate != null) {
+            created.setDueDate(dueDate);
+        }
+        if (periodFrom != null) {
+            created.setPeriodFrom(periodFrom);
+        }
+        if (periodTo != null) {
+            created.setPeriodTo(periodTo);
+        }
+        if (paymentType != null) {
+            created.setPaymentType(paymentType);
         }
         created = svc.updateInvoice(caseId, created);
 
@@ -4600,9 +4749,83 @@ public class ToolRegistry {
         if (created.getDescription() != null && !created.getDescription().isEmpty()) {
             sb.append(", \"description\": \"").append(ToolJsonUtils.escapeJson(created.getDescription())).append("\"");
         }
+        if (created.getContact() != null) {
+            sb.append(", \"recipientContactId\": \"").append(ToolJsonUtils.escapeJson(created.getContact().getId())).append("\"");
+            sb.append(", \"recipientName\": \"").append(ToolJsonUtils.escapeJson(created.getContact().toDisplayName())).append("\"");
+            if (recipientDefaulted) {
+                sb.append(", \"recipientDefaulted\": true");
+            }
+        } else {
+            sb.append(", \"hint\": \"Kein Empfänger gesetzt (Akte hat nicht genau einen Mandanten) - recipientContactId angeben oder in der Rechnung nachtragen\"");
+        }
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        if (created.getDueDate() != null) {
+            sb.append(", \"dueDate\": \"").append(sdf.format(created.getDueDate())).append("\"");
+        }
+        if (created.getPeriodFrom() != null) {
+            sb.append(", \"periodFrom\": \"").append(sdf.format(created.getPeriodFrom())).append("\"");
+        }
+        if (created.getPeriodTo() != null) {
+            sb.append(", \"periodTo\": \"").append(sdf.format(created.getPeriodTo())).append("\"");
+        }
+        if (created.getPaymentType() != null) {
+            sb.append(", \"paymentType\": \"").append(ToolJsonUtils.escapeJson(created.getPaymentType())).append("\"");
+        }
         sb.append(", \"caseFileNumber\": \"").append(ToolJsonUtils.escapeJson(caseBean.getFileNumber())).append("\"");
         sb.append("}");
         return sb.toString();
+    }
+
+    /**
+     * Resolves a contact id to its display name for tool call summaries. Results are cached, because
+     * summaries are rebuilt e.g. when a chat transcript is rendered. Falls back to the id if the
+     * contact cannot be loaded.
+     *
+     * @param contactId the contact id
+     * @return the display name of the contact, or the id itself
+     */
+    private String resolveContactDisplayName(String contactId) {
+        String cached = contactDisplayNameCache.get(contactId);
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            AddressBean contact = ToolJsonUtils.getLocator().lookupAddressServiceRemote().getAddress(contactId);
+            if (contact != null) {
+                String name = contact.toDisplayName();
+                contactDisplayNameCache.put(contactId, name);
+                return name;
+            }
+        } catch (Throwable t) {
+            log.warn("Could not resolve contact " + contactId + " for tool call summary", t);
+        }
+        return contactId;
+    }
+
+    /**
+     * Parses an optional date argument of create_invoice in the format yyyy-MM-dd.
+     *
+     * @param args the tool arguments
+     * @param key the argument name
+     * @return the parsed date, or null if the argument is absent or empty
+     * @throws IllegalArgumentException if the value is not a valid yyyy-MM-dd date
+     */
+    private static Date parseInvoiceDate(JsonObject args, String key) {
+        Object raw = args.get(key);
+        if (raw == null || raw.toString().trim().isEmpty()) {
+            return null;
+        }
+        String value = raw.toString().trim();
+        try {
+            LocalDate ld = LocalDate.parse(value, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE);
+            return Date.from(ld.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant());
+        } catch (java.time.format.DateTimeParseException ex) {
+            throw new IllegalArgumentException("Ungültiges Datum für " + key + ": " + value + " (erwartet yyyy-MM-dd)");
+        }
+    }
+
+    private static LocalDate toLocalDate(Date d) {
+        return d.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
     }
 
     /**
@@ -4648,24 +4871,50 @@ public class ToolRegistry {
         BigDecimal units;
         BigDecimal unitPrice;
         BigDecimal taxRate;
+        // accept the German decimal comma a model produces after reading German invoices
         try {
-            units = new BigDecimal(unitsStr.trim());
+            units = new BigDecimal(unitsStr.trim().replace(',', '.'));
         } catch (NumberFormatException ex) {
             return ToolJsonUtils.error("Menge ist keine gültige Zahl: " + unitsStr);
         }
         try {
-            unitPrice = new BigDecimal(unitPriceStr.trim());
+            unitPrice = new BigDecimal(unitPriceStr.trim().replace(',', '.'));
         } catch (NumberFormatException ex) {
             return ToolJsonUtils.error("Einzelpreis ist keine gültige Zahl: " + unitPriceStr);
         }
+        // Same tax rates as offered in InvoicePositionEntryPanel
+        JLawyerServiceLocator locator = ToolJsonUtils.getLocator();
+        List<BigDecimal> configuredTaxRates = new ArrayList<>();
+        for (AppOptionGroupBean tr : locator.lookupSystemManagementRemote().getOptionGroup(OptionConstants.OPTIONGROUP_INVOICETAXRATES)) {
+            BigDecimal rate = parseTaxRate(tr.getValue());
+            if (rate != null) {
+                configuredTaxRates.add(rate);
+            }
+        }
         if (taxRateStr != null && !taxRateStr.trim().isEmpty()) {
-            try {
-                taxRate = new BigDecimal(taxRateStr.trim());
-            } catch (NumberFormatException ex) {
+            taxRate = parseTaxRate(taxRateStr);
+            if (taxRate == null) {
                 return ToolJsonUtils.error("Steuersatz ist keine gültige Zahl: " + taxRateStr);
             }
+            if (!configuredTaxRates.isEmpty() && findTaxRate(configuredTaxRates, taxRate) == null) {
+                return ToolJsonUtils.error("Steuersatz " + taxRate.stripTrailingZeros().toPlainString() + " ist nicht konfiguriert. Erlaubte Steuersätze: " + formatTaxRates(configuredTaxRates));
+            }
         } else {
-            taxRate = new BigDecimal("19.0");
+            BigDecimal defaultRate = new BigDecimal("19");
+            if (configuredTaxRates.isEmpty() || findTaxRate(configuredTaxRates, defaultRate) != null) {
+                taxRate = defaultRate;
+            } else {
+                taxRate = configuredTaxRates.get(0);
+            }
+        }
+        taxRate = taxRate.setScale(2, RoundingMode.HALF_UP);
+
+        ArchiveFileServiceRemote svc = locator.lookupArchiveFileServiceRemote();
+
+        // Append at the end - addInvoicePosition does not number positions, and positions are sorted by this number
+        int nextPosition = 1;
+        for (InvoicePosition existing : svc.getInvoicePositions(invoiceId)) {
+            nextPosition = Math.max(nextPosition, existing.getPosition() + 1);
         }
 
         InvoicePosition pos = new InvoicePosition();
@@ -4673,13 +4922,13 @@ public class ToolRegistry {
         pos.setUnits(units);
         pos.setUnitPrice(unitPrice);
         pos.setTaxRate(taxRate);
-        pos.setTotal(units.multiply(unitPrice));
+        // rounded like the net amount in InvoiceDialog
+        pos.setTotal(units.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP));
+        pos.setPosition(nextPosition);
         if (description != null && !description.trim().isEmpty()) {
             pos.setDescription(description.trim());
         }
 
-        JLawyerServiceLocator locator = ToolJsonUtils.getLocator();
-        ArchiveFileServiceRemote svc = locator.lookupArchiveFileServiceRemote();
         InvoicePosition created = svc.addInvoicePosition(invoiceId, pos);
         EventBroker.getInstance().publishEvent(new InvoicePositionAddedEvent(invoiceId, created));
 
@@ -4687,12 +4936,111 @@ public class ToolRegistry {
         sb.append("{\"success\": true");
         sb.append(", \"id\": \"").append(ToolJsonUtils.escapeJson(created.getId())).append("\"");
         sb.append(", \"name\": \"").append(ToolJsonUtils.escapeJson(created.getName())).append("\"");
+        if (created.getDescription() != null && !created.getDescription().isEmpty()) {
+            sb.append(", \"description\": \"").append(ToolJsonUtils.escapeJson(created.getDescription())).append("\"");
+        }
         sb.append(", \"units\": ").append(created.getUnits());
         sb.append(", \"unitPrice\": ").append(created.getUnitPrice());
         sb.append(", \"total\": ").append(created.getTotal());
         sb.append(", \"taxRate\": ").append(created.getTaxRate());
         sb.append(", \"position\": ").append(created.getPosition());
         sb.append("}");
+        return sb.toString();
+    }
+
+    /**
+     * Parses a tax rate given as decimal number, accepting a comma as decimal separator.
+     *
+     * @param value the tax rate, e.g. "19", "19.0" or "19,0"
+     * @return the tax rate, or null if it is not a number
+     */
+    private static BigDecimal parseTaxRate(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(value.trim().replace("%", "").trim().replace(',', '.'));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private static BigDecimal findTaxRate(List<BigDecimal> rates, BigDecimal rate) {
+        for (BigDecimal r : rates) {
+            if (r.compareTo(rate) == 0) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    private static String formatTaxRates(List<BigDecimal> rates) {
+        StringBuilder sb = new StringBuilder();
+        for (BigDecimal r : rates) {
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append(r.stripTrailingZeros().toPlainString());
+        }
+        return sb.toString();
+    }
+
+    private String executeGetInvoicePositions(JsonObject args) throws Exception {
+        String invoiceId = (String) args.get("invoiceId");
+        if (invoiceId == null || invoiceId.trim().isEmpty()) {
+            return ToolJsonUtils.error("Rechnungs-ID fehlt");
+        }
+        invoiceId = invoiceId.trim();
+
+        ArchiveFileServiceRemote svc = ToolJsonUtils.getLocator().lookupArchiveFileServiceRemote();
+        List<InvoicePosition> positions = svc.getInvoicePositions(invoiceId);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"invoiceId\": \"").append(ToolJsonUtils.escapeJson(invoiceId)).append("\"");
+        Invoice inv = positions.isEmpty() ? null : positions.get(0).getInvoice();
+        if (inv != null) {
+            if (inv.getInvoiceNumber() != null) {
+                sb.append(", \"invoiceNumber\": \"").append(ToolJsonUtils.escapeJson(inv.getInvoiceNumber())).append("\"");
+            }
+            if (inv.getCurrency() != null) {
+                sb.append(", \"currency\": \"").append(ToolJsonUtils.escapeJson(inv.getCurrency())).append("\"");
+            }
+            if (inv.getTotal() != null) {
+                sb.append(", \"invoiceTotal\": ").append(inv.getTotal());
+            }
+            if (inv.getTotalGross() != null) {
+                sb.append(", \"invoiceTotalGross\": ").append(inv.getTotalGross());
+            }
+        }
+        sb.append(", \"positions\": [");
+        for (int i = 0; i < positions.size(); i++) {
+            if (i > 0) {
+                sb.append(",");
+            }
+            InvoicePosition pos = positions.get(i);
+            sb.append("{\"id\": \"").append(ToolJsonUtils.escapeJson(pos.getId())).append("\"");
+            sb.append(", \"position\": ").append(pos.getPosition());
+            if (pos.getName() != null) {
+                sb.append(", \"name\": \"").append(ToolJsonUtils.escapeJson(pos.getName())).append("\"");
+            }
+            if (pos.getDescription() != null && !pos.getDescription().isEmpty()) {
+                sb.append(", \"description\": \"").append(ToolJsonUtils.escapeJson(pos.getDescription())).append("\"");
+            }
+            if (pos.getUnits() != null) {
+                sb.append(", \"units\": ").append(pos.getUnits());
+            }
+            if (pos.getUnitPrice() != null) {
+                sb.append(", \"unitPrice\": ").append(pos.getUnitPrice());
+            }
+            if (pos.getTaxRate() != null) {
+                sb.append(", \"taxRate\": ").append(pos.getTaxRate());
+            }
+            if (pos.getTotal() != null) {
+                sb.append(", \"total\": ").append(pos.getTotal());
+            }
+            sb.append("}");
+        }
+        sb.append("], \"totalPositions\": ").append(positions.size()).append("}");
         return sb.toString();
     }
 

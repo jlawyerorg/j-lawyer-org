@@ -672,6 +672,7 @@ import com.jdimension.jlawyer.persistence.EventTypes;
 import com.jdimension.jlawyer.persistence.FormTypeBean;
 import com.jdimension.jlawyer.persistence.Group;
 import com.jdimension.jlawyer.persistence.Invoice;
+import com.jdimension.jlawyer.persistence.InvoicePosition;
 import com.jdimension.jlawyer.persistence.InvoicePool;
 import com.jdimension.jlawyer.persistence.MailboxSetup;
 import com.jdimension.jlawyer.persistence.Timesheet;
@@ -698,8 +699,11 @@ public class GeneralTools implements ServerToolHandler {
 
     private static final String REFERENCE_DATA_KINDS = "calendars, event_types, users, my_groups, invoice_pools, folder_templates, form_types, mailboxes, letter_heads, document_tags, case_tags, contact_tags";
 
+    /** Invoice descriptions can be long cover letters - keep result lists of search_invoices compact. */
+    static final int MAX_INVOICE_DESCRIPTION_CHARS = 500;
+
     private static final List<String> TOOL_IDS = Arrays.asList(
-            "get_current_date_time", "list_reference_data", "search_invoices", "get_open_timesheets",
+            "get_current_date_time", "list_reference_data", "search_invoices", "get_invoice_positions", "get_open_timesheets",
             "get_timesheet_positions");
 
     /**
@@ -722,6 +726,8 @@ public class GeneralTools implements ServerToolHandler {
                 return executeListReferenceData(args, ctx);
             case "search_invoices":
                 return executeSearchOpenInvoices(args, ctx);
+            case "get_invoice_positions":
+                return executeGetInvoicePositions(args, ctx);
             case "get_open_timesheets":
                 return executeGetOpenTimesheets(args, ctx);
             case "get_timesheet_positions":
@@ -1264,7 +1270,95 @@ public class GeneralTools implements ServerToolHandler {
             sb.append(", \"contactId\": \"").append(ToolJson.escapeJson(inv.getContact().getId())).append("\"");
             sb.append(", \"contactName\": \"").append(ToolJson.escapeJson(inv.getContact().toDisplayName())).append("\"");
         }
+        if (inv.getSender() != null && !inv.getSender().trim().isEmpty()) {
+            sb.append(", \"sender\": \"").append(ToolJson.escapeJson(inv.getSender())).append("\"");
+        }
+        if (inv.getPeriodFrom() != null) {
+            sb.append(", \"periodFrom\": \"").append(sdf.format(inv.getPeriodFrom())).append("\"");
+        }
+        if (inv.getPeriodTo() != null) {
+            sb.append(", \"periodTo\": \"").append(sdf.format(inv.getPeriodTo())).append("\"");
+        }
+        if (inv.getPaymentType() != null) {
+            sb.append(", \"paymentType\": \"").append(ToolJson.escapeJson(inv.getPaymentType())).append("\"");
+        }
+        if (inv.getInvoiceDocument() != null) {
+            sb.append(", \"invoiceDocumentId\": \"").append(ToolJson.escapeJson(inv.getInvoiceDocument().getId())).append("\"");
+        }
+        if (inv.getElectronicInvoiceDocument() != null) {
+            sb.append(", \"electronicInvoiceDocumentId\": \"").append(ToolJson.escapeJson(inv.getElectronicInvoiceDocument().getId())).append("\"");
+        }
+        String description = inv.getDescription();
+        if (description != null && !description.trim().isEmpty()) {
+            description = description.trim();
+            boolean truncated = description.length() > MAX_INVOICE_DESCRIPTION_CHARS;
+            if (truncated) {
+                description = description.substring(0, MAX_INVOICE_DESCRIPTION_CHARS);
+            }
+            sb.append(", \"description\": \"").append(ToolJson.escapeJson(description)).append("\"");
+            if (truncated) {
+                sb.append(", \"descriptionTruncated\": true");
+            }
+        }
         sb.append("}");
+    }
+
+    private String executeGetInvoicePositions(JsonObject args, ToolContext ctx) throws Exception {
+        String invoiceId = (String) args.get("invoiceId");
+        if (invoiceId == null || invoiceId.trim().isEmpty()) {
+            return ToolJson.error("Rechnungs-ID fehlt");
+        }
+        invoiceId = invoiceId.trim();
+
+        List<InvoicePosition> positions = ctx.getServices().archiveFile().getInvoicePositions(invoiceId);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"invoiceId\": \"").append(ToolJson.escapeJson(invoiceId)).append("\"");
+        Invoice inv = positions.isEmpty() ? null : positions.get(0).getInvoice();
+        if (inv != null) {
+            if (inv.getInvoiceNumber() != null) {
+                sb.append(", \"invoiceNumber\": \"").append(ToolJson.escapeJson(inv.getInvoiceNumber())).append("\"");
+            }
+            if (inv.getCurrency() != null) {
+                sb.append(", \"currency\": \"").append(ToolJson.escapeJson(inv.getCurrency())).append("\"");
+            }
+            if (inv.getTotal() != null) {
+                sb.append(", \"invoiceTotal\": ").append(inv.getTotal());
+            }
+            if (inv.getTotalGross() != null) {
+                sb.append(", \"invoiceTotalGross\": ").append(inv.getTotalGross());
+            }
+        }
+        sb.append(", \"positions\": [");
+        for (int i = 0; i < positions.size(); i++) {
+            if (i > 0) {
+                sb.append(",");
+            }
+            InvoicePosition pos = positions.get(i);
+            sb.append("{\"id\": \"").append(ToolJson.escapeJson(pos.getId())).append("\"");
+            sb.append(", \"position\": ").append(pos.getPosition());
+            if (pos.getName() != null) {
+                sb.append(", \"name\": \"").append(ToolJson.escapeJson(pos.getName())).append("\"");
+            }
+            if (pos.getDescription() != null && !pos.getDescription().isEmpty()) {
+                sb.append(", \"description\": \"").append(ToolJson.escapeJson(pos.getDescription())).append("\"");
+            }
+            if (pos.getUnits() != null) {
+                sb.append(", \"units\": ").append(pos.getUnits());
+            }
+            if (pos.getUnitPrice() != null) {
+                sb.append(", \"unitPrice\": ").append(pos.getUnitPrice());
+            }
+            if (pos.getTaxRate() != null) {
+                sb.append(", \"taxRate\": ").append(pos.getTaxRate());
+            }
+            if (pos.getTotal() != null) {
+                sb.append(", \"total\": ").append(pos.getTotal());
+            }
+            sb.append("}");
+        }
+        sb.append("], \"totalPositions\": ").append(positions.size()).append("}");
+        return sb.toString();
     }
 
     // =========================================================================

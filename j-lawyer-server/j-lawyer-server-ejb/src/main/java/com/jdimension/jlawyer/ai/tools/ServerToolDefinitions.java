@@ -853,13 +853,20 @@ public final class ServerToolDefinitions {
                 + "Mit query: Textsuche (case-insensitiv, contains) in Rechnungsnummer, Name, Vorname und Firma des Kontakts; Ergebnisse auf 50 begrenzt. "
                 + "Mit fromDate und toDate: offene Rechnungen, deren Erstellungsdatum in dem Zeitraum liegt, seitenweise (20 pro Seite); gibt totalInvoices, page, totalPages und hasMore zurück. "
                 + "Mit caseId: alle offenen Rechnungen dieser Akte, ohne Seiten. "
-                + "caseId, query und Zeitraum können nicht miteinander kombiniert werden.",
+                + "caseId, query und Zeitraum können nicht miteinander kombiniert werden. "
+                + "Je Rechnung u. a. description (Beschreibung, auf " + GeneralTools.MAX_INVOICE_DESCRIPTION_CHARS + " Zeichen gekürzt; dann descriptionTruncated=true) "
+                + "und sender (Benutzername des Rechnungsabsenders), außerdem Leistungszeitraum (periodFrom, periodTo), paymentType "
+                + "sowie die Dokument-IDs des Rechnungsdokuments (invoiceDocumentId) und der E-Rechnung (electronicInvoiceDocumentId), sofern bereits erzeugt.",
                 Arrays.asList(
                         new ToolParameter("query", "string", "Suchbegriff (optional, nicht mit fromDate/toDate oder caseId kombinierbar)", false),
                         new ToolParameter("fromDate", "string", "Startdatum im Format yyyy-MM-dd (optional, nur zusammen mit toDate)", false),
                         new ToolParameter("toDate", "string", "Enddatum im Format yyyy-MM-dd (optional, nur zusammen mit fromDate)", false),
                         new ToolParameter("page", "integer", "Seitennummer (1-basiert, Standard: 1); gilt ohne Filter und mit fromDate/toDate", false),
                         new ToolParameter("caseId", "string", "Interne ID der Akte (optional): nur die offenen Rechnungen dieser Akte, nicht mit query oder fromDate/toDate kombinierbar", false))));
+
+        add(new ToolDefinition("get_invoice_positions", "Gibt die Positionen einer Rechnung in ihrer Reihenfolge zurück: je Position Bezeichnung, Beschreibung, Menge, Einzelpreis, Steuersatz und Nettobetrag (total). "
+                + "Die Rechnungs-ID liefert search_invoices.",
+                Arrays.asList(new ToolParameter("invoiceId", "string", "ID der Rechnung", true))));
 
         add(new ToolDefinition("get_document_content", "Gibt den Inhalt eines Dokuments als Base64-kodierten String zurück.",
                 Arrays.asList(new ToolParameter("documentId", "string", "ID des Dokuments", true))));
