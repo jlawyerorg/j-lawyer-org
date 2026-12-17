@@ -79,6 +79,9 @@ Zusätzlich zu `{{ZE_TABELLE}}`/`{{ZE_SUMMEN}}` (Leistungsnachweis aus dem Beleg
 - Dauern sind auf das Intervall der Zeiterfassung gerundet (`hh:mm`); Summen werden aus den gerundeten
   Dauern gebildet. Beträge stehen ohne Währung.
 - Hat der Beleg keine Zeitpositionen, werden die `{{ZEP_…}}`-/`{{ZES_…}}`-Zeilen entfernt.
+- Skripte in einer `{{BELP_…}}`-, `{{ZEP_…}}`- oder `{{ZES_…}}`-Zeile werden je Zeile ausgewertet und
+  können die Werte dieser Zeile nutzen, z.B. das erste Wort der Beschreibung:
+  `[[SCRIPT:ZEP_BESCHR.trim().replaceAll('(?s)^(\\S*).*$', '$1');]]`
 
 Beispiel:
 

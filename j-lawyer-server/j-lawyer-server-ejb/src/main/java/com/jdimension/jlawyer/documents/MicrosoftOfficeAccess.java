@@ -981,13 +981,13 @@ public class MicrosoftOfficeAccess {
                     LinkedHashMap<String, List<HashMap<String, String>>> rowSets = new LinkedHashMap<>();
                     rowSets.put("{{BELP_", flexData.getPositions());
                     rowSets.put("{{BEL_UST_", flexData.getTaxRates());
-                    outputDocx = expandFlexibleTableRows(outputDocx, rowSets);
+                    outputDocx = expandFlexibleTableRows(outputDocx, rowSets, caseId, values, formsPrefixes);
                 } else if (values.get(key) instanceof FlexibleTimesheetTableData) {
                     FlexibleTimesheetTableData flexData = (FlexibleTimesheetTableData) values.get(key);
                     LinkedHashMap<String, List<HashMap<String, String>>> rowSets = new LinkedHashMap<>();
                     rowSets.put("{{ZEP_", flexData.getPositions());
                     rowSets.put("{{ZES_", flexData.getPersonSums());
-                    outputDocx = expandFlexibleTableRows(outputDocx, rowSets);
+                    outputDocx = expandFlexibleTableRows(outputDocx, rowSets, caseId, values, formsPrefixes);
                 }
 
             }
@@ -1509,11 +1509,18 @@ public class MicrosoftOfficeAccess {
      * are no entries), and the placeholders in the copies are resolved against the corresponding entry. The
      * first matching marker (in iteration order) determines the row set of a row.
      *
+     * Scripts in an expanded row are evaluated right away, with the placeholders of that row
+     * (e.g. ZEP_BESCHR) available in addition to the document's placeholders.
+     *
      * @param outputDocx the document
      * @param rowSets placeholder marker mapped to one placeholder-to-value map per row
+     * @param caseId case id for script evaluation
+     * @param values the document's placeholder values
+     * @param formsPrefixes case form prefixes for script evaluation
      * @return the document, reloaded to refresh POI wrappers after CT-level table manipulation
      */
-    private static XWPFDocument expandFlexibleTableRows(XWPFDocument outputDocx, LinkedHashMap<String, List<HashMap<String, String>>> rowSets) throws Exception {
+    private static XWPFDocument expandFlexibleTableRows(XWPFDocument outputDocx, LinkedHashMap<String, List<HashMap<String, String>>> rowSets, String caseId, HashMap<String, Object> values, ArrayList<String> formsPrefixes) throws Exception {
+        String scriptCheckMode = null;
         List<String> markers = new ArrayList<>(rowSets.keySet());
         List<XWPFTable> allTables = outputDocx.getTables();
         ArrayList<Integer> flexTableIndices = new ArrayList<>();
@@ -1565,7 +1572,16 @@ public class MicrosoftOfficeAccess {
                     if (rowText.contains(marker)) {
                         int counter = counters.getOrDefault(marker, 0);
                         if (counter < rowSets.get(marker).size()) {
-                            replacePlaceholdersInCTRow(ctRow, rowSets.get(marker).get(counter));
+                            HashMap<String, String> rowData = rowSets.get(marker).get(counter);
+                            if (rowText.contains(SCRIPT_OPEN)) {
+                                if (scriptCheckMode == null) {
+                                    scriptCheckMode = SmartTemplateEvaluator.readMode();
+                                }
+                                HashMap<String, Object> scriptValues = new HashMap<>(values);
+                                scriptValues.putAll(rowData);
+                                evaluateScriptsInCTRow(ctRow, caseId, scriptValues, formsPrefixes, scriptCheckMode);
+                            }
+                            replacePlaceholdersInCTRow(ctRow, rowData);
                             counters.put(marker, counter + 1);
                         }
                         break;
@@ -1600,6 +1616,58 @@ public class MicrosoftOfficeAccess {
             tblLayout.setType(STTblLayoutType.AUTOFIT);
         }
         return outputDocx;
+    }
+
+    private static final String SCRIPT_OPEN = "[[SCRIPT:";
+    private static final Pattern SCRIPT_PATTERN = Pattern.compile("\\[\\[SCRIPT:[^\\]]*\\]\\]");
+
+    /**
+     * Puts the text into the first CTText element of the runs and clears the others.
+     */
+    private static void setRunsText(List<CTR> runs, String text) {
+        boolean first = true;
+        for (CTR r : runs) {
+            for (CTText t : r.getTList()) {
+                if (first) {
+                    t.setStringValue(text);
+                    first = false;
+                } else {
+                    t.setStringValue("");
+                }
+            }
+        }
+    }
+
+    /**
+     * Evaluates the [[SCRIPT:...]] expressions in the paragraphs of a table row.
+     */
+    private static void evaluateScriptsInCTRow(CTRow row, String caseId, HashMap<String, Object> scriptValues, ArrayList<String> formsPrefixes, String scriptCheckMode) {
+        for (CTTc tc : row.getTcList()) {
+            for (CTP p : tc.getPList()) {
+                List<CTR> runs = p.getRList();
+                StringBuilder fullText = new StringBuilder();
+                for (CTR r : runs) {
+                    for (CTText t : r.getTList()) {
+                        String s = t.getStringValue();
+                        if (s != null) {
+                            fullText.append(s);
+                        }
+                    }
+                }
+                String text = fullText.toString();
+                if (!text.contains(SCRIPT_OPEN)) {
+                    continue;
+                }
+                Matcher m = SCRIPT_PATTERN.matcher(text);
+                StringBuilder result = new StringBuilder();
+                while (m.find()) {
+                    String scriptResult = LibreOfficeAccess.evaluateScript(caseId, m.group(), scriptValues, formsPrefixes, scriptCheckMode);
+                    m.appendReplacement(result, Matcher.quoteReplacement(scriptResult == null ? "" : scriptResult));
+                }
+                m.appendTail(result);
+                setRunsText(runs, result.toString());
+            }
+        }
     }
 
     private static String getCTRowText(CTRow row) {
@@ -1645,18 +1713,7 @@ public class MicrosoftOfficeAccess {
                 }
 
                 if (changed) {
-                    // put replaced text into first CTText element, clear the rest
-                    boolean first = true;
-                    for (CTR r : runs) {
-                        for (CTText t : r.getTList()) {
-                            if (first) {
-                                t.setStringValue(replaced);
-                                first = false;
-                            } else {
-                                t.setStringValue("");
-                            }
-                        }
-                    }
+                    setRunsText(runs, replaced);
                 }
             }
         }

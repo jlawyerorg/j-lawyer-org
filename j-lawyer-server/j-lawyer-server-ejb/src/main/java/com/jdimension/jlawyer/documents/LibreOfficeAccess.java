@@ -677,7 +677,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -1943,13 +1942,13 @@ public class LibreOfficeAccess {
                     LinkedHashMap<String, List<HashMap<String, String>>> rowSets = new LinkedHashMap<>();
                     rowSets.put("BELP_", flexData.getPositions());
                     rowSets.put("BEL_UST_", flexData.getTaxRates());
-                    expandFlexibleTableRows(outputOdt, rowSets);
+                    expandFlexibleTableRows(outputOdt, rowSets, caseId, values, formsPrefixes);
                 } else if (values.get(key) instanceof FlexibleTimesheetTableData) {
                     FlexibleTimesheetTableData flexData = (FlexibleTimesheetTableData) values.get(key);
                     LinkedHashMap<String, List<HashMap<String, String>>> rowSets = new LinkedHashMap<>();
                     rowSets.put("ZEP_", flexData.getPositions());
                     rowSets.put("ZES_", flexData.getPersonSums());
-                    expandFlexibleTableRows(outputOdt, rowSets);
+                    expandFlexibleTableRows(outputOdt, rowSets, caseId, values, formsPrefixes);
                 }
             }
 
@@ -2192,10 +2191,19 @@ public class LibreOfficeAccess {
      * entries), and the placeholders in the copies are resolved against the corresponding entry. The
      * first matching prefix (in iteration order) determines the row set of a row.
      *
+     * Scripts in an expanded row are evaluated right away, with the placeholders of that row
+     * (e.g. ZEP_BESCHR) available in addition to the document's placeholders.
+     *
      * @param outputOdt the document
      * @param rowSets placeholder prefix (without braces) mapped to one placeholder-to-value map per row
+     * @param caseId case id for script evaluation
+     * @param values the document's placeholder values
+     * @param formsPrefixes case form prefixes for script evaluation
      */
-    private static void expandFlexibleTableRows(TextDocument outputOdt, LinkedHashMap<String, List<HashMap<String, String>>> rowSets) throws Exception {
+    private static void expandFlexibleTableRows(TextDocument outputOdt, LinkedHashMap<String, List<HashMap<String, String>>> rowSets, String caseId, HashMap<String, Object> values, ArrayList<String> formsPrefixes) throws Exception {
+        // expanded rows and the data each of them is resolved against
+        ArrayList<Node> expandedRows = new ArrayList<>();
+        ArrayList<HashMap<String, String>> expandedRowData = new ArrayList<>();
         List<Table> allTables = outputOdt.getTableList();
         ArrayList<Integer> flexTableIndices = new ArrayList<>();
         for (int tIdx = 0; tIdx < allTables.size(); tIdx++) {
@@ -2232,33 +2240,50 @@ public class LibreOfficeAccess {
 
             // duplicate template rows (clone preserves formatting)
             for (String prefix : rowSets.keySet()) {
-                int rowCount = rowSets.get(prefix).size();
+                List<HashMap<String, String>> rows = rowSets.get(prefix);
                 for (Node templateRow : templateRows.get(prefix)) {
                     Node parentNode = templateRow.getParentNode();
-                    for (int i = 0; i < rowCount; i++) {
+                    for (HashMap<String, String> rowData : rows) {
                         Node clonedRow = templateRow.cloneNode(true);
                         parentNode.insertBefore(clonedRow, templateRow);
+                        expandedRows.add(clonedRow);
+                        expandedRowData.add(rowData);
                     }
                     parentNode.removeChild(templateRow);
                 }
             }
         }
 
-        // replace placeholders using TextNavigation (handles ODF text spans correctly)
-        for (List<HashMap<String, String>> rows : rowSets.values()) {
-            LinkedHashSet<String> rowKeys = new LinkedHashSet<>();
-            for (HashMap<String, String> row : rows) {
-                rowKeys.addAll(row.keySet());
+        // evaluate scripts and replace placeholders row by row, using TextNavigation (handles ODF text spans correctly)
+        String scriptCheckMode = null;
+        for (int i = 0; i < expandedRows.size(); i++) {
+            if (!(expandedRows.get(i) instanceof OdfElement)) {
+                continue;
             }
-            for (String rowKey : rowKeys) {
+            OdfElement row = (OdfElement) expandedRows.get(i);
+            HashMap<String, String> rowData = expandedRowData.get(i);
+
+            String rowText = row.getTextContent();
+            if (rowText != null && rowText.contains("[[SCRIPT:")) {
+                if (scriptCheckMode == null) {
+                    scriptCheckMode = SmartTemplateEvaluator.readMode();
+                }
+                HashMap<String, Object> scriptValues = new HashMap<>(values);
+                scriptValues.putAll(rowData);
+                TextNavigation scriptNav = new TextNavigation("\\[\\[SCRIPT:[^\\]]*\\]\\]", row);
+                while (scriptNav.hasNext()) {
+                    TextSelection sel = (TextSelection) scriptNav.nextSelection();
+                    String scriptResult = evaluateScript(caseId, sel.getText(), scriptValues, formsPrefixes, scriptCheckMode);
+                    sel.replaceWith(scriptResult == null ? "" : scriptResult);
+                }
+            }
+
+            for (String rowKey : rowData.keySet()) {
                 String pattern = rowKey.replace("{", "\\{").replace("}", "\\}");
-                for (HashMap<String, String> row : rows) {
-                    String value = row.getOrDefault(rowKey, "");
-                    TextNavigation nav = new TextNavigation(pattern, outputOdt);
-                    if (nav.hasNext()) {
-                        TextSelection sel = (TextSelection) nav.nextSelection();
-                        sel.replaceWith(value);
-                    }
+                TextNavigation nav = new TextNavigation(pattern, row);
+                while (nav.hasNext()) {
+                    TextSelection sel = (TextSelection) nav.nextSelection();
+                    sel.replaceWith(rowData.get(rowKey));
                 }
             }
         }
