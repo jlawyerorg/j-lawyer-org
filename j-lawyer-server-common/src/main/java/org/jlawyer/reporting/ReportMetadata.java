@@ -685,6 +685,7 @@ public class ReportMetadata implements Serializable {
     private boolean typeTable;
     private int securityType;
     private String dateSelectionLabel;
+    private boolean singleDay = false;
 
     public ReportMetadata() {
     }
@@ -825,6 +826,33 @@ public class ReportMetadata implements Serializable {
      */
     public void setDateSelectionLabel(String dateSelectionLabel) {
         this.dateSelectionLabel = dateSelectionLabel;
+    }
+
+    /**
+     * Whether the report evaluates a single day only (the day of the begin date).
+     * Clients should offer a single date selection, defaulting to today.
+     *
+     * @return true for single-day reports
+     */
+    public boolean isSingleDay() {
+        return singleDay;
+    }
+
+    /**
+     * @param singleDay true if the report evaluates a single day only
+     */
+    public void setSingleDay(boolean singleDay) {
+        this.singleDay = singleDay;
+    }
+
+    /**
+     * Marks this report as a single-day report.
+     *
+     * @return this instance, for chaining
+     */
+    public ReportMetadata singleDay() {
+        this.singleDay = true;
+        return this;
     }
 
 }

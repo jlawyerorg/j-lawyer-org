@@ -87,7 +87,12 @@ const PALETTE = [
             @if (m.description) { <p class="desc">{{ m.description }}</p> }
 
             <div class="controls">
-              @if (m.dateSelectionLabel) {
+              @if (m.singleDay) {
+                <label class="df">
+                  <span>{{ m.dateSelectionLabel }}</span>
+                  <input type="date" [value]="day()" (change)="day.set($any($event.target).value)" />
+                </label>
+              } @else if (m.dateSelectionLabel) {
                 <label class="df">
                   <span>{{ 'reporting.from' | transloco }}</span>
                   <input type="date" [value]="fromDate()" (change)="fromDate.set($any($event.target).value)" />
@@ -200,6 +205,8 @@ export class ReportingComponent {
 
   protected readonly fromDate = signal(startOfYearIso());
   protected readonly toDate = signal(endOfYearIso());
+  /** Selected day for single-day reports; reset to today whenever such a report is selected. */
+  protected readonly day = signal(todayIso());
 
   protected readonly result = signal<ReportResult | null>(null);
   protected readonly runLoading = signal(false);
@@ -244,6 +251,9 @@ export class ReportingComponent {
   protected select(meta: ReportMeta): void {
     this.selectedId.set(meta.reportId);
     this.result.set(null);
+    if (meta.singleDay) {
+      this.day.set(todayIso());
+    }
     this.run();
   }
 
@@ -257,8 +267,8 @@ export class ReportingComponent {
     // selection (dateSelectionLabel empty) are run over a wide fixed range so they include all
     // data (mirrors the desktop client, which always supplies defaults). Empty dates -> 500.
     const useDates = !!m.dateSelectionLabel;
-    const from = useDates ? this.fromDate() : '1970-01-01';
-    const to = useDates ? this.toDate() : '2099-12-31';
+    const from = m.singleDay ? this.day() : useDates ? this.fromDate() : '1970-01-01';
+    const to = m.singleDay ? this.day() : useDates ? this.toDate() : '2099-12-31';
     const seq = ++this.runSeq;
     this.runLoading.set(true);
     this.runError.set(false);
@@ -335,6 +345,11 @@ function colorOf(index: number, fill: string | null): string {
     return fill;
   }
   return PALETTE[index % PALETTE.length];
+}
+
+/** Local yyyy-MM-dd for today (default day of single-day reports). */
+function todayIso(): string {
+  return toIso(new Date());
 }
 
 /** Local yyyy-MM-dd for Jan 1st of the current year (sensible default range start). */

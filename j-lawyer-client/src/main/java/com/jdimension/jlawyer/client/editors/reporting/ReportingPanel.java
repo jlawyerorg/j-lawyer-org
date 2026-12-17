@@ -938,7 +938,7 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
         allReports.add(timeSheetsValues);
         
         Report timeSheetsValuesMine=new Report();
-        timeSheetsValuesMine.setName("Meine gebuchten Zeiten");
+        timeSheetsValuesMine.setName("Meine gebuchten Zeiten (Zeitraum)");
         timeSheetsValuesMine.setDescription("<html><b>Werte aller durch mich gebuchten Zeiten</b>, gruppiert nach Monat / Jahr</html>");
         timeSheetsValuesMine.setClassName(DynamicReportContainerPanel.class.getName());
         timeSheetsValuesMine.setCategory("Zeiterfassung");
@@ -955,6 +955,21 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
         timeSheetsValuesMine.setDefaultEndDate(toDate);
         timeSheetsValuesMine.setDateSelectionLabel("Zeiten gebucht");
         allReports.add(timeSheetsValuesMine);
+        
+        Report timeSheetsValuesMineToday=new Report();
+        timeSheetsValuesMineToday.setName("Meine gebuchten Zeiten (heute)");
+        timeSheetsValuesMineToday.setDescription("<html><b>Durch mich gebuchte Tätigkeiten eines Tages</b> mit Lücken, zur Kontrolle der vollständigen Zeiterfassung</html>");
+        timeSheetsValuesMineToday.setClassName(DynamicReportContainerPanel.class.getName());
+        timeSheetsValuesMineToday.setCategory("Zeiterfassung");
+        timeSheetsValuesMineToday.setSequence(23);
+        timeSheetsValuesMineToday.setReportId(Reports.RPT_TSHEETS_VALUES_USER_TODAY);
+        timeSheetsValuesMineToday.setTypeChart(true);
+        timeSheetsValuesMineToday.setTypeTable(true);
+        timeSheetsValuesMineToday.setSecurityType(Report.SECURITY_COMMON);
+        timeSheetsValuesMineToday.setDefaultBeginDate(new Date());
+        timeSheetsValuesMineToday.setDefaultEndDate(new Date());
+        timeSheetsValuesMineToday.setDateSelectionLabel("Tag");
+        allReports.add(timeSheetsValuesMineToday);
         
         Report employeeReport=new Report();
         employeeReport.setName("Mitarbeiterreport");

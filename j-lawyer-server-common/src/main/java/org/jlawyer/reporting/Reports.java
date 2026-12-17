@@ -682,6 +682,7 @@ public class Reports {
     public static final String RPT_TSHEETS_OPEN_POSITIONS="timesheets.open.positions";
     public static final String RPT_TSHEETS_VALUES="timesheets.values";
     public static final String RPT_TSHEETS_VALUES_USER="timesheets.values.user";
+    public static final String RPT_TSHEETS_VALUES_USER_TODAY="timesheets.values.user.today";
     
     public static final String RPT_EMPLOYEE_ACTIVITY="employee.activity";
     

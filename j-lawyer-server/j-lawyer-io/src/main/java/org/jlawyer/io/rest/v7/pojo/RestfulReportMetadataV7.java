@@ -680,6 +680,7 @@ public class RestfulReportMetadataV7 {
     private boolean typeTable;
     private String securityType;
     private String dateSelectionLabel;
+    private boolean singleDay;
 
     public RestfulReportMetadataV7() {
     }
@@ -702,6 +703,7 @@ public class RestfulReportMetadataV7 {
                 break;
         }
         r.setDateSelectionLabel(m.getDateSelectionLabel());
+        r.setSingleDay(m.isSingleDay());
         return r;
     }
 
@@ -829,6 +831,20 @@ public class RestfulReportMetadataV7 {
      */
     public void setDateSelectionLabel(String dateSelectionLabel) {
         this.dateSelectionLabel = dateSelectionLabel;
+    }
+
+    /**
+     * @return true if the report evaluates a single day only (the day of the begin date)
+     */
+    public boolean isSingleDay() {
+        return singleDay;
+    }
+
+    /**
+     * @param singleDay true if the report evaluates a single day only
+     */
+    public void setSingleDay(boolean singleDay) {
+        this.singleDay = singleDay;
     }
 
 }

@@ -665,6 +665,7 @@ package com.jdimension.jlawyer.services;
 
 import com.jdimension.jlawyer.persistence.utils.JDBCUtils;
 import com.jdimension.jlawyer.server.utils.SecurityUtils;
+import java.awt.Color;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -673,10 +674,12 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import javax.annotation.Resource;
@@ -733,6 +736,7 @@ public class ReportService implements ReportServiceRemote, ReportServiceLocal {
         reportPrivs.put(Reports.RPT_TSHEETS_OPEN_POSITIONS, PRIVILEGE_COMMON);
         reportPrivs.put(Reports.RPT_TSHEETS_VALUES, PRIVILEGE_CONFIDENTIAL);
         reportPrivs.put(Reports.RPT_TSHEETS_VALUES_USER, PRIVILEGE_COMMON);
+        reportPrivs.put(Reports.RPT_TSHEETS_VALUES_USER_TODAY, PRIVILEGE_COMMON);
 
         reportPrivs.put(Reports.RPT_EMPLOYEE_ACTIVITY, PRIVILEGE_CONFIDENTIAL);
 
@@ -1360,6 +1364,76 @@ public class ReportService implements ReportServiceRemote, ReportServiceLocal {
                     + "GROUP BY Jahr, Mitarbeiter "
                     + "ORDER BY Jahr ASC, Mitarbeiter ASC";
             result.getTables().add(getTable(false, "Meine gebuchten Zeiten pro Jahr", query2, List.of("UmsatzNetto"), newParams));
+        } else if (Reports.RPT_TSHEETS_VALUES_USER_TODAY.equals(reportId)) {
+            // evaluates exactly one day: the day of the begin date, independent of the end date
+            String principal = context.getCallerPrincipal().getName();
+            Calendar cal = Calendar.getInstance();
+            cal.setTime((Date) params[0]);
+            cal.set(Calendar.HOUR_OF_DAY, 0);
+            cal.set(Calendar.MINUTE, 0);
+            cal.set(Calendar.SECOND, 0);
+            cal.set(Calendar.MILLISECOND, 0);
+            Date dayStart = cal.getTime();
+            cal.add(Calendar.DAY_OF_MONTH, 1);
+            Date dayEnd = cal.getTime();
+            // running timers (no stop time) are counted until now, but never beyond the selected day
+            Date now = new Date();
+            Date runningUntil = now.before(dayStart) ? dayStart : (now.after(dayEnd) ? dayEnd : now);
+
+            // all own positions started on that day, with an effective stop time
+            String dayPositions = "(SELECT p.*, COALESCE(p.time_stopped, ?) AS eff_stop FROM timesheet_positions p "
+                    + "WHERE p.principal = ? AND p.time_started >= ? AND p.time_started < ?) tsp ";
+            String minutes = "GREATEST(1, CEILING(TIMESTAMPDIFF(MINUTE, tsp.time_started, tsp.eff_stop)))";
+            String minutesInterval = "(GREATEST(1, CEILING(TIMESTAMPDIFF(MINUTE, tsp.time_started, tsp.eff_stop) / ts.interval_minutes)) * ts.interval_minutes DIV 1)";
+            // positions plus the latest stop time of all own positions of that day that started earlier
+            String positionsWithPrev = "SELECT ts.case_id, tsp.time_started AS sort_start, tsp.time_stopped, tsp.eff_stop, "
+                    + "(SELECT MAX(COALESCE(p2.time_stopped, ?)) FROM timesheet_positions p2 "
+                    + "WHERE p2.principal = tsp.principal AND p2.time_started >= ? AND p2.time_started < tsp.time_started) AS prev_stop, "
+                    + minutes + " AS Minuten, "
+                    + minutesInterval + " AS MinutenInTaktung, "
+                    + "cases.fileNumber AS Aktenzeichen, cases.name AS Rubrum, ts.name AS Projekt, tsp.name AS Aktivitaet, tsp.description AS Beschreibung, "
+                    + "ROUND(" + minutesInterval + " / 60 * tsp.unit_price, 2) AS Positionsbetrag "
+                    + "FROM " + dayPositions
+                    + "LEFT JOIN timesheets ts ON ts.id = tsp.timesheet_id "
+                    + "LEFT JOIN cases cases ON cases.id = ts.case_id";
+            String gap = "CASE WHEN t.prev_stop IS NULL THEN NULL ELSE GREATEST(0, TIMESTAMPDIFF(MINUTE, t.prev_stop, t.sort_start)) END";
+            Object[] prevParams = new Object[]{runningUntil, dayStart, runningUntil, principal, dayStart, dayEnd};
+
+            String query = "SELECT t.case_id, DATE_FORMAT(t.sort_start, '%H:%i') AS von, "
+                    + "CASE WHEN t.time_stopped IS NULL THEN 'läuft' ELSE DATE_FORMAT(t.time_stopped, '%H:%i') END AS bis, "
+                    + gap + " AS LueckeDavor, "
+                    + "t.Minuten, t.MinutenInTaktung, t.Aktenzeichen, t.Rubrum, t.Projekt, t.Aktivitaet, t.Beschreibung, t.Positionsbetrag "
+                    + "FROM (" + positionsWithPrev + ") t "
+                    + "ORDER BY t.sort_start ASC";
+            result.getTables().add(getTable(true, "Tätigkeiten", query, List.of("LueckeDavor", "Minuten", "MinutenInTaktung", "Positionsbetrag"), prevParams));
+
+            String query2 = "SELECT DATE_FORMAT(MIN(u.sort_start), '%H:%i') AS ErsteBuchung, DATE_FORMAT(MAX(u.eff_stop), '%H:%i') AS LetzteBuchung, "
+                    + "TIMESTAMPDIFF(MINUTE, MIN(u.sort_start), MAX(u.eff_stop)) AS SpanneMinuten, "
+                    + "SUM(u.Minuten) AS Minuten, SUM(u.MinutenInTaktung) AS MinutenInTaktung, "
+                    + "COALESCE(SUM(u.Luecke), 0) AS LueckenMinuten, "
+                    + "ROUND(100 * (TIMESTAMPDIFF(MINUTE, MIN(u.sort_start), MAX(u.eff_stop)) - COALESCE(SUM(u.Luecke), 0)) "
+                    + "/ NULLIF(TIMESTAMPDIFF(MINUTE, MIN(u.sort_start), MAX(u.eff_stop)), 0), 1) AS AbdeckungProzent, "
+                    + "COUNT(u.sort_start) AS Buchungen "
+                    + "FROM (SELECT t.*, " + gap + " AS Luecke FROM (" + positionsWithPrev + ") t) u";
+            result.getTables().add(getTable(false, "Tagesübersicht", query2, null, prevParams));
+
+            String query3 = "SELECT ts.case_id, MIN(cases.fileNumber) AS Aktenzeichen, MIN(cases.name) AS Rubrum, COUNT(*) AS Buchungen, "
+                    + "SUM(" + minutes + ") AS Minuten, "
+                    + "SUM(" + minutesInterval + ") AS MinutenInTaktung, "
+                    + "ROUND(SUM(" + minutesInterval + " / 60 * tsp.unit_price), 2) AS UmsatzNetto "
+                    + "FROM " + dayPositions
+                    + "LEFT JOIN timesheets ts ON ts.id = tsp.timesheet_id "
+                    + "LEFT JOIN cases cases ON cases.id = ts.case_id "
+                    + "GROUP BY ts.case_id "
+                    + "ORDER BY Minuten DESC";
+            result.getTables().add(getTable(true, "pro Akte", query3, List.of("Minuten", "MinutenInTaktung", "UmsatzNetto"), runningUntil, principal, dayStart, dayEnd));
+
+            String chartQuery = "SELECT ts.case_id, cases.fileNumber, tsp.time_started, tsp.eff_stop "
+                    + "FROM " + dayPositions
+                    + "LEFT JOIN timesheets ts ON ts.id = tsp.timesheet_id "
+                    + "LEFT JOIN cases cases ON cases.id = ts.case_id "
+                    + "ORDER BY tsp.time_started ASC";
+            result.getBarCharts().add(getHourGridChart("Stundenraster", chartQuery, dayStart, dayEnd, now, runningUntil, principal, dayStart, dayEnd));
         } else if (Reports.RPT_TSHEETS_OPEN_POSITIONS.equals(reportId)) {
             String query = "SELECT cases.id, cases.fileNumber as Aktenzeichen, cases.name as Rubrum, cases.reason as wegen, \n"
                     + "    concat(cases.fileNumber, ' ', cases.name, ': ', ts.name) as Projektname, ts.description as Projektbeschreibung,  ts.interval_minutes as Taktung,\n"
@@ -1819,6 +1893,143 @@ public class ReportService implements ReportServiceRemote, ReportServiceLocal {
                 log.error(t);
             }
         }
+        return chart;
+    }
+
+    /**
+     * Builds a stacked bar chart with one bar per hour of a single day, showing the booked minutes per case
+     * and the remaining, unbooked minutes of each hour. Positions spanning several hours are split at the
+     * hour boundaries.
+     *
+     * @param name chart name
+     * @param query query returning case id, file number, start and effective stop of each position
+     * @param dayStart begin of the day (00:00)
+     * @param dayEnd begin of the following day
+     * @param now current time; unbooked minutes are only counted until now
+     * @param params query parameters
+     * @return the chart
+     */
+    private ReportResultBarChart getHourGridChart(String name, String query, Date dayStart, Date dayEnd, Date now, Object... params) {
+        Set<String> allowedCases;
+        try {
+            allowedCases = SecurityUtils.getAllowedCasesForUser(context.getCallerPrincipal().getName(), this.securityFacade);
+        } catch (Exception ex) {
+            log.error("Unable to determine allowed cases for user " + context.getCallerPrincipal().getName(), ex);
+            throw new EJBException("Akten für Nutzer " + context.getCallerPrincipal().getName() + "' konnten nicht ermittelt werden.", ex);
+        }
+
+        final long minuteMillis = 60L * 1000L;
+        final long hourMillis = 60L * minuteMillis;
+        final String otherCase = "andere Akte";
+
+        // minutes booked per series (case) and hour of the day
+        LinkedHashMap<String, double[]> booked = new LinkedHashMap<>();
+        int firstHour = 7;
+        int lastHour = 19;
+
+        JDBCUtils utils = new JDBCUtils();
+        Connection con = null;
+        ResultSet rs = null;
+        PreparedStatement st = null;
+        try {
+            con = utils.getConnection();
+            st = con.prepareStatement(query);
+            for (int i = 0; i < params.length; i++) {
+                if (params[i] instanceof String) {
+                    st.setString(i + 1, (String) params[i]);
+                } else if (params[i] instanceof Date) {
+                    st.setTimestamp(i + 1, new Timestamp(((Date) params[i]).getTime()));
+                }
+            }
+            rs = st.executeQuery();
+            while (rs.next()) {
+                String caseId = rs.getString(1);
+                String seriesName = rs.getString(2);
+                if (caseId == null || !allowedCases.contains(caseId) || seriesName == null) {
+                    seriesName = otherCase;
+                }
+                Timestamp started = rs.getTimestamp(3);
+                Timestamp stopped = rs.getTimestamp(4);
+                if (started == null || stopped == null) {
+                    continue;
+                }
+                long from = Math.max(started.getTime(), dayStart.getTime());
+                long to = Math.min(stopped.getTime(), dayEnd.getTime());
+                if (to <= from) {
+                    continue;
+                }
+                double[] hours = booked.computeIfAbsent(seriesName, k -> new double[24]);
+                int h1 = (int) ((from - dayStart.getTime()) / hourMillis);
+                int h2 = (int) ((to - 1 - dayStart.getTime()) / hourMillis);
+                for (int h = h1; h <= h2 && h < 24; h++) {
+                    long hStart = dayStart.getTime() + h * hourMillis;
+                    long overlap = Math.min(to, hStart + hourMillis) - Math.max(from, hStart);
+                    if (overlap > 0) {
+                        hours[h] += (double) overlap / minuteMillis;
+                    }
+                }
+                firstHour = Math.min(firstHour, h1);
+                lastHour = Math.max(lastHour, Math.min(23, h2));
+            }
+        } catch (SQLException sqle) {
+            log.error("Error executing query " + query, sqle);
+            throw new EJBException("Reportabfrage konnte nicht ausgeführt werden.", sqle);
+        } finally {
+            try {
+                if (rs != null) {
+                    rs.close();
+                }
+            } catch (Throwable t) {
+                log.error(t);
+            }
+            try {
+                if (st != null) {
+                    st.close();
+                }
+            } catch (Throwable t) {
+                log.error(t);
+            }
+            try {
+                if (con != null) {
+                    con.close();
+                }
+            } catch (Throwable t) {
+                log.error(t);
+            }
+        }
+
+        ReportResultBarChart chart = new ReportResultBarChart();
+        chart.setChartName(name);
+        chart.setToolTipsEnabled(true);
+        chart.setxAxisTitle("Stunde");
+        chart.setyAxisTitle("Minuten");
+        chart.setStacked(true);
+
+        double[] bookedTotal = new double[24];
+        for (java.util.Map.Entry<String, double[]> e : booked.entrySet()) {
+            ReportResultBarChartSeries s = new ReportResultBarChartSeries();
+            s.setName(e.getKey());
+            for (int h = firstHour; h <= lastHour; h++) {
+                s.getxData().add(String.format("%02d", h));
+                s.getyData().add(Math.round(e.getValue()[h]));
+                bookedTotal[h] += e.getValue()[h];
+            }
+            chart.getSeries().add(s);
+        }
+
+        // unbooked minutes per hour - only the part of the hour that has already passed
+        ReportResultBarChartSeries unbooked = new ReportResultBarChartSeries();
+        unbooked.setName("nicht gebucht");
+        unbooked.setFillColor(new Color(210, 210, 210));
+        for (int h = firstHour; h <= lastHour; h++) {
+            long hStart = dayStart.getTime() + h * hourMillis;
+            long passed = Math.max(0, Math.min(hourMillis, now.getTime() - hStart));
+            double available = (double) passed / minuteMillis;
+            unbooked.getxData().add(String.format("%02d", h));
+            unbooked.getyData().add(Math.max(0, Math.round(available - bookedTotal[h])));
+        }
+        chart.getSeries().add(unbooked);
+
         return chart;
     }
 

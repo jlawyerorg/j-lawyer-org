@@ -680,6 +680,7 @@ public class ReportResultBarChart implements Serializable {
     protected String yAxisTitle="";
     protected String datePattern="dd.MM.yyyy";
     protected boolean toolTipsEnabled=true;
+    protected boolean stacked=false;
     protected List<ReportResultBarChartSeries> series=new ArrayList<>();
     
     public ReportResultBarChart() {
@@ -762,6 +763,20 @@ public class ReportResultBarChart implements Serializable {
      */
     public void setToolTipsEnabled(boolean toolTipsEnabled) {
         this.toolTipsEnabled = toolTipsEnabled;
+    }
+
+    /**
+     * @return true if the series should be rendered stacked
+     */
+    public boolean isStacked() {
+        return stacked;
+    }
+
+    /**
+     * @param stacked true if the series should be rendered stacked
+     */
+    public void setStacked(boolean stacked) {
+        this.stacked = stacked;
     }
 
     /**

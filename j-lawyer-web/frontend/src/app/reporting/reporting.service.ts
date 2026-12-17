@@ -9,6 +9,7 @@ const REPORTS_V7 = `${API_ROOT}/v7/reports`;
 interface ReportMetaDto {
   reportId: string; name: string; description: string; category: string; sequence: number;
   typeChart: boolean; typeTable: boolean; securityType: string; dateSelectionLabel: string;
+  singleDay?: boolean;
 }
 interface ReportResultDto {
   tables?: ReportTable[];
@@ -52,5 +53,6 @@ function toMeta(dto: ReportMetaDto): ReportMeta {
     typeTable: !!dto.typeTable,
     securityType: dto.securityType ?? '',
     dateSelectionLabel: dto.dateSelectionLabel ?? '',
+    singleDay: !!dto.singleDay,
   };
 }

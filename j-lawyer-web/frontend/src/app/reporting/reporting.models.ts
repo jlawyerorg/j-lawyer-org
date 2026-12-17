@@ -21,6 +21,8 @@ export interface ReportMeta {
   securityType: string;
   /** When non-empty, the report accepts a from/to date range; the label describes the date it filters on. */
   dateSelectionLabel: string;
+  /** When true, the report evaluates a single day only: one date input, defaulting to today. */
+  singleDay: boolean;
 }
 
 /** A tabular report result. */

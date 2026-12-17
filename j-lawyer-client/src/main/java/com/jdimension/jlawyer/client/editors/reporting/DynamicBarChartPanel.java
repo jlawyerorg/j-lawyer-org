@@ -706,6 +706,7 @@ public class DynamicBarChartPanel extends javax.swing.JPanel {
         ch.getStyler().setToolTipFont(new JLabel().getFont());
         ch.getStyler().setToolTipHighlightColor(DefaultColorTheme.COLOR_LOGO_GREEN);
         ch.getStyler().setYAxisDecimalPattern("0.00");
+        ch.getStyler().setStacked(this.resultChart.isStacked());
         
         // the GGPlot2 theme only provides five series colors, which would be reused for further series
         // use evenly distributed hues when there are more series, so that each series gets a distinct color
