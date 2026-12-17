@@ -985,5 +985,54 @@ public class TagUtils {
         return sb.toString();
     }
 
+    /**
+     * Splits a checkbox entry into list tag name and value if it represents a
+     * known multi-value (list) tag. Entries are rendered as "tagName: value".
+     *
+     * @param entry   the checkbox entry text
+     * @param mvNames the set of known list tag names
+     * @return a two-element array {name, value} or null if the entry is not a list tag
+     */
+    public static String[] splitListTag(String entry, java.util.Set<String> mvNames) {
+        if (entry == null || mvNames == null) {
+            return null;
+        }
+        for (String name : mvNames) {
+            String prefix = name + ": ";
+            if (entry.startsWith(prefix)) {
+                return new String[]{name, entry.substring(prefix.length())};
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Enforces single-value semantics for list tags: when a value of a list tag
+     * was just selected, all other values of the same list tag name in the popup
+     * are deselected.
+     *
+     * @param popup   the popup holding the checkbox entries
+     * @param source  the entry that was just clicked
+     * @param mvNames the set of known list tag names
+     */
+    public static void deselectListTagSiblings(JPopupMenu popup, Object source, java.util.Set<String> mvNames) {
+        if (!(source instanceof JCheckBoxMenuItem)) {
+            return;
+        }
+        JCheckBoxMenuItem clicked = (JCheckBoxMenuItem) source;
+        String[] parts = splitListTag(clicked.getText(), mvNames);
+        if (parts == null || !clicked.isSelected()) {
+            return;
+        }
+        for (MenuElement me : popup.getSubElements()) {
+            JCheckBoxMenuItem other = (JCheckBoxMenuItem) me.getComponent();
+            if (other != clicked) {
+                String[] otherParts = splitListTag(other.getText(), mvNames);
+                if (otherParts != null && otherParts[0].equals(parts[0])) {
+                    other.setSelected(false);
+                }
+            }
+        }
+    }
 
 }

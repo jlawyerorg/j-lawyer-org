@@ -2009,6 +2009,27 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         }
     }
 
+    /**
+     * Called after the tags of a document were changed outside of the document details, e.g.
+     * from the tag menu in the documents list. Updates the tags shown with each document and -
+     * if the document is selected - the tag editor in the document details.
+     *
+     * @param documentId the document whose tags were changed
+     */
+    public void documentTagsChanged(String documentId) {
+        this.updateDocumentTagsOverview();
+        if (this.caseFolderPanel1.isTableMode() || documentId == null) {
+            return;
+        }
+        ArrayList<ArchiveFileDocumentsBean> selectedDocs = this.caseFolderPanel1.getSelectedDocuments();
+        for (ArchiveFileDocumentsBean d : selectedDocs) {
+            if (documentId.equals(d.getId())) {
+                this.buildDocumentTagEditor(this.documentTagPanel, selectedDocs);
+                break;
+            }
+        }
+    }
+
     private void showDocumentTags(Hashtable<String, ArrayList<String>> docTags) {
         String docTagsHtml = TagUtils.getDocumentTagsOverviewAsHtml(docTags);
         this.cmdDocumentTagFilter.setToolTipText(docTagsHtml);

@@ -697,6 +697,7 @@ import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.pojo.PartiesTriplet;
 import com.jdimension.jlawyer.ui.folders.JMenuItemWithFolder;
 import com.jdimension.jlawyer.ui.tagging.TagToggleButton;
+import com.jdimension.jlawyer.ui.tagging.TagUtils;
 import com.jdimension.jlawyer.ui.tagging.WrapLayout;
 import com.jdimension.jlawyer.ui.StayOpenCheckBoxMenuItem;
 import de.costache.calendar.NewEventEntryCallbacks;
@@ -959,7 +960,7 @@ public class BulkSaveDialog extends javax.swing.JDialog implements NewEventEntry
                 allValues.setText(ComponentUtils.getSelectedPopupMenuItemsAsString(popup));
             });
             ((JCheckBoxMenuItem) me.getComponent()).addActionListener((ActionEvent e) -> {
-                deselectListTagSiblings(popup, e.getSource(), mvTagNames);
+                TagUtils.deselectListTagSiblings(popup, e.getSource(), mvTagNames);
                 boolean selected = false;
                 ArrayList<String> al = new ArrayList<>();
                 for (MenuElement me1 : popup.getSubElements()) {
@@ -988,52 +989,6 @@ public class BulkSaveDialog extends javax.swing.JDialog implements NewEventEntry
             });
         }
 
-    }
-
-    /**
-     * Splits a checkbox entry into list tag name and value if it represents a
-     * known multi-value (list) tag. Entries are rendered as "tagName: value".
-     *
-     * @param entry   the checkbox entry text
-     * @param mvNames the set of known list tag names
-     * @return a two-element array {name, value} or null if the entry is not a list tag
-     */
-    static String[] splitListTag(String entry, java.util.Set<String> mvNames) {
-        if (entry == null || mvNames == null) {
-            return null;
-        }
-        for (String name : mvNames) {
-            String prefix = name + ": ";
-            if (entry.startsWith(prefix)) {
-                return new String[]{name, entry.substring(prefix.length())};
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Enforces single-value semantics for list tags: when a value of a list tag
-     * was just selected, all other values of the same list tag name in the popup
-     * are deselected.
-     */
-    static void deselectListTagSiblings(JPopupMenu popup, Object source, java.util.Set<String> mvNames) {
-        if (!(source instanceof JCheckBoxMenuItem)) {
-            return;
-        }
-        JCheckBoxMenuItem clicked = (JCheckBoxMenuItem) source;
-        String[] parts = splitListTag(clicked.getText(), mvNames);
-        if (parts == null || !clicked.isSelected()) {
-            return;
-        }
-        for (MenuElement me : popup.getSubElements()) {
-            JCheckBoxMenuItem other = (JCheckBoxMenuItem) me.getComponent();
-            if (other != clicked) {
-                String[] otherParts = splitListTag(other.getText(), mvNames);
-                if (otherParts != null && otherParts[0].equals(parts[0])) {
-                    other.setSelected(false);
-                }
-            }
-        }
     }
 
     /**
@@ -1313,7 +1268,7 @@ public class BulkSaveDialog extends javax.swing.JDialog implements NewEventEntry
                 for (String selCaseTag : caseTags) {
                     ArchiveFileTagsBean tb = new ArchiveFileTagsBean();
                     tb.setArchiveFileKey(selectedCase);
-                    String[] listTag = splitListTag(selCaseTag, this.caseMvTagNames);
+                    String[] listTag = TagUtils.splitListTag(selCaseTag, this.caseMvTagNames);
                     if (listTag != null) {
                         // list tag: set name and value - the server updates the value if the tag already exists
                         tb.setTagName(listTag[0]);
@@ -1383,7 +1338,7 @@ public class BulkSaveDialog extends javax.swing.JDialog implements NewEventEntry
                                 List<CompletableFuture<Void>> tagFutures = new ArrayList<>();
                                 for (String docTag : tags) {
                                     final DocumentTagsBean dtb = new DocumentTagsBean(docId, docTag);
-                                    String[] listTag = splitListTag(docTag, this.docMvTagNames);
+                                    String[] listTag = TagUtils.splitListTag(docTag, this.docMvTagNames);
                                     if (listTag != null) {
                                         // list tag: documents are always new, just set name and value
                                         dtb.setTagName(listTag[0]);
@@ -2137,7 +2092,7 @@ public class BulkSaveDialog extends javax.swing.JDialog implements NewEventEntry
         }
         for (MenuElement me : this.popCaseTags.getSubElements()) {
             JCheckBoxMenuItem mi = (JCheckBoxMenuItem) me.getComponent();
-            String[] parts = splitListTag(mi.getText(), this.caseMvTagNames);
+            String[] parts = TagUtils.splitListTag(mi.getText(), this.caseMvTagNames);
             if (parts != null && currentValues.containsKey(parts[0])) {
                 mi.setSelected(parts[1].equals(currentValues.get(parts[0])));
             }

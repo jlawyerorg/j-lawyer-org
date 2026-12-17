@@ -700,6 +700,7 @@ import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import com.jdimension.jlawyer.ui.StayOpenCheckBoxMenuItem;
+import com.jdimension.jlawyer.ui.tagging.TagUtils;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
 import javax.swing.MenuElement;
@@ -1167,7 +1168,7 @@ public class BulkSaveEntry extends javax.swing.JPanel {
                 this.fireChanged();
             });
             ((JCheckBoxMenuItem) me.getComponent()).addActionListener((ActionEvent e) -> {
-                BulkSaveDialog.deselectListTagSiblings(popup, e.getSource(), this.docMvTagNames);
+                TagUtils.deselectListTagSiblings(popup, e.getSource(), this.docMvTagNames);
                 boolean selected = false;
                 for (MenuElement me1 : popup.getSubElements()) {
                     JCheckBoxMenuItem mi = (JCheckBoxMenuItem) me1.getComponent();

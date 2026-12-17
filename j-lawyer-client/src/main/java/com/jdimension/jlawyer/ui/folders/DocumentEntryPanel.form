@@ -23,7 +23,10 @@
               <EmptySpace max="-2" attributes="0"/>
               <Component id="chkSelected" min="-2" max="-2" attributes="0"/>
               <EmptySpace min="-2" pref="2" max="-2" attributes="0"/>
-              <Component id="lblFavorite" min="-2" max="-2" attributes="0"/>
+              <Group type="103" groupAlignment="0" attributes="0">
+                  <Component id="lblFavorite" min="-2" max="-2" attributes="0"/>
+                  <Component id="lblTags" min="-2" max="-2" attributes="0"/>
+              </Group>
               <EmptySpace min="-2" pref="10" max="-2" attributes="0"/>
               <Component id="lblExpand" min="-2" max="-2" attributes="0"/>
               <EmptySpace max="-2" attributes="0"/>
@@ -86,7 +89,12 @@
               </Group>
           </Group>
           <Component id="chkSelected" max="32767" attributes="0"/>
-          <Component id="lblFavorite" alignment="1" max="32767" attributes="0"/>
+          <Group type="102" alignment="0" attributes="0">
+              <EmptySpace min="-2" pref="4" max="-2" attributes="0"/>
+              <Component id="lblFavorite" min="-2" max="-2" attributes="0"/>
+              <EmptySpace min="-2" pref="2" max="-2" attributes="0"/>
+              <Component id="lblTags" min="-2" max="-2" attributes="0"/>
+          </Group>
           <Component id="cmdHighlight1" max="32767" attributes="0"/>
           <Component id="cmdHighlight2" alignment="0" max="32767" attributes="0"/>
       </Group>
@@ -176,6 +184,17 @@
       </Properties>
       <Events>
         <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="lblFavoriteMouseClicked"/>
+      </Events>
+    </Component>
+    <Component class="javax.swing.JLabel" name="lblTags">
+      <Properties>
+        <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+          <Image iconType="3" name="/icons16/material/baseline_label_outline_blue_36dp.png"/>
+        </Property>
+        <Property name="toolTipText" type="java.lang.String" value="Etiketten vergeben"/>
+      </Properties>
+      <Events>
+        <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="lblTagsMouseClicked"/>
       </Events>
     </Component>
     <Component class="javax.swing.JLabel" name="lblFolder">

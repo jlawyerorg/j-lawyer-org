@@ -671,10 +671,16 @@ import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.utils.FileUtils;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.client.utils.DateUtils;
+import com.jdimension.jlawyer.client.utils.StringUtils;
+import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
+import com.jdimension.jlawyer.persistence.DocumentTagsBean;
 import com.jdimension.jlawyer.persistence.Invoice;
 import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
+import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
+import com.jdimension.jlawyer.ui.StayOpenCheckBoxMenuItem;
+import com.jdimension.jlawyer.ui.tagging.TagUtils;
 import java.awt.Color;
 import java.awt.dnd.DnDConstants;
 import java.awt.dnd.DragGestureEvent;
@@ -692,10 +698,16 @@ import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
 import org.apache.log4j.Logger;
 import themes.colors.DefaultColorTheme;
 import themes.colors.HighlightPicker;
@@ -915,6 +927,7 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
         lblFileSize = new javax.swing.JLabel();
         chkSelected = new javax.swing.JCheckBox();
         lblFavorite = new javax.swing.JLabel();
+        lblTags = new javax.swing.JLabel();
         lblFolder = new javax.swing.JLabel();
         cmdHighlight1 = new javax.swing.JButton();
         cmdHighlight2 = new javax.swing.JButton();
@@ -1005,6 +1018,14 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
             }
         });
 
+        lblTags.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_label_outline_blue_36dp.png"))); // NOI18N
+        lblTags.setToolTipText("Etiketten vergeben");
+        lblTags.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                lblTagsMouseClicked(evt);
+            }
+        });
+
         lblFolder.setFont(lblFolder.getFont().deriveFont(lblFolder.getFont().getStyle() | java.awt.Font.BOLD, lblFolder.getFont().getSize()-2));
         lblFolder.setText(">");
         lblFolder.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -1074,7 +1095,9 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(chkSelected)
                 .addGap(2, 2, 2)
-                .addComponent(lblFavorite)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(lblFavorite)
+                    .addComponent(lblTags))
                 .addGap(10, 10, 10)
                 .addComponent(lblExpand)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -1126,7 +1149,11 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
                         .addGap(3, 3, 3)
                         .addComponent(lblSearchMatch))))
             .addComponent(chkSelected, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-            .addComponent(lblFavorite, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+            .addGroup(layout.createSequentialGroup()
+                .addGap(4, 4, 4)
+                .addComponent(lblFavorite)
+                .addGap(2, 2, 2)
+                .addComponent(lblTags))
             .addComponent(cmdHighlight1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addComponent(cmdHighlight2, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
         );
@@ -1340,6 +1367,114 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
         }
     }//GEN-LAST:event_lblMessagesMouseClicked
 
+    private void lblTagsMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblTagsMouseClicked
+        if (evt.getClickCount() == 1 && javax.swing.SwingUtilities.isLeftMouseButton(evt) && !this.readOnly && this.document != null) {
+            this.showTagsPopup();
+        }
+    }//GEN-LAST:event_lblTagsMouseClicked
+
+    // shows all document tags - list tags as "name: value" - with the active ones checked. A click
+    // toggles the tag right away, the menu stays open for further changes.
+    private void showTagsPopup() {
+        ClientSettings settings = ClientSettings.getInstance();
+
+        ArrayList<String> entries = new ArrayList<>();
+        final Set<String> mvTagNames = new HashSet<>();
+        HashMap<String, AppOptionGroupBean[]> mvTagDefs = settings.getDocumentMvTagDefs();
+        if (mvTagDefs != null) {
+            for (Map.Entry<String, AppOptionGroupBean[]> e : mvTagDefs.entrySet()) {
+                String tagName = e.getKey().substring(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX.length());
+                mvTagNames.add(tagName);
+                if (e.getValue() != null) {
+                    for (AppOptionGroupBean value : e.getValue()) {
+                        String entry = tagName + ": " + value.getValue();
+                        if (!entries.contains(entry)) {
+                            entries.add(entry);
+                        }
+                    }
+                }
+            }
+        }
+        AppOptionGroupBean[] tagDtos = settings.getDocumentTagDtos();
+        if (tagDtos != null) {
+            for (AppOptionGroupBean t : tagDtos) {
+                if (!mvTagNames.contains(t.getValue()) && !entries.contains(t.getValue())) {
+                    entries.add(t.getValue());
+                }
+            }
+        }
+        // active tags that are not configured (anymore) can still be removed
+        for (String t : this.tags) {
+            if (!mvTagNames.contains(t) && !entries.contains(t)) {
+                entries.add(t);
+            }
+        }
+        StringUtils.sortIgnoreCase(entries);
+
+        JPopupMenu popup = new JPopupMenu();
+        if (entries.isEmpty()) {
+            javax.swing.JMenuItem none = new javax.swing.JMenuItem("keine Dokumentetiketten konfiguriert");
+            none.setEnabled(false);
+            popup.add(none);
+        }
+        for (String entry : entries) {
+            StayOpenCheckBoxMenuItem mi = new StayOpenCheckBoxMenuItem(entry, this.tags.contains(entry));
+            mi.addActionListener(e -> this.toggleTag(mi, mvTagNames, popup));
+            popup.add(mi);
+        }
+        popup.show(this.lblTags, 0, this.lblTags.getHeight());
+    }
+
+    private void toggleTag(JCheckBoxMenuItem item, Set<String> mvTagNames, JPopupMenu popup) {
+        boolean active = item.isSelected();
+        try {
+            DocumentTagsBean tagBean = new DocumentTagsBean();
+            String[] listTag = TagUtils.splitListTag(item.getText(), mvTagNames);
+            if (listTag != null) {
+                // list tag: activating a value replaces the current one, deactivating removes the tag
+                tagBean.setTagName(listTag[0]);
+                tagBean.setTagValue(active ? listTag[1] : null);
+            } else {
+                tagBean.setTagName(item.getText());
+            }
+            ClientSettings settings = ClientSettings.getInstance();
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+            locator.lookupArchiveFileServiceRemote().setDocumentTag(this.document.getId(), tagBean, active);
+            TagUtils.deselectListTagSiblings(popup, item, mvTagNames);
+        } catch (Throwable t) {
+            log.error("Error setting document tag", t);
+            item.setSelected(!active);
+            JOptionPane.showMessageDialog(EditorsRegistry.getInstance().getMainWindow(), "Fehler beim Setzen des Dokumentetiketts: " + t.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (this.caseContainer != null) {
+            this.caseContainer.documentTagsChanged(this.document.getId());
+        }
+        if (!popup.isVisible() && this.lblTags.isShowing()) {
+            popup.show(this.lblTags, 0, this.lblTags.getHeight());
+        }
+    }
+
+    // the tag symbol is green if the document has tags, its tooltip lists them
+    private void updateTagsIcon() {
+        if (this.tags.isEmpty()) {
+            this.lblTags.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_label_outline_blue_36dp.png")));
+            this.lblTags.setToolTipText(this.readOnly ? "keine Etiketten" : "Etiketten vergeben");
+        } else {
+            this.lblTags.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_label_green_36dp.png")));
+            StringBuilder tt = new StringBuilder("<html><b>Etiketten</b>");
+            for (String t : this.tags) {
+                tt.append("<br/>").append(escape(t));
+            }
+            if (!this.readOnly) {
+                tt.append("<br/><i>klicken zum Ändern</i>");
+            }
+            tt.append("</html>");
+            this.lblTags.setToolTipText(tt.toString());
+        }
+        this.lblTags.setCursor(this.readOnly ? java.awt.Cursor.getDefaultCursor() : java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+    }
+
     /**
      * Sets the position of the document in the hierarchy.
      *
@@ -1442,6 +1577,7 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
         this.lblMessages.setVisible(messageCount > 0);
         this.lblMessages.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         this.updateMetadata();
+        this.updateTagsIcon();
     }
 
     // metadata line: sender / recipient, received date, tags, keywords and - if a title is shown
@@ -1561,6 +1697,7 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
     private javax.swing.JLabel lblMessages;
     private javax.swing.JLabel lblMetadata;
     private javax.swing.JLabel lblSearchMatch;
+    private javax.swing.JLabel lblTags;
     // End of variables declaration//GEN-END:variables
 
     /**
@@ -1609,6 +1746,7 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
 
         this.lblMessages.setVisible(this.messageCount > 0);
         this.updateMetadata();
+        this.updateTagsIcon();
 
     }
 
