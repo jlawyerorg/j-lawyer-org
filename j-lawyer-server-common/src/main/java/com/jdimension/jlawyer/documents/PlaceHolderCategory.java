@@ -682,6 +682,7 @@ public enum PlaceHolderCategory {
     RECHNUNG("Rechnung"),
     RECHNUNGSPOSITION("Rechnungsposition"),
     ZEITERFASSUNG("Zeiterfassung"),
+    ZEITPOSITION("Zeitposition"),
     // placeholders without @PlaceHolderInfo
     SONSTIGE("Sonstige");
 

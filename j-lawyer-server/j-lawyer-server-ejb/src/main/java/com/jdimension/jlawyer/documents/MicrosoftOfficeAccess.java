@@ -672,6 +672,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -699,6 +700,7 @@ import org.apache.xmlbeans.XmlObject;
 import org.jlawyer.plugins.calculation.CalculationTable;
 import org.jlawyer.plugins.calculation.Cell;
 import org.jlawyer.plugins.calculation.FlexibleInvoiceTableData;
+import org.jlawyer.plugins.calculation.FlexibleTimesheetTableData;
 import org.jlawyer.plugins.calculation.StyledCalculationTable;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTP;
 import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTR;
@@ -976,98 +978,16 @@ public class MicrosoftOfficeAccess {
                     }
                 } else if (values.get(key) instanceof FlexibleInvoiceTableData) {
                     FlexibleInvoiceTableData flexData = (FlexibleInvoiceTableData) values.get(key);
-                    List<XWPFTable> allTables = outputDocx.getTables();
-                    ArrayList<Integer> flexTableIndices = new ArrayList<>();
-                    for (int tblIdx = 0; tblIdx < allTables.size(); tblIdx++) {
-                        XWPFTable table = allTables.get(tblIdx);
-                        CTTbl ctTbl = table.getCTTbl();
-                        // collect template row indices (using XWPFTable before CTTbl manipulation)
-                        ArrayList<Integer> positionTemplateIndices = new ArrayList<>();
-                        ArrayList<Integer> taxTemplateIndices = new ArrayList<>();
-                        for (int ri = 0; ri < table.getNumberOfRows(); ri++) {
-                            XWPFTableRow row = table.getRow(ri);
-                            StringBuilder rowText = new StringBuilder();
-                            for (XWPFTableCell tc : row.getTableCells()) {
-                                rowText.append(tc.getText());
-                            }
-                            String rt = rowText.toString();
-                            if (rt.contains("{{BELP_")) {
-                                positionTemplateIndices.add(ri);
-                            } else if (rt.contains("{{BEL_UST_")) {
-                                taxTemplateIndices.add(ri);
-                            }
-                        }
-
-                        if (!positionTemplateIndices.isEmpty() || !taxTemplateIndices.isEmpty()) {
-                            flexTableIndices.add(tblIdx);
-                        }
-
-                        // clone rows in reverse index order to keep indices stable
-                        // tax template rows
-                        for (int ti = taxTemplateIndices.size() - 1; ti >= 0; ti--) {
-                            int templateIdx = taxTemplateIndices.get(ti);
-                            CTRow templateCTRow = ctTbl.getTrArray(templateIdx);
-                            for (int di = 0; di < flexData.getTaxRates().size(); di++) {
-                                CTRow clonedRow = (CTRow) templateCTRow.copy();
-                                ctTbl.insertNewTr(templateIdx + di);
-                                ctTbl.setTrArray(templateIdx + di, clonedRow);
-                            }
-                            ctTbl.removeTr(templateIdx + flexData.getTaxRates().size());
-                        }
-
-                        // position template rows
-                        for (int pi = positionTemplateIndices.size() - 1; pi >= 0; pi--) {
-                            int templateIdx = positionTemplateIndices.get(pi);
-                            CTRow templateCTRow = ctTbl.getTrArray(templateIdx);
-                            for (int di = 0; di < flexData.getPositions().size(); di++) {
-                                CTRow clonedRow = (CTRow) templateCTRow.copy();
-                                ctTbl.insertNewTr(templateIdx + di);
-                                ctTbl.setTrArray(templateIdx + di, clonedRow);
-                            }
-                            ctTbl.removeTr(templateIdx + flexData.getPositions().size());
-                        }
-
-                        // replace placeholders at CT level (avoids disconnected POI wrappers, handles split runs)
-                        int posCounter = 0;
-                        int taxCounter = 0;
-                        for (int ri = 0; ri < ctTbl.sizeOfTrArray(); ri++) {
-                            CTRow ctRow = ctTbl.getTrArray(ri);
-                            String rowText = getCTRowText(ctRow);
-                            if (rowText.contains("{{BELP_") && posCounter < flexData.getPositions().size()) {
-                                replacePlaceholdersInCTRow(ctRow, flexData.getPositions().get(posCounter));
-                                posCounter++;
-                            } else if (rowText.contains("{{BEL_UST_") && taxCounter < flexData.getTaxRates().size()) {
-                                replacePlaceholdersInCTRow(ctRow, flexData.getTaxRates().get(taxCounter));
-                                taxCounter++;
-                            }
-                        }
-                    }
-
-                    // reload document to refresh POI wrappers after CT-level table manipulation
-                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                    outputDocx.write(baos);
-                    outputDocx.close();
-                    outputDocx = new XWPFDocument(new ByteArrayInputStream(baos.toByteArray()));
-
-                    // let Word calculate optimal column widths (autofit layout)
-                    for (int flexIdx : flexTableIndices) {
-                        if (flexIdx >= outputDocx.getTables().size()) {
-                            continue;
-                        }
-                        XWPFTable flexTable = outputDocx.getTables().get(flexIdx);
-                        CTTbl ctTbl = flexTable.getCTTbl();
-                        CTTblPr tblPr = ctTbl.getTblPr();
-                        if (tblPr == null) {
-                            tblPr = ctTbl.addNewTblPr();
-                        }
-                        CTTblLayoutType tblLayout;
-                        if (tblPr.isSetTblLayout()) {
-                            tblLayout = tblPr.getTblLayout();
-                        } else {
-                            tblLayout = tblPr.addNewTblLayout();
-                        }
-                        tblLayout.setType(STTblLayoutType.AUTOFIT);
-                    }
+                    LinkedHashMap<String, List<HashMap<String, String>>> rowSets = new LinkedHashMap<>();
+                    rowSets.put("{{BELP_", flexData.getPositions());
+                    rowSets.put("{{BEL_UST_", flexData.getTaxRates());
+                    outputDocx = expandFlexibleTableRows(outputDocx, rowSets);
+                } else if (values.get(key) instanceof FlexibleTimesheetTableData) {
+                    FlexibleTimesheetTableData flexData = (FlexibleTimesheetTableData) values.get(key);
+                    LinkedHashMap<String, List<HashMap<String, String>>> rowSets = new LinkedHashMap<>();
+                    rowSets.put("{{ZEP_", flexData.getPositions());
+                    rowSets.put("{{ZES_", flexData.getPersonSums());
+                    outputDocx = expandFlexibleTableRows(outputDocx, rowSets);
                 }
 
             }
@@ -1581,6 +1501,105 @@ public class MicrosoftOfficeAccess {
                 }
             }
         }
+    }
+
+    /**
+     * Expands template rows of flexible tables. A table row containing a placeholder starting with one of
+     * the given markers (e.g. "{{BELP_") is duplicated once per data entry of that marker (removed if there
+     * are no entries), and the placeholders in the copies are resolved against the corresponding entry. The
+     * first matching marker (in iteration order) determines the row set of a row.
+     *
+     * @param outputDocx the document
+     * @param rowSets placeholder marker mapped to one placeholder-to-value map per row
+     * @return the document, reloaded to refresh POI wrappers after CT-level table manipulation
+     */
+    private static XWPFDocument expandFlexibleTableRows(XWPFDocument outputDocx, LinkedHashMap<String, List<HashMap<String, String>>> rowSets) throws Exception {
+        List<String> markers = new ArrayList<>(rowSets.keySet());
+        List<XWPFTable> allTables = outputDocx.getTables();
+        ArrayList<Integer> flexTableIndices = new ArrayList<>();
+        for (int tblIdx = 0; tblIdx < allTables.size(); tblIdx++) {
+            XWPFTable table = allTables.get(tblIdx);
+            CTTbl ctTbl = table.getCTTbl();
+            // collect template row indices together with their marker (using XWPFTable before CTTbl manipulation)
+            ArrayList<Integer> templateIndices = new ArrayList<>();
+            ArrayList<String> templateMarkers = new ArrayList<>();
+            for (int ri = 0; ri < table.getNumberOfRows(); ri++) {
+                XWPFTableRow row = table.getRow(ri);
+                StringBuilder rowText = new StringBuilder();
+                for (XWPFTableCell tc : row.getTableCells()) {
+                    rowText.append(tc.getText());
+                }
+                String rt = rowText.toString();
+                for (String marker : markers) {
+                    if (rt.contains(marker)) {
+                        templateIndices.add(ri);
+                        templateMarkers.add(marker);
+                        break;
+                    }
+                }
+            }
+
+            if (!templateIndices.isEmpty()) {
+                flexTableIndices.add(tblIdx);
+            }
+
+            // clone rows in reverse index order to keep indices stable
+            for (int ti = templateIndices.size() - 1; ti >= 0; ti--) {
+                int templateIdx = templateIndices.get(ti);
+                int rowCount = rowSets.get(templateMarkers.get(ti)).size();
+                CTRow templateCTRow = ctTbl.getTrArray(templateIdx);
+                for (int di = 0; di < rowCount; di++) {
+                    CTRow clonedRow = (CTRow) templateCTRow.copy();
+                    ctTbl.insertNewTr(templateIdx + di);
+                    ctTbl.setTrArray(templateIdx + di, clonedRow);
+                }
+                ctTbl.removeTr(templateIdx + rowCount);
+            }
+
+            // replace placeholders at CT level (avoids disconnected POI wrappers, handles split runs)
+            HashMap<String, Integer> counters = new HashMap<>();
+            for (int ri = 0; ri < ctTbl.sizeOfTrArray(); ri++) {
+                CTRow ctRow = ctTbl.getTrArray(ri);
+                String rowText = getCTRowText(ctRow);
+                for (String marker : markers) {
+                    if (rowText.contains(marker)) {
+                        int counter = counters.getOrDefault(marker, 0);
+                        if (counter < rowSets.get(marker).size()) {
+                            replacePlaceholdersInCTRow(ctRow, rowSets.get(marker).get(counter));
+                            counters.put(marker, counter + 1);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        // reload document to refresh POI wrappers after CT-level table manipulation
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        outputDocx.write(baos);
+        outputDocx.close();
+        outputDocx = new XWPFDocument(new ByteArrayInputStream(baos.toByteArray()));
+
+        // let Word calculate optimal column widths (autofit layout)
+        for (int flexIdx : flexTableIndices) {
+            if (flexIdx >= outputDocx.getTables().size()) {
+                continue;
+            }
+            XWPFTable flexTable = outputDocx.getTables().get(flexIdx);
+            CTTbl ctTbl = flexTable.getCTTbl();
+            CTTblPr tblPr = ctTbl.getTblPr();
+            if (tblPr == null) {
+                tblPr = ctTbl.addNewTblPr();
+            }
+            CTTblLayoutType tblLayout;
+            if (tblPr.isSetTblLayout()) {
+                tblLayout = tblPr.getTblLayout();
+            } else {
+                tblLayout = tblPr.addNewTblLayout();
+            }
+            tblLayout.setType(STTblLayoutType.AUTOFIT);
+        }
+        return outputDocx;
     }
 
     private static String getCTRowText(CTRow row) {

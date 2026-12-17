@@ -33,7 +33,7 @@ TABLE_PLACEHOLDERS = {
     "ZE_TABELLE": {"columns": [1, 6], "note": "Leistungsnachweis, 1x1 oder exakt 6 Spalten"},
     "ZE_SUMMEN": {"columns": [1, 3], "note": "Zeitsummen pro Person, 1x1 oder exakt 3 Spalten"},
 }
-ROW_PLACEHOLDER_PREFIXES = ["BELP_", "BEL_UST_"]
+ROW_PLACEHOLDER_PREFIXES = ["BELP_", "BEL_UST_", "ZEP_", "ZES_"]
 
 # named in the user manual, but not resolved by the server
 DOCUMENTED_UNSUPPORTED = {

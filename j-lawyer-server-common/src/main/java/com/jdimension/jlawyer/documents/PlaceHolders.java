@@ -1047,6 +1047,42 @@ public class PlaceHolders {
     public static final String ZE_TABELLE = "{{ZE_TABELLE}}";
     @PlaceHolderInfo(category = PlaceHolderCategory.ZEITERFASSUNG, label = "Summentabelle")
     public static final String ZE_SUMMEN = "{{ZE_SUMMEN}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITERFASSUNG, label = "Summe Dauer")
+    public static final String ZE_SUM_DAUER = "{{ZE_SUM_DAUER}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITERFASSUNG, label = "Summe netto")
+    public static final String ZE_SUM_NETTO = "{{ZE_SUM_NETTO}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITERFASSUNG, label = "Summe je Person: Person")
+    public static final String ZES_PERSON = "{{ZES_PERSON}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITERFASSUNG, label = "Summe je Person: Dauer")
+    public static final String ZES_DAUER = "{{ZES_DAUER}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITERFASSUNG, label = "Summe je Person: netto")
+    public static final String ZES_NETTO = "{{ZES_NETTO}}";
+
+    // flexible timesheet position placeholders
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "Positionsnummer")
+    public static final String ZEP_NR = "{{ZEP_NR}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "Person")
+    public static final String ZEP_PERSON = "{{ZEP_PERSON}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "Datum")
+    public static final String ZEP_DATUM = "{{ZEP_DATUM}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "Beginn (Uhrzeit)")
+    public static final String ZEP_VON = "{{ZEP_VON}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "Ende (Uhrzeit)")
+    public static final String ZEP_BIS = "{{ZEP_BIS}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "Dauer (gerundet)")
+    public static final String ZEP_DAUER = "{{ZEP_DAUER}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "Stundensatz")
+    public static final String ZEP_SATZ = "{{ZEP_SATZ}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "Gesamt netto")
+    public static final String ZEP_NETTO = "{{ZEP_NETTO}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "USt-Satz")
+    public static final String ZEP_UST = "{{ZEP_UST}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "Bezeichnung")
+    public static final String ZEP_NAME = "{{ZEP_NAME}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "Beschreibung")
+    public static final String ZEP_BESCHR = "{{ZEP_BESCHR}}";
+    @PlaceHolderInfo(category = PlaceHolderCategory.ZEITPOSITION, label = "Zeiterfassungsprojekt")
+    public static final String ZEP_PROJEKT = "{{ZEP_PROJEKT}}";
     
     @PlaceHolderInfo(category = PlaceHolderCategory.INGO, label = "von Ingo erzeugter Text")
     public static final String INGO_TEXT = "{{INGO_TEXT}}";
@@ -1280,6 +1316,25 @@ public class PlaceHolders {
         ALLPLACEHOLDERS.add(BEL_SUM_NETTO);
         ALLPLACEHOLDERS.add(BEL_UST_SATZ);
         ALLPLACEHOLDERS.add(BEL_UST_BETRAG);
+
+        // flexible timesheet placeholders
+        ALLPLACEHOLDERS.add(ZEP_NR);
+        ALLPLACEHOLDERS.add(ZEP_PERSON);
+        ALLPLACEHOLDERS.add(ZEP_DATUM);
+        ALLPLACEHOLDERS.add(ZEP_VON);
+        ALLPLACEHOLDERS.add(ZEP_BIS);
+        ALLPLACEHOLDERS.add(ZEP_DAUER);
+        ALLPLACEHOLDERS.add(ZEP_SATZ);
+        ALLPLACEHOLDERS.add(ZEP_NETTO);
+        ALLPLACEHOLDERS.add(ZEP_UST);
+        ALLPLACEHOLDERS.add(ZEP_NAME);
+        ALLPLACEHOLDERS.add(ZEP_BESCHR);
+        ALLPLACEHOLDERS.add(ZEP_PROJEKT);
+        ALLPLACEHOLDERS.add(ZES_PERSON);
+        ALLPLACEHOLDERS.add(ZES_DAUER);
+        ALLPLACEHOLDERS.add(ZES_NETTO);
+        ALLPLACEHOLDERS.add(ZE_SUM_DAUER);
+        ALLPLACEHOLDERS.add(ZE_SUM_NETTO);
 
         return ALLPLACEHOLDERS;
     }

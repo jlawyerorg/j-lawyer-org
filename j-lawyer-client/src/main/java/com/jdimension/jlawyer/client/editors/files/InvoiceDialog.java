@@ -735,6 +735,7 @@ import javax.swing.table.TableRowSorter;
 import org.apache.log4j.Logger;
 import org.jlawyer.plugins.calculation.Cell;
 import org.jlawyer.plugins.calculation.FlexibleInvoiceTableData;
+import org.jlawyer.plugins.calculation.FlexibleTimesheetTableData;
 import org.jlawyer.plugins.calculation.StyledCalculationTable;
 import org.mustangproject.ZUGFeRD.Profiles;
 import org.mustangproject.ZUGFeRD.ZUGFeRD2PullProvider;
@@ -1889,7 +1890,7 @@ public class InvoiceDialog extends javax.swing.JDialog implements EventConsumer 
 
         cmdCreateTimesheetDocument.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/editcopy.png"))); // NOI18N
         cmdCreateTimesheetDocument.setText("Erstellen");
-        cmdCreateTimesheetDocument.setToolTipText("Leistungsnachweis in Dokument übertragen - Platzhalter {{ZE_TABELLE}} in einer 1x1-Tabelle einer Vorlage");
+        cmdCreateTimesheetDocument.setToolTipText("Leistungsnachweis in Dokument übertragen - Platzhalter {{ZE_TABELLE}} in einer 1x1-Tabelle einer Vorlage oder eigene Tabelle mit Zeilen aus {{ZEP_...}}- bzw. {{ZES_...}}-Platzhaltern");
         cmdCreateTimesheetDocument.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 cmdCreateTimesheetDocumentActionPerformed(evt);
@@ -2282,20 +2283,59 @@ public class InvoiceDialog extends javax.swing.JDialog implements EventConsumer 
             ct.addRow("", "", "", "", "", "");
         }
 
-        for (TimesheetPosition pos : posList) {
-            float totalMinutes = ((float) (pos.getStopped().getTime() - pos.getStarted().getTime())) / 1000f / 60f;
-            double roundedMinutes = Math.ceil(totalMinutes / pos.getTimesheet().getInterval()) * pos.getTimesheet().getInterval();
-            Float roundedMinutesFloat = new Float(roundedMinutes);
-            int hours = roundedMinutesFloat.intValue() / 60;
-            int minutes = roundedMinutesFloat.intValue() % 60;
+        // data for flexible timesheet tables (ZEP_*, ZES_*, ZE_SUM_*)
+        FlexibleTimesheetTableData flexData = new FlexibleTimesheetTableData();
+        SimpleDateFormat dfTime = new SimpleDateFormat("HH:mm");
+        HashMap<String, Integer> personRoundedMinutes = new HashMap<>();
+        HashMap<String, BigDecimal> personNet = new HashMap<>();
+        HashMap<String, String> personNames = new HashMap<>();
+        int totalRoundedMinutes = 0;
+        BigDecimal totalNet = BigDecimal.ZERO;
+        int flexIndex = 0;
 
-            String person = pos.getPrincipal();
-            AppUserBean personUser = UserSettings.getInstance().getUser(person);
-            if (personUser != null && !StringUtils.isEmpty(personUser.getDisplayName())) {
-                person = personUser.getDisplayName();
-            }
-            ct.addRow(person, dfDateTime.format(pos.getStarted()), String.format("%02d:%02d", hours, minutes), currencyFormat.format(pos.getUnitPrice()), currencyFormat.format(pos.getTotal()), pos.getDescription());
+        for (TimesheetPosition pos : posList) {
+            int roundedMinutes = getRoundedMinutes(pos);
+            String duration = formatMinutes(roundedMinutes);
+
+            String person = getPersonDisplayName(pos.getPrincipal());
+            ct.addRow(person, dfDateTime.format(pos.getStarted()), duration, currencyFormat.format(pos.getUnitPrice()), currencyFormat.format(pos.getTotal()), pos.getDescription());
+
+            BigDecimal posTotal = pos.getTotal() != null ? pos.getTotal() : BigDecimal.ZERO;
+            HashMap<String, String> posMap = new HashMap<>();
+            posMap.put("{{ZEP_NR}}", String.valueOf(++flexIndex));
+            posMap.put("{{ZEP_PERSON}}", person != null ? person : "");
+            posMap.put("{{ZEP_DATUM}}", dfDateTime.format(pos.getStarted()));
+            posMap.put("{{ZEP_VON}}", dfTime.format(pos.getStarted()));
+            posMap.put("{{ZEP_BIS}}", pos.getStopped() != null ? dfTime.format(pos.getStopped()) : "");
+            posMap.put("{{ZEP_DAUER}}", duration);
+            posMap.put("{{ZEP_SATZ}}", pos.getUnitPrice() != null ? currencyFormat.format(pos.getUnitPrice()) : "");
+            posMap.put("{{ZEP_NETTO}}", currencyFormat.format(posTotal));
+            posMap.put("{{ZEP_UST}}", pos.getTaxRate() != null ? percentageFormat.format(pos.getTaxRate()) + "%" : "");
+            posMap.put("{{ZEP_NAME}}", pos.getName() != null ? pos.getName() : "");
+            posMap.put("{{ZEP_BESCHR}}", pos.getDescription() != null ? pos.getDescription() : "");
+            posMap.put("{{ZEP_PROJEKT}}", pos.getTimesheet() != null && pos.getTimesheet().getName() != null ? pos.getTimesheet().getName() : "");
+            flexData.getPositions().add(posMap);
+
+            String principal = pos.getPrincipal() != null ? pos.getPrincipal() : "";
+            personNames.put(principal, person != null ? person : "");
+            personRoundedMinutes.put(principal, personRoundedMinutes.getOrDefault(principal, 0) + roundedMinutes);
+            personNet.put(principal, personNet.getOrDefault(principal, BigDecimal.ZERO).add(posTotal));
+            totalRoundedMinutes += roundedMinutes;
+            totalNet = totalNet.add(posTotal);
         }
+
+        ArrayList<String> principals = new ArrayList<>(personNames.keySet());
+        principals.sort((a, b) -> personNames.get(a).compareToIgnoreCase(personNames.get(b)));
+        for (String principal : principals) {
+            HashMap<String, String> sumMap = new HashMap<>();
+            sumMap.put("{{ZES_PERSON}}", personNames.get(principal));
+            sumMap.put("{{ZES_DAUER}}", formatMinutes(personRoundedMinutes.get(principal)));
+            sumMap.put("{{ZES_NETTO}}", currencyFormat.format(personNet.get(principal)));
+            flexData.getPersonSums().add(sumMap);
+        }
+        flexData.setTotalDuration(formatMinutes(totalRoundedMinutes));
+        flexData.setTotalNet(currencyFormat.format(totalNet));
+        ct.setFlexibleTimesheetData(flexData);
 
         if (ServerSettings.getInstance().getSettingAsBoolean(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "table.emptyRows", true)) {
             ct.addRow("", "", "", "", "", "");
@@ -2327,6 +2367,27 @@ public class InvoiceDialog extends javax.swing.JDialog implements EventConsumer 
 
         return ct;
 
+    }
+
+    /**
+     * Duration of a timesheet position in minutes, rounded up to the interval of its timesheet.
+     */
+    private static int getRoundedMinutes(TimesheetPosition pos) {
+        float totalMinutes = ((float) (pos.getStopped().getTime() - pos.getStarted().getTime())) / 1000f / 60f;
+        double roundedMinutes = Math.ceil(totalMinutes / pos.getTimesheet().getInterval()) * pos.getTimesheet().getInterval();
+        return (int) roundedMinutes;
+    }
+
+    private static String formatMinutes(int minutes) {
+        return String.format("%02d:%02d", minutes / 60, minutes % 60);
+    }
+
+    private static String getPersonDisplayName(String principal) {
+        AppUserBean personUser = UserSettings.getInstance().getUser(principal);
+        if (personUser != null && !StringUtils.isEmpty(personUser.getDisplayName())) {
+            return personUser.getDisplayName();
+        }
+        return principal;
     }
 
     private StyledCalculationTable getTimesheetSummaryAsTable(List<TimesheetPosition> posList, String language) {

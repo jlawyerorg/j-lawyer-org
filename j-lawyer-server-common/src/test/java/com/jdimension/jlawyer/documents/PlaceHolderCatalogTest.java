@@ -757,6 +757,7 @@ public class PlaceHolderCatalogTest {
             Assert.assertNotEquals(d.getKey(), PlaceHolderCategory.RECHNUNG, d.getCategory());
             Assert.assertNotEquals(d.getKey(), PlaceHolderCategory.RECHNUNGSPOSITION, d.getCategory());
             Assert.assertNotEquals(d.getKey(), PlaceHolderCategory.ZEITERFASSUNG, d.getCategory());
+            Assert.assertNotEquals(d.getKey(), PlaceHolderCategory.ZEITPOSITION, d.getCategory());
             Assert.assertFalse(d.getKey(), PlaceHolders.ALLTABLEPLACEHOLDERS.contains(d.getKey()));
             Assert.assertFalse(d.getKey(), d.getKey().contains("###"));
         }

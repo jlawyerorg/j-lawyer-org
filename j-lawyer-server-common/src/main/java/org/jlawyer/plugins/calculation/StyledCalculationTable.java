@@ -682,6 +682,7 @@ public class StyledCalculationTable extends GenericCalculationTable implements S
     private Hashtable<Integer,Integer> columnWidths=new Hashtable<>();
     private String fontFamily="Arial";
     private FlexibleInvoiceTableData flexibleInvoiceData = null;
+    private FlexibleTimesheetTableData flexibleTimesheetData = null;
     
     
     public StyledCalculationTable() {
@@ -944,6 +945,20 @@ public class StyledCalculationTable extends GenericCalculationTable implements S
      */
     public void setFlexibleInvoiceData(FlexibleInvoiceTableData flexibleInvoiceData) {
         this.flexibleInvoiceData = flexibleInvoiceData;
+    }
+
+    /**
+     * @return the flexibleTimesheetData
+     */
+    public FlexibleTimesheetTableData getFlexibleTimesheetData() {
+        return flexibleTimesheetData;
+    }
+
+    /**
+     * @param flexibleTimesheetData the flexibleTimesheetData to set
+     */
+    public void setFlexibleTimesheetData(FlexibleTimesheetTableData flexibleTimesheetData) {
+        this.flexibleTimesheetData = flexibleTimesheetData;
     }
 
     

@@ -161,3 +161,16 @@ Zahlbar bis {{BEL_DTFAELLIG}} auf das Konto {{PROFIL_KONTONR}} ({{PROFIL_BANK}})
 
 | {{ZE_SUMMEN}} |
 ```
+- Flexible Variante mit eigener Spaltenaufteilung:
+
+```
+\spalten 15,25,35,10,15
+| Datum | Person | Tätigkeit | Dauer | Netto |
+|---|---|---|---|---|
+| {{ZEP_DATUM}} | {{ZEP_PERSON}} | {{ZEP_NAME}}: {{ZEP_BESCHR}} | {{ZEP_DAUER}} | {{ZEP_NETTO}} |
+| | | **Summe** | **{{ZE_SUM_DAUER}}** | **{{ZE_SUM_NETTO}}** |
+
+| Person | Dauer | Netto |
+|---|---|---|
+| {{ZES_PERSON}} | {{ZES_DAUER}} | {{ZES_NETTO}} |
+```

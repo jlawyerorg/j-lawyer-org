@@ -1286,7 +1286,7 @@
                   <Image iconType="3" name="/icons/editcopy.png"/>
                 </Property>
                 <Property name="text" type="java.lang.String" value="Erstellen"/>
-                <Property name="toolTipText" type="java.lang.String" value="Leistungsnachweis in Dokument &#xfc;bertragen - Platzhalter {{ZE_TABELLE}} in einer 1x1-Tabelle einer Vorlage"/>
+                <Property name="toolTipText" type="java.lang.String" value="Leistungsnachweis in Dokument &#xfc;bertragen - Platzhalter {{ZE_TABELLE}} in einer 1x1-Tabelle einer Vorlage oder eigene Tabelle mit Zeilen aus {{ZEP_...}}- bzw. {{ZES_...}}-Platzhaltern"/>
               </Properties>
               <Events>
                 <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdCreateTimesheetDocumentActionPerformed"/>

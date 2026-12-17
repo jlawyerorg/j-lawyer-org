@@ -772,6 +772,125 @@
    "in_documents": true
   },
   {
+   "name": "ZE_SUM_DAUER",
+   "category": "Zeiterfassung",
+   "label": "Summe Dauer",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZE_SUM_NETTO",
+   "category": "Zeiterfassung",
+   "label": "Summe netto",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZES_PERSON",
+   "category": "Zeiterfassung",
+   "label": "Summe je Person: Person",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZES_DAUER",
+   "category": "Zeiterfassung",
+   "label": "Summe je Person: Dauer",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZES_NETTO",
+   "category": "Zeiterfassung",
+   "label": "Summe je Person: netto",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_NR",
+   "category": "Zeitposition",
+   "label": "Positionsnummer",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_PERSON",
+   "category": "Zeitposition",
+   "label": "Person",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_DATUM",
+   "category": "Zeitposition",
+   "label": "Datum",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_VON",
+   "category": "Zeitposition",
+   "label": "Beginn (Uhrzeit)",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_BIS",
+   "category": "Zeitposition",
+   "label": "Ende (Uhrzeit)",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_DAUER",
+   "category": "Zeitposition",
+   "label": "Dauer (gerundet)",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_SATZ",
+   "category": "Zeitposition",
+   "label": "Stundensatz",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_NETTO",
+   "category": "Zeitposition",
+   "label": "Gesamt netto",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_UST",
+   "category": "Zeitposition",
+   "label": "USt-Satz",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_NAME",
+   "category": "Zeitposition",
+   "label": "Bezeichnung",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_BESCHR",
+   "category": "Zeitposition",
+   "label": "Beschreibung",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "name": "ZEP_PROJEKT",
+   "category": "Zeitposition",
+   "label": "Zeiterfassungsprojekt",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
    "name": "INGO_TEXT",
    "category": "Ingo",
    "label": "von Ingo erzeugter Text",
@@ -965,6 +1084,42 @@
   {
    "suffix": "KFZVERS",
    "label": "Kfz-Versicherung: Versicherungsschein",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "suffix": "RECHTSSCHUTZ_SB",
+   "label": "Rechtsschutz: Selbstbeteiligung (ja/nein)",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "suffix": "RECHTSSCHUTZ_SBBETRAG",
+   "label": "Rechtsschutz: Selbstbeteiligung Betrag",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "suffix": "VRECHTSSCHUTZ_SB",
+   "label": "Verkehrsrechtsschutz: Selbstbeteiligung (ja/nein)",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "suffix": "VRECHTSSCHUTZ_SBBETRAG",
+   "label": "Verkehrsrechtsschutz: Selbstbeteiligung Betrag",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "suffix": "KFZVERS_SB",
+   "label": "Kfz-Versicherung: Selbstbeteiligung (ja/nein)",
+   "alias_of": null,
+   "in_documents": true
+  },
+  {
+   "suffix": "KFZVERS_SBBETRAG",
+   "label": "Kfz-Versicherung: Selbstbeteiligung Betrag",
    "alias_of": null,
    "in_documents": true
   },
@@ -1191,7 +1346,9 @@
  },
  "row_placeholder_prefixes": [
   "BELP_",
-  "BEL_UST_"
+  "BEL_UST_",
+  "ZEP_",
+  "ZES_"
  ],
  "documented_unsupported": {
   "AUTOR_AN": "im Handbuch genannt, wird vom Server aber nicht ersetzt",

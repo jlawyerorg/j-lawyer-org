@@ -50,7 +50,7 @@ before handing it over and fix all FEHLER; explain remaining WARNUNGEN to the us
 3. Prefer current names over aliases: `_BEGRUESSUNG` (not `_ANREDE`), `_ANREDE1` (not `_TITEL`),
    `_UNTERNEHMEN` (not `_FIRMA`).
 4. Table placeholders (`TABELLE_1`, `BEL_TABELLE`, `ZE_TABELLE`, `ZE_SUMMEN`, `BEL_GIROCODE`) stand
-   alone in a table cell with the required table shape; `BELP_*` rows go into a body table.
+   alone in a table cell with the required table shape; `BELP_*`, `ZEP_*` and `ZES_*` rows go into a body table.
 5. A script must open and close within one paragraph (line breaks only via Shift+Enter), must not
    contain `]`, and names placeholders without braces.
 6. Keep the original layout and formatting; change only what is needed.

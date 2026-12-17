@@ -755,6 +755,7 @@ public final class PlaceHolderCatalog {
                 case RECHNUNG:
                 case RECHNUNGSPOSITION:
                 case ZEITERFASSUNG:
+                case ZEITPOSITION:
                     return false;
                 default:
                     return !PlaceHolders.ALLTABLEPLACEHOLDERS.contains(ph.key);

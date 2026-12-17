@@ -685,6 +685,7 @@ import java.util.List;
 import java.util.Locale;
 import javax.naming.InitialContext;
 import org.jlawyer.plugins.calculation.FlexibleInvoiceTableData;
+import org.jlawyer.plugins.calculation.FlexibleTimesheetTableData;
 import org.jlawyer.plugins.calculation.GenericCalculationTable;
 import org.jlawyer.plugins.calculation.StyledCalculationTable;
 
@@ -1503,6 +1504,35 @@ public class PlaceHolderServerUtils extends PlaceHolders {
         
         if (placeHolders.containsKey(ZE_SUMMEN) && timesheetSummaryTable != null) {
             placeHolders.put(ZE_SUMMEN, timesheetSummaryTable);
+        }
+
+        // flexible timesheet table placeholders
+        FlexibleTimesheetTableData timesheetFlexData = null;
+        if (timesheetsTable instanceof StyledCalculationTable) {
+            timesheetFlexData = ((StyledCalculationTable) timesheetsTable).getFlexibleTimesheetData();
+        }
+        String[] timesheetRowKeys = {ZEP_NR, ZEP_PERSON, ZEP_DATUM, ZEP_VON, ZEP_BIS, ZEP_DAUER, ZEP_SATZ, ZEP_NETTO, ZEP_UST, ZEP_NAME, ZEP_BESCHR, ZEP_PROJEKT, ZES_PERSON, ZES_DAUER, ZES_NETTO};
+        boolean hasTimesheetRowPlaceholders = false;
+        for (String rowKey : timesheetRowKeys) {
+            if (placeHolders.containsKey(rowKey)) {
+                hasTimesheetRowPlaceholders = true;
+                break;
+            }
+        }
+        if (hasTimesheetRowPlaceholders) {
+            // remove all ZEP_* / ZES_* keys so they are not treated as regular string placeholders
+            for (String rowKey : timesheetRowKeys) {
+                placeHolders.remove(rowKey);
+            }
+            // without timesheet positions, an empty data object makes the renderers remove the template rows
+            // put FlexibleTimesheetTableData under ZEP_NR key for document renderers to pick up
+            placeHolders.put(ZEP_NR, timesheetFlexData != null ? timesheetFlexData : new FlexibleTimesheetTableData());
+        }
+        if (placeHolders.containsKey(ZE_SUM_DAUER)) {
+            placeHolders.put(ZE_SUM_DAUER, timesheetFlexData != null ? timesheetFlexData.getTotalDuration() : "");
+        }
+        if (placeHolders.containsKey(ZE_SUM_NETTO)) {
+            placeHolders.put(ZE_SUM_NETTO, timesheetFlexData != null ? timesheetFlexData.getTotalNet() : "");
         }
         
         if (placeHolders.containsKey(INGO_TEXT) && ingoText != null) {

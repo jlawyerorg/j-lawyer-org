@@ -69,6 +69,24 @@ Beispiel (4 Spalten):
 | | USt. `{{BEL_UST_SATZ}}` | | `{{BEL_UST_BETRAG}}` `{{BEL_WHRG}}` |
 | | **Gesamt** | | **`{{BEL_TOTAL}}` `{{BEL_WHRG}}`** |
 
+### Flexible Zeiterfassungstabelle
+
+Zusätzlich zu `{{ZE_TABELLE}}`/`{{ZE_SUMMEN}}` (Leistungsnachweis aus dem Beleg):
+
+- Eine Tabellenzeile mit `{{ZEP_…}}`-Platzhaltern wird pro Zeitposition dupliziert, eine Zeile mit
+  `{{ZES_…}}`-Platzhaltern pro Person (sortiert nach Name).
+- `{{ZE_SUM_DAUER}}` und `{{ZE_SUM_NETTO}}` können in festen Zeilen (Summenzeilen) oder im Text stehen.
+- Dauern sind auf das Intervall der Zeiterfassung gerundet (`hh:mm`); Summen werden aus den gerundeten
+  Dauern gebildet. Beträge stehen ohne Währung.
+- Hat der Beleg keine Zeitpositionen, werden die `{{ZEP_…}}`-/`{{ZES_…}}`-Zeilen entfernt.
+
+Beispiel:
+
+| Datum | Person | Tätigkeit | Dauer | Netto |
+|---|---|---|---|---|
+| `{{ZEP_DATUM}}` | `{{ZEP_PERSON}}` | `{{ZEP_NAME}}: {{ZEP_BESCHR}}` | `{{ZEP_DAUER}}` | `{{ZEP_NETTO}}` |
+| | | **Summe** | **`{{ZE_SUM_DAUER}}`** | **`{{ZE_SUM_NETTO}}`** |
+
 ## Vollständiger Katalog
 
 Der folgende Abschnitt wird aus dem Quellcode generiert (`PlaceHolders.java`) und ist maßgeblich,
@@ -220,6 +238,28 @@ auch wo er vom Benutzerhandbuch abweicht.
 |---|---|
 | `{{ZE_TABELLE}}` | Tabelle der Zeiteinträge |
 | `{{ZE_SUMMEN}}` | Summentabelle |
+| `{{ZE_SUM_DAUER}}` | Summe Dauer |
+| `{{ZE_SUM_NETTO}}` | Summe netto |
+| `{{ZES_PERSON}}` | Summe je Person: Person |
+| `{{ZES_DAUER}}` | Summe je Person: Dauer |
+| `{{ZES_NETTO}}` | Summe je Person: netto |
+
+### Zeitposition
+
+| Platzhalter | Bedeutung |
+|---|---|
+| `{{ZEP_NR}}` | Positionsnummer |
+| `{{ZEP_PERSON}}` | Person |
+| `{{ZEP_DATUM}}` | Datum |
+| `{{ZEP_VON}}` | Beginn (Uhrzeit) |
+| `{{ZEP_BIS}}` | Ende (Uhrzeit) |
+| `{{ZEP_DAUER}}` | Dauer (gerundet) |
+| `{{ZEP_SATZ}}` | Stundensatz |
+| `{{ZEP_NETTO}}` | Gesamt netto |
+| `{{ZEP_UST}}` | USt-Satz |
+| `{{ZEP_NAME}}` | Bezeichnung |
+| `{{ZEP_BESCHR}}` | Beschreibung |
+| `{{ZEP_PROJEKT}}` | Zeiterfassungsprojekt |
 
 ### Ingo
 
@@ -260,6 +300,12 @@ auch wo er vom Benutzerhandbuch abweicht.
 | `{{###_RECHTSSCHUTZ}}` | Rechtsschutz: Versicherungsschein |
 | `{{###_VRECHTSSCHUTZ}}` | Verkehrsrechtsschutz: Versicherungsschein |
 | `{{###_KFZVERS}}` | Kfz-Versicherung: Versicherungsschein |
+| `{{###_RECHTSSCHUTZ_SB}}` | Rechtsschutz: Selbstbeteiligung (ja/nein) |
+| `{{###_RECHTSSCHUTZ_SBBETRAG}}` | Rechtsschutz: Selbstbeteiligung Betrag |
+| `{{###_VRECHTSSCHUTZ_SB}}` | Verkehrsrechtsschutz: Selbstbeteiligung (ja/nein) |
+| `{{###_VRECHTSSCHUTZ_SBBETRAG}}` | Verkehrsrechtsschutz: Selbstbeteiligung Betrag |
+| `{{###_KFZVERS_SB}}` | Kfz-Versicherung: Selbstbeteiligung (ja/nein) |
+| `{{###_KFZVERS_SBBETRAG}}` | Kfz-Versicherung: Selbstbeteiligung Betrag |
 | `{{###_EIGENE1}}` | Eigenes Feld 1 |
 | `{{###_EIGENE2}}` | Eigenes Feld 2 |
 | `{{###_EIGENE3}}` | Eigenes Feld 3 |

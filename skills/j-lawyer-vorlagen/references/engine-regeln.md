@@ -13,7 +13,7 @@ Diese Regeln stammen aus dem Server-Code (DOCX: `MicrosoftOfficeAccess`, Apache 
 | Textfelder / Textboxen / Rahmen | ja, aber nur wenn der Platzhalter vollständig in **einem** Run steht | ja |
 | Hyperlinks, Inhaltssteuerelemente (`w:sdt`), nachverfolgte Änderungen (`w:ins`), Feldfunktionen | **nein** | Hyperlinks: unsicher |
 | Fuß-/Endnoten, Kommentare | nein | – |
-| Tabellenplatzhalter (`TABELLE_1`, `BEL_TABELLE`, `ZE_*`, `BEL_GIROCODE`) und `BELP_*`-Zeilen | nur Tabellen des Haupttextes, nicht verschachtelt, nicht Kopf-/Fußzeile | Haupttext |
+| Tabellenplatzhalter (`TABELLE_1`, `BEL_TABELLE`, `ZE_*`, `BEL_GIROCODE`) und `BELP_*`-/`ZEP_*`-/`ZES_*`-Zeilen | nur Tabellen des Haupttextes, nicht verschachtelt, nicht Kopf-/Fußzeile | Haupttext |
 
 ## Runs (DOCX) und Spans (ODT)
 
