@@ -702,9 +702,16 @@ public class EmailToPDFConverter {
             fout.write(attData);
             fout.close();
             try {
-                attachmentsAsPdf.add(conv.convertToPDF(attFile.getAbsolutePath()));
+                String attPdf = conv.convertToPDF(attFile.getAbsolutePath());
+                // e.g. attachments replaced by a mail gateway ("This attachment has been removed") still carry a .pdf name,
+                // but would make merging the whole mail fail
+                if (FileConverter.isReadablePdf(attPdf)) {
+                    attachmentsAsPdf.add(attPdf);
+                } else {
+                    log.error("attachment " + att + " of mail " + file.getName() + " is not a readable PDF after conversion - skipping");
+                }
             } catch (Throwable t) {
-                log.error("unable to export attachment " + attFile.getName() + " of mail " + file.getName() + " to PDF - skipping");
+                log.error("unable to export attachment " + attFile.getName() + " of mail " + file.getName() + " to PDF - skipping: " + t.getMessage());
             }
             
         }

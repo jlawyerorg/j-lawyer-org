@@ -681,6 +681,7 @@ import java.util.List;
 import org.apache.log4j.Logger;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import com.jdimension.jlawyer.services.bea.rest.BeaAttachment;
 import com.jdimension.jlawyer.services.bea.rest.BeaMessage;
 import com.jdimension.jlawyer.services.bea.rest.BeaMessageExport;
@@ -786,6 +787,22 @@ public class FileConverter {
             }
         }
         return false;
+    }
+
+    /**
+     * Checks whether the given file can be opened as a PDF document, so that
+     * it can be merged with other PDFs without failing the whole merge.
+     *
+     * @param pdfFile path of the file to check
+     * @return true if the file is a loadable PDF with at least one page
+     */
+    public static boolean isReadablePdf(String pdfFile) {
+        try (PDDocument doc = PDDocument.load(new File(pdfFile), MemoryUsageSetting.setupTempFileOnly())) {
+            return doc.getNumberOfPages() > 0;
+        } catch (Throwable t) {
+            log.warn("not a readable PDF: " + pdfFile + ": " + t.getMessage());
+            return false;
+        }
     }
 
     protected static String pdf2pdf(String url) throws Exception {
