@@ -730,6 +730,16 @@ public class EmailUtils extends CommonMailUtils {
      * @return the EML as byte array, or empty array on error
      */
     public static byte[] buildEmlBytes(String from, String senderName, String to, String cc, String bcc, String subject, String body, String contentType, java.util.List<com.jdimension.jlawyer.services.MailAttachmentDTO> attachments) {
+        return buildEmlBytes(from, senderName, null, to, cc, bcc, subject, body, contentType, attachments);
+    }
+
+    /**
+     * Builds an EML byte array from the given message parts, including a Reply-To header.
+     *
+     * @param replyTo comma-separated Reply-To address(es), may be null or empty
+     * @see #buildEmlBytes(String, String, String, String, String, String, String, String, java.util.List)
+     */
+    public static byte[] buildEmlBytes(String from, String senderName, String replyTo, String to, String cc, String bcc, String subject, String body, String contentType, java.util.List<com.jdimension.jlawyer.services.MailAttachmentDTO> attachments) {
         try {
             Properties emlProps = new Properties();
             Session emlSession = Session.getInstance(emlProps);
@@ -739,6 +749,7 @@ public class EmailUtils extends CommonMailUtils {
             } else {
                 emlMsg.setFrom(new javax.mail.internet.InternetAddress(from));
             }
+            if (replyTo != null && !replyTo.trim().isEmpty()) emlMsg.setReplyTo(parseAndEncodeRecipients(replyTo));
             if (to != null && !to.isEmpty()) emlMsg.setRecipients(Message.RecipientType.TO, parseAndEncodeRecipients(to));
             if (cc != null && !cc.isEmpty()) emlMsg.setRecipients(Message.RecipientType.CC, parseAndEncodeRecipients(cc));
             if (bcc != null && !bcc.isEmpty()) emlMsg.setRecipients(Message.RecipientType.BCC, parseAndEncodeRecipients(bcc));

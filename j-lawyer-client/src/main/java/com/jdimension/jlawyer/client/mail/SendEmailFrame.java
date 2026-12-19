@@ -1300,6 +1300,9 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
                 MimeMessage msg = new MimeMessage(session);
 
                 msg.setFrom(new InternetAddress(ms.getEmailAddress(), ms.getEmailSenderName()));
+                if (ms.getReplyTo() != null && !ms.getReplyTo().trim().isEmpty()) {
+                    msg.setReplyTo(EmailUtils.parseAndEncodeRecipients(ms.getReplyTo()));
+                }
 
                 // Set recipients (even if empty for draft)
                 if (toText != null && !toText.trim().isEmpty()) {

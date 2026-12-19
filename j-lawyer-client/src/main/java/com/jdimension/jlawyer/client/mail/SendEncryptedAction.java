@@ -894,7 +894,7 @@ public class SendEncryptedAction extends ProgressableAction {
                         ArchiveFileServiceRemote afs = locator.lookupArchiveFileServiceRemote();
 
                         this.progress("Speichern in Akte " + this.archiveFile.getFileNumber());
-                        byte[] data = EmailUtils.buildEmlBytes(ms.getEmailAddress(), ms.getEmailSenderName(), fullRecipient, null, null, subject, body, this.contentType, attDTOs);
+                        byte[] data = EmailUtils.buildEmlBytes(ms.getEmailAddress(), ms.getEmailSenderName(), ms.getReplyTo(), fullRecipient, null, null, subject, body, this.contentType, attDTOs);
 
                         String newName = currentRecipientMail + " - " + subject;
                         if (attachmentNames.toString().trim().length() > 0) {

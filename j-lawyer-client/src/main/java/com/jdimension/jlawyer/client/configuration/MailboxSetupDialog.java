@@ -776,6 +776,7 @@ public class MailboxSetupDialog extends javax.swing.JDialog {
         this.txtDisplayName.setText("");
         this.txtEmailAddress.setText("");
         this.txtEmailSender.setText("");
+        this.txtReplyTo.setText("");
         this.txtInServer.setText("");
         this.txtInUser.setText("");
         this.pwdInPassword.setText("");
@@ -894,6 +895,8 @@ public class MailboxSetupDialog extends javax.swing.JDialog {
         txtEmailSender = new javax.swing.JTextField();
         txtEmailAddress = new javax.swing.JTextField();
         txtDisplayName = new javax.swing.JTextField();
+        lblReplyTo = new javax.swing.JLabel();
+        txtReplyTo = new javax.swing.JTextField();
         jPanel3 = new javax.swing.JPanel();
         jLabel5 = new javax.swing.JLabel();
         jLabel7 = new javax.swing.JLabel();
@@ -1085,6 +1088,10 @@ public class MailboxSetupDialog extends javax.swing.JDialog {
 
         jLabel10.setText("Absendername:");
 
+        lblReplyTo.setText("Antwort an (Reply-To):");
+
+        txtReplyTo.setToolTipText("optional, immer gesetzte Antwortadresse; mehrere Adressen kommagetrennt");
+
         javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
         jPanel2.setLayout(jPanel2Layout);
         jPanel2Layout.setHorizontalGroup(
@@ -1094,12 +1101,14 @@ public class MailboxSetupDialog extends javax.swing.JDialog {
                 .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(jLabel6)
                     .addComponent(jLabel10)
-                    .addComponent(jLabel1))
+                    .addComponent(jLabel1)
+                    .addComponent(lblReplyTo))
                 .addGap(16, 16, 16)
                 .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(txtDisplayName)
                     .addComponent(txtEmailAddress, javax.swing.GroupLayout.DEFAULT_SIZE, 687, Short.MAX_VALUE)
-                    .addComponent(txtEmailSender))
+                    .addComponent(txtEmailSender)
+                    .addComponent(txtReplyTo))
                 .addContainerGap())
         );
         jPanel2Layout.setVerticalGroup(
@@ -1117,7 +1126,11 @@ public class MailboxSetupDialog extends javax.swing.JDialog {
                 .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(txtEmailSender, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(jLabel10))
-                .addContainerGap(538, Short.MAX_VALUE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(txtReplyTo, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(lblReplyTo))
+                .addContainerGap(506, Short.MAX_VALUE))
         );
 
         jTabbedPane1.addTab("Postfach", jPanel2);
@@ -1715,11 +1728,25 @@ public class MailboxSetupDialog extends javax.swing.JDialog {
                 return;
             }
 
+            String replyTo = this.txtReplyTo.getText().trim();
+            if (!replyTo.isEmpty()) {
+                try {
+                    javax.mail.internet.InternetAddress[] parsed = javax.mail.internet.InternetAddress.parse(replyTo, true);
+                    if (parsed.length == 0) {
+                        throw new javax.mail.internet.AddressException("no address", replyTo);
+                    }
+                } catch (javax.mail.internet.AddressException ae) {
+                    JOptionPane.showMessageDialog(this, "Ungültige Antwortadresse (Reply-To): " + ae.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_WARNING, JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+            }
+
             MailboxSetup ms = (MailboxSetup) this.tblMailboxes.getValueAt(row, 0);
             ms.setDisplayName(this.txtDisplayName.getText());
             ms.setEmailAddress(this.txtEmailAddress.getText());
             ms.setEmailInType(this.cmbAccountType.getSelectedItem().toString());
             ms.setEmailSenderName(this.txtEmailSender.getText());
+            ms.setReplyTo(replyTo);
             ms.setEmailSignature(this.htmlEmailSig.getText());
             ms.setEmailSignatureTxt(this.txtEmailSig.getText());
             ms.setEmailInServer(this.txtInServer.getText());
@@ -1933,6 +1960,7 @@ public class MailboxSetupDialog extends javax.swing.JDialog {
             duplicate.setEmailOutSsl(selectedMailbox.isEmailOutSsl());
             duplicate.setEmailStartTls(selectedMailbox.isEmailStartTls());
             duplicate.setEmailSenderName(selectedMailbox.getEmailSenderName());
+            duplicate.setReplyTo(selectedMailbox.getReplyTo());
             duplicate.setEmailSignature(selectedMailbox.getEmailSignature());
             duplicate.setEmailSignatureTxt(selectedMailbox.getEmailSignatureTxt());
 
@@ -2008,6 +2036,7 @@ public class MailboxSetupDialog extends javax.swing.JDialog {
             this.cmbAccountType.setSelectedItem(ms.getEmailInType());
         }
         this.txtEmailSender.setText(ms.getEmailSenderName());
+        this.txtReplyTo.setText(ms.getReplyTo() == null ? "" : ms.getReplyTo());
         String sig = ms.getEmailSignature();
         if (sig == null) {
             sig = "";
@@ -2208,6 +2237,7 @@ public class MailboxSetupDialog extends javax.swing.JDialog {
     private javax.swing.JTabbedPane jTabbedPane2;
     private javax.swing.JLabel lblCase;
     private javax.swing.JLabel lblMinAttachmentSize;
+    private javax.swing.JLabel lblReplyTo;
     private javax.swing.JLabel lblScanTags;
     private javax.swing.JLabel lblTestProgress;
     private javax.swing.JPopupMenu popScanTags;
@@ -2229,6 +2259,7 @@ public class MailboxSetupDialog extends javax.swing.JDialog {
     private javax.swing.JTextField txtOutPort;
     private javax.swing.JTextField txtOutServer;
     private javax.swing.JTextField txtOutUsername;
+    private javax.swing.JTextField txtReplyTo;
     private javax.swing.JTextField txtScanBlacklist;
     private javax.swing.JTextField txtScanExclusionList;
     private javax.swing.JTextField txtSecretExpiry;

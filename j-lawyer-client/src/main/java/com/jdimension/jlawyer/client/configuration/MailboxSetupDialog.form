@@ -278,12 +278,14 @@
                           <Component id="jLabel6" min="-2" max="-2" attributes="0"/>
                           <Component id="jLabel10" min="-2" max="-2" attributes="0"/>
                           <Component id="jLabel1" alignment="0" min="-2" max="-2" attributes="0"/>
+                          <Component id="lblReplyTo" alignment="0" min="-2" max="-2" attributes="0"/>
                       </Group>
                       <EmptySpace min="-2" pref="16" max="-2" attributes="0"/>
                       <Group type="103" groupAlignment="0" attributes="0">
                           <Component id="txtDisplayName" max="32767" attributes="0"/>
                           <Component id="txtEmailAddress" pref="687" max="32767" attributes="0"/>
                           <Component id="txtEmailSender" max="32767" attributes="0"/>
+                          <Component id="txtReplyTo" max="32767" attributes="0"/>
                       </Group>
                       <EmptySpace max="-2" attributes="0"/>
                   </Group>
@@ -307,7 +309,12 @@
                           <Component id="txtEmailSender" alignment="3" min="-2" max="-2" attributes="0"/>
                           <Component id="jLabel10" alignment="3" min="-2" max="-2" attributes="0"/>
                       </Group>
-                      <EmptySpace pref="538" max="32767" attributes="0"/>
+                      <EmptySpace max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                          <Component id="txtReplyTo" alignment="3" min="-2" max="-2" attributes="0"/>
+                          <Component id="lblReplyTo" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace pref="506" max="32767" attributes="0"/>
                   </Group>
               </Group>
             </DimensionLayout>
@@ -333,6 +340,16 @@
             <Component class="javax.swing.JTextField" name="txtEmailAddress">
             </Component>
             <Component class="javax.swing.JTextField" name="txtDisplayName">
+            </Component>
+            <Component class="javax.swing.JLabel" name="lblReplyTo">
+              <Properties>
+                <Property name="text" type="java.lang.String" value="Antwort an (Reply-To):"/>
+              </Properties>
+            </Component>
+            <Component class="javax.swing.JTextField" name="txtReplyTo">
+              <Properties>
+                <Property name="toolTipText" type="java.lang.String" value="optional, immer gesetzte Antwortadresse; mehrere Adressen kommagetrennt"/>
+              </Properties>
             </Component>
           </SubComponents>
         </Container>

@@ -1283,7 +1283,7 @@ public class SendAction extends ProgressableAction {
                     }
 
                     if (docName != null && !docName.isEmpty()) {
-                        byte[] emlContent = EmailUtils.buildEmlBytes(ms.getEmailAddress(), ms.getEmailSenderName(), this.to, this.cc, this.bcc, this.subject, this.body, this.contentType, attDTOs);
+                        byte[] emlContent = EmailUtils.buildEmlBytes(ms.getEmailAddress(), ms.getEmailSenderName(), ms.getReplyTo(), this.to, this.cc, this.bcc, this.subject, this.body, this.contentType, attDTOs);
                         if (emlContent != null && emlContent.length > 0) {
                             ArchiveFileDocumentsBean newDoc = caseSvc.addDocument(this.archiveFile.getId(), docName, emlContent, "", null, MailDocumentOrigins.outgoing(this.subject, this.to).toMetadata(caseSvc, this.archiveFile.getId(), null));
                             if (this.documentTag != null && !this.documentTag.isEmpty() && newDoc != null) {

@@ -725,6 +725,8 @@ public class MailboxSetup implements Serializable, EventTypes {
     protected String emailOutPort;
     @Column(name = "emailSenderName")
     protected String emailSenderName;
+    @Column(name = "reply_to")
+    protected String replyTo;
     @Column(name = "emailSignature", columnDefinition = "TEXT")
     protected String emailSignature;
     @Column(name = "email_signature_txt")
@@ -972,6 +974,24 @@ public class MailboxSetup implements Serializable, EventTypes {
      */
     public void setEmailSenderName(String emailSenderName) {
         this.emailSenderName = emailSenderName;
+    }
+
+    /**
+     * Permanent Reply-To address(es) applied to every outgoing message of this
+     * mailbox. Multiple addresses are separated by commas, display names are
+     * allowed (e.g. "Office &lt;office@example.com&gt;").
+     *
+     * @return the Reply-To value, or null / empty if not configured
+     */
+    public String getReplyTo() {
+        return replyTo;
+    }
+
+    /**
+     * @param replyTo comma-separated Reply-To address(es), empty or null to disable
+     */
+    public void setReplyTo(String replyTo) {
+        this.replyTo = replyTo;
     }
 
     /**

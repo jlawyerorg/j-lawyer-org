@@ -2810,6 +2810,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         } else {
             msg.setFrom(new InternetAddress(ms.getEmailAddress()));
         }
+        applyReplyTo(msg, ms);
         if (to != null && !to.isEmpty()) {
             msg.setRecipients(Message.RecipientType.TO, parseAndEncodeRecipients(to));
         }
@@ -3319,6 +3320,10 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         if (bcc != null && !bcc.isEmpty()) {
             message.put("bccRecipients", parseRecipientsForGraph(bcc));
         }
+        if (!ServerStringUtils.isEmpty(ms.getReplyTo())) {
+            // native Graph message property, no internetMessageHeaders restriction applies
+            message.put("replyTo", parseRecipientsForGraph(ms.getReplyTo()));
+        }
         String graphPrio = normalizePriority(priority);
         message.put("importance", graphPrio);
         if (readReceipt) {
@@ -3445,6 +3450,18 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
             }
         }
         return result;
+    }
+
+    /**
+     * Sets the permanent Reply-To configured for the mailbox, if any.
+     */
+    private void applyReplyTo(MimeMessage msg, MailboxSetup ms) throws Exception {
+        if (!ServerStringUtils.isEmpty(ms.getReplyTo())) {
+            InternetAddress[] replyTo = parseAndEncodeRecipients(ms.getReplyTo());
+            if (replyTo.length > 0) {
+                msg.setReplyTo(replyTo);
+            }
+        }
     }
 
     private List<Map<String, Object>> parseRecipientsForGraph(String recipients) throws Exception {
@@ -3647,6 +3664,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
             Session session = Session.getInstance(new Properties());
             MimeMessage msg = new MimeMessage(session);
             msg.setFrom(new InternetAddress(ms.getEmailAddress(), ms.getEmailSenderName()));
+            applyReplyTo(msg, ms);
             if (to != null && !to.isEmpty()) {
                 msg.setRecipients(Message.RecipientType.TO, parseAndEncodeRecipients(to));
             }
