@@ -742,6 +742,21 @@ public interface InvoiceServiceRemote {
      */
     List<InvoiceStatusSummary> getInvoicesSummaryByStatus(int... status) throws Exception;
 
+    /**
+     * Returns aggregated summaries of the amounts still outstanding for each given status. Unlike
+     * {@link #getInvoicesSummaryByStatus(int...)}, payments booked against an invoice (case account
+     * entries linked to the invoice) are deducted: per invoice the outstanding amount is its gross total
+     * minus these payments. Invoices with nothing outstanding are neither counted nor summed.
+     * Only invoices with turnover-relevant invoice types of cases the calling user may access are included.
+     * As with getInvoicesSummaryByStatus, STATUS_OPEN is split into not yet due (STATUS_OPEN) and
+     * overdue (negative STATUS_OPEN).
+     *
+     * @param status one or more invoice status codes to query
+     * @return list of summaries; the outstanding amount is available via InvoiceStatusSummary.getTotalOpen()
+     * @throws Exception on server errors
+     */
+    List<InvoiceStatusSummary> getInvoicesOpenAmountSummaryByStatus(int... status) throws Exception;
+
     BankStatementsCSVConfig addBankStatementsCSVConfiguration(BankStatementsCSVConfig csv) throws Exception;
     
     BankStatementsCSVConfig updateBankStatementsCSVConfiguration(BankStatementsCSVConfig csv) throws Exception;

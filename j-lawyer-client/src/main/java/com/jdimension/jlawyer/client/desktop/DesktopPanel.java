@@ -788,6 +788,11 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
     private transient Timer invoicesTimer;
     private InvoicesOpenTimerTask invoicesTask;
 
+    // Outstanding invoice amounts desktop panel (gross total minus payments)
+    private InvoicesOpenPanel pnlDesktopInvoicesOutstanding;
+    private transient Timer invoicesOutstandingTimer;
+    private InvoicesOpenTimerTask invoicesOutstandingTask;
+
     // Messaging desktop panels
     private JPanel pnlDesktopMessagesToMe;
     private JPanel pnlDesktopMessagesToMeContent;
@@ -1065,6 +1070,13 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
             } catch (Throwable t) {
                 log.error("Error shutting down timer", t);
             }
+            try {
+                log.info("shutting down outstanding invoices timer task");
+                if (invoicesOutstandingTask != null) invoicesOutstandingTask.stop();
+                if (invoicesOutstandingTimer != null) invoicesOutstandingTimer.cancel();
+            } catch (Throwable t) {
+                log.error("Error shutting down timer", t);
+            }
         }));
 
         // Create messaging desktop panels programmatically
@@ -1108,10 +1120,15 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
             }
         }, 3000);
 
-        // Schedule invoices panel refresh (after all other panels, 1h interval)
-        invoicesTask = new InvoicesOpenTimerTask(pnlDesktopInvoices);
+        // Schedule invoices panel refresh (after all other panels, 1h interval) - the tasks skip the
+        // server query while their panel is hidden
+        invoicesTask = new InvoicesOpenTimerTask(pnlDesktopInvoices, false, () -> isDesktopPanelVisible(DesktopLayoutPreset.PANEL_INVOICES));
         invoicesTimer = new Timer();
         invoicesTimer.schedule(invoicesTask, 3500, 3600000l);
+
+        invoicesOutstandingTask = new InvoicesOpenTimerTask(pnlDesktopInvoicesOutstanding, true, () -> isDesktopPanelVisible(DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING));
+        invoicesOutstandingTimer = new Timer();
+        invoicesOutstandingTimer.schedule(invoicesOutstandingTask, 4000, 3600000l);
 
         // Initialize layout manager and apply visibility settings
         this.layoutManager = new DesktopLayoutManager(this.getClass());
@@ -1121,6 +1138,7 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
         this.layoutManager.registerPanel(DesktopLayoutPreset.PANEL_MESSAGES_TO_ME, "Nachrichten an mich", this.pnlDesktopMessagesToMe);
         this.layoutManager.registerPanel(DesktopLayoutPreset.PANEL_MESSAGES_TO_OTHERS, "Nachrichten an andere", this.pnlDesktopMessagesToOthers);
         this.layoutManager.registerPanel(DesktopLayoutPreset.PANEL_INVOICES, "Offene Rechnungen", this.pnlDesktopInvoices);
+        this.layoutManager.registerPanel(DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING, "Ausstehende Rechnungsbeträge", this.pnlDesktopInvoicesOutstanding);
 
         // Build layout context menu
         buildLayoutContextMenu();
@@ -1220,7 +1238,7 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
             }
             miPreset.addActionListener(e -> {
                 layoutManager.applyPreset(preset);
-                applyLayoutVisibility();
+                applyLayoutVisibilityAndLoadPanels();
             });
             menuPresets.add(miPreset);
         }
@@ -1259,6 +1277,11 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
         chkInvoices.addActionListener(e -> togglePanelVisibility(DesktopLayoutPreset.PANEL_INVOICES, chkInvoices));
         menuVisibility.add(chkInvoices);
 
+        JCheckBoxMenuItem chkInvoicesOutstanding = new JCheckBoxMenuItem("Ausstehende Rechnungsbeträge");
+        chkInvoicesOutstanding.setSelected(layoutManager.isPanelVisible(DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING));
+        chkInvoicesOutstanding.addActionListener(e -> togglePanelVisibility(DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING, chkInvoicesOutstanding));
+        menuVisibility.add(chkInvoicesOutstanding);
+
         popLayoutMenu.add(menuVisibility);
     }
 
@@ -1296,6 +1319,8 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
             return DesktopLayoutPreset.PANEL_MESSAGES_TO_OTHERS;
         } else if ("Offene Rechnungen".equals(text)) {
             return DesktopLayoutPreset.PANEL_INVOICES;
+        } else if ("Ausstehende Rechnungsbeträge".equals(text)) {
+            return DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING;
         }
         return null;
     }
@@ -1312,14 +1337,33 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
             return;
         }
         // Apply the visibility change to the layout
-        applyLayoutVisibility();
+        applyLayoutVisibilityAndLoadPanels();
     }
 
     private void openLayoutConfigDialog() {
         java.awt.Window window = javax.swing.SwingUtilities.getWindowAncestor(this);
         javax.swing.JFrame parentFrame = (window instanceof javax.swing.JFrame) ? (javax.swing.JFrame) window : null;
-        DesktopGridLayoutDialog dialog = new DesktopGridLayoutDialog(parentFrame, layoutManager, this::applyLayoutVisibility);
+        DesktopGridLayoutDialog dialog = new DesktopGridLayoutDialog(parentFrame, layoutManager, this::applyLayoutVisibilityAndLoadPanels);
         dialog.showDialog();
+    }
+
+    /**
+     * Applies a layout change made by the user and loads the data of invoice panels that have just
+     * become visible - their timers skip the server query while they are hidden, so they would otherwise
+     * show the loading placeholder until the next scheduled run.
+     */
+    private void applyLayoutVisibilityAndLoadPanels() {
+        applyLayoutVisibility();
+        if (isDesktopPanelVisible(DesktopLayoutPreset.PANEL_INVOICES) && !pnlDesktopInvoices.isLoaded()) {
+            refreshInvoicesPanel(pnlDesktopInvoices, false);
+        }
+        if (isDesktopPanelVisible(DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING) && !pnlDesktopInvoicesOutstanding.isLoaded()) {
+            refreshInvoicesPanel(pnlDesktopInvoicesOutstanding, true);
+        }
+    }
+
+    private boolean isDesktopPanelVisible(String panelId) {
+        return layoutManager != null && layoutManager.isPanelVisible(panelId);
     }
 
     private void applyLayoutVisibility() {
@@ -3122,11 +3166,23 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
 
     private void initInvoicesDesktopPanel() {
         pnlDesktopInvoices = new InvoicesOpenPanel();
-        pnlDesktopInvoices.getRefreshButton().addActionListener(e -> {
-            Timer timer = new Timer();
-            InvoicesOpenTimerTask task = new InvoicesOpenTimerTask(pnlDesktopInvoices);
-            timer.schedule(task, 10);
-        });
+        pnlDesktopInvoices.getRefreshButton().addActionListener(e -> refreshInvoicesPanel(pnlDesktopInvoices, false));
+
+        pnlDesktopInvoicesOutstanding = new InvoicesOpenPanel("Ausstehende Rechnungsbeträge", "Außenstände werden geladen...", "Offen: ");
+        pnlDesktopInvoicesOutstanding.getRefreshButton().addActionListener(e -> refreshInvoicesPanel(pnlDesktopInvoicesOutstanding, true));
+    }
+
+    /**
+     * Loads the data of an invoice panel once, in the background and regardless of its visibility.
+     *
+     * @param panel the panel to load
+     * @param outstanding true for amounts still outstanding, false for gross totals
+     */
+    private void refreshInvoicesPanel(InvoicesOpenPanel panel, boolean outstanding) {
+        // a one-shot thread instead of a Timer, which would keep an idle thread alive after the run
+        Thread t = new Thread(new InvoicesOpenTimerTask(panel, outstanding, null), "desktop-invoices-refresh");
+        t.setDaemon(true);
+        t.start();
     }
 
     private boolean isMessageAlreadyInPanel(JPanel panel, String messageId) {

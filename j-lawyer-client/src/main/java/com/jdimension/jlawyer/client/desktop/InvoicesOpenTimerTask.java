@@ -15,6 +15,7 @@ import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.TimerTask;
+import java.util.function.BooleanSupplier;
 import javax.swing.SwingUtilities;
 import org.apache.log4j.Logger;
 
@@ -22,6 +23,9 @@ import org.apache.log4j.Logger;
  * Timer task that fetches open invoice summary data from the server and updates
  * the InvoicesOpenPanel with aggregated statistics (counts and totals) for
  * invoices not yet due and overdue invoices.
+ * In "outstanding" mode, the totals are the amounts still outstanding (gross total minus payments)
+ * instead of the gross totals.
+ * The server is only queried while the panel is visible on the desktop.
  *
  * @author jens
  */
@@ -30,10 +34,19 @@ public class InvoicesOpenTimerTask extends TimerTask {
     private static final Logger log = Logger.getLogger(InvoicesOpenTimerTask.class.getName());
 
     private final InvoicesOpenPanel panel;
+    private final boolean outstanding;
+    private final BooleanSupplier panelVisible;
     private volatile boolean stopped = false;
 
-    public InvoicesOpenTimerTask(InvoicesOpenPanel panel) {
+    /**
+     * @param panel the panel to update
+     * @param outstanding true to show the amounts still outstanding, false to show gross totals
+     * @param panelVisible evaluated on each run - the server is not queried while it returns false
+     */
+    public InvoicesOpenTimerTask(InvoicesOpenPanel panel, boolean outstanding, BooleanSupplier panelVisible) {
         this.panel = panel;
+        this.outstanding = outstanding;
+        this.panelVisible = panelVisible;
     }
 
     public void stop() {
@@ -45,17 +58,27 @@ public class InvoicesOpenTimerTask extends TimerTask {
         if (stopped) {
             return;
         }
+        if (panelVisible != null && !panelVisible.getAsBoolean()) {
+            // widget is hidden - no need to query the server
+            return;
+        }
 
         try {
             ClientSettings settings = ClientSettings.getInstance();
             JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
 
-            List<InvoiceStatusSummary> summaries = locator.lookupInvoiceServiceRemote().getInvoicesSummaryByStatus(
-                    Invoice.STATUS_OPEN,
-                    Invoice.STATUS_OPEN_REMINDER1,
-                    Invoice.STATUS_OPEN_REMINDER2,
-                    Invoice.STATUS_OPEN_REMINDER3,
-                    Invoice.STATUS_OPEN_NONENFORCEABLE);
+            int[] openStatus = new int[]{
+                Invoice.STATUS_OPEN,
+                Invoice.STATUS_OPEN_REMINDER1,
+                Invoice.STATUS_OPEN_REMINDER2,
+                Invoice.STATUS_OPEN_REMINDER3,
+                Invoice.STATUS_OPEN_NONENFORCEABLE};
+            List<InvoiceStatusSummary> summaries;
+            if (outstanding) {
+                summaries = locator.lookupInvoiceServiceRemote().getInvoicesOpenAmountSummaryByStatus(openStatus);
+            } else {
+                summaries = locator.lookupInvoiceServiceRemote().getInvoicesSummaryByStatus(openStatus);
+            }
 
             long notDueCount = 0;
             BigDecimal notDueTotal = BigDecimal.ZERO;
@@ -63,14 +86,18 @@ public class InvoicesOpenTimerTask extends TimerTask {
             BigDecimal overdueTotal = BigDecimal.ZERO;
 
             for (InvoiceStatusSummary s : summaries) {
+                BigDecimal amount = outstanding ? s.getTotalOpen() : s.getTotalGross();
+                if (amount == null) {
+                    amount = BigDecimal.ZERO;
+                }
                 if (s.getStatus() == Invoice.STATUS_OPEN) {
                     // Not-yet-due portion of STATUS_OPEN
                     notDueCount += s.getCount();
-                    notDueTotal = notDueTotal.add(s.getTotalGross());
+                    notDueTotal = notDueTotal.add(amount);
                 } else {
                     // Overdue: negative STATUS_OPEN marker from server, plus REMINDER1-3, NONENFORCEABLE
                     overdueCount += s.getCount();
-                    overdueTotal = overdueTotal.add(s.getTotalGross());
+                    overdueTotal = overdueTotal.add(amount);
                 }
             }
 

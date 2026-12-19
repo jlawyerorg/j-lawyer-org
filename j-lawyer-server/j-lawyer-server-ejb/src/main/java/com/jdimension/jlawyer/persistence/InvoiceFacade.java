@@ -667,6 +667,7 @@ import java.util.List;
 import javax.ejb.Stateless;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
+import org.apache.log4j.Logger;
 
 /**
  *
@@ -674,6 +675,8 @@ import javax.persistence.PersistenceContext;
  */
 @Stateless
 public class InvoiceFacade extends AbstractFacade<Invoice> implements InvoiceFacadeLocal {
+
+    private static final Logger log = Logger.getLogger(InvoiceFacade.class.getName());
 
     @PersistenceContext(unitName = "j-lawyer-server-ejbPU")
     private EntityManager em;
@@ -729,23 +732,80 @@ public class InvoiceFacade extends AbstractFacade<Invoice> implements InvoiceFac
 
     private Object[] summaryRow(java.util.Collection<String> groupIds, int status, String dueCondition, java.util.Date today) {
         try {
-            // case visibility as in SecurityUtils.getAllowedCasesForUser
-            String jpql = "SELECT COUNT(a), COALESCE(SUM(a.totalGross), 0) FROM Invoice a"
-                    + (groupIds != null ? " JOIN a.archiveFileKey c LEFT JOIN c.group og" : "")
-                    + " WHERE a.status = :status AND a.invoiceType.turnOver = true "
-                    + dueCondition
-                    + (groupIds != null ? " AND " + com.jdimension.jlawyer.server.utils.SecurityUtils.caseVisibilityJpql("c", "og") : "");
-            javax.persistence.Query q = em.createQuery(jpql).setParameter("status", status);
-            if (today != null) {
-                q.setParameter("today", today, javax.persistence.TemporalType.DATE);
-            }
-            if (groupIds != null) {
-                q.setParameter("groupIds", com.jdimension.jlawyer.server.utils.SecurityUtils.groupIdsParameter(groupIds));
-            }
-            return (Object[]) q.getSingleResult();
+            return (Object[]) summaryQuery("SELECT COUNT(a), COALESCE(SUM(a.totalGross), 0)", groupIds, status, dueCondition, today).getSingleResult();
         } catch (Exception ex) {
             return new Object[]{0L, java.math.BigDecimal.ZERO};
         }
+    }
+
+    /**
+     * Builds a query on invoices of the given status, restricted to turnover-relevant invoice types,
+     * the given due condition and - if groupIds is not null - to cases visible to members of these groups.
+     */
+    private javax.persistence.Query summaryQuery(String select, java.util.Collection<String> groupIds, int status, String dueCondition, java.util.Date today) {
+        // case visibility as in SecurityUtils.getAllowedCasesForUser
+        String jpql = select + " FROM Invoice a"
+                + (groupIds != null ? " JOIN a.archiveFileKey c LEFT JOIN c.group og" : "")
+                + " WHERE a.status = :status AND a.invoiceType.turnOver = true "
+                + dueCondition
+                + (groupIds != null ? " AND " + com.jdimension.jlawyer.server.utils.SecurityUtils.caseVisibilityJpql("c", "og") : "");
+        javax.persistence.Query q = em.createQuery(jpql).setParameter("status", status);
+        if (today != null) {
+            q.setParameter("today", today, javax.persistence.TemporalType.DATE);
+        }
+        if (groupIds != null) {
+            q.setParameter("groupIds", com.jdimension.jlawyer.server.utils.SecurityUtils.groupIdsParameter(groupIds));
+        }
+        return q;
+    }
+
+    @Override
+    public List<InvoiceStatusSummary> findOpenAmountSummaryByStatus(java.util.Collection<String> groupIds, int... status) {
+        List<InvoiceStatusSummary> result = new java.util.ArrayList<>();
+        java.util.Date today = truncateToDay(new java.util.Date());
+        for (int s : status) {
+            if (s == Invoice.STATUS_OPEN) {
+                // Split STATUS_OPEN into not-yet-due (STATUS_OPEN) and overdue (-STATUS_OPEN as marker)
+                result.add(openAmountSummary(Invoice.STATUS_OPEN, groupIds, s, "AND (a.dueDate IS NULL OR a.dueDate >= :today)", today));
+                result.add(openAmountSummary(-Invoice.STATUS_OPEN, groupIds, s, "AND a.dueDate IS NOT NULL AND a.dueDate < :today", today));
+            } else {
+                result.add(openAmountSummary(s, groupIds, s, "", null));
+            }
+        }
+        return result;
+    }
+
+    private InvoiceStatusSummary openAmountSummary(int summaryStatus, java.util.Collection<String> groupIds, int status, String dueCondition, java.util.Date today) {
+        long count = 0;
+        java.math.BigDecimal totalGross = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal totalOpen = java.math.BigDecimal.ZERO;
+        try {
+            // payments as in CaseAccountEntry.calculateInvoicePaymentTotal
+            String select = "SELECT a.totalGross, (SELECT COALESCE(SUM(e.earnings - e.spendings + e.expendituresIn), 0) FROM CaseAccountEntry e WHERE e.invoice = a)";
+            List<Object[]> rows = summaryQuery(select, groupIds, status, dueCondition, today).getResultList();
+            for (Object[] row : rows) {
+                java.math.BigDecimal gross = (row[0] != null) ? (java.math.BigDecimal) row[0] : java.math.BigDecimal.ZERO;
+                java.math.BigDecimal paid = java.math.BigDecimal.ZERO;
+                if (row[1] instanceof java.math.BigDecimal) {
+                    paid = (java.math.BigDecimal) row[1];
+                } else if (row[1] instanceof Number) {
+                    // COALESCE may yield the type of the literal fallback
+                    paid = new java.math.BigDecimal(row[1].toString());
+                }
+                java.math.BigDecimal rest = gross.subtract(paid);
+                if (rest.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+                    // fully paid (or overpaid), but status not yet set to paid - nothing outstanding
+                    continue;
+                }
+                count++;
+                totalGross = totalGross.add(gross);
+                totalOpen = totalOpen.add(rest);
+            }
+        } catch (Exception ex) {
+            log.error("Unable to determine outstanding invoice amounts for status " + status, ex);
+            return new InvoiceStatusSummary(summaryStatus, 0L, java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO);
+        }
+        return new InvoiceStatusSummary(summaryStatus, count, totalGross, totalOpen);
     }
 
     private InvoiceStatusSummary toSummary(int status, Object[] row) {

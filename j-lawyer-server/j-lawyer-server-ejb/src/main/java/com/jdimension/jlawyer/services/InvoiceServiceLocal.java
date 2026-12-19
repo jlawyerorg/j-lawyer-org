@@ -705,6 +705,8 @@ public interface InvoiceServiceLocal {
 
     List<InvoiceStatusSummary> getInvoicesSummaryByStatus(int... status) throws Exception;
 
+    List<InvoiceStatusSummary> getInvoicesOpenAmountSummaryByStatus(int... status) throws Exception;
+
     String nextInvoiceNumber(InvoicePool pool) throws Exception;
 
     void checkInvoicesDue();

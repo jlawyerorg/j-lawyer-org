@@ -41,7 +41,8 @@ public class DesktopLayoutManager {
         DesktopLayoutPreset.PANEL_TAGGED,
         DesktopLayoutPreset.PANEL_MESSAGES_TO_ME,
         DesktopLayoutPreset.PANEL_MESSAGES_TO_OTHERS,
-        DesktopLayoutPreset.PANEL_INVOICES
+        DesktopLayoutPreset.PANEL_INVOICES,
+        DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING
     };
 
     private final Class<?> containerClass;
@@ -188,7 +189,8 @@ public class DesktopLayoutManager {
                 DesktopLayoutPreset.PANEL_TAGGED,
                 DesktopLayoutPreset.PANEL_MESSAGES_TO_ME,
                 DesktopLayoutPreset.PANEL_MESSAGES_TO_OTHERS,
-                DesktopLayoutPreset.PANEL_INVOICES}) {
+                DesktopLayoutPreset.PANEL_INVOICES,
+                DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING}) {
             if (isPanelVisible(panelId) && panelContents.containsKey(panelId)) {
                 visiblePanelIds.add(panelId);
             }
@@ -298,8 +300,11 @@ public class DesktopLayoutManager {
                     settings.getSetting(UserSettingsKeys.CONF_DESKTOP_SECTION_MESSAGES_TO_OTHERS_VISIBLE, "true"));
             boolean invoicesVisible = !"false".equals(
                     settings.getSetting(UserSettingsKeys.CONF_DESKTOP_SECTION_INVOICES_VISIBLE, "true"));
+            // added later than the other panels - hidden unless the user switched it on
+            boolean invoicesOutstandingVisible = "true".equals(
+                    settings.getSetting(UserSettingsKeys.CONF_DESKTOP_SECTION_INVOICES_OUTSTANDING_VISIBLE, "false"));
 
-            config.applyVisibility(lastChangedVisible, dueVisible, taggedVisible, messagesToMeVisible, messagesToOthersVisible, invoicesVisible);
+            config.applyVisibility(lastChangedVisible, dueVisible, taggedVisible, messagesToMeVisible, messagesToOthersVisible, invoicesVisible, invoicesOutstandingVisible);
         } catch (Exception e) {
             log.error("Error loading visibility settings", e);
         }
@@ -359,6 +364,12 @@ public class DesktopLayoutManager {
             pos = configuration.getPanelPosition(DesktopLayoutPreset.PANEL_INVOICES);
             if (pos != null) {
                 settings.setSetting(UserSettingsKeys.CONF_DESKTOP_SECTION_INVOICES_VISIBLE,
+                        String.valueOf(pos.isVisible()));
+            }
+
+            pos = configuration.getPanelPosition(DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING);
+            if (pos != null) {
+                settings.setSetting(UserSettingsKeys.CONF_DESKTOP_SECTION_INVOICES_OUTSTANDING_VISIBLE,
                         String.valueOf(pos.isVisible()));
             }
         } catch (Exception e) {

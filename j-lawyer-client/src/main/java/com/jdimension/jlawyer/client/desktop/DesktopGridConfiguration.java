@@ -221,7 +221,7 @@ public class DesktopGridConfiguration {
      * @param messagesToOthersVisible visibility for messages to others panel
      * @param invoicesVisible visibility for open invoices panel
      */
-    public void applyVisibility(boolean lastChangedVisible, boolean dueVisible, boolean taggedVisible, boolean messagesToMeVisible, boolean messagesToOthersVisible, boolean invoicesVisible) {
+    public void applyVisibility(boolean lastChangedVisible, boolean dueVisible, boolean taggedVisible, boolean messagesToMeVisible, boolean messagesToOthersVisible, boolean invoicesVisible, boolean invoicesOutstandingVisible) {
         GridPosition pos = panelPositions.get(DesktopLayoutPreset.PANEL_LASTCHANGED);
         if (pos != null) {
             pos.setVisible(lastChangedVisible);
@@ -245,6 +245,10 @@ public class DesktopGridConfiguration {
         pos = panelPositions.get(DesktopLayoutPreset.PANEL_INVOICES);
         if (pos != null) {
             pos.setVisible(invoicesVisible);
+        }
+        pos = panelPositions.get(DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING);
+        if (pos != null) {
+            pos.setVisible(invoicesOutstandingVisible);
         }
     }
 

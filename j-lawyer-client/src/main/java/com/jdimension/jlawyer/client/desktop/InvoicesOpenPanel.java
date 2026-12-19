@@ -36,7 +36,8 @@ import com.jdimension.jlawyer.client.ui.theme.UiFonts;
 /**
  * Desktop panel displaying open invoice statistics as badge cards.
  * Shows two categories: invoices not yet due (green) and overdue invoices (red),
- * each with count and total amount.
+ * each with count and total amount. Used for both the "Offene Rechnungen" widget (gross totals)
+ * and the "Ausstehende Rechnungsbeträge" widget (amounts still outstanding after payments).
  *
  * @author jens
  */
@@ -53,9 +54,21 @@ public class InvoicesOpenPanel extends GlassCardPanel {
     private final JButton cmdRefresh;
 
     private final NumberFormat currencyFormat;
+    private final String amountPrefix;
+    private volatile boolean loaded = false;
 
     public InvoicesOpenPanel() {
+        this("Offene Rechnungen", "Rechnungen werden geladen...", "Summe: ");
+    }
+
+    /**
+     * @param title title shown in the card header
+     * @param loadingText placeholder shown until the first data has been loaded
+     * @param amountPrefix text in front of the amounts, e.g. "Summe: "
+     */
+    public InvoicesOpenPanel(String title, String loadingText, String amountPrefix) {
         super();
+        this.amountPrefix = amountPrefix;
         setLayout(new BorderLayout(0, 10));
         setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
 
@@ -72,7 +85,7 @@ public class InvoicesOpenPanel extends GlassCardPanel {
         pnlHeader.add(cmdRefresh);
         pnlHeader.add(Box.createHorizontalStrut(6));
 
-        JLabel lblTitle = new JLabel("Offene Rechnungen");
+        JLabel lblTitle = new JLabel(title);
         EditorStyle.styleCardTitle(lblTitle);
         pnlHeader.add(lblTitle);
 
@@ -84,7 +97,7 @@ public class InvoicesOpenPanel extends GlassCardPanel {
         pnlCards.setLayout(new BoxLayout(pnlCards, BoxLayout.Y_AXIS));
 
         // Loading placeholder
-        lblLoading = new JLabel("Rechnungen werden geladen...");
+        lblLoading = new JLabel(loadingText);
         lblLoading.setForeground(Color.WHITE);
         pnlCards.add(lblLoading);
 
@@ -163,9 +176,9 @@ public class InvoicesOpenPanel extends GlassCardPanel {
      * Updates the panel with fresh invoice data.
      *
      * @param notDueCount number of open invoices not yet due
-     * @param notDueTotal total gross amount of invoices not yet due
+     * @param notDueTotal total amount of invoices not yet due
      * @param overdueCount number of overdue invoices
-     * @param overdueTotal total gross amount of overdue invoices
+     * @param overdueTotal total amount of overdue invoices
      */
     public void updateData(long notDueCount, BigDecimal notDueTotal, long overdueCount, BigDecimal overdueTotal) {
         lblLoading.setVisible(false);
@@ -173,15 +186,23 @@ public class InvoicesOpenPanel extends GlassCardPanel {
         Font badgeFont = lblNotDueBadge.getFont().deriveFont(Font.BOLD, 13f);
 
         lblNotDueBadge.setIcon(new BadgeIcon(String.valueOf(notDueCount), ServerColorTheme.COLOR_LOGO_GREEN, badgeFont));
-        lblNotDueAmount.setText("Summe: " + currencyFormat.format(notDueTotal));
+        lblNotDueAmount.setText(amountPrefix + currencyFormat.format(notDueTotal));
         cardNotDue.setVisible(true);
 
         lblOverdueBadge.setIcon(new BadgeIcon(String.valueOf(overdueCount), ServerColorTheme.COLOR_LOGO_RED, badgeFont));
-        lblOverdueAmount.setText("Summe: " + currencyFormat.format(overdueTotal));
+        lblOverdueAmount.setText(amountPrefix + currencyFormat.format(overdueTotal));
         cardOverdue.setVisible(true);
+        loaded = true;
 
         revalidate();
         repaint();
+    }
+
+    /**
+     * @return true once data has been shown, false while still showing the loading placeholder
+     */
+    public boolean isLoaded() {
+        return loaded;
     }
 
     /**

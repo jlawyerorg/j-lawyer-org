@@ -50,6 +50,7 @@ public class DesktopGridLayoutDialog extends JDialog {
     private static final String PANEL_MESSAGES_TO_ME_LABEL = "Nachrichten an mich";
     private static final String PANEL_MESSAGES_TO_OTHERS_LABEL = "Nachrichten an andere";
     private static final String PANEL_INVOICES_LABEL = "Offene Rechnungen";
+    private static final String PANEL_INVOICES_OUTSTANDING_LABEL = "Ausstehende Rechnungsbeträge";
 
     private static final Color PAGE_BACKGROUND = new Color(236, 241, 246);
     private static final Color MUTED_TEXT = new Color(100, 116, 139);
@@ -96,12 +97,14 @@ public class DesktopGridLayoutDialog extends JDialog {
         panelIdToLabel.put(DesktopLayoutPreset.PANEL_MESSAGES_TO_ME, PANEL_MESSAGES_TO_ME_LABEL);
         panelIdToLabel.put(DesktopLayoutPreset.PANEL_MESSAGES_TO_OTHERS, PANEL_MESSAGES_TO_OTHERS_LABEL);
         panelIdToLabel.put(DesktopLayoutPreset.PANEL_INVOICES, PANEL_INVOICES_LABEL);
+        panelIdToLabel.put(DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING, PANEL_INVOICES_OUTSTANDING_LABEL);
         labelToPanelId.put(PANEL_LASTCHANGED_LABEL, DesktopLayoutPreset.PANEL_LASTCHANGED);
         labelToPanelId.put(PANEL_DUE_LABEL, DesktopLayoutPreset.PANEL_DUE);
         labelToPanelId.put(PANEL_TAGGED_LABEL, DesktopLayoutPreset.PANEL_TAGGED);
         labelToPanelId.put(PANEL_MESSAGES_TO_ME_LABEL, DesktopLayoutPreset.PANEL_MESSAGES_TO_ME);
         labelToPanelId.put(PANEL_MESSAGES_TO_OTHERS_LABEL, DesktopLayoutPreset.PANEL_MESSAGES_TO_OTHERS);
         labelToPanelId.put(PANEL_INVOICES_LABEL, DesktopLayoutPreset.PANEL_INVOICES);
+        labelToPanelId.put(PANEL_INVOICES_OUTSTANDING_LABEL, DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING);
 
         initComponents();
         loadCurrentSettings();
@@ -308,6 +311,7 @@ public class DesktopGridLayoutDialog extends JDialog {
                 cmbPanel.addItem(PANEL_MESSAGES_TO_ME_LABEL);
                 cmbPanel.addItem(PANEL_MESSAGES_TO_OTHERS_LABEL);
                 cmbPanel.addItem(PANEL_INVOICES_LABEL);
+                cmbPanel.addItem(PANEL_INVOICES_OUTSTANDING_LABEL);
                 cmbPanel.setSelectedItem(EMPTY_CELL);
                 cmbPanel.addActionListener(e -> {
                     if (!updatingComboBoxes) {
@@ -355,7 +359,8 @@ public class DesktopGridLayoutDialog extends JDialog {
                     DesktopLayoutPreset.PANEL_TAGGED,
                     DesktopLayoutPreset.PANEL_MESSAGES_TO_ME,
                     DesktopLayoutPreset.PANEL_MESSAGES_TO_OTHERS,
-                    DesktopLayoutPreset.PANEL_INVOICES
+                    DesktopLayoutPreset.PANEL_INVOICES,
+                    DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING
             };
 
             for (String panelId : panelIds) {
@@ -449,7 +454,8 @@ public class DesktopGridLayoutDialog extends JDialog {
                 DesktopLayoutPreset.PANEL_TAGGED,
                 DesktopLayoutPreset.PANEL_MESSAGES_TO_ME,
                 DesktopLayoutPreset.PANEL_MESSAGES_TO_OTHERS,
-                DesktopLayoutPreset.PANEL_INVOICES
+                DesktopLayoutPreset.PANEL_INVOICES,
+                DesktopLayoutPreset.PANEL_INVOICES_OUTSTANDING
         };
         for (String panelId : allPanelIds) {
             if (config.getPanelPosition(panelId) == null) {

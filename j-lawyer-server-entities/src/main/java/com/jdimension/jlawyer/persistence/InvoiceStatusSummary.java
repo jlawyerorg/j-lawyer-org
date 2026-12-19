@@ -12,7 +12,8 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 
 /**
- * Summary of invoices for a given status, containing count and total gross amount.
+ * Summary of invoices for a given status, containing count, total gross amount and the amount
+ * still outstanding (total gross minus payments booked against the invoices).
  * Used to transfer aggregated invoice data without loading full entity objects.
  *
  * @author jens
@@ -24,6 +25,7 @@ public class InvoiceStatusSummary implements Serializable {
     private int status;
     private long count;
     private BigDecimal totalGross;
+    private BigDecimal totalOpen;
 
     public InvoiceStatusSummary() {
     }
@@ -32,6 +34,18 @@ public class InvoiceStatusSummary implements Serializable {
         this.status = status;
         this.count = count;
         this.totalGross = totalGross != null ? totalGross : BigDecimal.ZERO;
+        this.totalOpen = this.totalGross;
+    }
+
+    /**
+     * @param status the invoice status (negative status as a marker, see InvoiceFacade)
+     * @param count number of invoices
+     * @param totalGross sum of the gross totals of the invoices
+     * @param totalOpen sum of the amounts still outstanding (gross total minus payments, never below zero per invoice)
+     */
+    public InvoiceStatusSummary(int status, long count, BigDecimal totalGross, BigDecimal totalOpen) {
+        this(status, count, totalGross);
+        this.totalOpen = totalOpen != null ? totalOpen : BigDecimal.ZERO;
     }
 
     public int getStatus() {
@@ -56,5 +70,17 @@ public class InvoiceStatusSummary implements Serializable {
 
     public void setTotalGross(BigDecimal totalGross) {
         this.totalGross = totalGross;
+    }
+
+    /**
+     * @return sum of the amounts still outstanding - equals the gross total unless the summary
+     * was created taking payments into account
+     */
+    public BigDecimal getTotalOpen() {
+        return totalOpen;
+    }
+
+    public void setTotalOpen(BigDecimal totalOpen) {
+        this.totalOpen = totalOpen;
     }
 }

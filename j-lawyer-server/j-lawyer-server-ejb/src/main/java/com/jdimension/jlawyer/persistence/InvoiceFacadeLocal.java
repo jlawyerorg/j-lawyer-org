@@ -713,4 +713,15 @@ public interface InvoiceFacadeLocal {
      */
     List<InvoiceStatusSummary> findSummaryByStatus(java.util.Collection<String> groupIds, int... status);
 
+    /**
+     * Like findSummaryByStatus, but takes payments booked against the invoices (case account entries
+     * linked to the invoice) into account: totalOpen is the sum of gross total minus payments per invoice.
+     * Invoices with nothing outstanding are neither counted nor summed.
+     *
+     * @param groupIds only invoices of cases visible to members of these groups are counted, null for all invoices
+     * @param status the statuses to summarize
+     * @return number, gross total and outstanding total of invoices per status
+     */
+    List<InvoiceStatusSummary> findOpenAmountSummaryByStatus(java.util.Collection<String> groupIds, int... status);
+
 }

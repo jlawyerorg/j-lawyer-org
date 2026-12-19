@@ -726,6 +726,7 @@ public class UserSettingsKeys {
     public static final String CONF_DESKTOP_SECTION_MESSAGES_TO_ME_VISIBLE = "client.desktop.section.messagestome.visible";
     public static final String CONF_DESKTOP_SECTION_MESSAGES_TO_OTHERS_VISIBLE = "client.desktop.section.messagestoothers.visible";
     public static final String CONF_DESKTOP_SECTION_INVOICES_VISIBLE = "client.desktop.section.invoices.visible";
+    public static final String CONF_DESKTOP_SECTION_INVOICES_OUTSTANDING_VISIBLE = "client.desktop.section.invoicesoutstanding.visible";
     public static final String CONF_DESKTOP_DUE_COMPACT_VIEW = "client.desktop.due.compactview";
 
     // Web dashboard ("Mein Desktop") config: an opaque JSON blob owned by the web client
