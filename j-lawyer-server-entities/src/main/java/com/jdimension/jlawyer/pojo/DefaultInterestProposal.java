@@ -691,6 +691,7 @@ public class DefaultInterestProposal implements Serializable {
     private Date runningFrom;
     private String legalBasis;
     private String reason;
+    private boolean consumerInvolved = false;
 
     private boolean lumpSumApplicable = false;
     private BigDecimal lumpSumAmount = BigDecimal.ZERO;
@@ -746,6 +747,18 @@ public class DefaultInterestProposal implements Serializable {
 
     public void setReason(String reason) {
         this.reason = reason;
+    }
+
+    /**
+     * @return whether a consumer is on the debtor side, which is why the general margin of § 288
+     * Abs. 1 BGB applies even to a payment claim
+     */
+    public boolean isConsumerInvolved() {
+        return consumerInvolved;
+    }
+
+    public void setConsumerInvolved(boolean consumerInvolved) {
+        this.consumerInvolved = consumerInvolved;
     }
 
     /**

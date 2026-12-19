@@ -717,6 +717,7 @@ public class DefaultInterestCalculator {
 
         boolean paymentClaim = component != null && component.isPaymentClaim();
         boolean consumerInvolved = hasConsumerDebtor(ledger);
+        proposal.setConsumerInvolved(consumerInvolved);
 
         if (paymentClaim && !consumerInvolved) {
             proposal.setMarginPercent(MARGIN_PAYMENT_CLAIM);

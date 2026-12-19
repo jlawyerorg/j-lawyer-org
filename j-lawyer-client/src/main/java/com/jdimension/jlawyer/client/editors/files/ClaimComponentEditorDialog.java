@@ -1529,8 +1529,19 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
             // die Position ist bei einer neuen Forderung noch nicht gespeichert - der Vorschlag
             // stützt sich dann allein auf das Konto und seine Beteiligten
             String componentId = (this.entry == null) ? null : this.entry.getId();
+            // ein bereits eingetragenes "gültig ab" hat Vorrang - ohne es ermittelt der Server den
+            // Verzugsbeginn aus dem Mahnwesen
+            Date enteredValidFrom = null;
+            String validFromText = this.txtValidFrom.getText();
+            if (validFromText != null && !validFromText.trim().isEmpty()) {
+                try {
+                    enteredValidFrom = new SimpleDateFormat("dd.MM.yyyy").parse(validFromText.trim());
+                } catch (Exception pe) {
+                    log.warn("invalid date in 'valid from', proposing without it: " + validFromText);
+                }
+            }
             DefaultInterestProposal proposal = locator.lookupClaimLedgerServiceRemote()
-                    .proposeDefaultInterest(this.ledger.getId(), componentId, null);
+                    .proposeDefaultInterest(this.ledger.getId(), componentId, enteredValidFrom);
             if (proposal == null) {
                 return;
             }
@@ -1542,6 +1553,7 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
                 this.rdInterestBaseRelated.setSelected(true);
                 this.txtInterestBaseRelated.setValue(proposal.getMarginPercent());
             }
+            this.selectInterestBaseRelatedPreset(proposal);
             if (proposal.getRunningFrom() != null) {
                 this.txtValidFrom.setText(DAY_FORMAT.format(proposal.getRunningFrom()));
             }
@@ -1556,8 +1568,11 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
             sb.append(" Prozentpunkte");
             if (proposal.getRunningFrom() != null) {
                 sb.append(" ab ").append(DAY_FORMAT.format(proposal.getRunningFrom()));
+                if (enteredValidFrom != null) {
+                    sb.append(" (eingetragenes Datum \"gültig ab\")");
+                }
             } else {
-                sb.append("\nEin Verzugsbeginn ist nicht bekannt - bitte das Datum \"gültig ab\" selbst eintragen.");
+                sb.append("\nAus dem Mahnwesen ist kein Verzugsbeginn bekannt - bitte das Datum \"gültig ab\" selbst eintragen.");
             }
             if (proposal.getReason() != null && !proposal.getReason().trim().isEmpty()) {
                 sb.append("\n\n").append(proposal.getReason());
@@ -1655,6 +1670,29 @@ public class ClaimComponentEditorDialog extends javax.swing.JDialog {
                 this.rdInterestBaseRelated.setSelected(true);
             }
         });
+    }
+
+    /**
+     * Wählt in der Zinssatz-Schnellauswahl den Eintrag, der zum Verzugszins-Vorschlag passt.
+     * Passt keiner (z.B. bei einem festen Zinssatz), wird "-- Bitte wählen --" gewählt.
+     *
+     * @param proposal der Vorschlag nach § 288 BGB
+     */
+    private void selectInterestBaseRelatedPreset(DefaultInterestProposal proposal) {
+        String preset = null;
+        if (proposal.getInterestType() != InterestType.FIXED && proposal.getMarginPercent() != null) {
+            int margin = proposal.getMarginPercent().stripTrailingZeros().intValue();
+            boolean wholeNumber = proposal.getMarginPercent().compareTo(BigDecimal.valueOf(margin)) == 0;
+            if (wholeNumber && margin == 9) {
+                preset = "Verzugszinsen Handelsgeschäft (Basiszins + 9%)";
+            } else if (wholeNumber && margin == 5) {
+                preset = proposal.isConsumerInvolved()
+                        ? "Verzugszinsen Verbrauchergeschäft (Basiszins + 5%)"
+                        : "Allgemeine gesetzliche Zinsen (Basiszins + 5%)";
+            }
+        }
+        // der ActionListener der ComboBox setzt bei Auswahl den Zinssatz erneut - hier derselbe Wert
+        this.cmbInterestBaseRelated.setSelectedItem(preset == null ? "-- Bitte wählen --" : preset);
     }
 
     /**

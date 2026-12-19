@@ -755,6 +755,14 @@ public class DefaultInterestCalculatorTest {
     }
 
     @Test
+    public void theProposalTellsWhetherAConsumerIsInvolved() {
+        assertTrue("the client picks the consumer preset from this",
+                calculator.propose(ledger(true), claim(true), date(2026, 1, 15)).isConsumerInvolved());
+        assertFalse("five points without a consumer are the general statutory rate",
+                calculator.propose(ledger(false), claim(false), date(2026, 1, 15)).isConsumerInvolved());
+    }
+
+    @Test
     public void aConsumerLoanLedgerCountsAsConsumerInvolvement() {
         ClaimLedger l = ledger(false);
         l.setConsumerLoan(true);
