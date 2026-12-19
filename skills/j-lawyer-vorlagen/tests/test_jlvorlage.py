@@ -259,5 +259,65 @@ class PlaceholdersTest(Base):
         self.assertNotIn("{{###", out)
 
 
+class FormsTest(Base):
+    """Case-form (Falldatenblatt) placeholders - needs the forms part of catalog.json."""
+
+    def setUp(self):
+        super().setUp()
+        if not jlvorlage.find_form(jlvorlage.load_catalog().get("forms", []), "VRKHR"):
+            self.skipTest("catalog.json enthält keine Falldatenblätter")
+
+    def messages(self, rep):
+        return "\n".join(rep.errors + rep.warnings + rep.infos)
+
+    def test_known_field_ok_unknown_field_error_with_suggestion(self):
+        doc = self.build("Unfall am {{VRKHR_UNFALLDATUM}}, Schaden {{VRKHR_UNFALDATUM}}\n", "docx")
+        rep, _ = validate(doc, "VRKHR")
+        self.assertEqual(1, len(rep.errors))
+        self.assertIn("kein Feld 'UNFALDATUM'", rep.errors[0])
+        self.assertIn("{{VRKHR_UNFALLDATUM}}", rep.errors[0])
+
+    def test_own_prefix_mapped_to_form(self):
+        doc = self.build("{{VRKHR2_KENNZEICHEN}} {{VRKHR2_FALSCH}}\n", "docx")
+        rep, _ = validate(doc, "VRKHR2=VRKHR")
+        self.assertEqual(1, len(rep.errors))
+        self.assertIn("VRKHR2_FALSCH", rep.errors[0])
+        rep, _ = validate(doc, "VRKHR2=verkehr01")
+        self.assertEqual(1, len(rep.errors))
+
+    def test_unknown_prefix_stays_lenient(self):
+        rep, _ = validate(self.build("{{EIGEN_IRGENDWAS}}\n", "docx"), "EIGEN")
+        self.assertFalse(rep.errors)
+
+    def test_undeclared_form_field_warns(self):
+        rep, _ = validate(self.build("Zugang {{KSCHUTZ_ZUGANGK}}\n\n"
+                                     '[[SCRIPT:WENNGLEICH(VRKHR_POLAUFGEN, "ja", "polizeilich aufgenommen", "")]]\n',
+                                     "docx"))
+        self.assertFalse(rep.errors)
+        self.assertIn("--formulare KSCHUTZ", self.messages(rep))
+        self.assertIn("--formulare VRKHR", self.messages(rep))
+
+    def test_field_names_with_hyphen(self):
+        rep, _ = validate(self.build("Bescheid vom {{UK_BESCHEID-DATUM}}\n", "docx"), "UK")
+        self.assertFalse(rep.errors)
+
+    def test_suggest_forms_for_document(self):
+        doc = self.build("Wegen des Verkehrsunfalls vom 12.03.2026 (amtliches Kennzeichen B-XY 123, Schadennummer "
+                         "4711) machen wir Reparaturkosten laut Sachverständigengutachten, merkantile Wertminderung "
+                         "und Nutzungsausfall geltend.\n", "docx")
+        code, out = run("formulare", "--dokument", doc)
+        self.assertEqual(0, code)
+        first = [line for line in out.splitlines() if line[:1].isupper() and "Punkte" in line][0]
+        self.assertTrue(first.startswith("VRKHR "), out)
+
+    def test_list_form_fields(self):
+        code, out = run("placeholders", "--formular", "KSCHUTZ")
+        self.assertEqual(0, code)
+        self.assertIn("{{KSCHUTZ_ZUGANGK}}", out)
+        code, out = run("placeholders", "--formular", "KSCHUTZ2=arbeitsrecht02", "--suche", "zugang")
+        self.assertIn("{{KSCHUTZ2_ZUGANGK}}", out)
+        self.assertNotIn("{{KSCHUTZ_", out)
+
+
 if __name__ == "__main__":
     unittest.main()

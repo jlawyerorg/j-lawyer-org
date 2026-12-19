@@ -31,10 +31,13 @@ diese Datei vollständig zu lesen.
 ## Falldatenblätter
 
 - Platzhalter aus Falldatenblättern haben die Form `{{<PRÄFIX>_<FELD>}}`, z.B. `{{KSCHUTZ_ZUGANGK}}`.
-- Präfix und Feldnamen hängen vom Falldatenblatt-Plugin ab und stehen **nicht** in diesem Katalog. Die
-  Kanzlei sieht sie in j-lawyer in der Akte unter „Falldaten" bzw. beim Einfügen von Platzhaltern;
-  mit dem j-lawyer-Connector liefert `list_form_types` die Präfixe.
-- Beim Prüfen mit `validate --formulare PRÄFIX1,PRÄFIX2` angeben, sonst gelten sie als unbekannt.
+  Sie werden nur ersetzt, wenn die Akte das Falldatenblatt hat.
+- Welche Falldatenblätter es gibt, was sie fachlich abdecken und welche Felder sie haben, steht in
+  `falldatenblaetter.md`. Die Felder liefert `placeholders --formular PRÄFIX`.
+- Der Präfix ist je Akte änderbar (z.B. `VRKHR2`). Mit dem j-lawyer-Connector liefert `list_form_types`
+  die Präfixe der Kanzlei.
+- Beim Prüfen `validate --formulare PRÄFIX1,PRÄFIX2` angeben. Ein abweichender Präfix wird mit
+  `VRKHR2=VRKHR` zugeordnet. Unbekannte Präfixe werden ohne Feldprüfung akzeptiert.
 
 ## Tabellenplatzhalter
 

@@ -27,9 +27,19 @@ ab und erzeugt Testdokumente in einer Testakte. Vorlagen hochladen kann der Conn
 
 ## Pflege
 
-- Der Platzhalterkatalog (`j-lawyer-vorlagen/scripts/catalog.json` und der generierte Abschnitt in
-  `references/platzhalter.md`) wird aus `PlaceHolders.java` und `smarttemplate.groovy` erzeugt:
+- Der Platzhalterkatalog (`j-lawyer-vorlagen/scripts/catalog.json`, der generierte Abschnitt in
+  `references/platzhalter.md` und `references/falldatenblaetter.md`) wird aus `PlaceHolders.java`,
+  `SmartTemplateBase.groovy` und den Falldatenblättern im Repository j-lawyer-forms erzeugt:
   `python3 skills/tools/generate_catalog.py`. `build-skills.sh` ruft das automatisch auf.
+- Falldatenblätter: Der Generator erwartet j-lawyer-forms neben diesem Repository (`../j-lawyer-forms`)
+  oder unter `$JLAWYER_FORMS_DIR`. Er liest `src/j-lawyer-forms.xml` und je Form die `*_ui.groovy`
+  (Komponenten mit `name: "_FELD"`, auch in `(1..n).each`-Schleifen). Fehlt das Repository, bleiben die
+  Falldatenblätter des bisherigen Katalogs erhalten.
+- Die fachliche Beschreibung je Falldatenblatt (Rechtsgebiet, Inhalt, typische Dokumente,
+  Erkennungsmerkmale, Hinweise zu Feldern) wird von Hand in `skills/tools/falldatenblaetter.json`
+  gepflegt. Kommt ein Form neu in `j-lawyer-forms.xml` hinzu, bricht der Generator ab, bis es dort
+  beschrieben oder unter `ausgeschlossen` begründet ist (z.B. dynamische Felder, abgelöste Version).
+  Wird ein Form entfernt, muss auch sein Eintrag weg.
 - Neue Platzhalter brauchen deshalb nur `@PlaceHolderInfo` in `PlaceHolders.java`. Strukturregeln
   für Tabellenplatzhalter stehen in `generate_catalog.py` (`TABLE_PLACEHOLDERS`).
 - Tests: `python3 -m unittest discover -s skills/j-lawyer-vorlagen/tests` (nutzt die Testvorlagen

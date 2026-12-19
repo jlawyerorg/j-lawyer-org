@@ -9,11 +9,13 @@ Unterbefehle:
   normalize     jeden Platzhalter / jedes Skript in genau einen Run legen
   validate      Vorlage gegen die Regeln der j-lawyer-Vorlagen-Engine prüfen
   build         neue Vorlage (DOCX/ODT) aus einer einfachen Markdown-Beschreibung erzeugen
-  placeholders  Platzhalterkatalog durchsuchen
+  placeholders  Platzhalterkatalog durchsuchen (auch Felder der Falldatenblätter)
+  formulare     Falldatenblätter auflisten, durchsuchen oder zu einem Beispieldokument vorschlagen
 
 Die Eingabedatei wird nie verändert; Ergebnisse werden immer in eine neue Datei geschrieben.
 """
 import argparse
+import difflib
 import json
 import os
 import re
@@ -37,6 +39,7 @@ TOKEN_RE = re.compile(r"\{\{[^{}]*\}\}|\[\[SCRIPT:[^\]]*\]\]")
 PLACEHOLDER_RE = re.compile(r"\{\{([^{}]*)\}\}")
 SCRIPT_RE = re.compile(r"\[\[SCRIPT:([^\]]*)\]\]")
 NAME_RE = re.compile(r"^[A-Z0-9_ÄÖÜ]+$")
+FORM_NAME_RE = re.compile(r"^[A-Z0-9_ÄÖÜ-]+$")  # some case-form fields contain '-' (e.g. UK_BESCHEID-DATUM)
 # characters after which the server does not add a space behind a placeholder value
 NO_SPACE_AFTER = set(".,;:!?'\" /)]-")
 
@@ -680,14 +683,25 @@ class Catalog:
         self.suffixes = {s["suffix"]: s for s in data["party_suffixes"]}
         self.suffix_order = sorted(self.suffixes, key=len, reverse=True)
         self.parties = parties
-        self.forms = forms
+        self.form_defs = data.get("forms", [])
+        self.fields = {f["id"]: {x["feld"]: x for x in f["felder"]} for f in self.form_defs}
+        self.forms = {}  # prefix used in the template -> form definition (None = unknown, fields unchecked)
+        for entry in forms:
+            prefix, _, ref = entry.partition("=")
+            fdef = find_form(self.form_defs, ref or prefix)
+            if ref and fdef is None:
+                raise UserError(f"--formulare {entry}: Falldatenblatt '{ref}' unbekannt (Liste: formulare)")
+            self.forms[prefix] = fdef
+        self.form_prefixes = sorted(self.forms, key=len, reverse=True)
+        self.default_forms = sorted(self.form_defs, key=lambda f: len(f["praefix"]), reverse=True)
         self.functions = {f["name"]: f for f in data["functions"]}
         self.tables = data["table_placeholders"]
         self.row_prefixes = tuple(data["row_placeholder_prefixes"])
         self.unsupported = data["documented_unsupported"]
 
     def classify(self, name):
-        """Returns (status, detail); status: ok, alias, form, unknown_party, not_in_documents, unsupported, unknown."""
+        """Returns (status, detail); status: ok, alias, form, unknown_form_field, form_undeclared,
+        unknown_party, not_in_documents, unsupported, unknown."""
         if name in self.fixed:
             p = self.fixed[name]
             if not p["in_documents"]:
@@ -697,9 +711,21 @@ class Catalog:
             return "ok", p["label"]
         if name in self.unsupported:
             return "unsupported", self.unsupported[name]
-        for f in self.forms:
-            if name.startswith(f + "_"):
-                return "form", f
+        for prefix in self.form_prefixes:
+            if name.startswith(prefix + "_"):
+                fdef = self.forms[prefix]
+                if fdef is None:
+                    return "form", prefix
+                field = name[len(prefix) + 1:]
+                x = self.fields[fdef["id"]].get(field)
+                if x:
+                    return "form", f"{fdef['name']}: {x['beschreibung']}"
+                close = difflib.get_close_matches(field, list(self.fields[fdef["id"]]), 3, 0.6)
+                return "unknown_form_field", (prefix, fdef, close)
+        for fdef in self.default_forms:
+            p = fdef["praefix"]
+            if name.startswith(p + "_") and name[len(p) + 1:] in self.fields[fdef["id"]]:
+                return "form_undeclared", fdef
         for suffix in self.suffix_order:
             if name.endswith("_" + suffix):
                 prefix = name[:-len(suffix) - 1]
@@ -711,11 +737,36 @@ class Catalog:
                 if prefix in self.fixed or not prefix:
                     break
                 return "unknown_party", prefix
+        for fdef in self.default_forms:
+            p = fdef["praefix"]
+            if name.startswith(p + "_"):
+                close = difflib.get_close_matches(name[len(p) + 1:], list(self.fields[fdef["id"]]), 3, 0.6)
+                return "unknown_form_field", (p, fdef, close)
         return "unknown", None
 
     def known_script_name(self, name):
         st, _ = self.classify(name)
         return st in ("ok", "alias", "form")
+
+    def form_message(self, token, st, detail):
+        """Message for unknown_form_field / form_undeclared."""
+        if st == "unknown_form_field":
+            prefix, fdef, close = detail
+            msg = f"{token}: das Falldatenblatt {fdef['name']} ({prefix}) hat kein Feld '{token.strip('{}')[len(prefix) + 1:]}'"
+            if close:
+                msg += " - gemeint: " + ", ".join(f"{{{{{prefix}_{c}}}}}" for c in close) + "?"
+            return msg + f" (Felder: placeholders --formular {prefix})"
+        return (f"{token} gehört zum Falldatenblatt {detail['name']} - mit --formulare {detail['praefix']} prüfen "
+                f"(oder --formulare EIGENER={detail['praefix']}, wenn die Akte einen anderen Präfix verwendet)")
+
+
+def find_form(form_defs, key):
+    """Form definition by default prefix or plugin id (case-insensitive)."""
+    key = (key or "").upper()
+    for f in form_defs:
+        if key in (f["praefix"].upper(), f["id"].upper()):
+            return f
+    return None
 
 
 class Report:
@@ -805,6 +856,10 @@ def check_script(script, cat, rep, where):
                 st, detail = cat.classify(ident)
                 if st == "unknown_party":
                     rep.warn(where, f"Skript: {ident} - Beteiligtentyp-Präfix '{detail}' unbekannt (nur gültig, wenn er in der Kanzlei existiert)")
+                elif st == "form_undeclared":
+                    rep.warn(where, "Skript: " + cat.form_message(ident, st, detail))
+                elif st == "unknown_form_field":
+                    rep.error(where, "Skript: " + cat.form_message(ident, st, detail) + " - führt zu SCRIPTFEHLER")
                 else:
                     rep.error(where, f"Skript: unbekannter Platzhalter {ident} (führt zu SCRIPTFEHLER)")
             if stack:
@@ -905,7 +960,8 @@ def validate_pkg(pkg, cat, check_pii=True):
                 continue
 
             name = token[2:-2]
-            if name != name.strip() or not NAME_RE.match(name.strip()):
+            if name != name.strip() or not (NAME_RE.match(name) or (FORM_NAME_RE.match(name) and
+                                                                   cat.classify(name)[0] in ("form", "form_undeclared"))):
                 rep.error(where, f"{token}: Platzhalter nur aus GROSSBUCHSTABEN, Ziffern und _ ohne Leerzeichen")
                 continue
             seen_names.setdefault(name, []).append(p.id)
@@ -918,6 +974,10 @@ def validate_pkg(pkg, cat, check_pii=True):
                 rep.error(where, f"{token} ({detail}) wird nur in E-Mail-/beA-Vorlagen ersetzt, nicht in Dokumenten")
             elif st == "unsupported":
                 rep.error(where, f"{token}: {detail}")
+            elif st == "unknown_form_field":
+                rep.error(where, cat.form_message(token, st, detail))
+            elif st == "form_undeclared":
+                rep.warn(where, cat.form_message(token, st, detail))
             elif st == "unknown":
                 rep.error(where, f"{token} ist kein bekannter Platzhalter (Falldatenblatt? dann --formulare PRÄFIX)")
 
@@ -986,8 +1046,13 @@ def cmd_validate(args):
     cat = Catalog(data, parties, forms)
     pkg = Package(args.datei)
     rep, names = validate_pkg(pkg, cat, not args.ohne_datenpruefung)
+    for prefix, fdef in cat.forms.items():
+        if fdef is None and any(n.startswith(prefix + "_") for n in names):
+            rep.info("", f"Präfix {prefix} gehört zu keinem bekannten Falldatenblatt - Feldnamen ungeprüft. "
+                         f"Mit --formulare {prefix}=STANDARDPRÄFIX zuordnen (Liste: formulare)")
+    shown = [p + (f" ({f['name']})" if f else "") for p, f in cat.forms.items()]
     print(f"Prüfung: {os.path.basename(args.datei)} ({pkg.kind.upper()}) - Beteiligtentypen: {', '.join(parties)}"
-          + (f"; Falldatenblätter: {', '.join(forms)}" if forms else ""))
+          + (f"; Falldatenblätter: {', '.join(shown)}" if shown else ""))
     print(f"{len(names)} verschiedene Platzhalter verwendet.")
     for title, items in (("FEHLER", rep.errors), ("WARNUNG", rep.warnings), ("HINWEIS", rep.infos)):
         if items:
@@ -1003,9 +1068,41 @@ def cmd_validate(args):
 # placeholders
 # --------------------------------------------------------------------------------------------
 
+def form_field_rows(fdef, prefix, q=""):
+    rows = []
+    for x in fdef["felder"]:
+        hay = " ".join([x["feld"], x["beschreibung"], x.get("ki_hinweis", ""), x.get("gruppe", "")]).lower()
+        if q and q not in hay:
+            continue
+        info = x["beschreibung"] or "(ohne Beschreibung)"
+        if x.get("werte"):
+            info += " [" + " | ".join(x["werte"]) + "]"
+        if x.get("gruppe"):
+            info += f"  ‹{x['gruppe']}›"
+        rows.append((f"Falldaten {prefix}", "{{" + prefix + "_" + x["feld"] + "}}", info))
+    return rows
+
+
 def cmd_placeholders(args):
     data = load_catalog()
     q = (args.suche or "").lower()
+    if args.formular:
+        prefix, _, ref = args.formular.partition("=")
+        fdef = find_form(data.get("forms", []), ref or prefix)
+        if fdef is None:
+            raise UserError(f"Falldatenblatt '{ref or prefix}' unbekannt - Liste: formulare")
+        prefix = prefix.upper() if ref else fdef["praefix"]
+        print(f"{fdef['name']} ({fdef['id']}, Standardpräfix {fdef['praefix']}) - {fdef['rechtsgebiet']}")
+        print(fdef["inhalt"])
+        if fdef.get("hinweis"):
+            print("Hinweis: " + fdef["hinweis"])
+        print()
+        rows = form_field_rows(fdef, prefix, q)
+        for r in rows:
+            print(f"{r[1]:<36} {r[2]}")
+        print(f"\n{len(rows)} von {len(fdef['felder'])} Feldern. Ankreuzfelder liefern 'ja' / 'nein'; "
+              f"der Präfix kann in der Akte abweichen (z.B. {fdef['praefix']}2).")
+        return 0
     cat_filter = (args.kategorie or "").lower()
     rows = []
     for p in data["fixed"]:
@@ -1025,6 +1122,9 @@ def cmd_placeholders(args):
             if q and q not in name.lower() and q not in s["label"].lower():
                 continue
             rows.append(("Beteiligte", "{{" + name + "}}", s["label"]))
+    if q and (not cat_filter or cat_filter in "falldaten"):
+        for fdef in data.get("forms", []):
+            rows += form_field_rows(fdef, fdef["praefix"], q)
     if not cat_filter or cat_filter in "skriptfunktionen":
         for f in data["functions"]:
             if q and q not in f["name"].lower():
@@ -1037,6 +1137,93 @@ def cmd_placeholders(args):
         print("Keine Treffer.")
     elif "###" in "".join(r[1] for r in rows):
         print("\n### = Präfix des Beteiligtentyps (MANDANT, GEGNER, DRITTE oder kanzleieigene Typen); --partei MANDANT setzt ihn ein.")
+    if any(r[0].startswith("Falldaten") for r in rows):
+        print("Falldaten-Platzhalter gibt es nur, wenn die Akte das Falldatenblatt hat; Details: placeholders --formular PRÄFIX")
+    return 0
+
+
+# --------------------------------------------------------------------------------------------
+# formulare
+# --------------------------------------------------------------------------------------------
+
+WORD_RE = re.compile(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß-]{5,}")
+
+
+def document_text(path):
+    if os.path.splitext(path)[1].lower() in (".txt", ".md"):
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    pkg = Package(path)
+    return "\n".join(p.text for p in pkg.paragraphs() if not p.location()["fallback"])
+
+
+def term_in(term, text_lower):
+    t = term.lower().strip()
+    if not t:
+        return False
+    return re.search(r"(?<![a-zäöüß])" + re.escape(t), text_lower) is not None
+
+
+def rank_forms(forms, text):
+    """Scores every form against a document: hits of its curated recognition terms (strong) and of
+    words that occur in its field descriptions only (weak, words common to many forms are ignored)."""
+    low = text.lower()
+    doc_words = {w.lower() for w in WORD_RE.findall(text)}
+    vocab = {}
+    for f in forms:
+        words = set()
+        for x in f["felder"]:
+            words |= {w.lower() for w in WORD_RE.findall(x["beschreibung"] + " " + x.get("gruppe", ""))}
+        vocab[f["id"]] = words
+    df = {}
+    for words in vocab.values():
+        for w in words:
+            df[w] = df.get(w, 0) + 1
+    limit = max(2, len(forms) // 6)
+    result = []
+    for f in forms:
+        terms = [t for t in f.get("erkennungsmerkmale", []) if term_in(t, low)]
+        words = sorted(w for w in vocab[f["id"]] & doc_words if df[w] <= limit)
+        score = 3 * len(terms) + min(len(words), 10)
+        if terms or len(words) >= 3:
+            result.append((score, f, terms, words))
+    result.sort(key=lambda r: -r[0])
+    return result
+
+
+def cmd_formulare(args):
+    forms = load_catalog().get("forms", [])
+    if not forms:
+        raise UserError("Der Katalog enthält keine Falldatenblätter")
+    if args.dokument:
+        ranked = rank_forms(forms, document_text(args.dokument))
+        if not ranked:
+            print("Kein Falldatenblatt passt erkennbar zu diesem Dokument.")
+            return 0
+        print(f"Passende Falldatenblätter für {os.path.basename(args.dokument)} (beste zuerst):\n")
+        for score, f, terms, words in ranked[:args.anzahl]:
+            print(f"{f['praefix']:<9} {f['name']} ({f['rechtsgebiet']}) - Punkte {score}")
+            if terms:
+                print(f"          Merkmale: {', '.join(terms)}")
+            if words:
+                print(f"          Feldbegriffe: {', '.join(words[:10])}")
+        print("\nFelder ansehen: placeholders --formular PRÄFIX [--suche BEGRIFF]. Mit der Kanzlei klären, ob sie das "
+              "Falldatenblatt nutzt und welchen Präfix die Akten haben.")
+        return 0
+    q = (args.suche or "").lower()
+    n = 0
+    for f in forms:
+        hay = " ".join([f["id"], f["praefix"], f["name"], f["rechtsgebiet"], f["inhalt"]]
+                       + f.get("typische_dokumente", []) + f.get("erkennungsmerkmale", [])).lower()
+        if q and q not in hay:
+            continue
+        n += 1
+        print(f"{f['praefix']:<9} {f['name']} - {f['rechtsgebiet']} ({len(f['felder'])} Felder, id {f['id']})")
+        print(f"          {f['inhalt']}")
+        if f.get("typische_dokumente"):
+            print(f"          Typische Dokumente: {'; '.join(f['typische_dokumente'])}")
+    if not n:
+        print("Keine Treffer.")
     return 0
 
 
@@ -1448,7 +1635,7 @@ def main(argv=None):
     p = sub.add_parser("validate", help="Vorlage prüfen")
     p.add_argument("datei")
     p.add_argument("--parteien", help="Platzhalter-Präfixe der Beteiligtentypen, Standard: MANDANT,GEGNER,DRITTE")
-    p.add_argument("--formulare", help="Platzhalter-Präfixe verwendeter Falldatenblätter, z.B. KSCHUTZ,UKBEA")
+    p.add_argument("--formulare", help="Präfixe verwendeter Falldatenblätter, z.B. KSCHUTZ,UKBEA; abweichender Präfix: VRKHR2=VRKHR")
     p.add_argument("--ohne-datenpruefung", action="store_true", help="keine Suche nach verbliebenen konkreten Angaben")
     p.set_defaults(func=cmd_validate)
 
@@ -1461,7 +1648,14 @@ def main(argv=None):
     p.add_argument("--suche")
     p.add_argument("--kategorie")
     p.add_argument("--partei", help="Präfix für Beteiligten-Platzhalter, z.B. MANDANT")
+    p.add_argument("--formular", help="Felder eines Falldatenblatts: Präfix oder id, z.B. VRKHR, verkehr01 oder VRKHR2=VRKHR")
     p.set_defaults(func=cmd_placeholders)
+
+    p = sub.add_parser("formulare", help="Falldatenblätter auflisten, durchsuchen oder zu einem Dokument vorschlagen")
+    p.add_argument("--suche")
+    p.add_argument("--dokument", help="Beispieldokument (DOCX/ODT/TXT): passende Falldatenblätter vorschlagen")
+    p.add_argument("--anzahl", type=int, default=5, help="Anzahl der Vorschläge bei --dokument (Standard 5)")
+    p.set_defaults(func=cmd_formulare)
 
     args = ap.parse_args(argv)
     try:

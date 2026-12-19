@@ -1,6 +1,6 @@
 ---
 name: j-lawyer-vorlagen
-description: Creates, derives and edits j-lawyer.org document templates (Dokumentvorlagen) in DOCX and ODT format with j-lawyer placeholders such as {{MANDANT_NAME}}, {{AKTE_ZEICHEN}} and [[SCRIPT:...]] logic. Use when the user wants a new j-lawyer template (Brief-, Schriftsatz-, Rechnungsvorlage), wants to turn an example letter/document into a template by replacing concrete names, addresses, dates, file numbers etc. with placeholders, or wants to change, fix or check an existing j-lawyer template. Trigger on "j-lawyer", "Vorlage", "Dokumentvorlage", "Platzhalter", "Briefvorlage", "Schriftsatzvorlage", "Rechnungsvorlage", or a .docx/.odt containing {{...}} placeholders.
+description: Creates, derives and edits j-lawyer.org document templates (Dokumentvorlagen) in DOCX and ODT format with j-lawyer placeholders such as {{MANDANT_NAME}}, {{AKTE_ZEICHEN}}, case-form (Falldatenblatt) fields such as {{VRKHR_UNFALLDATUM}} or {{KSCHUTZ_ZUGANGK}} and [[SCRIPT:...]] logic. Use when the user wants a new j-lawyer template (Brief-, Schriftsatz-, Rechnungsvorlage), wants to turn an example letter/document into a template by replacing concrete names, addresses, dates, file numbers etc. with placeholders, or wants to change, fix or check an existing j-lawyer template. Trigger on "j-lawyer", "Vorlage", "Dokumentvorlage", "Platzhalter", "Briefvorlage", "Schriftsatzvorlage", "Rechnungsvorlage", or a .docx/.odt containing {{...}} placeholders.
 ---
 
 # j-lawyer document templates (DOCX / ODT)
@@ -22,9 +22,11 @@ means the directory containing this file.
 | `python3 SKILL_DIR/scripts/jlvorlage.py inspect IN` | paragraph text with location (table, header/footer, text box), placeholders and scripts found |
 | `… replace IN OUT --map map.json` | replace text, also across formatting boundaries; each replacement lands in one run with the formatting of the original text |
 | `… normalize IN OUT` | put every placeholder/script into a single run (fixes what Word splits); `--aenderungen-annehmen`, `--steuerelemente-aufloesen` for DOCX tracked changes / content controls |
-| `… validate IN [--parteien MANDANT,GEGNER,…] [--formulare PREFIX,…]` | check against the server's rules; exit code 1 on errors |
+| `… validate IN [--parteien MANDANT,GEGNER,…] [--formulare PREFIX,…]` | check against the server's rules; exit code 1 on errors. Case-form fields of known forms are checked; a case-specific prefix is mapped with `VRKHR2=VRKHR` |
 | `… build SPEC.md OUT.docx/.odt` | create a new template from a Markdown subset (see references/muster.md) |
-| `… placeholders --suche TEXT [--partei MANDANT]` | search the placeholder catalog |
+| `… placeholders --suche TEXT [--partei MANDANT]` | search the placeholder catalog (with `--suche` also case-form fields) |
+| `… placeholders --formular VRKHR [--suche TEXT]` | all fields of one case form with description, allowed values and group |
+| `… formulare [--suche TEXT] [--dokument IN]` | list the case forms (Falldatenblätter); with `--dokument` rank them against an example document |
 
 Never overwrite the input file; always write a new output file. Run `validate` on every result
 before handing it over and fix all FEHLER; explain remaining WARNUNGEN to the user briefly.
@@ -32,7 +34,9 @@ before handing it over and fix all FEHLER; explain remaining WARNUNGEN to the us
 ## References (read when needed)
 
 - `references/platzhalter.md` – full placeholder catalog generated from the server source (authoritative,
-  partly deviates from the user manual), party/case-form prefixes, table placeholders, invoice table.
+  partly deviates from the user manual), party prefixes, table placeholders, invoice table.
+- `references/falldatenblaetter.md` – the case forms (Falldatenblätter): what each covers legally, typical
+  documents, recognition terms, field groups. Field lists via `placeholders --formular`.
 - `references/skripte.md` – `[[SCRIPT:…]]` syntax and every function (WENNGLEICH, MWDJU, FRIST, …).
 - `references/engine-regeln.md` – how the server processes templates; what breaks resolution.
 - `references/muster.md` – `build` input format and reusable building blocks (address block,
@@ -41,8 +45,12 @@ before handing it over and fix all FEHLER; explain remaining WARNUNGEN to the us
 ## Core rules
 
 1. Use only placeholders from the catalog. Party placeholders are `<PREFIX>_<FIELD>`; default prefixes
-   are MANDANT, GEGNER, DRITTE – other party types (e.g. VERSICHERUNG) and case-form (Falldatenblatt)
-   prefixes exist only if the firm created them: ask the user, then pass them to `validate`.
+   are MANDANT, GEGNER, DRITTE – other party types (e.g. VERSICHERUNG) exist only if the firm created
+   them: ask the user, then pass them to `validate`.
+   Case-form placeholders `{{<FORM PREFIX>_<FIELD>}}` are only filled if the case has that Falldatenblatt.
+   The prefix is the form's default (VRKHR, KSCHUTZ, …) unless the firm changed it in the case (e.g.
+   VRKHR2 for a second accident). Confirm with the user which forms the firm uses, and always pass
+   their prefixes to `validate --formulare`. Checkbox fields yield `ja` / `nein`.
 2. The server inserts a space after each value unless followed by `. , ; : ! ? ' " / ) ] -` or a
    space, so `{{MANDANT_VORNAME}}{{MANDANT_NAME}}` and `{{MANDANT_VORNAME}} {{MANDANT_NAME}}` both
    work. Never put a placeholder that may be empty between two spaces (double space): write
@@ -58,7 +66,8 @@ before handing it over and fix all FEHLER; explain remaining WARNUNGEN to the us
 ## Workflow A – new template
 
 1. Clarify briefly (one message, sensible defaults offered): purpose and content, DOCX or ODT
-   (default DOCX), recipient party type, case-form prefixes needed, whether the firm uses a
+   (default DOCX), recipient party type, matching case forms (`formulare --suche <Rechtsgebiet>`,
+   propose the fitting Falldatenblatt and its fields, e.g. dates and amounts of the matter), whether the firm uses a
    j-lawyer letterhead (Briefkopf). With a letterhead the template contains only the body – no
    sender block, header or footer (in DOCX the letterhead merge drops template headers/footers).
 2. Write the spec in the Markdown subset from `references/muster.md`, using its building blocks.
@@ -71,17 +80,25 @@ before handing it over and fix all FEHLER; explain remaining WARNUNGEN to the us
 1. `inspect` the example. Identify every concrete, case-specific value: names, company, address,
    salutation, own and opposing file numbers, court and court file number, dates, amounts, bank
    details, insurance numbers, signatory, dictation mark.
-2. Present a mapping table to the user **before changing anything**:
+2. Find matching case forms: `formulare --dokument IN` ranks the Falldatenblätter by the example's
+   wording; read the candidates in `references/falldatenblaetter.md` and list their fields with
+   `placeholders --formular PRÄFIX [--suche BEGRIFF]`. Matter-specific values that no general
+   placeholder covers (accident date, licence plate, claim number, date of dismissal notice, amounts
+   of a damage item, notice periods, …) usually belong to such a field – e.g. „Unfall vom 12.03.2026“
+   → `{{VRKHR_UNFALLDATUM}}`. Mind the field notes (client vs. opponent fields, computed fields).
+3. Present a mapping table to the user **before changing anything**:
    `Fundstelle | Wert im Beispiel | vorgeschlagener Platzhalter / Skript`. Include proposals such as
    the salutation via `{{MANDANT_BEGRUESSUNG}} {{MANDANT_NAME}},` (BEGRUESSUNG holds only
    "Sehr geehrter Herr" without the name) or `MWDJU`, today's date via `{{KURZDATUM}}`,
-   deadlines via `FRIST`/`FRISTBANKTAG`, gendered terms via `GENDERN`. Mark values with no matching
-   placeholder (they stay as text or become a case-form field) and ask which party type each person is.
-3. After confirmation write `map.json` and run `replace`. Order rules from long to short
+   deadlines via `FRIST`/`FRISTBANKTAG`, gendered terms via `GENDERN`, matter data via case-form fields
+   (mark them „Falldatenblatt <Name>“). Mark values with no matching placeholder (they stay as text) and
+   ask which party type each person is and whether the firm uses the proposed Falldatenblätter (and
+   with which prefix).
+4. After confirmation write `map.json` and run `replace`. Order rules from long to short
    (full name before surname). Use `"vorkommen": [n]` or `"regex": true` where a plain search is
    ambiguous (e.g. dates: the letter date becomes `{{KURZDATUM}}`, others may stay).
-4. `normalize`, then `validate`. The HINWEIS lines list remaining dates, IBANs, e-mails etc. – go
-   through them with the user so no personal data of the example case stays in the template.
+5. `normalize`, then `validate` (with `--formulare` for the forms used). The HINWEIS lines list
+   remaining dates, IBANs, e-mails etc. – go through them with the user so no personal data of the example case stays in the template.
 
 `map.json` format:
 ```json
@@ -106,7 +123,8 @@ before handing it over and fix all FEHLER; explain remaining WARNUNGEN to the us
 
 If tools of the j-lawyer MCP connector are available (names like `list_form_types`,
 `search_templates`, `create_document_from_template`):
-- `list_form_types` → case-form placeholder prefixes for `validate --formulare`.
+- `list_form_types` → the case forms installed in the firm and their prefixes – use it to confirm which
+  Falldatenblätter exist before proposing their fields; pass the prefixes to `validate --formulare`.
 - `search_templates` → check whether a similar template already exists.
 - Test run: the connector cannot upload templates – ask the user to upload the file in j-lawyer
   (Einstellungen → Dokumentvorlagen), then create a document from it in a **test case** with

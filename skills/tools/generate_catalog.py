@@ -2,9 +2,14 @@
 """Generates the placeholder catalog of the j-lawyer-vorlagen skill from the server sources.
 
 Reads PlaceHolders.java (constants + @PlaceHolderInfo annotations, getAllPlaceHolders and
-ALLTABLEPLACEHOLDERS) and smarttemplate.groovy (script functions) and writes
+ALLTABLEPLACEHOLDERS), SmartTemplateBase.groovy (script functions) and the case-form plugins of the
+j-lawyer-forms repository (see forms_catalog.py, curated texts in falldatenblaetter.json) and writes
 - skills/j-lawyer-vorlagen/scripts/catalog.json
 - the generated section of skills/j-lawyer-vorlagen/references/platzhalter.md
+- skills/j-lawyer-vorlagen/references/falldatenblaetter.md
+
+The j-lawyer-forms checkout is expected next to this repository (../j-lawyer-forms) or in
+$JLAWYER_FORMS_DIR. Without it the case-form part of the existing catalog is kept.
 
 Run from anywhere: python3 skills/tools/generate_catalog.py
 """
@@ -13,13 +18,17 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import forms_catalog  # noqa: E402
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PLACEHOLDERS_JAVA = os.path.join(ROOT, "j-lawyer-server-common/src/main/java/com/jdimension/jlawyer/documents/PlaceHolders.java")
 CATEGORY_JAVA = os.path.join(ROOT, "j-lawyer-server-common/src/main/java/com/jdimension/jlawyer/documents/PlaceHolderCategory.java")
-SMART_GROOVY = os.path.join(ROOT, "j-lawyer-server/j-lawyer-server-ejb/src/main/resources/templates/smart/smarttemplate.groovy")
+SMART_GROOVY = os.path.join(ROOT, "j-lawyer-server/j-lawyer-server-ejb/src/main/resources/templates/smart/SmartTemplateBase.groovy")
 SKILL = os.path.join(ROOT, "skills/j-lawyer-vorlagen")
 CATALOG_JSON = os.path.join(SKILL, "scripts/catalog.json")
 PLATZHALTER_MD = os.path.join(SKILL, "references/platzhalter.md")
+FALLDATEN_MD = os.path.join(SKILL, "references/falldatenblaetter.md")
 
 # default party types, see j-lawyer-server/setup/create_database.sql (table party_types)
 DEFAULT_PARTY_PREFIXES = ["MANDANT", "GEGNER", "DRITTE"]
@@ -85,6 +94,24 @@ def parse_functions(src):
     return sorted(funcs.values(), key=lambda f: f["name"])
 
 
+def build_forms():
+    """Case-form part of the catalog; falls back to the existing catalog.json without a forms checkout."""
+    if not os.path.exists(os.path.join(forms_catalog.FORMS_DIR, "src", "j-lawyer-forms.xml")):
+        print(f"WARNUNG: j-lawyer-forms nicht gefunden ({forms_catalog.FORMS_DIR}, setze JLAWYER_FORMS_DIR) - "
+              f"Falldatenblätter aus dem bisherigen Katalog übernommen", file=sys.stderr)
+        if os.path.exists(CATALOG_JSON):
+            return json.loads(read(CATALOG_JSON)).get("forms", [])
+        return []
+    curated = json.loads(read(forms_catalog.CURATED_JSON))
+    try:
+        forms, warnings = forms_catalog.parse_forms(forms_catalog.FORMS_DIR, curated)
+    except ValueError as e:
+        sys.exit(f"Falldatenblätter und {os.path.relpath(forms_catalog.CURATED_JSON, ROOT)} passen nicht zusammen:\n{e}")
+    for w in warnings:
+        print("WARNUNG: " + w, file=sys.stderr)
+    return forms
+
+
 def build_catalog():
     src = read(PLACEHOLDERS_JAVA)
     consts = parse_placeholders(src, parse_categories(read(CATEGORY_JAVA)))
@@ -111,6 +138,7 @@ def build_catalog():
         "row_placeholder_prefixes": ROW_PLACEHOLDER_PREFIXES,
         "documented_unsupported": DOCUMENTED_UNSUPPORTED,
         "functions": parse_functions(read(SMART_GROOVY)),
+        "forms": build_forms(),
     }
 
 
@@ -149,6 +177,41 @@ def markdown(catalog):
     return "\n".join(out)
 
 
+def falldaten_markdown(forms):
+    out = ["# Falldatenblätter (Formular-Plugins) und ihre Platzhalter", "",
+           "<!-- GENERIERT von skills/tools/generate_catalog.py aus j-lawyer-forms und "
+           "skills/tools/falldatenblaetter.json - nicht von Hand bearbeiten -->", "",
+           "Falldatenblätter erfassen fallspezifische Daten in einer Akte. Jedes Feld ist in Vorlagen als",
+           "`{{<PRÄFIX>_<FELD>}}` verfügbar, **wenn die Akte das Falldatenblatt hat**. Der Präfix ist der",
+           "Standardpräfix unten, kann aber je Akte geändert werden (z.B. `VRKHR2` bei einem zweiten Unfall).",
+           "Ankreuzfelder liefern `ja` / `nein` (für `WENNGLEICH`, siehe skripte.md).", "",
+           "- Passende Falldatenblätter zu einem Beispiel: `jlvorlage.py formulare --dokument BEISPIEL.docx`",
+           "- Felder eines Falldatenblatts: `jlvorlage.py placeholders --formular VRKHR [--suche kennzeichen]`",
+           "- Prüfen: `jlvorlage.py validate VORLAGE --formulare VRKHR` (abweichender Präfix: `VRKHR2=VRKHR`)", "",
+           "| Präfix | Falldatenblatt | Rechtsgebiet | Felder | typische Dokumente |", "|---|---|---|---|---|"]
+    for f in forms:
+        out.append(f"| `{f['praefix']}` | {f['name']} | {f['rechtsgebiet']} | {len(f['felder'])} | "
+                   f"{'; '.join(f['typische_dokumente'][:3])} |")
+    out.append("")
+    for f in forms:
+        groups = {}
+        for x in f["felder"]:
+            g = x.get("gruppe") or "ohne Gruppe"
+            groups[g] = groups.get(g, 0) + 1
+        examples = ", ".join(f"`{{{{{f['praefix']}_{x['feld']}}}}}` ({x['beschreibung']})"
+                             for x in [x for x in f["felder"] if x["beschreibung"]][:4])
+        out += [f"## {f['name']} – `{f['praefix']}` ({f['id']})", "",
+                f"**Rechtsgebiet:** {f['rechtsgebiet']}", "", f["inhalt"], ""]
+        if f.get("hinweis"):
+            out += [f"**Felder:** {f['hinweis']}", ""]
+        out += [f"**Typische Dokumente:** {'; '.join(f['typische_dokumente'])}", "",
+                f"**Erkennungsmerkmale im Beispieldokument:** {', '.join(f['erkennungsmerkmale'])}", "",
+                f"**Feldgruppen ({len(f['felder'])} Felder):** "
+                + ", ".join(f"{g} ({n})" for g, n in list(groups.items())[:25]) + ("…" if len(groups) > 25 else ""), "",
+                f"Beispiele: {examples}", ""]
+    return "\n".join(out)
+
+
 def main():
     catalog = build_catalog()
     os.makedirs(os.path.dirname(CATALOG_JSON), exist_ok=True)
@@ -164,7 +227,12 @@ def main():
     with open(PLATZHALTER_MD, "w", encoding="utf-8") as f:
         f.write(head + markdown(catalog) + tail)
 
-    print(f"{len(catalog['fixed'])} feste Platzhalter, {len(catalog['party_suffixes'])} Beteiligten-Suffixe, "
+    if catalog["forms"]:
+        with open(FALLDATEN_MD, "w", encoding="utf-8") as f:
+            f.write(falldaten_markdown(catalog["forms"]))
+
+    print(f"{len(catalog['forms'])} Falldatenblätter mit {sum(len(f['felder']) for f in catalog['forms'])} Feldern, "
+          f"{len(catalog['fixed'])} feste Platzhalter, {len(catalog['party_suffixes'])} Beteiligten-Suffixe, "
           f"{len(catalog['functions'])} Skriptfunktionen -> {os.path.relpath(CATALOG_JSON, ROOT)}")
 
 
