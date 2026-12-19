@@ -668,6 +668,7 @@ import com.jdimension.jlawyer.persistence.ArchiveFileGroupsBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileGroupsBeanFacadeLocal;
 import com.jdimension.jlawyer.persistence.Group;
 import com.jdimension.jlawyer.persistence.utils.JDBCUtils;
+import com.jdimension.jlawyer.services.CaseAccessDeniedException;
 import com.jdimension.jlawyer.services.SecurityServiceLocal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -726,7 +727,7 @@ public class SecurityUtils {
             }
         }
 
-        throw new Exception("Nutzer " + principalId + " ist für die Akte " + aFile.getFileNumber() + " nicht zugriffsberechtigt!");
+        throw new CaseAccessDeniedException("Nutzer " + principalId + " ist für die Akte " + aFile.getFileNumber() + " nicht zugriffsberechtigt!");
 
     }
 
@@ -745,7 +746,13 @@ public class SecurityUtils {
         }
 
         List<ArchiveFileGroupsBean> caseGroups=caseGroupsFacade.findByCase(aFile);
-        
+
+        // a case without any allowed groups restricts nothing, although it has an owner -
+        // same rule as getAllowedCasesForUser and the other checkGroupsForCase
+        if (caseGroups == null || caseGroups.isEmpty()) {
+            return true;
+        }
+
         for (Group g : userGroups) {
             for (ArchiveFileGroupsBean cg : caseGroups) {
                 if (g.equals(cg.getAllowedGroup())) {
@@ -887,11 +894,10 @@ public class SecurityUtils {
      * but restricted to the given ids instead of enumerating every case of the installation - for
      * filtering a handful of candidates, e.g. the cases a case is linked to.
      *
-     * Note that this rule is slightly wider than
+     * The rule matches
      * {@link #checkGroupsForCase(java.util.List, com.jdimension.jlawyer.persistence.ArchiveFileBean, com.jdimension.jlawyer.persistence.ArchiveFileGroupsBeanFacadeLocal)}:
-     * a case that has an owner group but no allowed groups at all counts as visible here, because
-     * that is what decides which cases show up in the user's search results. A link must not show
-     * a case the search hides, nor hide one the search shows.
+     * a case that has an owner group but no allowed groups at all counts as visible. A link must
+     * not show a case the search hides, nor hide one the search shows.
      *
      * @param principalId the user
      * @param caseIds the cases to check

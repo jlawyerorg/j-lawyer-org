@@ -874,7 +874,7 @@ public class TemplatesEndpointV6 implements TemplatesEndpointLocalV6 {
             ArchiveFileBean aFile = casesvc.getArchiveFile(caseId);
             if (aFile == null) {
                 log.error("can not create document with template " + template + " in folder " + folder + " for case " + caseId + " - case does not exist");
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Akte mit ID " + caseId + " existiert nicht");
             }
 
             FormsServiceLocal forms = (FormsServiceLocal) ic.lookup(LOOKUP_FORMSSVC);

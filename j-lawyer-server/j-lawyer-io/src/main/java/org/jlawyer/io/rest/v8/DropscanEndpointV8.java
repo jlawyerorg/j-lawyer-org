@@ -18,6 +18,7 @@
  */
 package org.jlawyer.io.rest.v8;
 
+import com.jdimension.jlawyer.services.CaseAccessDeniedException;
 import com.jdimension.jlawyer.dropscan.DropscanScanbox;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
@@ -249,7 +250,11 @@ public class DropscanEndpointV8 implements DropscanEndpointLocalV8 {
                 // own file numbers appearing in the OCR text
                 for (String fn : cases.getAllArchiveFileNumbers(true)) {
                     if (fn != null && !fn.isEmpty() && lower.contains(fn.toLowerCase())) {
-                        addCase(byId, cases.getArchiveFileByFileNumber(fn), "text");
+                        try {
+                            addCase(byId, cases.getArchiveFileByFileNumber(fn), "text");
+                        } catch (CaseAccessDeniedException denied) {
+                            // a case the user may not see - skip it instead of failing the whole request
+                        }
                     }
                     if (byId.size() >= MAX_SUGGESTED_CASES) {
                         break;

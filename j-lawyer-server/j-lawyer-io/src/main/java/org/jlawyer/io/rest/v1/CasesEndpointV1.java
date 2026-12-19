@@ -841,7 +841,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileBean afb = cases.getArchiveFile(id);
             if(afb==null) {
                 log.error("There is no case with id " + id);
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
                 return res;
             }
             RestfulCaseV1 c=new RestfulCaseV1();
@@ -893,7 +893,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileBean currentCase = cases.getArchiveFile(id);
             if (currentCase == null) {
                 log.error("case with id " + id + " does not exist");
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
                 return res;
             }
 
@@ -988,7 +988,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileBean currentCase = cases.getArchiveFile(caseData.getId());
             if (currentCase == null) {
                 log.error("case with id " + caseData.getId() + " does not exist - skipping update");
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + caseData.getId() + " existiert nicht");
                 return res;
             }
             Collection<ArchiveFileReviewsBean> reviews=cal.getReviews(caseData.getId());
@@ -1086,7 +1086,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileBean currentCase = cases.getArchiveFile(caseId);
             if (currentCase == null) {
                 log.error("case with id " + caseId + " does not exist");
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + caseId + " existiert nicht");
                 return res;
             }
 
@@ -1139,7 +1139,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileDocumentsBean doc = cases.getDocument(id);
             if (doc == null) {
                 log.error("can not get document " + id);
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Dokument mit ID " + id + " existiert nicht");
             }
             return Response.ok(RestfulDocumentV1.fromDocumentsBean(doc)).build();
         } catch (Exception ex) {
@@ -1170,7 +1170,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileDocumentsBean doc = cases.getDocument(id);
             if (doc == null) {
                 log.error("can not get document " + id);
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Dokument mit ID " + id + " existiert nicht");
                 return res;
             }
 
@@ -1221,7 +1221,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileDocumentsBean doc = cases.getDocument(id);
             if (doc == null) {
                 log.error("can not get document " + id);
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Dokument mit ID " + id + " existiert nicht");
                 return res;
             }
 
@@ -1262,7 +1262,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileBean currentCase = cases.getArchiveFile(id);
             if (currentCase == null) {
                 log.error("case with id " + id + " does not exist");
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
                 return res;
             }
 
@@ -1315,7 +1315,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileBean currentCase = cases.getArchiveFile(id);
             if (currentCase == null) {
                 log.error("case with id " + id + " does not exist");
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
                 return res;
             }
 
@@ -1457,7 +1457,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileDocumentsBean currentDoc = cases.getDocument(document.getId());
             if (currentDoc == null) {
                 log.error("document with id " + document.getId() + " does not exist");
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Dokument mit ID " + document.getId() + " existiert nicht");
                 return res;
             }
 
@@ -1546,7 +1546,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileDocumentsBean currentDoc = cases.getDocument(document.getId());
             if (currentDoc == null) {
                 log.error("document with id " + document.getId() + " does not exist");
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Dokument mit ID " + document.getId() + " existiert nicht");
                 return res;
             }
 
@@ -1635,7 +1635,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileBean relevantCase = cases.getArchiveFile(party.getCaseId());
             if (relevantCase == null) {
                 log.error("Case not found for id " + party.getCaseId());
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + party.getCaseId() + " existiert nicht");
                 return res;
             }
 
@@ -1906,7 +1906,7 @@ public class CasesEndpointV1 implements CasesEndpointLocalV1 {
             ArchiveFileBean currentCase = cases.getArchiveFile(id);
             if (currentCase == null) {
                 log.error("case with id " + id + " does not exist");
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
                 return res;
             }
 

@@ -2832,7 +2832,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         ArchiveFileDocumentsBean db = this.archiveFileDocumentsFacade.find(id);
         if (db == null) {
             log.error("Document with id " + id + " does not exist");
-            throw new Exception("Dokument mit ID " + id + " existiert nicht!");
+            throw new ResourceNotFoundException("Dokument mit ID " + id + " existiert nicht!");
         }
         String aId = db.getArchiveFileKey().getId();
         SecurityUtils.checkGroupsForCase(principalId, db.getArchiveFileKey(), this.securityFacade, this.getAllowedGroups(aId));
@@ -3347,7 +3347,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         List<String> allowedIds = SecurityUtils.filterAllowedCases(context.getCallerPrincipal().getName(),
                 Collections.singletonList(otherArchiveFileId), this.securityFacade);
         if (!allowedIds.contains(otherArchiveFileId)) {
-            throw new Exception("Nutzer " + context.getCallerPrincipal().getName() + " ist für die zu verknüpfende Akte nicht zugriffsberechtigt!");
+            throw new CaseAccessDeniedException("Nutzer " + context.getCallerPrincipal().getName() + " ist für die zu verknüpfende Akte nicht zugriffsberechtigt!");
         }
 
         // the link is symmetric and stored once - normalising the order lets the unique index
@@ -3419,7 +3419,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         caseIds.add(link.getCaseB().getId());
         List<String> allowedIds = SecurityUtils.filterAllowedCases(context.getCallerPrincipal().getName(), caseIds, this.securityFacade);
         if (allowedIds.isEmpty()) {
-            throw new Exception("Nutzer " + context.getCallerPrincipal().getName() + " ist für die verknüpften Akten nicht zugriffsberechtigt!");
+            throw new CaseAccessDeniedException("Nutzer " + context.getCallerPrincipal().getName() + " ist für die verknüpften Akten nicht zugriffsberechtigt!");
         }
     }
 
@@ -3982,7 +3982,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         ArchiveFileDocumentsBean db = this.archiveFileDocumentsFacade.find(id);
         if (db == null) {
             log.error("Document with id " + id + " does not exist");
-            throw new Exception("Dokument mit ID " + id + " existiert nicht!");
+            throw new ResourceNotFoundException("Dokument mit ID " + id + " existiert nicht!");
         }
         SecurityUtils.checkGroupsForCase(context.getCallerPrincipal().getName(), db.getArchiveFileKey(), this.securityFacade, this.getAllowedGroups(db.getArchiveFileKey()));
 
@@ -4458,7 +4458,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         // Metadata (name/size/version) without the per-case ACL check — for the token-guarded WOPI host.
         ArchiveFileDocumentsBean db = this.archiveFileDocumentsFacade.find(id);
         if (db == null) {
-            throw new Exception("Dokument mit ID " + id + " existiert nicht!");
+            throw new ResourceNotFoundException("Dokument mit ID " + id + " existiert nicht!");
         }
         return db;
     }
@@ -5711,7 +5711,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         ArchiveFileDocumentsBean db = this.archiveFileDocumentsFacade.find(id);
         if (db == null) {
             log.error("Document with id " + id + " does not exist");
-            throw new Exception("Dokument mit ID " + id + " existiert nicht!");
+            throw new ResourceNotFoundException("Dokument mit ID " + id + " existiert nicht!");
         }
         SecurityUtils.checkGroupsForCase(context.getCallerPrincipal().getName(), db.getArchiveFileKey(), this.securityFacade, this.getAllowedGroups(db.getArchiveFileKey()));
         return db;
@@ -6639,7 +6639,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         ArchiveFileDocumentsBean db = this.archiveFileDocumentsFacade.find(id);
         if (db == null) {
             log.error("Document with id " + id + " does not exist");
-            throw new Exception("Dokument mit ID " + id + " existiert nicht!");
+            throw new ResourceNotFoundException("Dokument mit ID " + id + " existiert nicht!");
         }
         String aId = db.getArchiveFileKey().getId();
         SecurityUtils.checkGroupsForCase(context.getCallerPrincipal().getName(), db.getArchiveFileKey(), this.securityFacade, this.getAllowedGroups(aId));
@@ -6770,7 +6770,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.invoicesFacade.find(i.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -6810,7 +6810,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             this.updateInvoiceTotal(invoiceId);
             return this.invoicePositionsFacade.find(position.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -6853,7 +6853,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             this.updateInvoiceTotal(invoiceId);
             return this.invoicePositionsFacade.find(updatePos.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -6893,7 +6893,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             }
             this.updateInvoiceTotal(invoiceId);
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -6981,7 +6981,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.invoicePositionsFacade.findByInvoice(invoice);
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -7025,7 +7025,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return invoice.getInvoiceDocument();
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -7078,7 +7078,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.invoicesFacade.find(updatedInvoice.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -7130,7 +7130,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.paymentsFacade.find(updatedPayment.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -7167,7 +7167,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             this.unlinkTimesheetPositions(invoice);
             this.updateInvoiceTotal(invoiceId);
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -7246,7 +7246,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.invoicesFacade.find(existingInvoice.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -7328,7 +7328,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             this.invoicesFacade.remove(invoice);
             this.addCaseHistory(new StringGenerator().getID().toString(), aFile, "Beleg gelöscht (" + invoice.getInvoiceNumber() + ", " + invoice.getInvoiceType().getDisplayName() + ")");
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -7370,7 +7370,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             updatedInvoice.setInvoiceDocument(document);
             this.invoicesFacade.edit(updatedInvoice);
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -7522,7 +7522,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.timesheetFacade.find(timesheet.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -7593,7 +7593,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.timesheetFacade.find(updatedTimesheet.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -7627,7 +7627,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             this.timesheetFacade.remove(timesheet);
             this.addCaseHistory(new StringGenerator().getID().toString(), aFile, "Zeiterfassungsprojekt gelöscht (" + timesheet.getName() + ")");
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -7699,7 +7699,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.timesheetPositionsFacade.findByTimesheet(timesheet);
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8130,7 +8130,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             }
 
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8181,7 +8181,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                 this.timesheetFacade.edit(timesheet);
             }
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8220,7 +8220,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                 this.timesheetFacade.edit(timesheet);
             }
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8269,7 +8269,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             }
             return true;
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8311,7 +8311,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             this.timesheetPositionsFacade.edit(updatePos);
             return this.timesheetPositionsFacade.find(updatePos.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8345,7 +8345,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.timesheetPositionsFacade.findByInvoice(invoice);
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8452,13 +8452,24 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     }
 
     @Override
-    public ArchiveFileBean getCaseByExternalId(String extId) {
-        return this.archiveFileFacade.findByExternalId(extId);
+    @RolesAllowed({"readArchiveFileRole"})
+    public ArchiveFileBean getCaseByExternalId(String extId) throws Exception {
+        ArchiveFileBean aFile = this.archiveFileFacade.findByExternalId(extId);
+        if (aFile != null) {
+            SecurityUtils.checkGroupsForCase(context.getCallerPrincipal().getName(), aFile, this.securityFacade, this.getAllowedGroups(aFile));
+        }
+        return aFile;
     }
 
     @Override
-    public ArchiveFileDocumentsBean getDocumentByExternalId(String extId) {
-        return this.archiveFileDocumentsFacade.findByExternalId(extId);
+    @RolesAllowed({"readArchiveFileRole"})
+    public ArchiveFileDocumentsBean getDocumentByExternalId(String extId) throws Exception {
+        ArchiveFileDocumentsBean doc = this.archiveFileDocumentsFacade.findByExternalId(extId);
+        if (doc != null) {
+            ArchiveFileBean aFile = doc.getArchiveFileKey();
+            SecurityUtils.checkGroupsForCase(context.getCallerPrincipal().getName(), aFile, this.securityFacade, this.getAllowedGroups(aFile));
+        }
+        return doc;
     }
 
     @Override
@@ -8489,7 +8500,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             return null;
         }
         if (!this.isCaseAccessible(entry.getArchiveFileKey())) {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
         return entry;
     }
@@ -8517,7 +8528,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
      */
     private void checkTimesheetAccess(Timesheet sheet) throws Exception {
         if (!this.isCaseAccessible(sheet.getArchiveFileKey())) {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8624,7 +8635,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.accountEntries.find(accountEntry.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8657,12 +8668,12 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             }
             if (updatedEntry.getArchiveFileKey() == null || !updatedEntry.getArchiveFileKey().getId().equals(caseId)) {
                 log.warn("user " + principalId + " tried to update account entry " + updatedEntry.getId() + " via case " + caseId);
-                throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+                throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
             }
             if (accountEntry.getInvoice() != null) {
                 Invoice linkedInvoice = this.invoicesFacade.find(accountEntry.getInvoice().getId());
                 if (linkedInvoice == null || !this.isCaseAccessible(linkedInvoice.getArchiveFileKey())) {
-                    throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+                    throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
                 }
             }
             updatedEntry.setContact(accountEntry.getContact());
@@ -8682,7 +8693,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.accountEntries.find(updatedEntry.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8716,7 +8727,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             this.accountEntries.remove(entry);
             this.addCaseHistory(new StringGenerator().getID().toString(), aFile, "Buchung Aktenkonto gelöscht (" + entry.getDescription() + ")");
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8956,7 +8967,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
             return this.paymentsFacade.find(payment.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -8990,7 +9001,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             this.paymentsFacade.remove(payment);
             this.addCaseHistory(new StringGenerator().getID().toString(), aFile, "Zahlung gelöscht (" + payment.getPaymentNumber() + ")");
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 

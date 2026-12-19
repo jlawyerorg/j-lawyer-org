@@ -787,7 +787,7 @@ public class ContactsEndpointV7 implements ContactsEndpointLocalV7 {
             AddressDocumentsBean doc = docs.getDocument(id);
             if (doc == null) {
                 log.error("can not get document " + id);
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Dokument mit ID " + id + " existiert nicht");
             }
             return Response.ok(RestfulAddressDocumentV7.fromDocumentsBean(doc)).build();
         } catch (Exception ex) {
@@ -816,7 +816,7 @@ public class ContactsEndpointV7 implements ContactsEndpointLocalV7 {
             AddressDocumentsBean doc = docs.getDocument(id);
             if (doc == null) {
                 log.error("can not get document " + id);
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Dokument mit ID " + id + " existiert nicht");
             }
             byte[] content = docs.getDocumentContent(id);
             if (content == null) {
@@ -856,7 +856,7 @@ public class ContactsEndpointV7 implements ContactsEndpointLocalV7 {
             AddressDocumentsBean doc = docs.getDocument(id);
             if (doc == null) {
                 log.error("can not get document " + id);
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Dokument mit ID " + id + " existiert nicht");
             }
             DocumentPreview preview = docs.getDocumentPreview(id, DocumentPreview.TYPE_TEXT);
             if (preview == null) {
@@ -948,7 +948,7 @@ public class ContactsEndpointV7 implements ContactsEndpointLocalV7 {
             AddressDocumentsBean currentDoc = docs.getDocument(document.getId());
             if (currentDoc == null) {
                 log.error("can not get document " + document.getId());
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Dokument mit ID " + document.getId() + " existiert nicht");
             }
 
             if (document.getFileName() != null && !currentDoc.getName().equals(document.getFileName())) {
@@ -993,7 +993,7 @@ public class ContactsEndpointV7 implements ContactsEndpointLocalV7 {
             log.error("can not delete document " + id, ex);
             response.setStatus(RestfulStatusResponseV7.STATUS_ERROR);
             response.setMessage(ex.getMessage());
-            return Response.serverError().entity(response).build();
+            return Response.status(RestErrorResponses.statusFor(ex)).entity(response).build();
         }
     }
 
@@ -1027,7 +1027,7 @@ public class ContactsEndpointV7 implements ContactsEndpointLocalV7 {
             log.error("can not restore document " + id + " from recycle bin", ex);
             response.setStatus(RestfulStatusResponseV7.STATUS_ERROR);
             response.setMessage(ex.getMessage());
-            return Response.serverError().entity(response).build();
+            return Response.status(RestErrorResponses.statusFor(ex)).entity(response).build();
         }
     }
 
@@ -1062,7 +1062,7 @@ public class ContactsEndpointV7 implements ContactsEndpointLocalV7 {
             log.error("can not permanently remove document " + id + " from recycle bin", ex);
             response.setStatus(RestfulStatusResponseV7.STATUS_ERROR);
             response.setMessage(ex.getMessage());
-            return Response.serverError().entity(response).build();
+            return Response.status(RestErrorResponses.statusFor(ex)).entity(response).build();
         }
     }
 
@@ -1086,7 +1086,7 @@ public class ContactsEndpointV7 implements ContactsEndpointLocalV7 {
             AddressDocumentsBean doc = docs.getDocument(id);
             if (doc == null) {
                 log.error("can not get document " + id);
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Dokument mit ID " + id + " existiert nicht");
             }
             DocumentPreview pdf = docs.getDocumentPreview(id, DocumentPreview.TYPE_PDF);
             if (pdf == null || pdf.getBytes() == null) {

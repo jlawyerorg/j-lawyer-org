@@ -953,13 +953,13 @@ public class EnforcementEndpointV8 implements EnforcementEndpointLocalV8 {
     /**
      * A 400 carrying what the caller got wrong.
      *
-     * {@link RestErrorResponses} only builds a 500 from a throwable. Throwing here just to be able
+     * {@link RestErrorResponses} maps a throwable only to 403, 404 or 500. Throwing here just to be able
      * to report a bad request would turn the caller's mistake into a server error, which is what
      * the status code is there to distinguish.
      */
     private Response badRequest(String message) {
         return Response.status(Response.Status.BAD_REQUEST)
-                .entity(RestErrorResponses.body(new IllegalArgumentException(message)))
+                .entity(RestErrorResponses.body(Response.Status.BAD_REQUEST.getStatusCode(), new IllegalArgumentException(message)))
                 .type(MediaType.APPLICATION_JSON + ";charset=utf-8")
                 .build();
     }

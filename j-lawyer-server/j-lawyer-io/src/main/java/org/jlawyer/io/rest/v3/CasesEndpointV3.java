@@ -758,7 +758,7 @@ public class CasesEndpointV3 implements CasesEndpointLocalV3 {
             ArchiveFileBean afb = cases.getArchiveFile(id);
             if (afb == null) {
                 log.error("There is no case with id " + id);
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
                 return res;
             }
 
@@ -816,7 +816,7 @@ public class CasesEndpointV3 implements CasesEndpointLocalV3 {
             ArchiveFileBean afb = cases.getArchiveFile(id);
             if (afb == null) {
                 log.error("There is no case with id " + id);
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
                 return res;
             }
 
@@ -863,7 +863,7 @@ public class CasesEndpointV3 implements CasesEndpointLocalV3 {
             ArchiveFileBean afb = cases.getArchiveFile(id);
             if (afb == null) {
                 log.error("There is no case with id " + id);
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
                 return res;
             }
 
@@ -924,7 +924,7 @@ public class CasesEndpointV3 implements CasesEndpointLocalV3 {
             ArchiveFileBean afb = cases.getArchiveFile(id);
             if (afb == null) {
                 log.error("There is no case with id " + id);
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
                 return res;
             }
 

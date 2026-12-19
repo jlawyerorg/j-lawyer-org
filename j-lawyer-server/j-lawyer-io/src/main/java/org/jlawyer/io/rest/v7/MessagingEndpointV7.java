@@ -762,7 +762,7 @@ public class MessagingEndpointV7 implements MessagingEndpointLocalV7 {
                 ArchiveFileBean afb = cases.getArchiveFile(msg.getCaseContext());
                 if (afb == null) {
                     log.error("incoming case context " + msg.getCaseContext() + " is unknown");
-                    Response res = Response.serverError().build();
+                    Response res = RestErrorResponses.notFound("Akte mit ID " + msg.getCaseContext() + " existiert nicht");
                     return res;
                 } else {
                     im.setCaseContext(afb);
@@ -773,7 +773,7 @@ public class MessagingEndpointV7 implements MessagingEndpointLocalV7 {
                 ArchiveFileDocumentsBean d = cases.getDocument(msg.getDocumentContext());
                 if (d == null) {
                     log.error("incoming documents context " + msg.getDocumentContext() + " is unknown");
-                    Response res = Response.serverError().build();
+                    Response res = RestErrorResponses.notFound("Dokument mit ID " + msg.getDocumentContext() + " existiert nicht");
                     return res;
                 } else {
                     im.setDocumentContext(d);

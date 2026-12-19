@@ -725,7 +725,7 @@ public class CasesEndpointV4 implements CasesEndpointLocalV4 {
             ArchiveFileBean currentCase = cases.getArchiveFile(id);
             if (currentCase == null) {
                 log.error("case with id " + id + " does not exist");
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
             }
 
             Collection<ArchiveFileReviewsBean> reviews = cal.getReviews(id);

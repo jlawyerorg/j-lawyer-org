@@ -803,7 +803,7 @@ public class CasesEndpointV5 implements CasesEndpointLocalV5 {
             ArchiveFileBean currentCase = cases.getArchiveFile(id);
             if (currentCase == null) {
                 log.error("case with id " + id + " does not exist");
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
                 return res;
             }
 
@@ -850,7 +850,7 @@ public class CasesEndpointV5 implements CasesEndpointLocalV5 {
             ArchiveFileDocumentsBean doc=cases.getDocument(id);
             if (doc == null) {
                 log.error("document with id " + id + " does not exist");
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Dokument mit ID " + id + " existiert nicht");
             }
             
             Collection<DocumentTagsBean> tags = cases.getDocumentTags(id);

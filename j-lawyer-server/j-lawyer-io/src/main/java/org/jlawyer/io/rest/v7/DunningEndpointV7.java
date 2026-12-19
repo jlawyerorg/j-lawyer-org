@@ -663,6 +663,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package org.jlawyer.io.rest.v7;
 
+import org.jlawyer.io.rest.tools.RestErrorResponses;
 import com.jdimension.jlawyer.pojo.DunningValidationIssue;
 import com.jdimension.jlawyer.pojo.DunningValidationResult;
 import com.jdimension.jlawyer.services.DunningServiceLocal;
@@ -739,7 +740,7 @@ public class DunningEndpointV7 implements DunningEndpointLocalV7 {
             return Response.ok(issues).build();
         } catch (Exception ex) {
             log.error("can not validate dunning case " + dunningCaseId, ex);
-            return Response.serverError().build();
+            return RestErrorResponses.serverError(ex);
         }
     }
 
@@ -768,7 +769,7 @@ public class DunningEndpointV7 implements DunningEndpointLocalV7 {
             return Response.ok(dunning.analyseCourtMessages(documentId)).build();
         } catch (Exception ex) {
             log.error("can not analyse court messages in document " + documentId, ex);
-            return Response.serverError().build();
+            return RestErrorResponses.serverError(ex);
         }
     }
 
@@ -799,7 +800,7 @@ public class DunningEndpointV7 implements DunningEndpointLocalV7 {
             return Response.ok(dunning.applyCourtMessages(documentId, assignments)).build();
         } catch (Exception ex) {
             log.error("can not apply court messages of document " + documentId, ex);
-            return Response.serverError().build();
+            return RestErrorResponses.serverError(ex);
         }
     }
 }

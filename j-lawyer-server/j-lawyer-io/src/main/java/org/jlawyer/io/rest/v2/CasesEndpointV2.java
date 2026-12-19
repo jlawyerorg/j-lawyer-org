@@ -729,7 +729,7 @@ public class CasesEndpointV2 implements CasesEndpointLocalV2 {
             ArchiveFileBean afb = cases.getArchiveFile(id);
             if (afb == null) {
                 log.error("There is no case with id " + id);
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
                 return res;
             }
             RestfulCaseV2 c = new RestfulCaseV2();
@@ -853,7 +853,7 @@ public class CasesEndpointV2 implements CasesEndpointLocalV2 {
             ArchiveFileBean currentCase = cases.getArchiveFile(caseData.getId());
             if (currentCase == null) {
                 log.error("case with id " + caseData.getId() + " does not exist - skipping update");
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + caseData.getId() + " existiert nicht");
                 return res;
             }
             Collection<ArchiveFileReviewsBean> reviews = cal.getReviews(caseData.getId());

@@ -1074,7 +1074,7 @@ public class AiChatService implements AiChatServiceRemote, AiChatServiceLocal {
 
     private void checkCaseAccess(String caseId, String role) throws Exception {
         if (!this.context.isCallerInRole(role)) {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
         ArchiveFileBean aFile = this.archiveFileFacade.find(caseId);
         if (aFile == null) {

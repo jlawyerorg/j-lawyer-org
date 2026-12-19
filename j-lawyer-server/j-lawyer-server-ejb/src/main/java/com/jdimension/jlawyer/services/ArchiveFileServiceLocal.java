@@ -883,8 +883,8 @@ public interface ArchiveFileServiceLocal {
     void setDocumentTag(String documentId, DocumentTagsBean tag, boolean active) throws Exception;
     void setDocumentTagUnrestricted(String documentId, DocumentTagsBean tag, boolean active) throws Exception;
     
-    public ArchiveFileBean getCaseByExternalId(String extId);
-    public ArchiveFileDocumentsBean getDocumentByExternalId(String extId);
+    public ArchiveFileBean getCaseByExternalId(String extId) throws Exception;
+    public ArchiveFileDocumentsBean getDocumentByExternalId(String extId) throws Exception;
 
     void updateDocumentExternalId(String id, String externalId) throws Exception;
     

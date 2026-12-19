@@ -558,7 +558,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
      * @response 400 Missing or invalid content
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Document (or its case) not found / not accessible
+     * @response 404 Document (or its case) not found
+     * @response 403 User has no access to the case
      */
     @Override
     @PUT
@@ -582,11 +583,14 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             ArchiveFileServiceLocal cases = (ArchiveFileServiceLocal) ic.lookup(LOOKUP_CASES);
 
             // getDocument throws when the document does not exist and enforces the caller's ACL on
-            // the containing case (checkGroupsForCase) — so a missing or inaccessible document maps
-            // to 404 (without leaking which of the two it is).
+            // the containing case (checkGroupsForCase) — a denied access maps to 403, a missing
+            // document (or any other lookup failure) to 404.
             try {
                 cases.getDocument(id);
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
 
@@ -606,7 +610,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
      * @param id the document id
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Document not found / not accessible
+     * @response 404 Document not found
+     * @response 403 User has no access to the case
      * @response 415 No PDF preview available for this document
      */
     @Override
@@ -623,6 +628,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             try {
                 doc = cases.getDocument(id); // enforces the per-case ACL for the caller
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
             Map<String, Object> out = new LinkedHashMap<>();
@@ -664,7 +672,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
      * @param id the document id
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Document not found / not accessible
+     * @response 404 Document not found
+     * @response 403 User has no access to the case
      */
     @Override
     @GET
@@ -679,6 +688,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             try {
                 cases.getDocument(id); // enforces the per-case ACL for the caller
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
             byte[] content = cases.getDocumentContent(id);
@@ -716,7 +728,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
      * @param id the document id
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Document not found / not accessible
+     * @response 404 Document not found
+     * @response 403 User has no access to the case
      */
     @Override
     @GET
@@ -731,6 +744,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             try {
                 cases.getDocument(id); // enforces the per-case ACL for the caller
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
             byte[] content = cases.getDocumentContent(id);
@@ -927,7 +943,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
      * @param id case ID
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Case not found / not accessible
+     * @response 404 Case not found
+     * @response 403 User has no access to the case
      */
     @Override
     @GET
@@ -945,6 +962,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
                     return Response.status(Response.Status.NOT_FOUND).build();
                 }
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
 
@@ -993,7 +1013,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
      * @param id document ID
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Document not found / not accessible
+     * @response 404 Document not found
+     * @response 403 User has no access to the case
      */
     @Override
     @GET
@@ -1010,6 +1031,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             try {
                 doc = cases.getDocument(id);
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
             if (doc == null) {
@@ -1031,7 +1055,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
      * @response 400 Missing body
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Document not found / not accessible
+     * @response 404 Document not found
+     * @response 403 User has no access to the case
      * @response 500 Invalid parent (other case, cycle)
      */
     @Override
@@ -1051,6 +1076,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             try {
                 cases.getDocument(id);
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
             ArchiveFileDocumentsBean doc = cases.updateDocumentMetadata(id, body.toDocumentMetadata());
@@ -1106,7 +1134,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
      * @param body the parent id, null to remove the parent
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Document not found / not accessible
+     * @response 404 Document not found
+     * @response 403 User has no access to the case
      * @response 500 Invalid parent (other case, deleted, cycle)
      */
     @Override
@@ -1122,6 +1151,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             try {
                 cases.getDocument(id);
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
             ArchiveFileDocumentsBean doc = cases.setDocumentParent(id, body == null ? null : body.getParentId());
@@ -1138,7 +1170,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
      * @param id case ID
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Case not found / not accessible
+     * @response 404 Case not found
+     * @response 403 User has no access to the case
      */
     @Override
     @GET
@@ -1153,6 +1186,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             try {
                 return Response.ok(cases.getDocumentKeywordsForCase(id)).build();
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
         } catch (Exception ex) {
@@ -1167,7 +1203,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
      * @param id document ID
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Document not found / not accessible
+     * @response 404 Document not found
+     * @response 403 User has no access to the case
      */
     @Override
     @GET
@@ -1183,6 +1220,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             try {
                 messages = messaging.getMessagesForDocument(id);
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
             ArrayList<RestfulInstantMessageV7> result = new ArrayList<>();
@@ -1210,7 +1250,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
      * @response 400 Unknown key type
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Case not found / not accessible
+     * @response 404 Case not found
+     * @response 403 User has no access to the case
      */
     @Override
     @GET
@@ -1242,6 +1283,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             try {
                 md = cases.resolveCorrespondent(id, type, key, name, direction);
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
             RestfulDocumentMetadataV8 result = new RestfulDocumentMetadataV8();

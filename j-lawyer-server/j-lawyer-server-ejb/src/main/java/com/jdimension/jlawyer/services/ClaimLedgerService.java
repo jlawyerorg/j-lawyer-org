@@ -2224,7 +2224,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
             throw new Exception("Forderungskonto mit ID " + ledgerId + " existiert nicht!");
         }
         if (!mayAccess(ledger.getArchiveFileKey())) {
-            throw new Exception("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
+            throw new CaseAccessDeniedException("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
         }
         return ledger;
     }
@@ -2507,7 +2507,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
             this.archiveFileService.addCaseHistory(new StringGenerator().getID().toString(), aFile, "Forderungskonto erstellt (" + ledger.getName() + ")");
             return this.claimLedgersFacade.find(ledger.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -2556,7 +2556,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
 
             return this.claimLedgersFacade.find(claimLedger.getId());
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -2590,7 +2590,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
             this.claimLedgersFacade.remove(ledger);
             this.archiveFileService.addCaseHistory(new StringGenerator().getID().toString(), aFile, "Forderungskonto gelöscht (" + ledger.getName() + ")");
         } else {
-            throw new Exception(MSG_MISSINGPRIVILEGE_CASE);
+            throw new CaseAccessDeniedException(MSG_MISSINGPRIVILEGE_CASE);
         }
     }
 
@@ -2693,7 +2693,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         if (!allowed) {
-            throw new Exception("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
+            throw new CaseAccessDeniedException("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
         }
 
         component.setLedger(ledger);
@@ -2748,7 +2748,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         if (!allowed) {
-            throw new Exception("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
+            throw new CaseAccessDeniedException("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
         }
 
         // Der Betrag der Position ist nicht, was geschuldet wird - die Buchungen sind es. Wird er
@@ -2846,7 +2846,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         if (!allowed) {
-            throw new Exception("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
+            throw new CaseAccessDeniedException("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
         }
 
         List<InterestRule> iRules = this.claimComponentInterestRuleFacade.findByComponent(currentComponent);
@@ -2896,7 +2896,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         if (!allowed) {
-            throw new Exception("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
+            throw new CaseAccessDeniedException("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
         }
         
         List<ClaimLedgerEntry> result=new ArrayList<>();
@@ -2984,7 +2984,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         if (!allowed) {
-            throw new Exception("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
+            throw new CaseAccessDeniedException("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
         }
 
         if (entry.getAmount().compareTo(BigDecimal.ZERO) < 0) {
@@ -3107,7 +3107,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         if (!allowed) {
-            throw new Exception("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
+            throw new CaseAccessDeniedException("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
         }
 
         // Validate proposal
@@ -3227,7 +3227,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         if (!allowed) {
-            throw new Exception("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
+            throw new CaseAccessDeniedException("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
         }
 
         this.claimLedgerEntriesFacade.remove(currentEntry);
@@ -3348,7 +3348,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         if (!allowed) {
-            throw new Exception("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
+            throw new CaseAccessDeniedException("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
         }
 
 //        BigDecimal totalMain = BigDecimal.ZERO;

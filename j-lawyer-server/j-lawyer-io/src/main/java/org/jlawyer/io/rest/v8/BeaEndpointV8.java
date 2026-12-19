@@ -1,5 +1,6 @@
 package org.jlawyer.io.rest.v8;
 import org.jlawyer.io.rest.tools.RestErrorResponses;
+import com.jdimension.jlawyer.services.CaseAccessDeniedException;
 
 import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
@@ -631,7 +632,11 @@ public class BeaEndpointV8 implements BeaEndpointLocalV8 {
                     continue;
                 }
                 if (haystack.contains(fn.toLowerCase())) {
-                    addCase(byId, cases.getArchiveFileByFileNumber(fn), "subjectBody");
+                    try {
+                        addCase(byId, cases.getArchiveFileByFileNumber(fn), "subjectBody");
+                    } catch (CaseAccessDeniedException denied) {
+                        // a case the user may not see - skip it instead of failing the whole request
+                    }
                 }
                 if (byId.size() >= MAX_SUGGESTED_CASES) {
                     break;

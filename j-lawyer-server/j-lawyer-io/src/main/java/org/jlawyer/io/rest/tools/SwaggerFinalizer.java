@@ -80,7 +80,7 @@ public final class SwaggerFinalizer {
                     ObjectNode responses = op.has("responses")
                             ? (ObjectNode) op.get("responses") : mapper.createObjectNode();
                     addEnvelope(mapper, responses, "401", "User not authorized");
-                    addEnvelope(mapper, responses, "403", "User not authenticated");
+                    addEnvelope(mapper, responses, "403", "Forbidden - missing role or no access to the case");
                     addEnvelope(mapper, responses, "500", "Internal Server Error");
                     op.set("responses", responses);
                 }

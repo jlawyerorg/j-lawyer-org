@@ -154,7 +154,8 @@ public class OfficeEndpointV8 implements OfficeEndpointLocalV8 {
      *
      * @response 401 User not authorized
      * @response 403 User not authenticated
-     * @response 404 Document not found / not accessible
+     * @response 404 Document not found
+     * @response 403 User has no access to the case
      * @response 415 File type not editable by the document server
      * @response 503 In-browser editing not configured
      */
@@ -179,6 +180,9 @@ public class OfficeEndpointV8 implements OfficeEndpointLocalV8 {
             try {
                 doc = cases.getDocument(documentId); // enforces the per-case ACL for the caller
             } catch (Exception notFoundOrForbidden) {
+                if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
+                    return RestErrorResponses.fromException(notFoundOrForbidden);
+                }
                 return Response.status(Response.Status.NOT_FOUND).build();
             }
 

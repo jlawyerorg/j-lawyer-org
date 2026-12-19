@@ -972,7 +972,7 @@ public class FormsEndpointV1 implements FormsEndpointV1Local {
             ArchiveFileBean afb = cases.getArchiveFile(form.getCaseId());
             if (afb == null) {
                 log.error("case " + form.getCaseId() + " for new form does not exist");
-                Response res = Response.serverError().build();
+                Response res = RestErrorResponses.notFound("Akte mit ID " + form.getCaseId() + " existiert nicht");
                 return res;
             }
 

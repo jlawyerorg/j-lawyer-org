@@ -770,7 +770,7 @@ public class CasesEndpointV6 implements CasesEndpointLocalV6 {
             ArchiveFileDocumentsBean doc = cases.getDocument(id);
             if (doc == null) {
                 log.error("can not get document " + id);
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Dokument mit ID " + id + " existiert nicht");
             }
 
             DataBucket bucket = cases.getDocumentContentBucket(id);
@@ -820,7 +820,7 @@ public class CasesEndpointV6 implements CasesEndpointLocalV6 {
             ArchiveFileBean currentCase = cases.getArchiveFile(dueDate.getCaseId());
             if (currentCase == null) {
                 log.error("case with id " + dueDate.getCaseId() + " does not exist");
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Akte mit ID " + dueDate.getCaseId() + " existiert nicht");
             }
             
             CalendarSetup calSetup=null;
@@ -907,7 +907,7 @@ public class CasesEndpointV6 implements CasesEndpointLocalV6 {
             ArchiveFileBean currentCase = cases.getArchiveFile(dueDate.getCaseId());
             if (currentCase == null) {
                 log.error("case with id " + dueDate.getCaseId() + " does not exist");
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Akte mit ID " + dueDate.getCaseId() + " existiert nicht");
             }
             
             CalendarSetup calSetup=null;

@@ -2357,7 +2357,7 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
             log.error("Unable to determine groups for user " + principalId, t);
         }
         if (!SecurityUtils.checkGroupsForCase(userGroups, caseFile, this.caseGroupsFacade)) {
-            throw new Exception("Sie haben keinen Zugriff auf diese Akte!");
+            throw new CaseAccessDeniedException("Sie haben keinen Zugriff auf diese Akte!");
         }
     }
 

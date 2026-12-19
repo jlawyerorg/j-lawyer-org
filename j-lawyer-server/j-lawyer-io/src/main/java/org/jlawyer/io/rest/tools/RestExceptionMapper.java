@@ -32,7 +32,9 @@ import org.jboss.logging.Logger;
  * <p>Endpoints that catch and convert their own exceptions (via {@link RestErrorResponses}) are
  * unaffected; this only handles the uncaught cases (e.g. response-serialization failures). A
  * {@link WebApplicationException} keeps its intended status/response (routing 404/405, security
- * 401/403, explicit statuses) untouched; everything else becomes a 500 with the envelope.</p>
+ * 401/403, explicit statuses) untouched; everything else gets the envelope with the status derived
+ * from the exception type (403 for denied case access or missing roles, 404 for missing entities,
+ * otherwise 500), see {@link RestErrorResponses#statusFor(Throwable)}.</p>
  */
 @Provider
 public class RestExceptionMapper implements ExceptionMapper<Throwable> {
@@ -45,7 +47,13 @@ public class RestExceptionMapper implements ExceptionMapper<Throwable> {
             // preserve routing/security/explicit responses as-is
             return ((WebApplicationException) t).getResponse();
         }
-        log.error("unhandled REST exception", t);
-        return RestErrorResponses.serverError(t);
+        int status = RestErrorResponses.statusFor(t);
+        if (status == Response.Status.INTERNAL_SERVER_ERROR.getStatusCode()) {
+            log.error("unhandled REST exception", t);
+        } else {
+            // denied access (403) or missing entity (404) - an expected outcome, not a server fault
+            log.warn("REST request failed with status " + status + ": " + t.getMessage());
+        }
+        return RestErrorResponses.fromException(t);
     }
 }

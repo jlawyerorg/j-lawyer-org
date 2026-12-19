@@ -849,7 +849,7 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
             ArchiveFileBean currentCase = cases.getArchiveFile(id);
             if (currentCase == null) {
                 log.error("case with id " + id + " does not exist");
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
             }
 
             MessagingServiceLocal msgService = (MessagingServiceLocal) ic.lookup(LOOKUP_MESSAGING);
@@ -890,7 +890,7 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
             ArchiveFileBean currentCase = cases.getArchiveFile(id);
             if (currentCase == null) {
                 log.error("case with id " + id + " does not exist");
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
             }
 
             List<Invoice> invoices=cases.getInvoices(id);
@@ -973,7 +973,7 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
             ArchiveFileBean currentCase = cases.getArchiveFile(invoice.getCaseId());
             if (currentCase == null) {
                 log.error("case with id " + invoice.getCaseId() + " does not exist");
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Akte mit ID " + invoice.getCaseId() + " existiert nicht");
             }
             
             AddressServiceLocal addresses = (AddressServiceLocal) ic.lookup(LOOKUP_ADDRESSES);
@@ -1303,9 +1303,9 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
         } catch (Exception ex) {
             log.error("Cannot update invoice position " + positionId, ex);
             if (ex.getMessage() != null && ex.getMessage().contains("not found")) {
-                return Response.status(Response.Status.NOT_FOUND).entity(ex.getMessage()).build();
+                return RestErrorResponses.notFound(ex.getMessage());
             }
-            return Response.serverError().entity(ex.getMessage()).build();
+            return RestErrorResponses.serverError(ex);
         }
     }
 
@@ -1358,9 +1358,9 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
         } catch (Exception ex) {
             log.error("Cannot delete invoice position " + positionId, ex);
             if (ex.getMessage() != null && ex.getMessage().contains("not found")) {
-                return Response.status(Response.Status.NOT_FOUND).entity(ex.getMessage()).build();
+                return RestErrorResponses.notFound(ex.getMessage());
             }
-            return Response.serverError().entity(ex.getMessage()).build();
+            return RestErrorResponses.serverError(ex);
         }
     }
 
@@ -1408,9 +1408,9 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
         } catch (Exception ex) {
             log.error("Cannot delete invoice " + id, ex);
             if (ex.getMessage() != null && ex.getMessage().contains("not found")) {
-                return Response.status(Response.Status.NOT_FOUND).entity(ex.getMessage()).build();
+                return RestErrorResponses.notFound(ex.getMessage());
             }
-            return Response.serverError().entity(ex.getMessage()).build();
+            return RestErrorResponses.serverError(ex);
         }
     }
 
@@ -1716,7 +1716,7 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
             ArchiveFileDocumentsBean doc = cases.getDocumentByExternalId(extId);
             if (doc == null) {
                 log.error("can not get document for external id " + extId);
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Dokument mit externer ID " + extId + " existiert nicht");
             }
 
             RestfulDocumentV1 d = new RestfulDocumentV1();
@@ -1857,7 +1857,7 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
             log.error("can not restore document " + documentId + " from recycle bin", ex);
             response.setStatus(RestfulStatusResponseV7.STATUS_ERROR);
             response.setMessage(ex.getMessage());
-            return Response.serverError().entity(response).build();
+            return Response.status(RestErrorResponses.statusFor(ex)).entity(response).build();
         }
     }
 
@@ -1897,7 +1897,7 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
             log.error("can not permanently remove document " + documentId + " from recycle bin", ex);
             response.setStatus(RestfulStatusResponseV7.STATUS_ERROR);
             response.setMessage(ex.getMessage());
-            return Response.serverError().entity(response).build();
+            return Response.status(RestErrorResponses.statusFor(ex)).entity(response).build();
         }
     }
     
@@ -1988,7 +1988,7 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
             ArchiveFileBean currentCase = cases.getArchiveFile(id);
             if (currentCase == null) {
                 log.error("case with id " + id + " does not exist");
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
             }
 
             List<CaseAccountEntry> entries = cases.getAccountEntries(id);
@@ -2029,7 +2029,7 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
             ArchiveFileBean currentCase = cases.getArchiveFile(id);
             if (currentCase == null) {
                 log.error("case with id " + id + " does not exist");
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
             }
 
             // Validate contact if provided
@@ -2231,7 +2231,7 @@ public class CasesEndpointV7 implements CasesEndpointLocalV7 {
             ArchiveFileBean currentCase = cases.getArchiveFile(id);
             if (currentCase == null) {
                 log.error("case with id " + id + " does not exist");
-                return Response.serverError().build();
+                return RestErrorResponses.notFound("Akte mit ID " + id + " existiert nicht");
             }
 
             List<Timesheet> timesheets = cases.getOpenTimesheets(id);

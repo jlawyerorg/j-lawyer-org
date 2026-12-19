@@ -739,7 +739,7 @@ public class PaymentsEndpointV8 implements PaymentsEndpointLocalV8 {
             return Response.ok(resultList).build();
         } catch (NamingException ex) {
             log.error("can not resolve payment endpoint dependencies", ex);
-            return Response.serverError().entity("Service lookup failed").build();
+            return RestErrorResponses.serverError(ex);
         } catch (Exception ex) {
             log.error("can not get payments for case " + caseId, ex);
             return RestErrorResponses.serverError(ex);
@@ -781,7 +781,7 @@ public class PaymentsEndpointV8 implements PaymentsEndpointLocalV8 {
             return Response.ok(RestfulPaymentV8.fromPayment(payment)).build();
         } catch (NamingException ex) {
             log.error("can not resolve payment endpoint dependencies", ex);
-            return Response.serverError().entity("Service lookup failed").build();
+            return RestErrorResponses.serverError(ex);
         } catch (Exception ex) {
             log.error("can not get payment " + paymentId, ex);
             return RestErrorResponses.serverError(ex);
@@ -839,10 +839,10 @@ public class PaymentsEndpointV8 implements PaymentsEndpointLocalV8 {
             return Response.ok(RestfulPaymentV8.fromPayment(createdPayment)).build();
         } catch (NamingException ex) {
             log.error("can not resolve payment endpoint dependencies", ex);
-            return Response.serverError().entity("Service lookup failed").build();
+            return RestErrorResponses.serverError(ex);
         } catch (Exception ex) {
             log.error("can not create payment for case " + caseId, ex);
-            return Response.serverError().entity(ex.getMessage()).build();
+            return RestErrorResponses.serverError(ex);
         }
     }
 
@@ -907,10 +907,10 @@ public class PaymentsEndpointV8 implements PaymentsEndpointLocalV8 {
             return Response.ok(RestfulPaymentV8.fromPayment(result)).build();
         } catch (NamingException ex) {
             log.error("can not resolve payment endpoint dependencies", ex);
-            return Response.serverError().entity("Service lookup failed").build();
+            return RestErrorResponses.serverError(ex);
         } catch (Exception ex) {
             log.error("can not update payment " + paymentId, ex);
-            return Response.serverError().entity(ex.getMessage()).build();
+            return RestErrorResponses.serverError(ex);
         }
     }
 
@@ -952,10 +952,10 @@ public class PaymentsEndpointV8 implements PaymentsEndpointLocalV8 {
             return Response.ok().build();
         } catch (NamingException ex) {
             log.error("can not resolve payment endpoint dependencies", ex);
-            return Response.serverError().entity("Service lookup failed").build();
+            return RestErrorResponses.serverError(ex);
         } catch (Exception ex) {
             log.error("can not delete payment " + paymentId, ex);
-            return Response.serverError().entity(ex.getMessage()).build();
+            return RestErrorResponses.serverError(ex);
         }
     }
 
