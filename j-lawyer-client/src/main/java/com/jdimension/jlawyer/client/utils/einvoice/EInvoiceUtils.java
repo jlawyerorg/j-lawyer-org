@@ -757,8 +757,12 @@ public class EInvoiceUtils {
         }
 
         // zahlung per überweisung
-        BankDetails senderBank = new BankDetails(senderUser.getBankIban(), senderUser.getBankBic());
-        senderBank.setAccountName(senderUser.getBankName());
+        // EN 16931 / CII: IBAN (BT-84) and BIC (BT-86) without whitespace
+        String iban = senderUser.getBankIban().replaceAll("\\s", "").toUpperCase();
+        String bic = senderUser.getBankBic().replaceAll("\\s", "").toUpperCase();
+        BankDetails senderBank = new BankDetails(iban, bic);
+        // BT-85 is the payment account name (account holder), not the name of the bank
+        senderBank.setAccountName(senderUser.getCompany());
         sender.addBankDetails(senderBank);
         // zahlug per lastschrift
         //sender.addDebitDetails(debitDetail);
