@@ -15,4 +15,4 @@
 
 ## 4. Verification
 - [x] 4.1 Unit test for the direction resolution
-- [ ] 4.2 Build, REST check, desktop and web manual checks
+- [x] 4.2 Build, REST check, desktop and web manual checks
