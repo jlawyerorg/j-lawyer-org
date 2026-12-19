@@ -1182,6 +1182,22 @@ public class AddressService implements AddressServiceRemote, AddressServiceLocal
     public Map<String, Integer> getRelationCounts(List<String> contactIds) {
         return this.contactRelationFacade.countByContacts(contactIds);
     }
+
+    @Override
+    @RolesAllowed({"readAddressRole"})
+    public List<PartyRelationDTO> getRelationsAmong(List<String> contactIds) {
+        if (contactIds == null) {
+            return new ArrayList<>();
+        }
+        // a contact can be a party several times (different roles) - the set must be distinct
+        java.util.LinkedHashSet<String> distinct = new java.util.LinkedHashSet<>();
+        for (String id : contactIds) {
+            if (id != null) {
+                distinct.add(id);
+            }
+        }
+        return this.contactRelationFacade.findPartyRelationsAmong(distinct);
+    }
     
     @Override
     @RolesAllowed({"readAddressRole"})

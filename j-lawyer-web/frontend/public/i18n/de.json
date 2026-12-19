@@ -1107,6 +1107,8 @@
       "clear": "Auswahl entfernen",
       "remove": "Beteiligten entfernen",
       "removeConfirm": "Beteiligten „{{name}}“ wirklich entfernen?",
+      "relationJump": "Beziehung zu einem anderen Beteiligten dieser Akte – klicken, um zum Eintrag zu springen",
+      "relationNote": "Notiz: {{note}}",
       "reference": "Zeichen",
       "editTitle": "Beteiligten bearbeiten",
       "edit": "Beteiligten bearbeiten",

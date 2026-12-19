@@ -65,6 +65,10 @@ import org.jlawyer.io.rest.v8.pojo.RestfulCaseLinkRequestV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulCaseLinkV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulCaseOverviewV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulCasePageV8;
+import org.jlawyer.io.rest.v8.pojo.RestfulPartyRelationV8;
+import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
+import com.jdimension.jlawyer.services.AddressServiceLocal;
+import com.jdimension.jlawyer.services.PartyRelationDTO;
 
 /**
  * v8 cases list endpoints returning a richer overview than v1 (adds subject field, lawyer,
@@ -83,6 +87,7 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
 
     private static final Logger log = Logger.getLogger(CasesEndpointV8.class.getName());
     private static final String LOOKUP_CASES = "java:global/j-lawyer-server/j-lawyer-server-ejb/ArchiveFileService!com.jdimension.jlawyer.services.ArchiveFileServiceLocal";
+    private static final String LOOKUP_ADDRESSES = "java:global/j-lawyer-server/j-lawyer-server-ejb/AddressService!com.jdimension.jlawyer.services.AddressServiceLocal";
 
     /**
      * Lists all cases as a richer overview.
@@ -233,6 +238,55 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             return Response.ok(result).build();
         } catch (Exception ex) {
             log.error("Can not get links for case " + id, ex);
+            return RestErrorResponses.serverError(ex);
+        }
+    }
+
+    /**
+     * Returns the relationships between the parties of a case: every contact relationship whose
+     * two ends are both parties of the case, read once for all parties. A relationship of a party
+     * to a contact that is not a party of the case is not returned. Each relationship carries both
+     * ends ({@code fromContactId}, {@code toContactId} - the parties' address ids) and both labels,
+     * so a client can show it at both parties with the label that applies there.
+     *
+     * @param id case id
+     * @response 401 User not authorized
+     * @response 403 User not authenticated
+     * @response 404 Case not found
+     */
+    @Override
+    @GET
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @Path("/{id}/party-relations")
+    @RolesAllowed({"readArchiveFileRole"})
+    @io.swagger.annotations.ApiOperation(value = "Returns the contact relationships among the parties of a case (both ends are parties)", response = RestfulPartyRelationV8.class, responseContainer = "List")
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
+    public Response getPartyRelations(@PathParam("id") String id) {
+        try {
+            InitialContext ic = new InitialContext();
+            ArchiveFileServiceLocal cases = (ArchiveFileServiceLocal) ic.lookup(LOOKUP_CASES);
+            if (cases.getArchiveFile(id) == null) {
+                log.warn("case with id " + id + " does not exist");
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
+
+            ArrayList<String> contactIds = new ArrayList<>();
+            for (ArchiveFileAddressesBean party : cases.getInvolvementDetailsForCase(id, false)) {
+                if (party.getAddressKey() != null) {
+                    contactIds.add(party.getAddressKey().getId());
+                }
+            }
+
+            ArrayList<RestfulPartyRelationV8> result = new ArrayList<>();
+            if (contactIds.size() > 1) {
+                AddressServiceLocal addresses = (AddressServiceLocal) ic.lookup(LOOKUP_ADDRESSES);
+                for (PartyRelationDTO relation : addresses.getRelationsAmong(contactIds)) {
+                    result.add(RestfulPartyRelationV8.fromPartyRelationDTO(relation));
+                }
+            }
+            return Response.ok(result).build();
+        } catch (Exception ex) {
+            log.error("Can not get party relations for case " + id, ex);
             return RestErrorResponses.serverError(ex);
         }
     }

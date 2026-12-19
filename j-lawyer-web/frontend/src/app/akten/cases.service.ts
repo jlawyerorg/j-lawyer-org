@@ -6,7 +6,7 @@ import {
   AccountEntry, AccountEntryWrite, CaseDetail, CaseDocument, CaseGroup, CaseHistoryEntry, CaseInvoice, CaseLink, CaseMessage, CaseOverview,
   CasePayment, CaseStatus, CaseTag, CaseTimesheet, CaseUserRef, CaseWrite, ContactRef, DocDateMode, DocFolder,
   DocCorrespondent, DocMessage, DocMetadataPatch, DocMetadataWrite, DocMetaWrite, DocSortKey, DocTag, DocumentNameTemplate, DueDate, HIGHLIGHT_NONE, InvoicePool, InvoicePositionItem, InvoicePositionWrite, InvoiceType, InvoiceWrite,
-  MultiValueTagDef, Party, PartyTypeOption, PartyUpdate, PartyWrite, PaymentWrite, PositionTemplate,
+  MultiValueTagDef, Party, PartyRelation, PartyTypeOption, PartyUpdate, PartyWrite, PaymentWrite, PositionTemplate,
   PositionWrite, RunningPosition, SortDir, TimesheetPosition, TimesheetWrite,
 } from './case.models';
 
@@ -101,6 +101,12 @@ interface PaymentDto {
   description?: string; contactId?: string; sender?: string; paymentType?: string;
 }
 // GET /v8/cases/{id}/links — a link, oriented from the requested case.
+// GET /v8/cases/{id}/party-relations — relationships whose two ends are both parties of the case.
+interface PartyRelationDto {
+  id?: string; fromContactId?: string; toContactId?: string; labelFrom?: string; labelTo?: string;
+  typeName?: string; symmetric?: boolean; color?: number; note?: string;
+}
+
 interface CaseLinkDto {
   id: string; description?: string; creationDate?: string; createdBy?: string;
   linkedCaseId: string; linkedCaseFileNumber?: string; linkedCaseName?: string;
@@ -256,6 +262,17 @@ export class CasesService {
   /** Removes a link between two cases (DELETE /v8/cases/{id}/links/{linkId}). */
   deleteCaseLink(id: string, linkId: string): Observable<unknown> {
     return this.write(this.http.delete(`${CASES_V8}/${encodeURIComponent(id)}/links/${encodeURIComponent(linkId)}`));
+  }
+
+  /**
+   * Loads the contact relationships among the parties of a case (GET /v8/cases/{id}/party-relations):
+   * only relationships whose two ends are both parties of the case; [] on error.
+   */
+  partyRelations(id: string): Observable<PartyRelation[]> {
+    return this.http.get<PartyRelationDto[]>(`${CASES_V8}/${encodeURIComponent(id)}/party-relations`).pipe(
+      map((rows) => (rows ?? []).map(toPartyRelation)),
+      catchError(() => of([])),
+    );
   }
 
   /** Loads the case's invoices (GET /v7/cases/{id}/invoices); [] on error. */
@@ -1141,6 +1158,20 @@ function toDueDate(dto: DueDateDto, calendarColors: Map<string, string>): DueDat
  * to a CSS hex string. Only the low 24 bits are used (any alpha byte is ignored), matching the
  * desktop client's `new Color(int)`. Returns '' for null/undefined.
  */
+function toPartyRelation(dto: PartyRelationDto): PartyRelation {
+  const labelFrom = dto.labelFrom ?? '';
+  return {
+    id: dto.id ?? '',
+    fromAddressId: dto.fromContactId ?? '',
+    toAddressId: dto.toContactId ?? '',
+    labelFrom,
+    labelTo: dto.symmetric ? labelFrom : (dto.labelTo ?? ''),
+    typeName: dto.typeName ?? '',
+    color: rgbHex(dto.color),
+    note: dto.note ?? '',
+  };
+}
+
 function rgbHex(value: number | undefined | null): string {
   if (value == null) { return ''; }
   return '#' + (value & 0xffffff).toString(16).padStart(6, '0');

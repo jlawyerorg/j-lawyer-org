@@ -667,9 +667,18 @@ import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.PartyTypeBean;
+import com.jdimension.jlawyer.client.settings.ClientSettings;
+import com.jdimension.jlawyer.services.JLawyerServiceLocator;
+import com.jdimension.jlawyer.services.PartyRelationDTO;
 import java.awt.Component;
+import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.SwingUtilities;
 import org.apache.log4j.Logger;
 
 /**
@@ -679,6 +688,12 @@ import org.apache.log4j.Logger;
 public class InvolvedPartiesPanel extends javax.swing.JPanel {
     
     private static final Logger log=Logger.getLogger(InvolvedPartiesPanel.class.getName());
+
+    // the relationships among the parties as last read from the server - kept so that a role
+    // change can redraw the lines without another read
+    private List<PartyRelationDTO> partyRelations = new ArrayList<>();
+    // a newer read supersedes an older one that is still running
+    private final AtomicInteger relationsGeneration = new AtomicInteger();
 
     /**
      * Creates new form InvolvedPartiesPanel
@@ -746,6 +761,117 @@ public class InvolvedPartiesPanel extends javax.swing.JPanel {
             }
         }
         return parties;
+    }
+
+    private List<InvolvedPartyEntryPanel> getEntries() {
+        ArrayList<InvolvedPartyEntryPanel> entries = new ArrayList<>();
+        for (Component c : this.getComponents()) {
+            if (c instanceof InvolvedPartyEntryPanel) {
+                entries.add((InvolvedPartyEntryPanel) c);
+            }
+        }
+        return entries;
+    }
+
+    /**
+     * Reads the relationships among the parties currently in the list - once, for all of them -
+     * and shows them in the parties' entries. Only relationships whose two ends are both parties
+     * are shown. The read runs in the background; it may be called from any thread.
+     */
+    public void refreshPartyRelations() {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(this::refreshPartyRelations);
+            return;
+        }
+
+        final int generation = this.relationsGeneration.incrementAndGet();
+        LinkedHashSet<String> distinct = new LinkedHashSet<>();
+        for (InvolvedPartyEntryPanel e : this.getEntries()) {
+            if (e.getAdress() != null && e.getAdress().getId() != null) {
+                distinct.add(e.getAdress().getId());
+            }
+        }
+        if (distinct.size() < 2) {
+            this.partyRelations = new ArrayList<>();
+            this.renderPartyRelations();
+            return;
+        }
+
+        final ArrayList<String> contactIds = new ArrayList<>(distinct);
+        new Thread(() -> {
+            List<PartyRelationDTO> relations;
+            try {
+                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+                relations = locator.lookupAddressServiceRemote().getRelationsAmong(contactIds);
+            } catch (Exception ex) {
+                log.error("Error loading relationships among case parties", ex);
+                relations = new ArrayList<>();
+            }
+            final List<PartyRelationDTO> result = relations == null ? new ArrayList<>() : relations;
+            SwingUtilities.invokeLater(() -> {
+                if (generation != this.relationsGeneration.get()) {
+                    return;
+                }
+                this.partyRelations = result;
+                this.renderPartyRelations();
+            });
+        }, "party-relations").start();
+    }
+
+    /**
+     * Redraws the relationship lines of all entries from the relationships last read, e.g. after
+     * the role of a party has changed. Does not read anything from the server.
+     */
+    public void renderPartyRelations() {
+        List<InvolvedPartyEntryPanel> entries = this.getEntries();
+        HashMap<String, String> names = new HashMap<>();
+        ArrayList<String[]> roleEntries = new ArrayList<>();
+        for (InvolvedPartyEntryPanel e : entries) {
+            AddressBean a = e.getAdress();
+            if (a == null || a.getId() == null) {
+                continue;
+            }
+            names.put(a.getId(), a.toDisplayName());
+            roleEntries.add(new String[]{a.getId(), e.getPartyTypeName()});
+        }
+
+        Map<String, List<PartyRelationLine>> lines = PartyRelationLine.resolve(this.partyRelations, names, PartyRelationLine.rolesOf(roleEntries));
+        for (InvolvedPartyEntryPanel e : entries) {
+            List<PartyRelationLine> own = null;
+            if (e.getAdress() != null) {
+                own = lines.get(e.getAdress().getId());
+            }
+            e.setPartyRelations(own == null ? new ArrayList<>() : own);
+        }
+        this.revalidate();
+        this.repaint();
+    }
+
+    /**
+     * Brings the entry of the given contact into view and highlights it briefly - the target of a
+     * relationship line. If the contact is a party several times, the first entry is used.
+     *
+     * @param contactId the contact (address) id of the party to show
+     */
+    public void showParty(String contactId) {
+        if (contactId == null) {
+            return;
+        }
+        for (InvolvedPartyEntryPanel e : this.getEntries()) {
+            if (e.getAdress() != null && contactId.equals(e.getAdress().getId())) {
+                if (!e.isVisible()) {
+                    // hidden by the party filter
+                    return;
+                }
+                e.scrollRectToVisible(new Rectangle(0, 0, e.getWidth(), e.getHeight()));
+                // the entry paints its own card; its selected state is the highlight it offers
+                e.setRowSelected(true);
+                javax.swing.Timer t = new javax.swing.Timer(1500, evt -> e.setRowSelected(false));
+                t.setRepeats(false);
+                t.start();
+                return;
+            }
+        }
     }
 
     /**

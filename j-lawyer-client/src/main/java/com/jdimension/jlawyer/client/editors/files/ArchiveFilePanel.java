@@ -7119,6 +7119,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         ipep.repaint();
         ipep.doLayout();
         this.pnlInvolvedParties.doLayout();
+        this.pnlInvolvedParties.refreshPartyRelations();
     }
 
     /**
@@ -7847,6 +7848,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         ipep.close();
         this.pnlInvolvedParties.remove(ipep);
         this.pnlInvolvedParties.revalidate();
+        this.pnlInvolvedParties.refreshPartyRelations();
 
         // redo background colors
         JPanel temp = new JPanel();

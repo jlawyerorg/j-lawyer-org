@@ -506,6 +506,15 @@
 .add-btn:hover { background: color-mix(in srgb, var(--jl-blue) 18%, transparent); }
 .party { position: relative; }
 .party .party-x { flex: 1; min-width: 0; }
+/* Relationship to another party of the same case; coloured inline with the relationship type's colour. */
+.party .party-rel {
+  display: flex; align-items: center; gap: 5px; margin-top: 3px; padding: 0; border: 0; background: none;
+  font: inherit; font-size: .76rem; font-weight: 600; color: var(--jl-blue); cursor: pointer; text-align: left;
+}
+.party .party-rel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.party .party-rel:hover span { text-decoration: underline; }
+.party .party-rel jl-icon { flex: none; }
+.party.party-flash { background: color-mix(in srgb, var(--jl-blue) 12%, transparent); border-radius: 8px; transition: background .3s; }
 .row-del {
   flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 7px;
   border: 1px solid transparent; background: transparent; color: var(--jl-ink-faint); cursor: pointer;

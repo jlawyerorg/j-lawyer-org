@@ -1085,6 +1085,8 @@ public class ArchiveFileDetailLoadAction extends ProgressableAction {
             i++;
 
         }
+        // one read for all parties, in the background - does nothing for fewer than two contacts
+        this.contactsForCasePanel.refreshPartyRelations();
         
         this.progress("Aktualisiere Dialog: Kalender...");
         String[] colNames3 = ArchiveFileReviewReasonsTableModel.getColumnNames();

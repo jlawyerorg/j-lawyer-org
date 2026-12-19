@@ -218,6 +218,7 @@
                       <EmptySpace max="-2" attributes="0"/>
                       <Component id="txtReference" min="-2" pref="175" max="-2" attributes="0"/>
                   </Group>
+                  <Component id="pnlPartyRelations" alignment="0" max="32767" attributes="0"/>
                   <Component id="jXTaskPane1" alignment="0" max="32767" attributes="0"/>
                   <Component id="detailsContentTaskPane" alignment="0" max="32767" attributes="0"/>
               </Group>
@@ -244,6 +245,7 @@
                   </Group>
               </Group>
               <EmptySpace max="-2" attributes="0"/>
+              <Component id="pnlPartyRelations" min="-2" max="-2" attributes="0"/>
               <Component id="detailsContentTaskPane" max="-2" attributes="0"/>
               <EmptySpace max="-2" attributes="0"/>
               <Component id="jXTaskPane1" min="-2" max="-2" attributes="0"/>
@@ -528,5 +530,14 @@
         <Property name="text" type="java.lang.String" value="jLabel1"/>
       </Properties>
     </Component>
+    <Container class="javax.swing.JPanel" name="pnlPartyRelations">
+      <Properties>
+        <Property name="opaque" type="boolean" value="false"/>
+      </Properties>
+
+      <Layout class="org.netbeans.modules.form.compat2.layouts.DesignBoxLayout">
+        <Property name="axis" type="int" value="1"/>
+      </Layout>
+    </Container>
   </SubComponents>
 </Form>

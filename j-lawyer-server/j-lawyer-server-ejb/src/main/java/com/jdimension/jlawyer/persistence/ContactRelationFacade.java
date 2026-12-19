@@ -663,7 +663,9 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 package com.jdimension.jlawyer.persistence;
 
 import com.jdimension.jlawyer.services.ContactRelationDTO;
+import com.jdimension.jlawyer.services.PartyRelationDTO;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -701,6 +703,15 @@ public class ContactRelationFacade extends AbstractFacade<ContactRelation> imple
 
     private static final String COUNT_QUERY_TO_SIDE = "SELECT r.toContact.id, COUNT(r) FROM ContactRelation r "
             + "WHERE r.toContact.id IN :contactIds GROUP BY r.toContact.id";
+
+    /**
+     * Projects every relationship whose two ends both lie in the given set. Both ends are
+     * restricted, so the read cannot reach any contact outside the set; only scalars are selected.
+     */
+    private static final String PARTY_QUERY = "SELECT NEW com.jdimension.jlawyer.services.PartyRelationDTO("
+            + "r.id, r.fromContact.id, r.toContact.id, t.labelFrom, t.labelTo, t.name, t.symmetric, t.color, r.note) "
+            + "FROM ContactRelation r JOIN r.type t "
+            + "WHERE r.fromContact.id IN :contactIds AND r.toContact.id IN :contactIds";
 
     @PersistenceContext(unitName = "j-lawyer-server-ejbPU")
     private EntityManager em;
@@ -763,6 +774,15 @@ public class ContactRelationFacade extends AbstractFacade<ContactRelation> imple
         addCounts(counts, em.createQuery(COUNT_QUERY_FROM_SIDE).setParameter("contactIds", contactIds).getResultList());
         addCounts(counts, em.createQuery(COUNT_QUERY_TO_SIDE).setParameter("contactIds", contactIds).getResultList());
         return counts;
+    }
+
+    @Override
+    public List<PartyRelationDTO> findPartyRelationsAmong(Collection<String> contactIds) {
+        if (contactIds == null || contactIds.size() < 2) {
+            return new ArrayList<>();
+        }
+        return em.createQuery(PARTY_QUERY, PartyRelationDTO.class)
+                .setParameter("contactIds", contactIds).getResultList();
     }
 
     private void addCounts(Map<String, Integer> counts, List rows) {

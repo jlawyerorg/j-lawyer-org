@@ -1107,6 +1107,8 @@
       "clear": "Clear selection",
       "remove": "Remove party",
       "removeConfirm": "Remove party \"{{name}}\"?",
+      "relationJump": "Relationship to another party of this case – click to jump to its entry",
+      "relationNote": "Note: {{note}}",
       "reference": "Reference",
       "editTitle": "Edit party",
       "edit": "Edit party",

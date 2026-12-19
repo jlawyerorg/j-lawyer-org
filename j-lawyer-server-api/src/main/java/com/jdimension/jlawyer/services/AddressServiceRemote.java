@@ -901,4 +901,19 @@ public interface AddressServiceRemote {
      */
     Map<String, Integer> getRelationCounts(List<String> contactIds);
 
+    /**
+     * Returns all relationships whose two ends both lie in the given set of contacts - typically
+     * the parties of one case, so that the party list can show how its parties are connected.
+     *
+     * A relationship from a contact in the set to a contact outside of it is not returned, so
+     * this read cannot reach into the surrounding network. Each relationship is returned once,
+     * carrying both ends and both labels; use {@link PartyRelationDTO#getLabelSeenFrom(String)}
+     * to get the label that applies at one end. Duplicate and null ids are ignored.
+     *
+     * @param contactIds IDs of the contacts, e.g. the address IDs of a case's parties
+     * @return the relationships among these contacts, empty if there are fewer than two distinct
+     * contacts or none of them are related
+     */
+    List<PartyRelationDTO> getRelationsAmong(List<String> contactIds);
+
 }

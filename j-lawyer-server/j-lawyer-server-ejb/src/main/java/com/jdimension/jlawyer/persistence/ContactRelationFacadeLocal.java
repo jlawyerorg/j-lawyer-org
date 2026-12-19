@@ -663,6 +663,8 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 package com.jdimension.jlawyer.persistence;
 
 import com.jdimension.jlawyer.services.ContactRelationDTO;
+import com.jdimension.jlawyer.services.PartyRelationDTO;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import javax.ejb.Local;
@@ -726,4 +728,13 @@ public interface ContactRelationFacadeLocal {
      * one
      */
     Map<String, Integer> countByContacts(List<String> contactIds);
+
+    /**
+     * Reads all relationships whose two ends both lie in the given set of contacts, as flat DTOs
+     * carrying both ends - what the party list of a case needs, in one read.
+     *
+     * @param contactIds ids of the contacts, e.g. the parties of a case
+     * @return the relationships among them, empty for fewer than two contacts
+     */
+    List<PartyRelationDTO> findPartyRelationsAmong(Collection<String> contactIds);
 }

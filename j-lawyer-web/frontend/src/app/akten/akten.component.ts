@@ -42,7 +42,7 @@ import { AuthService } from '../core/auth/auth.service';
 import {
   AccountEntry, AccountEntryWrite, CaseDetail, CaseDocument, CaseGroup, CaseHistoryEntry, CaseInvoice, CaseLink, CaseMessage,
   CaseOverview, CasePayment, CaseTag, CaseTimesheet, CaseWrite, CORRESPONDENT_IN, CORRESPONDENT_OUT, docDisplayTitle, DocFolder, DocSortKey, DueDate, InvoicePool, InvoiceType, InvoiceWrite,
-  MultiValueTagDef, Party, PartyUpdate, PaymentWrite, PositionWrite, TimesheetPosition, TimesheetWrite,
+  MultiValueTagDef, Party, PartyRelation, PartyRelationLine, PartyUpdate, PaymentWrite, PositionWrite, TimesheetPosition, TimesheetWrite,
 } from './case.models';
 
 /** A document list row with its position in the parent/attachment hierarchy. */
@@ -641,11 +641,18 @@ interface TimesheetView extends CaseTimesheet {
                 </div>
                 <div class="card-b">
                   @for (p of c.parties; track p.id) {
-                    <div class="party">
+                    <div class="party" [id]="'party-' + p.id" [class.party-flash]="!!p.addressId && flashParty() === p.addressId">
                       <span class="pa" [style.background]="p.color || null" [style.color]="p.color ? contrastOn(p.color) : null">{{ initials(p.contact || p.involvementType) }}</span>
                       <span class="party-x">
                         <span class="role">{{ p.involvementType || '—' }}</span>
                         <span class="nm">{{ p.contact || '—' }}</span>
+                        @for (r of partyRelationLines().get(p.addressId) ?? []; track $index) {
+                          <button type="button" class="party-rel" [style.color]="r.color || null" (click)="jumpToParty(r.otherAddressId)"
+                                  [title]="r.note ? ('akten.party.relationNote' | transloco: { note: r.note }) : ('akten.party.relationJump' | transloco)">
+                            <jl-icon name="link" [size]="13" />
+                            <span>{{ r.label }}: {{ r.otherName }}@if (r.otherRoles) { ({{ r.otherRoles }})}</span>
+                          </button>
+                        }
                         @if (p.contactPerson) { <span class="ref">{{ 'akten.party.contactPerson' | transloco }}: {{ p.contactPerson }}</span> }
                         @if (p.reference) { <span class="ref">{{ 'akten.party.reference' | transloco }}: {{ p.reference }}</span> }
                         @for (cf of partyCustomFields(); track cf.key) {
@@ -1431,6 +1438,45 @@ export class AktenComponent {
   protected readonly editingParty = signal<Party | null>(null);
   /** Id of the party currently being removed (disables its button), or null. */
   protected readonly partyRemoving = signal<string | null>(null);
+  /** Relationships among the case's parties (both ends are parties); null until the parties tab loads them. */
+  protected readonly partyRelations = signal<PartyRelation[] | null>(null);
+  /** Address id of the party briefly highlighted after jumping to it from a relationship line. */
+  protected readonly flashParty = signal<string | null>(null);
+  /**
+   * The relationship lines per party (address id), each resolved to that party's point of view: a
+   * relationship shows at both of its ends, with the label that applies there, naming the other
+   * party with its role(s) in this case.
+   */
+  protected readonly partyRelationLines = computed(() => {
+    const result = new Map<string, PartyRelationLine[]>();
+    const parties = this.selected()?.parties ?? [];
+    const relations = this.partyRelations() ?? [];
+    if (!relations.length) {
+      return result;
+    }
+    const names = new Map<string, string>();
+    const roles = new Map<string, string[]>();
+    for (const p of parties) {
+      if (!p.addressId) { continue; }
+      if (!names.has(p.addressId)) { names.set(p.addressId, p.contact || p.contactName || ''); }
+      const r = roles.get(p.addressId) ?? [];
+      if (p.involvementType && !r.includes(p.involvementType)) { r.push(p.involvementType); }
+      roles.set(p.addressId, r);
+    }
+    for (const rel of relations) {
+      const { fromAddressId: from, toAddressId: to } = rel;
+      if (!from || !to || from === to || !names.has(from) || !names.has(to)) { continue; }
+      for (const [self, other, label] of [[from, to, rel.labelFrom], [to, from, rel.labelTo]]) {
+        const lines = result.get(self) ?? [];
+        lines.push({
+          label, otherAddressId: other, otherName: names.get(other) ?? '',
+          otherRoles: (roles.get(other) ?? []).join(', '), color: rel.color, note: rel.note,
+        });
+        result.set(self, lines);
+      }
+    }
+    return result;
+  });
   /** Calendar-entry editor: holds the entry to edit (null = create against this case), or null when closed. */
   protected readonly eventEditor = signal<{ event: CalendarEvent | null } | null>(null);
   protected readonly docUploading = signal(false);
@@ -1883,6 +1929,7 @@ export class AktenComponent {
   private select(id: string): void {
     this.selectedId.set(id);
     this.activeTab.set('overview');
+    this.partyRelations.set(null);
     this.detailLoading.set(true);
     this.selected.set(null);
     // Reset the lazily-loaded tab data for the new case.
@@ -2091,7 +2138,7 @@ export class AktenComponent {
       return;
     }
     this.cases.addParty({ caseId: id, addressId: e.addressId, involvementType: e.involvementType }).subscribe({
-      next: () => { this.partyAdding.set(false); this.reloadDetail(); },
+      next: () => { this.partyAdding.set(false); this.reloadDetail(); this.reloadPartyRelations(); },
       error: () => undefined,
     });
   }
@@ -2121,7 +2168,7 @@ export class AktenComponent {
     const id = this.selectedId();
     this.partyRemoving.set(p.id);
     this.cases.removeParty(p.id).subscribe({
-      next: () => { this.partyRemoving.set(null); if (this.selectedId() === id) { this.reloadDetail(); } },
+      next: () => { this.partyRemoving.set(null); if (this.selectedId() === id) { this.reloadDetail(); this.reloadPartyRelations(); } },
       error: () => this.partyRemoving.set(null),
     });
   }
@@ -2560,7 +2607,41 @@ export class AktenComponent {
       this.loadFinance();
     } else if (tab === 'zeiten' && this.timesheets() === null && !this.timesheetsLoading()) {
       this.loadTimesheets();
+    } else if (tab === 'parties' && this.partyRelations() === null) {
+      this.loadPartyRelations();
     }
+  }
+
+  /** Reads the relationships among the case's parties — one request for all of them. */
+  private loadPartyRelations(): void {
+    const id = this.selectedId();
+    if (!id) {
+      return;
+    }
+    this.cases.partyRelations(id).subscribe((rows) => {
+      if (this.selectedId() === id) {
+        this.partyRelations.set(rows);
+      }
+    });
+  }
+
+  /** After a party was added or removed: relationships among the parties may have changed. */
+  private reloadPartyRelations(): void {
+    this.partyRelations.set(null);
+    if (this.activeTab() === 'parties') {
+      this.loadPartyRelations();
+    }
+  }
+
+  /** Scrolls to the (first) entry of the given party and highlights it briefly. */
+  protected jumpToParty(addressId: string): void {
+    const target = (this.selected()?.parties ?? []).find((p) => p.addressId === addressId);
+    if (!target) {
+      return;
+    }
+    document.getElementById('party-' + target.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    this.flashParty.set(addressId);
+    setTimeout(() => { if (this.flashParty() === addressId) { this.flashParty.set(null); } }, 1500);
   }
 
   private loadHistory(): void {

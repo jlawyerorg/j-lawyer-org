@@ -741,6 +741,8 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
     public InvolvedPartyEntryPanel(ArchiveFileBean caseDto, ArchiveFilePanel casePanel, InvolvedPartiesPanel container, String openedFromClassName, boolean beaEnabled, List<PartyTypeBean> partyTypesConfig) {
         this.initializing = true;
         initComponents();
+        // relationship lines to other parties are filled in once the whole list is known
+        this.pnlPartyRelations.setVisible(false);
 
         this.openedFromEditorClass = openedFromClassName;
         this.container = container;
@@ -803,6 +805,60 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
 
     public AddressBean getAdress() {
         return this.a;
+    }
+
+    /**
+     * @return the name of the role (Beteiligtentyp) currently selected for this party, or null
+     */
+    public String getPartyTypeName() {
+        Object selected = this.cmbRefType.getSelectedItem();
+        return selected == null ? null : selected.toString();
+    }
+
+    /**
+     * Shows the relationships of this party to other parties of the same case, one line each.
+     * Clicking a line brings the other party's entry into view. An empty list hides the section,
+     * so an entry without such relationships looks as before.
+     *
+     * @param lines the relationship lines of this party, already resolved to its point of view
+     */
+    public void setPartyRelations(List<PartyRelationLine> lines) {
+        this.pnlPartyRelations.removeAll();
+        if (lines == null || lines.isEmpty()) {
+            this.pnlPartyRelations.setBorder(null);
+            this.pnlPartyRelations.setVisible(false);
+            this.pnlPartyRelations.revalidate();
+            return;
+        }
+
+        this.pnlPartyRelations.setBorder(javax.swing.BorderFactory.createEmptyBorder(2, 0, 4, 0));
+        javax.swing.ImageIcon icon = new javax.swing.ImageIcon(getClass().getResource("/icons16/material/link_24dp_0E72B5_FILL0_wght400_GRAD0_opsz24.png"));
+        for (final PartyRelationLine line : lines) {
+            javax.swing.JLabel lbl = new javax.swing.JLabel(line.getText());
+            lbl.setIcon(icon);
+            lbl.setForeground(new Color(line.getColor()));
+            lbl.setFont(lbl.getFont().deriveFont(java.awt.Font.BOLD));
+            lbl.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+            lbl.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+            StringBuilder tip = new StringBuilder("<html>Beziehung zu einem anderen Beteiligten dieser Akte - klicken, um zum Eintrag zu springen");
+            if (line.getNote() != null && !line.getNote().trim().isEmpty()) {
+                tip.append("<br/><br/>Notiz: ").append(com.jdimension.jlawyer.client.utils.ComponentUtils.escapeHtml(line.getNote()));
+            }
+            tip.append("</html>");
+            lbl.setToolTipText(tip.toString());
+            lbl.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent evt) {
+                    if (container != null) {
+                        container.showParty(line.getOtherContactId());
+                    }
+                }
+            });
+            this.pnlPartyRelations.add(lbl);
+        }
+        this.pnlPartyRelations.setVisible(true);
+        this.pnlPartyRelations.revalidate();
+        this.pnlPartyRelations.repaint();
     }
 
     public ArchiveFileAddressesBean getInvolvement() {
@@ -983,6 +1039,7 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
         txtCustom2 = new javax.swing.JTextField();
         txtCustom3 = new javax.swing.JTextField();
         lblUnderage = new javax.swing.JLabel();
+        pnlPartyRelations = new javax.swing.JPanel();
 
         mnuShowBeaIdentity.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/bea16.png"))); // NOI18N
         mnuShowBeaIdentity.setText("Identität anzeigen");
@@ -1255,6 +1312,9 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
         lblUnderage.setFont(lblUnderage.getFont().deriveFont(lblUnderage.getFont().getStyle() | java.awt.Font.BOLD));
         lblUnderage.setText("jLabel1");
 
+        pnlPartyRelations.setOpaque(false);
+        pnlPartyRelations.setLayout(new javax.swing.BoxLayout(pnlPartyRelations, javax.swing.BoxLayout.Y_AXIS));
+
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
         this.setLayout(layout);
         layout.setHorizontalGroup(
@@ -1281,6 +1341,7 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
                         .addComponent(jLabel3)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addComponent(txtReference, javax.swing.GroupLayout.PREFERRED_SIZE, 175, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(pnlPartyRelations, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jXTaskPane1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(detailsContentTaskPane, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
@@ -1302,6 +1363,7 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
                         .addComponent(jLabel3)
                         .addComponent(lblUnderage)))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(pnlPartyRelations, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addComponent(detailsContentTaskPane, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jXTaskPane1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
@@ -1331,6 +1393,10 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
 
         if (!this.initializing) {
             ConflictOfInterestUtils.checkForConflicts(a, ptb, this.caseDto.getId(), EditorsRegistry.getInstance().getMainWindow());
+            // other parties name this one with its role in their relationship lines
+            if (this.container != null) {
+                this.container.renderPartyRelations();
+            }
         }
 
         if (!this.initializing && this.a != null) {
@@ -1839,6 +1905,7 @@ public class InvolvedPartyEntryPanel extends com.jdimension.jlawyer.client.ui.th
     private javax.swing.JMenuItem mnuSendSms;
     private javax.swing.JMenuItem mnuShowBeaIdentity;
     private javax.swing.JPopupMenu partiesPopup;
+    private javax.swing.JPanel pnlPartyRelations;
     private javax.swing.JTextField txtContact;
     private javax.swing.JTextField txtCustom1;
     private javax.swing.JTextField txtCustom2;

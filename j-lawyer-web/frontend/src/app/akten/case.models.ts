@@ -55,6 +55,37 @@ export interface Party {
   color: string;
 }
 
+/**
+ * A contact relationship between two parties of the same case (GET /v8/cases/{id}/party-relations).
+ * Not oriented: it carries both ends (address ids) and both labels, because the party list shows
+ * it at both parties — `labelFrom` at the `fromAddressId` party, `labelTo` at the other one.
+ */
+export interface PartyRelation {
+  id: string;
+  fromAddressId: string;
+  toAddressId: string;
+  /** What the from party is to the to party, e.g. "ist Geschäftsführer von" (master data, not translated). */
+  labelFrom: string;
+  /** What the to party is to the from party (same as labelFrom for symmetric types). */
+  labelTo: string;
+  typeName: string;
+  /** The relationship type's colour as a CSS hex string; '' when unset. */
+  color: string;
+  /** Free-text remark; '' when none. */
+  note: string;
+}
+
+/** One relationship line in a party's entry, resolved to that party's point of view. */
+export interface PartyRelationLine {
+  label: string;
+  otherAddressId: string;
+  otherName: string;
+  /** The other party's role(s) in the case, comma-separated; '' when unknown. */
+  otherRoles: string;
+  color: string;
+  note: string;
+}
+
 /** Deadline / follow-up. `type` is derived from the server type (RESPITE -> deadline). */
 export interface DueDate {
   id: string;
