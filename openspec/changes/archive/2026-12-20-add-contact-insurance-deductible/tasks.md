@@ -18,4 +18,4 @@
 - [x] 5.1 DTO types, editor field type `amount`, detail section, i18n de/en
 
 ## 6. Verification
-- [ ] 6.1 Build, migration, desktop round-trip, placeholders, REST round-trip incl. PUT without new fields, web editor
+- [x] 6.1 Build, migration, desktop round-trip, placeholders, REST round-trip incl. PUT without new fields, web editor
