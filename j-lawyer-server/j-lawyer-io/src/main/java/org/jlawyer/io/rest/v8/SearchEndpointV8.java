@@ -664,9 +664,11 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 package org.jlawyer.io.rest.v8;
 import org.jlawyer.io.rest.tools.RestErrorResponses;
 
+import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
 import com.jdimension.jlawyer.services.SearchServiceLocal;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
+import io.swagger.annotations.ApiParam;
 import io.swagger.annotations.ApiResponse;
 import io.swagger.annotations.ApiResponses;
 import java.util.ArrayList;
@@ -697,25 +699,32 @@ public class SearchEndpointV8 implements SearchEndpointLocalV8 {
 
     private static final Logger log = Logger.getLogger(SearchEndpointV8.class.getName());
     private static final String LOOKUP_SEARCH = "java:global/j-lawyer-server/j-lawyer-server-ejb/SearchService!com.jdimension.jlawyer.services.SearchServiceLocal";
+    private static final String LOOKUP_CASES = "java:global/j-lawyer-server/j-lawyer-server-ejb/ArchiveFileService!com.jdimension.jlawyer.services.ArchiveFileServiceLocal";
     private static final int MAX_DOCS_LIMIT = 500;
 
     /**
-     * Searches the global fulltext document index.
+     * Searches the global fulltext document index. Optionally, the search can be restricted to
+     * the documents of a single case: the restriction is applied within the index query, so
+     * maxDocs applies to the hits of that case only. Without caseId, all cases the caller has
+     * access to are searched.
      *
      * @param query search query
      * @param maxDocs maximum number of results
+     * @param caseId optional: id of the case to restrict the search to
      * @response 400 Missing or invalid search parameters
      * @response 401 User not authorized
-     * @response 403 User not authenticated
+     * @response 403 User not authenticated or no access to the given case
+     * @response 404 Case not found
      */
     @Override
     @GET
     @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
     @Path("/fulltext")
     @RolesAllowed({"readArchiveFileRole"})
-    @ApiOperation(value="Searches the global fulltext document index", response=RestfulSearchHitV8.class, responseContainer="List")
-    @ApiResponses({@ApiResponse(code=400, message="Bad Request")})
-    public Response searchFulltext(@QueryParam("query") String query, @QueryParam("maxDocs") @DefaultValue("50") int maxDocs) {
+    @ApiOperation(value="Searches the global fulltext document index, optionally restricted to a single case", response=RestfulSearchHitV8.class, responseContainer="List")
+    @ApiResponses({@ApiResponse(code=400, message="Bad Request"), @ApiResponse(code=403, message="User has no access to the case"), @ApiResponse(code=404, message="Case not found")})
+    public Response searchFulltext(@QueryParam("query") String query, @QueryParam("maxDocs") @DefaultValue("50") int maxDocs,
+            @ApiParam(value="optional: restrict the search to the documents of the case with this id", required=false) @QueryParam("caseId") String caseId) {
         if (query == null || query.trim().isEmpty()) {
             return badRequest("query parameter is required");
         }
@@ -726,7 +735,20 @@ public class SearchEndpointV8 implements SearchEndpointLocalV8 {
         try {
             InitialContext ic = new InitialContext();
             SearchServiceLocal searchService = (SearchServiceLocal) ic.lookup(LOOKUP_SEARCH);
-            ArrayList<SearchHit> hits = searchService.search(query.trim(), maxDocs);
+            ArrayList<SearchHit> hits;
+            if (caseId != null && !caseId.trim().isEmpty()) {
+                String id = caseId.trim();
+                // getArchiveFile enforces the caller's access to the case (checkGroupsForCase);
+                // a denied access is mapped to 403 by RestErrorResponses in the catch block below
+                ArchiveFileServiceLocal cases = (ArchiveFileServiceLocal) ic.lookup(LOOKUP_CASES);
+                if (cases.getArchiveFile(id) == null) {
+                    log.warn("case with id " + id + " does not exist");
+                    return Response.status(Response.Status.NOT_FOUND).build();
+                }
+                hits = searchService.search(query.trim(), maxDocs, id);
+            } else {
+                hits = searchService.search(query.trim(), maxDocs);
+            }
             ArrayList<RestfulSearchHitV8> result = new ArrayList<>();
             if (hits != null) {
                 for (SearchHit hit : hits) {

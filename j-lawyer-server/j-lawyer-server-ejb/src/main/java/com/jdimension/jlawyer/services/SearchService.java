@@ -720,7 +720,7 @@ public class SearchService implements SearchServiceRemote, SearchServiceLocal {
             throw new SearchException("Akten für Nutzer " + context.getCallerPrincipal().getName() + "' konnten nicht ermittelt werden.");
         }
 
-        ArrayList<SearchHit> hits = SearchAPI.getInstance().search(queryString, maxDocs * 5);
+        ArrayList<SearchHit> hits = SearchAPI.getInstance().search(queryString, maxDocs * 5, caseId);
         ArrayList<SearchHit> returnList = new ArrayList<>();
         HashMap<String, ArchiveFileBean> caseCache = new HashMap<>();
         for (SearchHit h : hits) {

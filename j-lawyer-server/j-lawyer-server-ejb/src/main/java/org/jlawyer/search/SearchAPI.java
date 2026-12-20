@@ -685,6 +685,8 @@ import org.apache.lucene.document.StoredField;
 import org.apache.lucene.document.StringField;
 import org.apache.lucene.document.TextField;
 import org.apache.lucene.index.*;
+import org.apache.lucene.search.BooleanClause;
+import org.apache.lucene.search.BooleanQuery;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.search.SearcherManager;
@@ -694,6 +696,7 @@ import org.apache.lucene.search.uhighlight.LengthGoalBreakIterator;
 import org.apache.lucene.search.uhighlight.UnifiedHighlighter;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.FSDirectory;
+import org.apache.lucene.util.QueryBuilder;
 
 /**
  *
@@ -1009,6 +1012,15 @@ public class SearchAPI {
         }
     }
 
+    /**
+     * Package-private for tests: makes all index changes visible to subsequent searches right
+     * away instead of waiting for the periodic searcher refresh.
+     */
+    void refreshSearcher() throws IOException, SearchException {
+        ensureInitialized();
+        this.searcherManager.maybeRefreshBlocking();
+    }
+
     public void addToIndex(String docId, String fileName, String text, String archiveFileId, String archiveFileName, String archiveFileNumber, String title, String keywords, String correspondent) throws SearchException {
         ensureInitialized();
 
@@ -1213,6 +1225,28 @@ public class SearchAPI {
     }
 
     public ArrayList<SearchHit> search(String queryString, int maxDocs) throws SearchException {
+        return search(queryString, maxDocs, null);
+    }
+
+    /**
+     * Searches the index, optionally restricted to the documents of a single case.
+     *
+     * The case restriction is part of the Lucene query (a non-scoring filter clause), so the
+     * maxDocs limit applies to the hits of that case only - hits from other cases can not push
+     * them out of the result.
+     *
+     * The case id field is an analyzed text field, so the filter is built by running the id
+     * through the same analyzer that was used for indexing (no re-index required). Stemming may
+     * in theory map two different ids to the same terms, so callers that need an exact match
+     * should compare SearchHit#getArchiveFileId with the requested id.
+     *
+     * @param queryString the search query
+     * @param maxDocs maximum number of hits
+     * @param archiveFileId id of the case to restrict the search to, or null / blank to search all cases
+     * @return the hits
+     * @throws SearchException if searching the index fails
+     */
+    public ArrayList<SearchHit> search(String queryString, int maxDocs, String archiveFileId) throws SearchException {
         ensureInitialized();
 
         ArrayList<SearchHit> returnList = new ArrayList<>();
@@ -1227,7 +1261,19 @@ public class SearchAPI {
             // against the default text field (special characters escaped).
             SearchQueryBuilder.Parsed parsed = SearchQueryBuilder.build(queryString, this.analyzer);
             Query query = parsed.getQuery();
-            TopDocs hits = searcher.search(query, maxDocs);
+            Query searchQuery = query;
+            if (archiveFileId != null && !archiveFileId.trim().isEmpty()) {
+                Query caseFilter = new QueryBuilder(this.analyzer).createPhraseQuery(FIELD_ARCHIVEFILEID, archiveFileId.trim());
+                if (caseFilter == null) {
+                    // the id does not produce any index terms - no document can belong to it
+                    return returnList;
+                }
+                searchQuery = new BooleanQuery.Builder()
+                        .add(query, BooleanClause.Occur.MUST)
+                        .add(caseFilter, BooleanClause.Occur.FILTER)
+                        .build();
+            }
+            TopDocs hits = searcher.search(searchQuery, maxDocs);
 
             // Highlight the document content via the UnifiedHighlighter, which works from
             // the postings offsets of FIELD_TEXT (no term vectors needed). It returns one

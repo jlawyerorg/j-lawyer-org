@@ -669,7 +669,7 @@ import javax.ws.rs.core.Response;
 @Local
 public interface SearchEndpointLocalV8 {
 
-    Response searchFulltext(String query, int maxDocs);
+    Response searchFulltext(String query, int maxDocs, String caseId);
 
     Response reIndexAll();
 

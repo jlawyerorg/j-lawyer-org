@@ -675,7 +675,27 @@ import org.jlawyer.search.SearchHit;
 @Remote
 public interface SearchServiceRemote {
 
+    /**
+     * Searches the fulltext document index across all cases the caller has access to.
+     *
+     * @param queryString the search query (plain text or a "field:value" metadata query)
+     * @param maxDocs maximum number of hits to return
+     * @return the hits, restricted to cases the caller is allowed to see
+     * @throws SearchException if the index can not be searched
+     */
     ArrayList<SearchHit> search(String queryString, int maxDocs) throws SearchException;
+
+    /**
+     * Searches the fulltext document index, optionally restricted to the documents of a single
+     * case. The case restriction is applied within the index query, so the maxDocs limit applies
+     * to the hits of that case only and hits from other cases can not push them out of the result.
+     *
+     * @param queryString the search query (plain text or a "field:value" metadata query)
+     * @param maxDocs maximum number of hits to return
+     * @param caseId id of the case to restrict the search to, or null to search all cases
+     * @return the hits, restricted to cases the caller is allowed to see
+     * @throws SearchException if the index can not be searched
+     */
     ArrayList<SearchHit> search(String queryString, int maxDocs, String caseId) throws SearchException;
 
     /**
