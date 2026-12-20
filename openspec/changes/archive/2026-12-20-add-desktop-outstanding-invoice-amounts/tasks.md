@@ -10,8 +10,8 @@
 - [x] 2.4 Load an invoice panel immediately when the user makes it visible and it has no data yet
 
 ## 3. Verification
-- [ ] 3.1 Partially paid invoice: "Offene Rechnungen" shows the gross total, the new widget only the remaining amount
-- [ ] 3.2 Fully paid invoice with open status is not shown in the new widget
-- [ ] 3.3 Invoices of cases not visible to the user are not counted
-- [ ] 3.4 Hidden widget does not query the server; after switching it on, data appears at once
-- [ ] 3.5 Visibility persists across restarts; compact/tabbed mode works
+- [x] 3.1 Partially paid invoice: "Offene Rechnungen" shows the gross total, the new widget only the remaining amount
+- [x] 3.2 Fully paid invoice with open status is not shown in the new widget
+- [x] 3.3 Invoices of cases not visible to the user are not counted
+- [x] 3.4 Hidden widget does not query the server; after switching it on, data appears at once
+- [x] 3.5 Visibility persists across restarts; compact/tabbed mode works
