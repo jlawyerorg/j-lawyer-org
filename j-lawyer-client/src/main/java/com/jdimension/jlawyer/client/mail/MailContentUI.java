@@ -707,8 +707,6 @@ import java.awt.image.BufferedImage;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
@@ -2139,66 +2137,20 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
             return;
         }
 
-        try {
-            for (Object selected : this.lstAttachments.getSelectedValuesList()) {
-
-                byte[] data = null;
-                if (this.emlMsgContainer != null && this.emlMsgContainer.isServerBased()) {
-                    try {
-                        data = loadSingleAttachmentContent(selected.toString());
-                    } catch (Exception ex2) { log.error("Error fetching attachment from server", ex2); }
-                } else if (this.emlMsgContainer != null) {
-                    data = EmailUtils.getAttachmentBytes(selected.toString(), this.emlMsgContainer);
-                } else {
-                    data = EmailUtils.getOutlookAttachments(this.outlookMsgContainer).get(selected.toString());
-                }
-
-                boolean validName = false;
-                File f = null;
-                boolean skipToNext = false;
-                while (!validName) {
-                    JFileChooser chooser = FileChooserUtils.createFileChooser();
-                    chooser.setSelectedFile(new File(selected.toString()));
-                    int result = chooser.showSaveDialog(this);
-                    if (result == JFileChooser.CANCEL_OPTION) {
-                        skipToNext = true;
-                        break;
-                    }
-                    f = chooser.getSelectedFile();
-                    if (f == null) {
-                        return;
-                    }
-                    FileChooserUtils.rememberDirectory(chooser);
-
-                    if (f.exists()) {
-                        int response = JOptionPane.showConfirmDialog(this, "Die Datei existiert bereits. Überschreiben?", "Datei überschreiben", JOptionPane.YES_NO_OPTION);
-                        if (response == JOptionPane.YES_OPTION) {
-                            validName = true;
-                        }
-                    } else {
-                        validName = true;
-                    }
-                }
-
-                if (skipToNext) {
-                    continue;
-                }
-
-                if (!f.exists()) {
-                    f.createNewFile();
-                }
-
-                try (FileOutputStream fOut = new FileOutputStream(f)) {
-                    fOut.write(data);
-                }
-
-            }
-
-        } catch (Exception ex) {
-            log.error("Error saving attachment", ex);
-            JOptionPane.showMessageDialog(this, "Fehler beim Speichern des Anhangs: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-
+        final List<String> names = new ArrayList<>();
+        for (Object selected : this.lstAttachments.getSelectedValuesList()) {
+            names.add(selected.toString());
         }
+        AttachmentSaveHelper.saveAttachmentsLocally(this, names, index -> {
+            String attName = names.get(index);
+            if (this.emlMsgContainer != null && this.emlMsgContainer.isServerBased()) {
+                return loadSingleAttachmentContent(attName);
+            } else if (this.emlMsgContainer != null) {
+                return EmailUtils.getAttachmentBytes(attName, this.emlMsgContainer);
+            } else {
+                return EmailUtils.getOutlookAttachments(this.outlookMsgContainer).get(attName);
+            }
+        });
     }//GEN-LAST:event_mnuSaveAsFileActionPerformed
 
     private void mnuSearchSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuSearchSaveActionPerformed

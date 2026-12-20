@@ -689,8 +689,6 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.beans.PropertyChangeEvent;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -1940,66 +1938,22 @@ public class BeaMessageContentUI extends javax.swing.JPanel implements Hyperlink
 
     private void mnuSaveAsFileActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuSaveAsFileActionPerformed
 
-        JList attList=this.lstAttachments;
-        if(tabAttachments.getSelectedIndex()==1)
-            attList=this.lstAttachmentsTechnical;
-        
+        JList attList = this.lstAttachments;
+        if (tabAttachments.getSelectedIndex() == 1) {
+            attList = this.lstAttachmentsTechnical;
+        }
+
         if (attList.getSelectedValue() == null) {
             return;
         }
 
-        try {
-            for (Object selected : attList.getSelectedValuesList()) {
-
-                BeaAttachment att = (BeaAttachment) selected;
-                byte[] data = ensureAttachmentContent(att);
-
-                boolean validName = false;
-                File f = null;
-                boolean skipToNext = false;
-                while (!validName) {
-                    JFileChooser chooser = FileChooserUtils.createFileChooser();
-                    chooser.setSelectedFile(new File(selected.toString()));
-                    int result = chooser.showSaveDialog(this);
-                    if (result == JFileChooser.CANCEL_OPTION) {
-                        skipToNext = true;
-                        break;
-                    }
-
-                    f = chooser.getSelectedFile();
-                    if (f == null) {
-                        return;
-                    }
-                    FileChooserUtils.rememberDirectory(chooser);
-
-                    if (f.exists()) {
-                        int response = JOptionPane.showConfirmDialog(this, "Die Datei existiert bereits. Überschreiben?", "Datei überschreiben", JOptionPane.YES_NO_OPTION);
-                        if (response == JOptionPane.YES_OPTION) {
-                            validName = true;
-                        }
-                    } else {
-                        validName = true;
-                    }
-
-                }
-                if (skipToNext) {
-                    continue;
-                }
-
-                if (!f.exists()) {
-                    f.createNewFile();
-                }
-
-                try ( FileOutputStream fOut = new FileOutputStream(f)) {
-                    fOut.write(data);
-                }
-            }
-
-        } catch (Exception ex) {
-            log.error("Error saving attachment", ex);
-            JOptionPane.showMessageDialog(this, "Fehler beim Speichern des Anhangs (fehlende Berechtigungen oder unzulässige Zeichen im Namen): " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-
+        final List<BeaAttachment> atts = new ArrayList<>();
+        final List<String> names = new ArrayList<>();
+        for (Object selected : attList.getSelectedValuesList()) {
+            atts.add((BeaAttachment) selected);
+            names.add(selected.toString());
         }
+        AttachmentSaveHelper.saveAttachmentsLocally(this, names, index -> ensureAttachmentContent(atts.get(index)));
     }//GEN-LAST:event_mnuSaveAsFileActionPerformed
 
     private void mnuSearchSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuSearchSaveActionPerformed
