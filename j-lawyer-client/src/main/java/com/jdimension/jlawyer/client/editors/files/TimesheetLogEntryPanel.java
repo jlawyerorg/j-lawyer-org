@@ -1252,7 +1252,9 @@ public class TimesheetLogEntryPanel extends com.jdimension.jlawyer.client.ui.the
             ArchiveFileServiceRemote afs = locator.lookupArchiveFileServiceRemote();
             TimesheetPosition updated = afs.timesheetPositionAdd(this.entry.getTimesheet().getId(), entry);
             this.setEntry(entryCase, entrySheet, updated);
-            // Felder nach manueller Zeiteingabe editierbar lassen
+            // Felder nach manueller Zeiteingabe editierbar lassen - inkl. Aktivitaet, damit der Dialog
+            // auch nach RETURN in der Zeiteingabe noch von oben nach unten ausgefuellt werden kann
+            this.cmbTemplate.setEnabled(true);
             this.taDescription.setEnabled(true);
             this.txtStart.setEditable(true);
             this.txtEnd.setEditable(true);
@@ -1405,6 +1407,7 @@ public class TimesheetLogEntryPanel extends com.jdimension.jlawyer.client.ui.the
     }//GEN-LAST:event_txtManualEntryKeyPressed
 
     private void cmdEditActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdEditActionPerformed
+        this.cmbTemplate.setEnabled(true);
         this.taDescription.setEnabled(true);
         this.txtStart.setEditable(true);
         this.txtEnd.setEditable(true);

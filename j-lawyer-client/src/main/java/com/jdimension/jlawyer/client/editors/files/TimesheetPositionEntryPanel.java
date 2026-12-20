@@ -1088,10 +1088,13 @@ public class TimesheetPositionEntryPanel extends com.jdimension.jlawyer.client.u
                 Container parentContainer = this.getParent();
                 parentContainer.remove(this);
                 try {
-                    parentContainer.doLayout();
+                    parentContainer.revalidate();
+                    parentContainer.repaint();
                 } catch (Exception ex) {
                     log.warn("unable to layout time sheet positions container", ex);
                 }
+                // recalculate totals (net, tax, invoiceable, limit) without the removed position
+                this.dlgParent.updateTotals(null);
             } catch (Exception ex) {
                 log.error("Error removing timsheet position", ex);
                 JOptionPane.showMessageDialog(this, "Fehler beim Löschen der Zeiterfassungsposition: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);

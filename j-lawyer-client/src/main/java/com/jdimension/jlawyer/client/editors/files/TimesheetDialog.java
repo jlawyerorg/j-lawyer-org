@@ -820,7 +820,8 @@ public class TimesheetDialog extends javax.swing.JDialog implements NewEventEntr
 
     private void clearPositionsPanel() {
         this.pnlTimesheetPositions.removeAll();
-        this.pnlTimesheetPositions.doLayout();
+        this.pnlTimesheetPositions.revalidate();
+        this.pnlTimesheetPositions.repaint();
         int dl = this.splitMain.getDividerLocation();
         this.splitMain.setDividerLocation(dl + 1);
         this.splitMain.setDividerLocation(dl);
@@ -1429,6 +1430,8 @@ public class TimesheetDialog extends javax.swing.JDialog implements NewEventEntr
             } catch (Exception ex) {
                 log.error("Error removing timesheet positions", ex);
                 JOptionPane.showMessageDialog(this, "Fehler beim Entfernen der Zeiterfassungspositionen: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+                // positions are still present on the server - keep showing them
+                return;
             }
 
             this.clearPositionsPanel();
