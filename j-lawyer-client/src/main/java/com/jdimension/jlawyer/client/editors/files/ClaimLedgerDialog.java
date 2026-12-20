@@ -680,11 +680,11 @@ import com.jdimension.jlawyer.persistence.ClaimComponentType;
 import com.jdimension.jlawyer.persistence.ClaimLedger;
 import com.jdimension.jlawyer.persistence.ClaimLedgerEntry;
 import com.jdimension.jlawyer.persistence.InterestRule;
-import com.jdimension.jlawyer.persistence.InterestType;
 import com.jdimension.jlawyer.persistence.LedgerEntryType;
 import com.jdimension.jlawyer.persistence.PaymentSplitProposal;
 import com.jdimension.jlawyer.pojo.ClaimLedgerTotals;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
+import com.jdimension.jlawyer.services.claims.ClaimComponentInitialBooking;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Toolkit;
@@ -724,7 +724,6 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
     private static final Logger log = Logger.getLogger(ClaimLedgerDialog.class.getName());
     private final SimpleDateFormat df = new SimpleDateFormat("dd.MM.yyyy");
     private final DecimalFormat cf = new DecimalFormat(ServerSettings.getInstance().getSetting(ServerSettings.PLUGINS_TABLEPROPERTIES_PREFIX + "numberFormat", "#,##0.00"));
-    private final DecimalFormat percentageFormat = new DecimalFormat("0.0");
 
     private ClaimLedger currentEntry = null;
     private ArchiveFileBean caseDto = null;
@@ -1913,39 +1912,8 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
                 cmp = locator.lookupArchiveFileServiceRemote().addClaimComponent(cmp, dlg.getInterestRules(), this.currentEntry.getId());
                 ((ComponentTableModel) this.tblComponents.getModel()).addComponent(cmp);
 
-                // 1. ComponentType → LedgerEntryType mappen
-                // Hauptforderungen (auch laufende) als MAIN_CLAIM, alle übrigen Positionen als
-                // Kosten - auch ein Zinsrückstand: er ist ein fester Betrag, eine INTEREST-Buchung
-                // würde serverseitig eine Zinsberechnung über die Position auslösen.
-                LedgerEntryType entryType = (cmp.getType() != null && cmp.getType().isMainClaim())
-                        ? LedgerEntryType.MAIN_CLAIM : LedgerEntryType.COST;
-
-                // 2. Initiales Buchungsdatum festlegen
-                Date initialDate = null;
-                if (dlg.getInterestRules() != null && !dlg.getInterestRules().isEmpty()) {
-                    initialDate = dlg.getInterestRules().get(0).getValidFrom();
-                } else {
-                    initialDate = new Date();
-                }
-
-                ClaimLedgerEntry initialEntry = new ClaimLedgerEntry();
-                initialEntry.setAmount(cmp.getPrincipalAmount());     // Startbetrag
-                initialEntry.setComment(cmp.getName() + ", initiale Buchung");               // Name der Komponente
-                if (dlg.getInterestRules() == null || dlg.getInterestRules().isEmpty()) {
-                    initialEntry.setComment(initialEntry.getComment() + ", unverzinst");
-                } else {
-                    InterestRule interestRule = dlg.getInterestRules().get(0);
-                    if (interestRule.getInterestType().equals(InterestType.FIXED)) {
-                        initialEntry.setComment(initialEntry.getComment() + ", fest verzinst mit " + percentageFormat.format(interestRule.getFixedRate()) + "% Zinsen");
-                    } else {
-                        initialEntry.setComment(initialEntry.getComment() + ", verzinst mit " + percentageFormat.format(interestRule.getBaseMargin()) + "% Zinsen über dem Basiszinssatz");
-                    }
-                }
-                initialEntry.setComponent(cmp);                       // Referenz auf Komponente
-                initialEntry.setDescription(cmp.getComment());       // Beschreibung
-                initialEntry.setEntryDate(initialDate);              // Datum
-                initialEntry.setLedger(currentEntry);              // Ledger-Zuordnung
-                initialEntry.setType(entryType);                     // Typ
+                // Erstbuchung der Position, wie beim Anlegen über Ingo (add_claim_component)
+                ClaimLedgerEntry initialEntry = ClaimComponentInitialBooking.build(cmp, dlg.getInterestRules(), currentEntry);
 
                 List<ClaimLedgerEntry> initialEntries = locator.lookupArchiveFileServiceRemote().addClaimLedgerEntry(initialEntry, this.currentEntry.getId());
                 for (ClaimLedgerEntry cle : initialEntries) {

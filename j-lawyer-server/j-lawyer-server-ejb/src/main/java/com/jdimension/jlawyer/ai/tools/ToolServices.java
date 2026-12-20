@@ -666,6 +666,7 @@ import com.jdimension.jlawyer.services.AddressServiceLocal;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
 import com.jdimension.jlawyer.services.BeaServiceLocal;
 import com.jdimension.jlawyer.services.CalendarServiceLocal;
+import com.jdimension.jlawyer.services.ClaimLedgerServiceLocal;
 import com.jdimension.jlawyer.services.EmailServiceLocal;
 import com.jdimension.jlawyer.services.FormsServiceLocal;
 import com.jdimension.jlawyer.services.IntegrationServiceLocal;
@@ -744,6 +745,10 @@ public class ToolServices {
 
     public EmailServiceLocal email() throws Exception {
         return lookup("EmailService", EmailServiceLocal.class);
+    }
+
+    public ClaimLedgerServiceLocal claimLedger() throws Exception {
+        return lookup("ClaimLedgerService", ClaimLedgerServiceLocal.class);
     }
 
     public InvoiceServiceLocal invoice() throws Exception {

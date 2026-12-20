@@ -664,6 +664,7 @@ package com.jdimension.jlawyer.ai.tools;
 
 import com.jdimension.jlawyer.ai.ToolDefinition;
 import com.jdimension.jlawyer.ai.ToolParameter;
+import com.jdimension.jlawyer.services.claims.ClaimLedgerToolJson;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -678,7 +679,9 @@ import java.util.Map;
  * prompt written for the interactive chat behaves the same when it runs on a schedule. Tools that
  * never run unattended are not defined here at all: web access (web_search, fetch_url), destructive
  * tools (delete_document, move_document_to_case), sending e-mail (send_email) and creating invoices
- * or time entries (create_invoice, create_invoice_position, create_timesheet_position).
+ * or time entries (create_invoice, create_invoice_position, create_timesheet_position) and changing
+ * claim ledgers (create_claim_ledger, add_claim_component, book_claim_payment) - scheduled prompts
+ * may only read claim ledgers.
  * delete_scan is deliberately allowed: a scheduled prompt that files new scans may clean up the
  * scan folder afterwards, and it only runs if the schedule's owner ticked it.
  *
@@ -693,7 +696,8 @@ public final class ServerToolDefinitions {
      */
     public static final List<String> EXCLUDED_TOOLS = Collections.unmodifiableList(Arrays.asList(
             "web_search", "fetch_url", "delete_document", "move_document_to_case", "send_email",
-            "create_invoice", "create_invoice_position", "create_timesheet_position", "load_tools"));
+            "create_invoice", "create_invoice_position", "create_timesheet_position", "load_tools",
+            "create_claim_ledger", "add_claim_component", "book_claim_payment"));
 
     /**
      * Tools that exist only on the server, without a counterpart in the client's ToolRegistry.
@@ -1010,6 +1014,16 @@ public final class ServerToolDefinitions {
                         new ToolParameter("complimentaryClose", "string", "Neue Grußformel (optional, z.B. Mit freundlichen Grüßen)", false)),
                 ToolDefinition.RISK_MEDIUM));
 
+
+        // claim ledgers: read only - creating ledgers, adding positions and booking payments is chat-only
+        add(new ToolDefinition("list_claim_ledgers", ClaimLedgerToolJson.DESC_LIST_CLAIM_LEDGERS,
+                Arrays.asList(new ToolParameter("caseId", "string", ClaimLedgerToolJson.PARAM_CASE_ID, true))));
+
+        add(new ToolDefinition("get_claim_ledger", ClaimLedgerToolJson.DESC_GET_CLAIM_LEDGER,
+                Arrays.asList(
+                        new ToolParameter("caseId", "string", ClaimLedgerToolJson.PARAM_CASE_ID, true),
+                        new ToolParameter("ledgerId", "string", ClaimLedgerToolJson.PARAM_LEDGER_ID_OPTIONAL, false),
+                        new ToolParameter("keyDate", "string", ClaimLedgerToolJson.PARAM_KEY_DATE, false))));
 
         add(new ToolDefinition("get_open_timesheets", "Gibt alle offenen Timesheets zurück, mit caseId nur die offenen Timesheets dieser Akte. "
                 + "Mit unbilledOlderThanDays nur Timesheets, die noch nicht abgerechnete Zeiteinträge haben, die vor mehr als dieser Anzahl Tagen begonnen wurden; "

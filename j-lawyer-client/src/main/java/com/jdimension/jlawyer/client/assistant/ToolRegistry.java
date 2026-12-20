@@ -97,6 +97,7 @@ import com.jdimension.jlawyer.client.events.PartyAddedEvent;
 import org.apache.log4j.Logger;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import com.jdimension.jlawyer.services.claims.ClaimLedgerToolJson;
 import org.json.simple.JsonObject;
 import org.json.simple.Jsoner;
 import org.jsoup.Connection;
@@ -419,6 +420,62 @@ public class ToolRegistry {
                         new ToolParameter("unitPrice", "string", "Einzelpreis (Dezimalzahl)", true),
                         new ToolParameter("description", "string", "Beschreibung (optional)", false),
                         new ToolParameter("taxRate", "string", "Steuersatz in Prozent; nur die in den Einstellungen konfigurierten Steuersätze sind erlaubt (Standard: 19, wenn konfiguriert, sonst der erste konfigurierte Satz)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        // Claim ledgers (Forderungskonten): amounts, interest and allocations are computed by the claim ledger service.
+        // No tool for dunning documents, dunning stages, court dunning or claim statements - deliberately.
+        TOOLS.add(new ToolDefinition("list_claim_ledgers", ClaimLedgerToolJson.DESC_LIST_CLAIM_LEDGERS,
+                Arrays.asList(new ToolParameter("caseId", "string", ClaimLedgerToolJson.PARAM_CASE_ID, true))));
+
+        TOOLS.add(new ToolDefinition("get_claim_ledger", ClaimLedgerToolJson.DESC_GET_CLAIM_LEDGER,
+                Arrays.asList(
+                        new ToolParameter("caseId", "string", ClaimLedgerToolJson.PARAM_CASE_ID, true),
+                        new ToolParameter("ledgerId", "string", ClaimLedgerToolJson.PARAM_LEDGER_ID_OPTIONAL, false),
+                        new ToolParameter("keyDate", "string", ClaimLedgerToolJson.PARAM_KEY_DATE, false))));
+
+        TOOLS.add(new ToolDefinition("create_claim_ledger", "Legt in einer Akte ein neues, leeres Forderungskonto an. Ohne Angabe heißt es 'Forderungskonto in <Kurzrubrum> (<Aktenzeichen>)' "
+                + "mit der Beschreibung 'erstellt: <Datum>', wie beim Anlegen in der Akte. Gläubiger und Schuldner müssen Beteiligte der Akte sein (get_parties_for_case). "
+                + "Positionen anschließend mit add_claim_component hinzufügen. " + ClaimLedgerToolJson.CALCULATION_NOTE,
+                Arrays.asList(
+                        new ToolParameter("caseId", "string", ClaimLedgerToolJson.PARAM_CASE_ID, true),
+                        new ToolParameter("name", "string", "Bezeichnung des Forderungskontos (optional)", false),
+                        new ToolParameter("description", "string", "Beschreibung (optional)", false),
+                        new ToolParameter("allocationMode", "string", "Tilgungsmodus: LEGAL (gesetzlich nach §§ 366, 367 BGB, Standard), CONSUMER_LOAN (Verbraucherdarlehen, § 497 Abs. 3 BGB), "
+                                + "TARGETED (gezielte Tilgung), SINGLE_DEBTOR (auf einen Schuldner) oder MANUAL (manuell) (optional)", false),
+                        new ToolParameter("creditorContactId", "string", "Kontakt-ID des Gläubigers, mehrere kommagetrennt; muss Beteiligter der Akte sein (optional)", false),
+                        new ToolParameter("debtorContactId", "string", "Kontakt-ID des Schuldners, mehrere kommagetrennt (Gesamtschuldner); muss Beteiligter der Akte sein (optional)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        TOOLS.add(new ToolDefinition("add_claim_component", "Fügt einem Forderungskonto eine Position hinzu (Haupt- oder Nebenforderung), optional mit einer Zinsregel, "
+                + "und bucht den Betrag wie im Forderungskonto als Erstbuchung (Hauptforderungen als Hauptforderung, alle übrigen Positionen als Kosten; "
+                + "Buchungsdatum ist der Zinsbeginn, ohne Zinsen heute). Zinsen werden nicht als Betrag übergeben, sondern als Zinsregel; j-lawyer berechnet sie. "
+                + "Ein bereits ausgerechneter Zinsbetrag ist eine Position vom Typ INTEREST_ARREARS. Typen (type): " + ClaimLedgerToolJson.componentTypeList() + ". "
+                + ClaimLedgerToolJson.CALCULATION_NOTE,
+                Arrays.asList(
+                        new ToolParameter("ledgerId", "string", "ID des Forderungskontos (aus list_claim_ledgers oder create_claim_ledger)", true),
+                        new ToolParameter("type", "string", "Art der Position, einer der in der Beschreibung genannten Typen, z. B. MAIN_CLAIM oder PRECOURT_REMINDER_COSTS", true),
+                        new ToolParameter("name", "string", "Bezeichnung der Position, z. B. 'Rechnung 4711 vom 01.03.2026'", true),
+                        new ToolParameter("amount", "string", "Betrag als Dezimalzahl, z. B. 1000.00", true),
+                        new ToolParameter("claimDate", "string", "Datum der Forderung (z. B. Rechnungsdatum) im Format yyyy-MM-dd; nur für MAIN_CLAIM und INTEREST_ARREARS (optional)", false),
+                        new ToolParameter("interestType", "string", "NONE (unverzinst, Standard), FIXED (fester Zinssatz) oder BASIS_RELATED (Prozentpunkte über dem Basiszinssatz)", false),
+                        new ToolParameter("interestRate", "string", "Bei FIXED der Zinssatz in Prozent pro Jahr, bei BASIS_RELATED die Prozentpunkte über dem Basiszinssatz (z. B. 5 oder 9); Pflicht bei Zinsen", false),
+                        new ToolParameter("interestFrom", "string", "Zinsbeginn im Format yyyy-MM-dd; Pflicht bei Zinsen", false),
+                        new ToolParameter("interestOnService", "string", "true, wenn die Zinsen erst ab Zustellung des Mahnbescheids laufen (optional, nur mit Zinsen)", false),
+                        new ToolParameter("claimReason", "string", "Anspruchsbegründung, nur für MAIN_CLAIM: " + ClaimLedgerToolJson.claimReasonList() + " (optional)", false),
+                        new ToolParameter("claimReasonReference", "string", "Zeichen des Belegs, z. B. die Rechnungsnummer, nur für MAIN_CLAIM (optional)", false),
+                        new ToolParameter("paymentClaim", "string", "true für eine Entgeltforderung (§ 288 Abs. 2 BGB) (optional)", false),
+                        new ToolParameter("comment", "string", "Beschreibung der Position (optional)", false)),
+                ToolDefinition.RISK_MEDIUM));
+
+        TOOLS.add(new ToolDefinition("book_claim_payment", "Verbucht einen Zahlungseingang auf einem Forderungskonto. j-lawyer verrechnet die Zahlung nach dem Tilgungsmodus des Kontos "
+                + "auf Kosten, Zinsen und Hauptforderung (bei gesetzlicher Tilgung nach §§ 366, 367 BGB), genauso wie im Forderungskonto. "
+                + "Ergebnis: je verrechnetem Teil eine Buchung (allocations; comment nennt Position und Aufschlüsselung) und der neue Forderungsstand (totals). "
+                + "Übersteigt die Zahlung die offene Forderung, wird nichts gebucht. " + ClaimLedgerToolJson.CALCULATION_NOTE,
+                Arrays.asList(
+                        new ToolParameter("ledgerId", "string", "ID des Forderungskontos (aus list_claim_ledgers)", true),
+                        new ToolParameter("amount", "string", "Zahlungsbetrag als Dezimalzahl, z. B. 150.00", true),
+                        new ToolParameter("paymentDate", "string", "Datum des Zahlungseingangs im Format yyyy-MM-dd", true),
+                        new ToolParameter("description", "string", "Verwendungszweck bzw. Beschreibung der Zahlung (optional)", false)),
                 ToolDefinition.RISK_MEDIUM));
 
         TOOLS.add(new ToolDefinition("create_instant_message", "Erstellt eine Verfügung/Sofortnachricht in einer Akte oder, ohne caseId, eine allgemeine Kanzlei-Nachricht ohne Aktenbezug.",
@@ -840,6 +897,8 @@ public class ToolRegistry {
         addGroup("finance", "Rechnungen und Rechnungspositionen, Zeiterfassung (Timesheets und Zeiteinträge)",
                 "search_invoices", "get_invoice_positions", "create_invoice", "create_invoice_position", "get_open_timesheets",
                 "get_timesheet_positions", "create_timesheet_position");
+        addGroup("claims", "Forderungskonten lesen, anlegen und befüllen (Haupt- und Nebenforderungen, Zinsen), Zahlungen verbuchen, Forderungsstand ermitteln",
+                "list_claim_ledgers", "get_claim_ledger", "create_claim_ledger", "add_claim_component", "book_claim_payment");
         addGroup("mail", "E-Mails suchen, lesen, in Akten ablegen, senden und in Postfachordner verschieben",
                 "search_emails", "get_email", "save_email_to_case", "send_email", "list_email_folders", "move_email_to_folder");
         addGroup("bea", "beA-Nachrichten suchen, lesen, in Akten ablegen und in Postfachordner verschieben",
@@ -1395,6 +1454,12 @@ public class ToolRegistry {
                 case "move_bea_message_to_folder":
                 case "save_bea_message_to_case":
                     return new BeaToolSupport(this).execute(toolId, args);
+                case "list_claim_ledgers":
+                case "get_claim_ledger":
+                case "create_claim_ledger":
+                case "add_claim_component":
+                case "book_claim_payment":
+                    return new ClaimLedgerToolSupport().execute(toolId, args);
                 case "list_scans":
                     return new ScanToolSupport(this).listScans();
                 case "get_scan_text":
@@ -1413,6 +1478,20 @@ public class ToolRegistry {
     }
 
     private static final String REFERENCE_DATA_KINDS = "calendars, event_types, users, my_groups, invoice_pools, folder_templates, form_types, mailboxes, letter_heads, document_tags, case_tags, contact_tags";
+
+    private static String formatClaimComponentSummary(JsonObject args) {
+        StringBuilder sb = new StringBuilder("Forderungsposition hinzufügen: ").append(args.getOrDefault("name", ""))
+                .append(", ").append(args.getOrDefault("amount", "")).append(" EUR (").append(args.getOrDefault("type", "")).append(")");
+        String interestType = hasArg(args, "interestType") ? args.get("interestType").toString().trim() : "";
+        if ("FIXED".equalsIgnoreCase(interestType)) {
+            sb.append(", ").append(args.getOrDefault("interestRate", "")).append(" % Zinsen ab ").append(args.getOrDefault("interestFrom", ""));
+        } else if ("BASIS_RELATED".equalsIgnoreCase(interestType)) {
+            sb.append(", ").append(args.getOrDefault("interestRate", "")).append(" Prozentpunkte über dem Basiszinssatz ab ").append(args.getOrDefault("interestFrom", ""));
+        } else {
+            sb.append(", unverzinst");
+        }
+        return sb.toString();
+    }
 
     private static boolean hasArg(JsonObject args, String key) {
         Object value = args.get(key);
@@ -1877,6 +1956,19 @@ public class ToolRegistry {
                             + ("true".equalsIgnoreCase(String.valueOf(args.get("createIfMissing")).trim()) ? " (Ordner ggf. anlegen)" : "");
                 case "save_bea_message_to_case":
                     return "beA-Nachricht in Akte speichern: " + args.getOrDefault("caseId", "");
+                case "list_claim_ledgers":
+                    return "Forderungskonten der Akte: " + args.getOrDefault("caseId", "");
+                case "get_claim_ledger":
+                    return "Forderungskonto lesen" + (hasArg(args, "ledgerId") ? ": " + args.get("ledgerId") : " der Akte " + args.getOrDefault("caseId", ""))
+                            + (hasArg(args, "keyDate") ? ", Stichtag " + args.get("keyDate") : "");
+                case "create_claim_ledger":
+                    return "Forderungskonto anlegen in Akte: " + args.getOrDefault("caseId", "")
+                            + (hasArg(args, "name") ? " (" + args.get("name") + ")" : "");
+                case "add_claim_component":
+                    return formatClaimComponentSummary(args);
+                case "book_claim_payment":
+                    return "Zahlung verbuchen: " + args.getOrDefault("amount", "") + " EUR vom " + args.getOrDefault("paymentDate", "")
+                            + " auf Forderungskonto " + args.getOrDefault("ledgerId", "");
                 case "list_scans":
                     return "Scans auflisten";
                 case "get_scan_text":
