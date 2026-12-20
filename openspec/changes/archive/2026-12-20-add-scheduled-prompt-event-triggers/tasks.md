@@ -12,6 +12,6 @@
 - [x] 2.2 `AiScheduleDialog`: trigger and target descriptions
 
 ## 3. Verification
-- [ ] 3.1 Run the unit tests
-- [ ] 3.2 Manual test per trigger: first run sets the starting point only; a new item is processed exactly once; the client's new mail indicator is unaffected
-- [ ] 3.3 Check whether fetching a beA message through beAstie changes its read status
+- [x] 3.1 Run the unit tests
+- [x] 3.2 Manual test per trigger: first run sets the starting point only; a new item is processed exactly once; the client's new mail indicator is unaffected
+- [x] 3.3 Check whether fetching a beA message through beAstie changes its read status

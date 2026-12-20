@@ -15,6 +15,6 @@
 - [x] 3.2 Unit tests `FolderMatchTest`, `BeaScanToolsTest`; `ServerToolDefinitionsTest` checks client/server parity
 
 ## 4. Verification
-- [ ] 4.1 Run the unit tests
-- [ ] 4.2 Chat: load the groups, move an e-mail into a new subfolder, search/read/file/move a beA message, list/file/delete a scan
-- [ ] 4.3 Scheduled: "new e-mail" prompt files the mail and moves it to "Erledigt"; same for beA and scans
+- [x] 4.1 Run the unit tests
+- [x] 4.2 Chat: load the groups, move an e-mail into a new subfolder, search/read/file/move a beA message, list/file/delete a scan
+- [x] 4.3 Scheduled: "new e-mail" prompt files the mail and moves it to "Erledigt"; same for beA and scans

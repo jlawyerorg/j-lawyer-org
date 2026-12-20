@@ -7,6 +7,6 @@
 - [x] 2.2 Recommended trigger, target and tools documented in the migration header
 
 ## 3. Verification
-- [ ] 3.1 `ServerToolDefinitionsTest`: server and client parameters are identical
-- [ ] 3.2 After deployment, the prompts appear under "Zeitgesteuert", "Zeitgesteuert/Akte" and "Zeitgesteuert/Dokument" with "nur zeitgesteuert" set
-- [ ] 3.3 Test one prompt per category with "Jetzt ausführen": A4, A5, B1, D2, D3
+- [x] 3.1 `ServerToolDefinitionsTest`: server and client parameters are identical
+- [x] 3.2 After deployment, the prompts appear under "Zeitgesteuert", "Zeitgesteuert/Akte" and "Zeitgesteuert/Dokument" with "nur zeitgesteuert" set
+- [x] 3.3 Test one prompt per category with "Jetzt ausführen": A4, A5, B1, D2, D3

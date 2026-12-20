@@ -77,15 +77,15 @@
 
 ## 7. Testing
 
-- [ ] 7.1 Test tool calling round trip with Anthropic API (Claude)
-- [ ] 7.2 Test tool calling round trip with OpenAI-compatible API
-- [ ] 7.3 Test that actions without tools continue to work unchanged (backward compatibility)
-- [ ] 7.4 Test user denial of a tool call (LLM receives denial, produces answer without tool)
-- [ ] 7.5 Test multiple sequential tool calls in one conversation
-- [ ] 7.6 Test parallel tool calls (multiple tools in one LLM response)
-- [ ] 7.7 Test tool execution error handling (EJB exception sent as tool result)
-- [ ] 7.8 Test "always allow" persistence across client restarts
-- [ ] 7.9 Test "allow for session" cleared after client restart
-- [ ] 7.10 Test tool calling round trip with Ollama (tool-capable model)
-- [ ] 7.11 Test that tools are not sent when model has `supportsTools == false`
-- [ ] 7.12 Test that tools are not sent for non-chat request types
+- [x] 7.1 Test tool calling round trip with Anthropic API (Claude)
+- [x] 7.2 Test tool calling round trip with OpenAI-compatible API
+- [x] 7.3 Test that actions without tools continue to work unchanged (backward compatibility)
+- [x] 7.4 Test user denial of a tool call (LLM receives denial, produces answer without tool)
+- [x] 7.5 Test multiple sequential tool calls in one conversation
+- [x] 7.6 Test parallel tool calls (multiple tools in one LLM response)
+- [x] 7.7 Test tool execution error handling (EJB exception sent as tool result)
+- [x] 7.8 Test "always allow" persistence across client restarts
+- [x] 7.9 Test "allow for session" cleared after client restart
+- [x] 7.10 Test tool calling round trip with Ollama (tool-capable model)
+- [x] 7.11 Test that tools are not sent when model has `supportsTools == false`
+- [x] 7.12 Test that tools are not sent for non-chat request types

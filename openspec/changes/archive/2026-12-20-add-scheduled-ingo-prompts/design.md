@@ -105,6 +105,11 @@ layer calls only methods that take an explicit `principalId` and checks permissi
 `SecurityUtils.checkGroupsForCase(principalId, ...)`. Missing variants are added as
 Local-only overloads.
 
+**Decision (task 1.1):** the preferred variant is implemented. `ScheduleIdentity.runAs` takes
+`SecurityDomain.getCurrent()`, derives the owner's identity with
+`getAnonymousSecurityIdentity().createRunAsIdentity(principalId, false)` and runs the action
+inside `identity.runAs(...)`. The fallback with explicit `principalId` overloads is not needed.
+
 Either way, before every run:
 - the owner must still exist and still have `aiAgentRole`, otherwise the run is skipped with
   status `SKIPPED` and the schedule is paused

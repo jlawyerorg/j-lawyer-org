@@ -14,5 +14,5 @@
 - [x] 3.3 `ScheduleOfferMenu`: separate group "für neue Dokumente in dieser Akte:", toggling with the template's target type
 
 ## 4. Verification
-- [ ] 4.1 Run `ScheduleSignatureTest`
-- [ ] 4.2 Manual test: enable and disable for a case, for new documents in a case and for a document, check other users' activations, check that users without the AI agent role do not see the menu
+- [x] 4.1 Run `ScheduleSignatureTest`
+- [x] 4.2 Manual test: enable and disable for a case, for new documents in a case and for a document, check other users' activations, check that users without the AI agent role do not see the menu

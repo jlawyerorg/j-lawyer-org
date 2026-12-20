@@ -6,5 +6,5 @@
 - [x] 2.1 `AiScheduleEditorDialog`: tag tables with a row per list tag value, stored as `name=value`
 
 ## 3. Verification
-- [ ] 3.1 Run `ScheduleTargetsTagFilterTest` and `ScheduleSignatureTest`
-- [ ] 3.2 Manual test: schedule for cases with a list tag value and for new documents with a document list tag value
+- [x] 3.1 Run `ScheduleTargetsTagFilterTest` and `ScheduleSignatureTest`
+- [x] 3.2 Manual test: schedule for cases with a list tag value and for new documents with a document list tag value
