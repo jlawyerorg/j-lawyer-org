@@ -759,10 +759,17 @@ public class AddressFromClipboardDialog extends javax.swing.JDialog {
                 this.extractCapability = capabilities.get(capabilities.keySet().iterator().next()).get(0);
                 this.extractConfig = capabilities.keySet().iterator().next();
                 this.cmdExtract.setEnabled(true);
+            } else {
+                this.cmdExtract.setEnabled(false);
+                this.cmdExtract.setToolTipText(AssistantAccess.MSG_NO_EXTRACT_CAPABILITY_TOOLTIP);
             }
         } catch (Exception ex) {
-            log.error(ex);
-            JOptionPane.showMessageDialog(this, "" + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+            // the AI extraction is optional - the manual assignment of attributes is still available
+            log.warn("Unable to load assistant capabilities for extracting contact data", ex);
+            this.extractCapability = null;
+            this.extractConfig = null;
+            this.cmdExtract.setEnabled(false);
+            this.cmdExtract.setToolTipText(AssistantAccess.MSG_NO_EXTRACT_CAPABILITY_TOOLTIP);
         }
     }
 
@@ -912,6 +919,7 @@ public class AddressFromClipboardDialog extends javax.swing.JDialog {
         });
 
         cmdExtract.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/j-lawyer-ai.png"))); // NOI18N
+        cmdExtract.setEnabled(false);
         cmdExtract.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
                 cmdExtractActionPerformed(evt);
@@ -970,6 +978,11 @@ public class AddressFromClipboardDialog extends javax.swing.JDialog {
     }//GEN-LAST:event_cmdCloseActionPerformed
 
     private void cmdExtractActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdExtractActionPerformed
+        if (this.extractCapability == null || this.extractConfig == null) {
+            JOptionPane.showMessageDialog(this, AssistantAccess.MSG_NO_EXTRACT_CAPABILITY, com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_HINT, JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
         DefaultTableModel tm = (DefaultTableModel) this.tblAttributes.getModel();
         tm.setRowCount(0);
 

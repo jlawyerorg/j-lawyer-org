@@ -792,6 +792,15 @@ public class AssistantAccess {
         });
     }
 
+    /**
+     * Tooltip for "analyse text" buttons when no assistant offers the extraction of attributes.
+     */
+    public static final String MSG_NO_EXTRACT_CAPABILITY_TOOLTIP = "Kein KI-Anbieter mit Extraktionsfunktion verfügbar. Assistent Ingo kann unter Einstellungen - Assistent Ingo - Ingo-Server eingerichtet werden.";
+    /**
+     * Message shown when an extraction is requested although no assistant offers it.
+     */
+    public static final String MSG_NO_EXTRACT_CAPABILITY = "Es ist kein KI-Anbieter mit Extraktionsfunktion konfiguriert.\nAssistent Ingo kann unter Einstellungen - Assistent Ingo - Ingo-Server eingerichtet werden.\nDie Attribute können weiterhin manuell durch Markieren der relevanten Zeilen zugeordnet werden.";
+
     public static final String MSG_ANONYMIZE_FILES = "Dateien (Audio, Bild, PDF) können nicht anonymisiert werden. Die Anfrage wurde nicht gesendet.";
 
     /**

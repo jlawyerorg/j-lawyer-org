@@ -139,6 +139,7 @@
         </Property>
         <Property name="text" type="java.lang.String" value="Text analysieren"/>
         <Property name="toolTipText" type="java.lang.String" value="der Text wird von Ingo analysiert und es wird ein Vorschlag f&#xfc;r die Daten&#xfc;bernahme gemacht"/>
+        <Property name="enabled" type="boolean" value="false"/>
       </Properties>
       <Events>
         <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdExtractActionPerformed"/>
