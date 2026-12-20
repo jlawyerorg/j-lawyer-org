@@ -864,6 +864,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private DecimalFormat accountEntryFormat = new DecimalFormat("#,##0.00");
 
     private ArchiveFileBean dto = null;
+    // one-click time tracking in the case header
+    private TimesheetQuickStart timesheetQuickStart = null;
     private String openedFromEditorClass = null;
     private Image backgroundImage = null;
 
@@ -1042,6 +1044,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         }
 
         this.applyModernLook();
+        this.timesheetQuickStart = new TimesheetQuickStart(this.cmdTimesheetQuickStart, this::timesheetCreatedByQuickStart);
 
         this.messageSendPanel1.setMessageConsumer(this);
         this.messageSendPanel1.setUsers(UserSettings.getInstance().getMessagingEnabledUsers());
@@ -1275,6 +1278,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         b.subscribeConsumer(this, Event.TYPE_REVIEWUPDATED);
         b.subscribeConsumer(this, Event.TYPE_INSTANTMESSAGING_MESSAGEDELETED);
         b.subscribeConsumer(this, Event.TYPE_INSTANTMESSAGING_NEWMESSAGES);
+        b.subscribeConsumer(this, Event.TYPE_OPENTIMESHEETPOSITIONS);
 
         this.aiChatHistoryPanel.setCaseContext(null, this);
 
@@ -2478,6 +2482,9 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.cmdAddNote.setEnabled(!readOnly && !archived);
         this.cmdHeaderAddNote.setEnabled(!readOnly && !archived);
         this.cmdTimesheetLog.setEnabled(!readOnly && !archived);
+        if (this.timesheetQuickStart != null) {
+            this.timesheetQuickStart.setAllowed(!readOnly && !archived);
+        }
         this.cmdUploadDocument.setEnabled(!readOnly && !archived);
 
         this.cmdSearchClient.setEnabled(!readOnly && !archived);
@@ -2928,6 +2935,9 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.dto = inDto;
         this.lastPreviewDocId=null;
         log.info("[AKTE-LOAD] setArchiveFileDTO: DTO zugewiesen");
+        if (this.timesheetQuickStart != null) {
+            this.timesheetQuickStart.setCase(this.dto);
+        }
 
         if (this.dto != null) {
             this.cmdEditCaseNumber.setEnabled(UserUtils.isCurrentUserAdmin());
@@ -3186,6 +3196,9 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     public void clearInputs() {
         this.dto = null;
+        if (this.timesheetQuickStart != null) {
+            this.timesheetQuickStart.setCase(null);
+        }
         this.cmdIngoChat.setEnabled(false);
         this.cmdCaseNetwork.setEnabled(false);
         this.aiChatHistoryPanel.setCaseContext(null, this);
@@ -3724,11 +3737,13 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         cmdBackToSearch = new javax.swing.JButton();
         cmdExportHtml = new javax.swing.JButton();
         cmdSave = new javax.swing.JButton();
+        pnlHeaderTimesheet = new com.jdimension.jlawyer.client.ui.theme.GlassCardPanel();
+        cmdTimesheetQuickStart = new javax.swing.JButton();
+        cmdTimesheetLog = new javax.swing.JButton();
         pnlHeaderRight = new com.jdimension.jlawyer.client.ui.theme.GlassCardPanel();
         cmdHeaderAddNote = new javax.swing.JButton();
         cmdFavoriteDocuments = new javax.swing.JButton();
         togCaseSync = new javax.swing.JToggleButton();
-        cmdTimesheetLog = new javax.swing.JButton();
         cmdSendInstantMessage = new javax.swing.JButton();
         cmdIngoChat = new javax.swing.JButton();
 
@@ -5877,6 +5892,45 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 .addContainerGap())
         );
 
+        pnlHeaderTimesheet.setOpaque(false);
+
+        cmdTimesheetQuickStart.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons32/material/baseline_play_circle_black_48dp.png"))); // NOI18N
+        cmdTimesheetQuickStart.setToolTipText("Zeiterfassung starten");
+        cmdTimesheetQuickStart.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdTimesheetQuickStartActionPerformed(evt);
+            }
+        });
+
+        cmdTimesheetLog.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_timer_black_48dp.png"))); // NOI18N
+        cmdTimesheetLog.setToolTipText("Zeit erfassen");
+        cmdTimesheetLog.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdTimesheetLogActionPerformed(evt);
+            }
+        });
+
+        org.jdesktop.layout.GroupLayout pnlHeaderTimesheetLayout = new org.jdesktop.layout.GroupLayout(pnlHeaderTimesheet);
+        pnlHeaderTimesheet.setLayout(pnlHeaderTimesheetLayout);
+        pnlHeaderTimesheetLayout.setHorizontalGroup(
+            pnlHeaderTimesheetLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
+            .add(pnlHeaderTimesheetLayout.createSequentialGroup()
+                .addContainerGap()
+                .add(cmdTimesheetQuickStart)
+                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                .add(cmdTimesheetLog)
+                .addContainerGap())
+        );
+        pnlHeaderTimesheetLayout.setVerticalGroup(
+            pnlHeaderTimesheetLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
+            .add(pnlHeaderTimesheetLayout.createSequentialGroup()
+                .addContainerGap()
+                .add(pnlHeaderTimesheetLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.CENTER)
+                    .add(cmdTimesheetQuickStart)
+                    .add(cmdTimesheetLog))
+                .addContainerGap())
+        );
+
         cmdHeaderAddNote.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/easymoblog.png"))); // NOI18N
         cmdHeaderAddNote.setToolTipText("neue Notiz hinzufügen");
         cmdHeaderAddNote.addActionListener(new java.awt.event.ActionListener() {
@@ -5907,14 +5961,6 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         });
 
-        cmdTimesheetLog.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_timer_black_48dp.png"))); // NOI18N
-        cmdTimesheetLog.setToolTipText("Zeit erfassen");
-        cmdTimesheetLog.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                cmdTimesheetLogActionPerformed(evt);
-            }
-        });
-
         cmdSendInstantMessage.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_chat_blue_48dp.png"))); // NOI18N
         cmdSendInstantMessage.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -5940,8 +5986,6 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 .addContainerGap()
                 .add(cmdIngoChat)
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                .add(cmdTimesheetLog)
-                .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(togCaseSync)
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(cmdFavoriteDocuments)
@@ -5957,7 +6001,6 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 .addContainerGap()
                 .add(pnlHeaderRightLayout.createParallelGroup(org.jdesktop.layout.GroupLayout.CENTER)
                     .add(cmdIngoChat)
-                    .add(cmdTimesheetLog)
                     .add(togCaseSync)
                     .add(cmdFavoriteDocuments)
                     .add(cmdHeaderAddNote)
@@ -5981,6 +6024,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(lblPanelTitle, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(pnlHeaderTimesheet, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(pnlHeaderRight, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)))
                 .addContainerGap())
         );
@@ -5993,6 +6038,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     .add(layout.createParallelGroup(org.jdesktop.layout.GroupLayout.TRAILING, false)
                         .add(org.jdesktop.layout.GroupLayout.LEADING, lblPanelTitle, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .add(org.jdesktop.layout.GroupLayout.LEADING, jLabel2, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                    .add(pnlHeaderTimesheet, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                     .add(pnlHeaderRight, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(lblHeaderInfo)
@@ -9834,6 +9880,28 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     }//GEN-LAST:event_cmdNewTimesheetActionPerformed
 
+    private void cmdTimesheetQuickStartActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdTimesheetQuickStartActionPerformed
+        if (this.timesheetQuickStart != null) {
+            this.timesheetQuickStart.toggle();
+        }
+    }//GEN-LAST:event_cmdTimesheetQuickStartActionPerformed
+
+    /**
+     * Shows a timesheet project that was created automatically by the quick start button.
+     *
+     * @param timesheet the new project
+     */
+    private void timesheetCreatedByQuickStart(Timesheet timesheet) {
+        if (this.dto == null || timesheet == null) {
+            return;
+        }
+        TimesheetEntryPanel tp = new TimesheetEntryPanel(this);
+        tp.setEntry(this.dto, timesheet);
+        this.pnlTimesheets.add(tp);
+        this.pnlTimesheets.revalidate();
+        this.checkTimesheetLimits();
+    }
+
     private void cmdTimesheetLogActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdTimesheetLogActionPerformed
         TimesheetLogDialog dlg = new TimesheetLogDialog(EditorsRegistry.getInstance().getMainWindow(), true, this.dto.getId());
         FrameUtils.centerDialog(dlg, EditorsRegistry.getInstance().getMainWindow());
@@ -11296,6 +11364,13 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     @Override
     public void onEvent(Event e) {
+        if (e instanceof com.jdimension.jlawyer.client.events.OpenTimesheetPositionsEvent) {
+            // a timesheet position may have been started or stopped elsewhere
+            if (this.timesheetQuickStart != null && this.cmdTimesheetQuickStart.isShowing()) {
+                SwingUtilities.invokeLater(() -> this.timesheetQuickStart.refresh());
+            }
+            return;
+        }
         if (e instanceof DocumentAddedEvent) {
             if (this.dto != null) {
                 // can be null in subclass of ArchiveFilePanel
@@ -11803,6 +11878,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JButton cmdSendInstantMessage;
     private javax.swing.JButton cmdShowHistorySelector;
     private javax.swing.JButton cmdTimesheetLog;
+    private javax.swing.JButton cmdTimesheetQuickStart;
     protected javax.swing.JButton cmdToEditMode;
     private javax.swing.JButton cmdUploadDocument;
     private javax.swing.JPopupMenu documentsPopup;
@@ -11956,6 +12032,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JPanel pnlAddForms;
     private javax.swing.JPanel pnlClaimLedgers;
     private com.jdimension.jlawyer.client.ui.theme.GlassCardPanel pnlHeaderRight;
+    private com.jdimension.jlawyer.client.ui.theme.GlassCardPanel pnlHeaderTimesheet;
     private javax.swing.JPanel pnlInvoices;
     protected com.jdimension.jlawyer.client.editors.files.InvolvedPartiesPanel pnlInvolvedParties;
     protected javax.swing.JPanel pnlLinkedCases;
@@ -12300,7 +12377,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         // file number and name are the most important information of the whole view
         com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleContextTitle(this.lblPanelTitle, this.lblHeaderInfo);
         com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleHeaderButtons(this.cmdBackToSearch, this.cmdPrint, this.cmdExportHtml,
-                this.cmdToEditMode, this.cmdSave, this.cmdIngoChat, this.cmdTimesheetLog, this.togCaseSync,
+                this.cmdToEditMode, this.cmdSave, this.cmdIngoChat, this.cmdTimesheetQuickStart, this.cmdTimesheetLog, this.togCaseSync,
                 this.cmdFavoriteDocuments, this.cmdHeaderAddNote, this.cmdSendInstantMessage);
 
         com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleMainTabs(this.tabPaneArchiveFile);

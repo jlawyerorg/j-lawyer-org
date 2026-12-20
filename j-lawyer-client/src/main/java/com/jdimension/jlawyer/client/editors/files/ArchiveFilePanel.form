@@ -661,6 +661,8 @@
                       <EmptySpace max="-2" attributes="0"/>
                       <Component id="lblPanelTitle" max="32767" attributes="0"/>
                       <EmptySpace max="-2" attributes="0"/>
+                      <Component id="pnlHeaderTimesheet" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace max="-2" attributes="0"/>
                       <Component id="pnlHeaderRight" min="-2" max="-2" attributes="0"/>
                   </Group>
               </Group>
@@ -678,6 +680,7 @@
                       <Component id="lblPanelTitle" alignment="0" max="32767" attributes="0"/>
                       <Component id="jLabel2" alignment="0" max="32767" attributes="0"/>
                   </Group>
+                  <Component id="pnlHeaderTimesheet" alignment="2" min="-2" max="-2" attributes="0"/>
                   <Component id="pnlHeaderRight" alignment="2" min="-2" max="-2" attributes="0"/>
               </Group>
               <EmptySpace max="-2" attributes="0"/>
@@ -3708,6 +3711,61 @@
         </Component>
       </SubComponents>
     </Container>
+    <Container class="com.jdimension.jlawyer.client.ui.theme.GlassCardPanel" name="pnlHeaderTimesheet">
+      <Properties>
+        <Property name="opaque" type="boolean" value="false"/>
+      </Properties>
+
+      <Layout>
+        <DimensionLayout dim="0">
+          <Group type="103" groupAlignment="0" attributes="0">
+              <Group type="102" attributes="0">
+                  <EmptySpace max="-2" attributes="0"/>
+                  <Component id="cmdTimesheetQuickStart" min="-2" max="-2" attributes="0"/>
+                  <EmptySpace max="-2" attributes="0"/>
+                  <Component id="cmdTimesheetLog" min="-2" max="-2" attributes="0"/>
+                  <EmptySpace max="-2" attributes="0"/>
+              </Group>
+          </Group>
+        </DimensionLayout>
+        <DimensionLayout dim="1">
+          <Group type="103" groupAlignment="0" attributes="0">
+              <Group type="102" alignment="0" attributes="0">
+                  <EmptySpace max="-2" attributes="0"/>
+                  <Group type="103" groupAlignment="2" attributes="0">
+                      <Component id="cmdTimesheetQuickStart" alignment="2" min="-2" max="-2" attributes="0"/>
+                      <Component id="cmdTimesheetLog" alignment="2" min="-2" max="-2" attributes="0"/>
+                  </Group>
+                  <EmptySpace max="-2" attributes="0"/>
+              </Group>
+          </Group>
+        </DimensionLayout>
+      </Layout>
+      <SubComponents>
+        <Component class="javax.swing.JButton" name="cmdTimesheetQuickStart">
+          <Properties>
+            <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+              <Image iconType="3" name="/icons32/material/baseline_play_circle_black_48dp.png"/>
+            </Property>
+            <Property name="toolTipText" type="java.lang.String" value="Zeiterfassung starten"/>
+          </Properties>
+          <Events>
+            <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdTimesheetQuickStartActionPerformed"/>
+          </Events>
+        </Component>
+        <Component class="javax.swing.JButton" name="cmdTimesheetLog">
+          <Properties>
+            <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+              <Image iconType="3" name="/icons16/material/baseline_timer_black_48dp.png"/>
+            </Property>
+            <Property name="toolTipText" type="java.lang.String" value="Zeit erfassen"/>
+          </Properties>
+          <Events>
+            <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdTimesheetLogActionPerformed"/>
+          </Events>
+        </Component>
+      </SubComponents>
+    </Container>
     <Container class="com.jdimension.jlawyer.client.ui.theme.GlassCardPanel" name="pnlHeaderRight">
       <Properties>
         <Property name="opaque" type="boolean" value="false"/>
@@ -3719,8 +3777,6 @@
               <Group type="102" attributes="0">
                   <EmptySpace max="-2" attributes="0"/>
                   <Component id="cmdIngoChat" min="-2" max="-2" attributes="0"/>
-                  <EmptySpace max="-2" attributes="0"/>
-                  <Component id="cmdTimesheetLog" min="-2" max="-2" attributes="0"/>
                   <EmptySpace max="-2" attributes="0"/>
                   <Component id="togCaseSync" min="-2" max="-2" attributes="0"/>
                   <EmptySpace max="-2" attributes="0"/>
@@ -3739,7 +3795,6 @@
                   <EmptySpace max="-2" attributes="0"/>
                   <Group type="103" groupAlignment="2" attributes="0">
                       <Component id="cmdIngoChat" alignment="2" min="-2" max="-2" attributes="0"/>
-                      <Component id="cmdTimesheetLog" alignment="2" min="-2" max="-2" attributes="0"/>
                       <Component id="togCaseSync" alignment="2" min="-2" max="-2" attributes="0"/>
                       <Component id="cmdFavoriteDocuments" alignment="2" min="-2" max="-2" attributes="0"/>
                       <Component id="cmdHeaderAddNote" alignment="2" min="-2" max="-2" attributes="0"/>
@@ -3786,17 +3841,6 @@
           </Properties>
           <Events>
             <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="togCaseSyncActionPerformed"/>
-          </Events>
-        </Component>
-        <Component class="javax.swing.JButton" name="cmdTimesheetLog">
-          <Properties>
-            <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
-              <Image iconType="3" name="/icons16/material/baseline_timer_black_48dp.png"/>
-            </Property>
-            <Property name="toolTipText" type="java.lang.String" value="Zeit erfassen"/>
-          </Properties>
-          <Events>
-            <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdTimesheetLogActionPerformed"/>
           </Events>
         </Component>
         <Component class="javax.swing.JButton" name="cmdSendInstantMessage">

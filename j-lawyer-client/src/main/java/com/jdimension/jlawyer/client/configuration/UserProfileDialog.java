@@ -673,7 +673,11 @@ import com.jdimension.jlawyer.client.editors.webview.WebViewHtmlEditorPanel;
 import com.jdimension.jlawyer.client.utils.ComponentUtils;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.client.utils.StringUtils;
+import com.jdimension.jlawyer.client.editors.files.TimesheetDescriptionSuggestions;
+import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
+import com.jdimension.jlawyer.persistence.TimesheetPositionTemplate;
+import java.text.DecimalFormat;
 import com.jdimension.jlawyer.persistence.Group;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.services.SystemManagementRemote;
@@ -973,6 +977,8 @@ public class UserProfileDialog extends javax.swing.JDialog {
             }
         });
 
+        this.initTimesheetDefaults(uset);
+
         // Populate default HTML font combobox
         String[] fontNames = WebViewHtmlEditorPanel.getAvailableFontNames();
         this.cmbDefaultHtmlFont.setModel(new DefaultComboBoxModel<>(fontNames));
@@ -1053,6 +1059,66 @@ public class UserProfileDialog extends javax.swing.JDialog {
 
     }
 
+    private void initTimesheetDefaults(UserSettings uset) {
+        TimesheetDescriptionSuggestions.bindButton(this.cmdTimesheetDefaultActivitySuggestions, this.taTimesheetDefaultActivity);
+        TimesheetDescriptionSuggestions.installContextMenu(this.taTimesheetDefaultActivity);
+        this.taTimesheetDefaultActivity.setText(uset.getSetting(UserSettings.CONF_TIMESHEET_DEFAULT_ACTIVITY, ""));
+        this.taTimesheetDefaultActivity.setCaretPosition(0);
+
+        this.cmbTimesheetDefaultTemplate.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                Object display = value;
+                if (value instanceof TimesheetPositionTemplate) {
+                    TimesheetPositionTemplate tpl = (TimesheetPositionTemplate) value;
+                    display = tpl.getName() + (tpl.getUnitPrice() == null ? "" : " (" + new DecimalFormat("0.00").format(tpl.getUnitPrice()) + ")");
+                } else if (value == null || "".equals(value)) {
+                    display = " ";
+                }
+                return super.getListCellRendererComponent(list, display, index, isSelected, cellHasFocus);
+            }
+        });
+        DefaultComboBoxModel tplModel = new DefaultComboBoxModel();
+        tplModel.addElement("");
+        String defaultTemplateId = uset.getSetting(UserSettings.CONF_TIMESHEET_DEFAULT_TEMPLATE, "");
+        Object selectedTemplate = "";
+        try {
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+            java.util.List<TimesheetPositionTemplate> templates = locator.lookupTimesheetServiceRemote().getAllTimesheetPositionTemplates();
+            templates.sort((t1, t2) -> String.valueOf(t1.getName()).compareToIgnoreCase(String.valueOf(t2.getName())));
+            for (TimesheetPositionTemplate tpl : templates) {
+                tplModel.addElement(tpl);
+                if (tpl.getId() != null && tpl.getId().equals(defaultTemplateId)) {
+                    selectedTemplate = tpl;
+                }
+            }
+        } catch (Throwable t) {
+            log.error("Unable to load timesheet position templates", t);
+        }
+        this.cmbTimesheetDefaultTemplate.setModel(tplModel);
+        this.cmbTimesheetDefaultTemplate.setSelectedItem(selectedTemplate);
+
+        DefaultComboBoxModel<String> intervalModel = new DefaultComboBoxModel<>();
+        intervalModel.addElement("");
+        AppOptionGroupBean[] intervals = ClientSettings.getInstance().getTimesheetIntervals();
+        if (intervals != null) {
+            ArrayList<Integer> values = new ArrayList<>();
+            for (AppOptionGroupBean o : intervals) {
+                try {
+                    values.add(Integer.valueOf(o.getValue().trim()));
+                } catch (Exception ex) {
+                    log.warn("Invalid timesheet interval option: " + o.getValue());
+                }
+            }
+            java.util.Collections.sort(values);
+            for (Integer v : values) {
+                intervalModel.addElement(v.toString());
+            }
+        }
+        this.cmbTimesheetDefaultInterval.setModel(intervalModel);
+        this.cmbTimesheetDefaultInterval.setSelectedItem(uset.getSetting(UserSettings.CONF_TIMESHEET_DEFAULT_INTERVAL, "").trim());
+    }
+
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -1099,6 +1165,17 @@ public class UserProfileDialog extends javax.swing.JDialog {
         lblDefaultNotice = new javax.swing.JLabel();
         scrollDefaultNotice = new javax.swing.JScrollPane();
         txtDefaultNotice = new javax.swing.JTextArea();
+        pnlTimesheetDefaults = new javax.swing.JPanel();
+        lblTimesheetDefaultTemplate = new javax.swing.JLabel();
+        cmbTimesheetDefaultTemplate = new javax.swing.JComboBox();
+        lblTimesheetDefaultInterval = new javax.swing.JLabel();
+        cmbTimesheetDefaultInterval = new javax.swing.JComboBox<>();
+        lblTimesheetDefaultIntervalUnit = new javax.swing.JLabel();
+        lblTimesheetDefaultActivity = new javax.swing.JLabel();
+        scrollTimesheetDefaultActivity = new javax.swing.JScrollPane();
+        taTimesheetDefaultActivity = new javax.swing.JTextArea();
+        cmdTimesheetDefaultActivitySuggestions = new javax.swing.JButton();
+        lblTimesheetDefaultsHint = new javax.swing.JLabel();
         jPanel5 = new javax.swing.JPanel();
         jLabel8 = new javax.swing.JLabel();
         cmbDefaultHtmlFont = new javax.swing.JComboBox<>();
@@ -1376,6 +1453,79 @@ public class UserProfileDialog extends javax.swing.JDialog {
 
         jTabbedPane1.addTab("Neue Akten", jPanel4);
 
+        lblTimesheetDefaultTemplate.setText("Standard-Stundensatz:");
+
+        lblTimesheetDefaultInterval.setText("Standardtaktung:");
+
+        cmbTimesheetDefaultInterval.setEditable(true);
+
+        lblTimesheetDefaultIntervalUnit.setText("Minuten");
+
+        lblTimesheetDefaultActivity.setText("Standard-Tätigkeit:");
+
+        taTimesheetDefaultActivity.setColumns(20);
+        taTimesheetDefaultActivity.setLineWrap(true);
+        taTimesheetDefaultActivity.setRows(3);
+        taTimesheetDefaultActivity.setWrapStyleWord(true);
+        scrollTimesheetDefaultActivity.setViewportView(taTimesheetDefaultActivity);
+
+        cmdTimesheetDefaultActivitySuggestions.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/format_list_bulleted_20dp_0E72B5.png"))); // NOI18N
+        cmdTimesheetDefaultActivitySuggestions.setToolTipText("Tätigkeit einfügen");
+
+        lblTimesheetDefaultsHint.setFont(lblTimesheetDefaultsHint.getFont().deriveFont((lblTimesheetDefaultsHint.getFont().getStyle() | java.awt.Font.ITALIC)));
+        lblTimesheetDefaultsHint.setText("<html>Diese Werte werden für die Zeiterfassung per Start-Button im Aktenkopf verwendet. Stundensatz und Taktung werden benötigt, wenn dabei ein Zeiterfassungsprojekt automatisch angelegt wird.</html>");
+
+        javax.swing.GroupLayout pnlTimesheetDefaultsLayout = new javax.swing.GroupLayout(pnlTimesheetDefaults);
+        pnlTimesheetDefaults.setLayout(pnlTimesheetDefaultsLayout);
+        pnlTimesheetDefaultsLayout.setHorizontalGroup(
+            pnlTimesheetDefaultsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(pnlTimesheetDefaultsLayout.createSequentialGroup()
+                .addContainerGap()
+                .addGroup(pnlTimesheetDefaultsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(lblTimesheetDefaultsHint, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                    .addGroup(pnlTimesheetDefaultsLayout.createSequentialGroup()
+                        .addGroup(pnlTimesheetDefaultsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(lblTimesheetDefaultTemplate)
+                            .addComponent(lblTimesheetDefaultInterval)
+                            .addComponent(lblTimesheetDefaultActivity))
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addGroup(pnlTimesheetDefaultsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(cmbTimesheetDefaultTemplate, 0, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addGroup(pnlTimesheetDefaultsLayout.createSequentialGroup()
+                                .addComponent(cmbTimesheetDefaultInterval, javax.swing.GroupLayout.PREFERRED_SIZE, 100, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addComponent(lblTimesheetDefaultIntervalUnit)
+                                .addGap(0, 0, Short.MAX_VALUE))
+                            .addGroup(pnlTimesheetDefaultsLayout.createSequentialGroup()
+                                .addComponent(scrollTimesheetDefaultActivity)
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addComponent(cmdTimesheetDefaultActivitySuggestions)))))
+                .addContainerGap())
+        );
+        pnlTimesheetDefaultsLayout.setVerticalGroup(
+            pnlTimesheetDefaultsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(pnlTimesheetDefaultsLayout.createSequentialGroup()
+                .addContainerGap()
+                .addGroup(pnlTimesheetDefaultsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(lblTimesheetDefaultTemplate)
+                    .addComponent(cmbTimesheetDefaultTemplate, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(pnlTimesheetDefaultsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(lblTimesheetDefaultInterval)
+                    .addComponent(cmbTimesheetDefaultInterval, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(lblTimesheetDefaultIntervalUnit))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addGroup(pnlTimesheetDefaultsLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(lblTimesheetDefaultActivity)
+                    .addComponent(scrollTimesheetDefaultActivity, javax.swing.GroupLayout.PREFERRED_SIZE, 70, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(cmdTimesheetDefaultActivitySuggestions))
+                .addGap(18, 18, 18)
+                .addComponent(lblTimesheetDefaultsHint)
+                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+        );
+
+        jTabbedPane1.addTab("Zeiterfassung", pnlTimesheetDefaults);
+
         jLabel8.setText("Standardschriftart für formatierte E-Mails und Notizen:");
 
         cmbDefaultHtmlFont.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
@@ -1505,6 +1655,22 @@ public class UserProfileDialog extends javax.swing.JDialog {
 
     private void cmdSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSaveActionPerformed
 
+        Object intervalItem = this.cmbTimesheetDefaultInterval.getEditor().getItem();
+        String timesheetInterval = intervalItem == null ? "" : intervalItem.toString().trim();
+        if (!timesheetInterval.isEmpty()) {
+            boolean valid;
+            try {
+                valid = Integer.parseInt(timesheetInterval) > 0;
+            } catch (NumberFormatException nfe) {
+                valid = false;
+            }
+            if (!valid) {
+                this.jTabbedPane1.setSelectedComponent(this.pnlTimesheetDefaults);
+                JOptionPane.showMessageDialog(this, "Die Standardtaktung muss eine ganze Zahl größer 0 (Minuten) sein.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_WARNING, JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+        }
+
         UserSettings settings = UserSettings.getInstance();
         String avatar = this.names[this.cmbAvatar.getSelectedIndex()].toString();
         settings.setSetting(UserSettings.USER_AVATAR, avatar);
@@ -1539,6 +1705,16 @@ public class UserProfileDialog extends javax.swing.JDialog {
         }
         settings.setSettingArray(UserSettings.CONF_CASE_DEFAULT_ALLOWEDGROUPS, checkedGroupIds.toArray(new String[0]));
         settings.setSetting(UserSettings.CONF_CASE_DEFAULT_NOTICE, this.txtDefaultNotice.getText());
+
+        // Save timesheet defaults
+        Object selectedTemplate = this.cmbTimesheetDefaultTemplate.getSelectedItem();
+        if (selectedTemplate instanceof TimesheetPositionTemplate) {
+            settings.setSetting(UserSettings.CONF_TIMESHEET_DEFAULT_TEMPLATE, ((TimesheetPositionTemplate) selectedTemplate).getId());
+        } else {
+            settings.setSetting(UserSettings.CONF_TIMESHEET_DEFAULT_TEMPLATE, "");
+        }
+        settings.setSetting(UserSettings.CONF_TIMESHEET_DEFAULT_INTERVAL, timesheetInterval);
+        settings.setSetting(UserSettings.CONF_TIMESHEET_DEFAULT_ACTIVITY, this.taTimesheetDefaultActivity.getText().trim());
 
         // Save AI tool permissions
         ToolRegistry toolReg = new ToolRegistry();
@@ -1681,10 +1857,13 @@ public class UserProfileDialog extends javax.swing.JDialog {
     private javax.swing.JComboBox<String> cmbDefaultHtmlFont;
     private javax.swing.JComboBox<String> cmbDefaultHtmlFontSize;
     private javax.swing.JComboBox<String> cmbDefaultOwnerGroup;
+    private javax.swing.JComboBox<String> cmbTimesheetDefaultInterval;
+    private javax.swing.JComboBox cmbTimesheetDefaultTemplate;
     private javax.swing.JButton cmdChangePassword;
     private javax.swing.JButton cmdClose;
     private javax.swing.JButton cmdRevokeAllToolPermissions;
     private javax.swing.JButton cmdSave;
+    private javax.swing.JButton cmdTimesheetDefaultActivitySuggestions;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel16;
     private javax.swing.JLabel jLabel2;
@@ -1706,11 +1885,19 @@ public class UserProfileDialog extends javax.swing.JDialog {
     private javax.swing.JLabel lblDefaultNotice;
     private javax.swing.JLabel lblEmail;
     private javax.swing.JLabel lblGroup;
+    private javax.swing.JLabel lblTimesheetDefaultActivity;
+    private javax.swing.JLabel lblTimesheetDefaultInterval;
+    private javax.swing.JLabel lblTimesheetDefaultIntervalUnit;
+    private javax.swing.JLabel lblTimesheetDefaultTemplate;
+    private javax.swing.JLabel lblTimesheetDefaultsHint;
     private javax.swing.JPanel pnlAiToolPermissions;
+    private javax.swing.JPanel pnlTimesheetDefaults;
     private javax.swing.JScrollPane scrollAiToolPermissions;
     private javax.swing.JScrollPane scrollDefaultNotice;
+    private javax.swing.JScrollPane scrollTimesheetDefaultActivity;
     private javax.swing.JTable tblAiToolPermissions;
     private javax.swing.JTable tblDefaultAllowedGroups;
+    private javax.swing.JTextArea taTimesheetDefaultActivity;
     private javax.swing.JTextArea txtDefaultNotice;
     // End of variables declaration//GEN-END:variables
 }

@@ -538,6 +538,144 @@
             </Container>
           </SubComponents>
         </Container>
+        <Container class="javax.swing.JPanel" name="pnlTimesheetDefaults">
+          <Constraints>
+            <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.support.JTabbedPaneSupportLayout" value="org.netbeans.modules.form.compat2.layouts.support.JTabbedPaneSupportLayout$JTabbedPaneConstraintsDescription">
+              <JTabbedPaneConstraints tabName="Zeiterfassung">
+                <Property name="tabTitle" type="java.lang.String" value="Zeiterfassung"/>
+              </JTabbedPaneConstraints>
+            </Constraint>
+          </Constraints>
+
+          <Layout>
+            <DimensionLayout dim="0">
+              <Group type="103" groupAlignment="0" attributes="0">
+                  <Group type="102" attributes="0">
+                      <EmptySpace max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="0" attributes="0">
+                          <Component id="lblTimesheetDefaultsHint" max="32767" attributes="0"/>
+                          <Group type="102" attributes="0">
+                              <Group type="103" groupAlignment="0" attributes="0">
+                                  <Component id="lblTimesheetDefaultTemplate" alignment="0" min="-2" max="-2" attributes="0"/>
+                                  <Component id="lblTimesheetDefaultInterval" alignment="0" min="-2" max="-2" attributes="0"/>
+                                  <Component id="lblTimesheetDefaultActivity" alignment="0" min="-2" max="-2" attributes="0"/>
+                              </Group>
+                              <EmptySpace max="-2" attributes="0"/>
+                              <Group type="103" groupAlignment="0" attributes="0">
+                                  <Component id="cmbTimesheetDefaultTemplate" max="32767" attributes="0"/>
+                                  <Group type="102" attributes="0">
+                                      <Component id="cmbTimesheetDefaultInterval" min="-2" pref="100" max="-2" attributes="0"/>
+                                      <EmptySpace max="-2" attributes="0"/>
+                                      <Component id="lblTimesheetDefaultIntervalUnit" min="-2" max="-2" attributes="0"/>
+                                      <EmptySpace min="0" pref="0" max="32767" attributes="0"/>
+                                  </Group>
+                                  <Group type="102" attributes="0">
+                                      <Component id="scrollTimesheetDefaultActivity" max="32767" attributes="0"/>
+                                      <EmptySpace max="-2" attributes="0"/>
+                                      <Component id="cmdTimesheetDefaultActivitySuggestions" min="-2" max="-2" attributes="0"/>
+                                  </Group>
+                              </Group>
+                          </Group>
+                      </Group>
+                      <EmptySpace max="-2" attributes="0"/>
+                  </Group>
+              </Group>
+            </DimensionLayout>
+            <DimensionLayout dim="1">
+              <Group type="103" groupAlignment="0" attributes="0">
+                  <Group type="102" attributes="0">
+                      <EmptySpace max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                          <Component id="lblTimesheetDefaultTemplate" alignment="3" min="-2" max="-2" attributes="0"/>
+                          <Component id="cmbTimesheetDefaultTemplate" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="3" attributes="0">
+                          <Component id="lblTimesheetDefaultInterval" alignment="3" min="-2" max="-2" attributes="0"/>
+                          <Component id="cmbTimesheetDefaultInterval" alignment="3" min="-2" max="-2" attributes="0"/>
+                          <Component id="lblTimesheetDefaultIntervalUnit" alignment="3" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace max="-2" attributes="0"/>
+                      <Group type="103" groupAlignment="0" attributes="0">
+                          <Component id="lblTimesheetDefaultActivity" min="-2" max="-2" attributes="0"/>
+                          <Component id="scrollTimesheetDefaultActivity" min="-2" pref="70" max="-2" attributes="0"/>
+                          <Component id="cmdTimesheetDefaultActivitySuggestions" min="-2" max="-2" attributes="0"/>
+                      </Group>
+                      <EmptySpace type="separate" max="-2" attributes="0"/>
+                      <Component id="lblTimesheetDefaultsHint" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace max="32767" attributes="0"/>
+                  </Group>
+              </Group>
+            </DimensionLayout>
+          </Layout>
+          <SubComponents>
+            <Component class="javax.swing.JLabel" name="lblTimesheetDefaultTemplate">
+              <Properties>
+                <Property name="text" type="java.lang.String" value="Standard-Stundensatz:"/>
+              </Properties>
+            </Component>
+            <Component class="javax.swing.JComboBox" name="cmbTimesheetDefaultTemplate">
+            </Component>
+            <Component class="javax.swing.JLabel" name="lblTimesheetDefaultInterval">
+              <Properties>
+                <Property name="text" type="java.lang.String" value="Standardtaktung:"/>
+              </Properties>
+            </Component>
+            <Component class="javax.swing.JComboBox" name="cmbTimesheetDefaultInterval">
+              <Properties>
+                <Property name="editable" type="boolean" value="true"/>
+              </Properties>
+              <AuxValues>
+                <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;String&gt;"/>
+              </AuxValues>
+            </Component>
+            <Component class="javax.swing.JLabel" name="lblTimesheetDefaultIntervalUnit">
+              <Properties>
+                <Property name="text" type="java.lang.String" value="Minuten"/>
+              </Properties>
+            </Component>
+            <Component class="javax.swing.JLabel" name="lblTimesheetDefaultActivity">
+              <Properties>
+                <Property name="text" type="java.lang.String" value="Standard-T&#xe4;tigkeit:"/>
+              </Properties>
+            </Component>
+            <Container class="javax.swing.JScrollPane" name="scrollTimesheetDefaultActivity">
+              <AuxValues>
+                <AuxValue name="autoScrollPane" type="java.lang.Boolean" value="true"/>
+              </AuxValues>
+
+              <Layout class="org.netbeans.modules.form.compat2.layouts.support.JScrollPaneSupportLayout"/>
+              <SubComponents>
+                <Component class="javax.swing.JTextArea" name="taTimesheetDefaultActivity">
+                  <Properties>
+                    <Property name="columns" type="int" value="20"/>
+                    <Property name="lineWrap" type="boolean" value="true"/>
+                    <Property name="rows" type="int" value="3"/>
+                    <Property name="wrapStyleWord" type="boolean" value="true"/>
+                  </Properties>
+                </Component>
+              </SubComponents>
+            </Container>
+            <Component class="javax.swing.JButton" name="cmdTimesheetDefaultActivitySuggestions">
+              <Properties>
+                <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+                  <Image iconType="3" name="/icons16/material/format_list_bulleted_20dp_0E72B5.png"/>
+                </Property>
+                <Property name="toolTipText" type="java.lang.String" value="T&#xe4;tigkeit einf&#xfc;gen"/>
+              </Properties>
+            </Component>
+            <Component class="javax.swing.JLabel" name="lblTimesheetDefaultsHint">
+              <Properties>
+                <Property name="font" type="java.awt.Font" editor="org.netbeans.modules.form.editors2.FontEditor">
+                  <FontInfo relative="true">
+                    <Font component="lblTimesheetDefaultsHint" italic="true" property="font" relativeSize="true" size="0"/>
+                  </FontInfo>
+                </Property>
+                <Property name="text" type="java.lang.String" value="&lt;html&gt;Diese Werte werden f&#xfc;r die Zeiterfassung per Start-Button im Aktenkopf verwendet. Stundensatz und Taktung werden ben&#xf6;tigt, wenn dabei ein Zeiterfassungsprojekt automatisch angelegt wird.&lt;/html&gt;"/>
+              </Properties>
+            </Component>
+          </SubComponents>
+        </Container>
         <Container class="javax.swing.JPanel" name="jPanel5">
           <Constraints>
             <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.support.JTabbedPaneSupportLayout" value="org.netbeans.modules.form.compat2.layouts.support.JTabbedPaneSupportLayout$JTabbedPaneConstraintsDescription">

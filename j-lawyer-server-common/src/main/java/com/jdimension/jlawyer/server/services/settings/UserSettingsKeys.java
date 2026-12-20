@@ -777,6 +777,12 @@ public class UserSettingsKeys {
     public static final String CONF_CASE_DEFAULT_ALLOWEDGROUPS = "user.case.default.allowedgroups";
     // default content of the notice ("Notiz") of newly created cases
     public static final String CONF_CASE_DEFAULT_NOTICE = "user.case.default.notice";
+    // personal timesheet defaults for the quick start in the case header
+    // id of a TimesheetPositionTemplate
+    public static final String CONF_TIMESHEET_DEFAULT_TEMPLATE = "user.timesheet.default.template";
+    // interval in minutes, used when a timesheet project is created automatically
+    public static final String CONF_TIMESHEET_DEFAULT_INTERVAL = "user.timesheet.default.interval";
+    public static final String CONF_TIMESHEET_DEFAULT_ACTIVITY = "user.timesheet.default.activity";
     public static final String CONF_CASE_INVOICES_SORT = "user.case.invoices.sort";
     public static final String CONF_CASE_INVOICES_STATUSFILTER = "user.case.invoices.statusfilter";
 
