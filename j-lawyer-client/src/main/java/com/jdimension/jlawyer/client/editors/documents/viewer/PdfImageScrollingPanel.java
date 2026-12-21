@@ -670,6 +670,7 @@ import com.jdimension.jlawyer.client.utils.ThreadUtils;
 import com.jdimension.jlawyer.client.utils.einvoice.EInvoiceUtils;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.Graphics2D;
@@ -731,7 +732,14 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     private DocumentPreviewSaveCallback saveCallback = null;
 
     private boolean rendering = false;
-    
+
+    // scroll position to restore after a zoom change has re-rendered all pages:
+    // page index and the relative vertical / horizontal offsets (0..1) within the view
+    private volatile boolean zoomRendering = false;
+    private volatile int zoomRestorePage = 0;
+    private volatile float zoomRestoreOffsetInPage = 0f;
+    private volatile float zoomRestoreHorizontal = 0f;
+
     private boolean readOnly=false;
 
     // Global key dispatcher to make LEFT/RIGHT work regardless of focus quirks
@@ -1143,6 +1151,14 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
 
     private void scrollToPage(int page, boolean requestFocus) {
 
+        if (this.zoomRendering) {
+            // pages are currently being re-rendered for a new zoom factor - navigate to the
+            // requested page once the re-rendering has finished
+            this.zoomRestorePage = Math.max(0, page);
+            this.zoomRestoreOffsetInPage = 0f;
+            this.zoomRestoreHorizontal = 0f;
+        }
+
         int totalHeight = 0;
         Component[] components = pnlPages.getComponents();
 
@@ -1192,6 +1208,10 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
             this.zoomFactor = this.sliderZoom.getValue();
             return;
         }
+
+        // remember the current position - removing all pages below resets the scroll position to the top
+        this.captureScrollPosition();
+        this.zoomRendering = true;
 
         new Thread(() -> {
             rendering = true;
@@ -1252,15 +1272,75 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
                 SwingUtilities.invokeAndWait(() -> {
                     pnlPages.repaint();
                     pnlPages.updateUI();
+                    restoreScrollPosition();
                 });
                 rendering = false;
             } catch (Throwable t) {
                 log.error("Error adjust PDF zoom factor in separate thread", t);
                 rendering = false;
+            } finally {
+                zoomRendering = false;
             }
         }).start();
 
     }//GEN-LAST:event_sliderZoomStateChanged
+
+    /**
+     * Remembers the currently displayed page and the relative scroll offsets, so that the position can be
+     * restored after the pages have been re-rendered (e.g. for a new zoom factor).
+     */
+    private void captureScrollPosition() {
+        Point viewPos = this.jScrollPane1.getViewport().getViewPosition();
+        Component[] components = pnlPages.getComponents();
+        int page = 0;
+        float offsetInPage = 0f;
+        int top = 0;
+        for (int i = 0; i < components.length; i++) {
+            int h = components[i].getHeight();
+            if (top + h > viewPos.y || i == components.length - 1) {
+                page = i;
+                offsetInPage = h > 0 ? Math.max(0f, Math.min(1f, (float) (viewPos.y - top) / (float) h)) : 0f;
+                break;
+            }
+            top += h;
+        }
+        int viewWidth = pnlPages.getWidth();
+        int extentWidth = this.jScrollPane1.getViewport().getExtentSize().width;
+        float horizontal = (viewWidth - extentWidth) > 0 ? (float) viewPos.x / (float) (viewWidth - extentWidth) : 0f;
+
+        this.zoomRestorePage = page;
+        this.zoomRestoreOffsetInPage = offsetInPage;
+        this.zoomRestoreHorizontal = Math.max(0f, Math.min(1f, horizontal));
+    }
+
+    /**
+     * Restores the position captured by {@link #captureScrollPosition()}. Must be called on the event dispatch
+     * thread after all pages have been added to the pages panel.
+     */
+    private void restoreScrollPosition() {
+        // lay out synchronously, so that the page heights reflect the new zoom factor
+        this.jScrollPane1.validate();
+
+        Component[] components = pnlPages.getComponents();
+        if (components.length == 0) {
+            return;
+        }
+        int page = Math.min(this.zoomRestorePage, components.length - 1);
+        int y = 0;
+        for (int i = 0; i < page; i++) {
+            y += components[i].getHeight();
+        }
+        y += (int) (components[page].getHeight() * this.zoomRestoreOffsetInPage);
+
+        Dimension extent = this.jScrollPane1.getViewport().getExtentSize();
+        int maxY = Math.max(0, pnlPages.getHeight() - extent.height);
+        int maxX = Math.max(0, pnlPages.getWidth() - extent.width);
+        int x = (int) (maxX * this.zoomRestoreHorizontal);
+
+        this.jScrollPane1.getViewport().setViewPosition(new Point(x, Math.min(y, maxY)));
+        this.currentPage = page;
+        this.setCurrentPage(page, false);
+    }
 
 
     private void cmdFitToScreenActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdFitToScreenActionPerformed
