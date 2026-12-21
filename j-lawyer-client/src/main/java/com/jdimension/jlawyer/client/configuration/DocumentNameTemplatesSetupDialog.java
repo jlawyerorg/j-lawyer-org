@@ -1032,8 +1032,16 @@ public class DocumentNameTemplatesSetupDialog extends javax.swing.JDialog {
             tpl.setPattern("[yyyy]-[mm]-[dd]_DATEINAME");
             DocumentNameTemplate savedTpl = locator.lookupSystemManagementRemote().addDocumentNameTemplate(tpl);
 
-            ((DefaultTableModel) this.tblTemplates.getModel()).addRow(new Object[]{savedTpl, savedTpl.getPattern()});
-            this.tblTemplates.getSelectionModel().setSelectionInterval(this.tblTemplates.getRowCount() - 1, this.tblTemplates.getRowCount() - 1);
+            DefaultTableModel model = (DefaultTableModel) this.tblTemplates.getModel();
+            model.addRow(new Object[]{savedTpl, savedTpl.getPattern()});
+            // the table is sorted - the new row is not necessarily the last row in the view
+            int viewRow = this.tblTemplates.convertRowIndexToView(model.getRowCount() - 1);
+            if (viewRow >= 0) {
+                this.tblTemplates.getSelectionModel().setSelectionInterval(viewRow, viewRow);
+                this.tblTemplates.scrollRectToVisible(this.tblTemplates.getCellRect(viewRow, 0, true));
+            }
+            this.updateUI(savedTpl);
+            this.updatePreview();
 
         } catch (Exception ex) {
             log.error("Error creating new document name template", ex);
