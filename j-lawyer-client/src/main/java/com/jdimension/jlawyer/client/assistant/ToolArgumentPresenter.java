@@ -433,6 +433,28 @@ public class ToolArgumentPresenter {
         return rows;
     }
 
+    /**
+     * Formats a single argument as in the approval dialog's parameter table (dates, amounts,
+     * percentages, flags, enum labels), without resolving IDs. Used for the call summaries.
+     *
+     * @param toolId the tool ID as called by the model
+     * @param name the parameter name
+     * @param args all arguments of the call (some formats depend on other arguments)
+     * @return the formatted value; an empty string if the argument is missing or empty
+     */
+    public static String formatArgument(String toolId, String name, JsonObject args) {
+        if (args == null) {
+            return "";
+        }
+        Object val = args.get(name);
+        if (val == null || val.toString().trim().isEmpty()) {
+            return "";
+        }
+        return new ToolArgumentPresenter(null)
+                .presentOne(ToolRegistry.normalizeToolName(toolId), name, null, val.toString().trim(), args)
+                .getValue();
+    }
+
     private PresentedArgument presentOne(String tool, String name, String description, String raw, JsonObject args) {
         Spec spec = BY_TOOL_PARAM.get(tool + "." + name);
         if (spec == null) {

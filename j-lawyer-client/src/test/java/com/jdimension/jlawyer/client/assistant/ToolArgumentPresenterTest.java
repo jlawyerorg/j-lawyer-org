@@ -139,6 +139,21 @@ public class ToolArgumentPresenterTest {
     }
 
     @Test
+    public void testFormatArgumentForSummaries() throws Exception {
+        org.json.simple.JsonObject args = (org.json.simple.JsonObject) org.json.simple.Jsoner.deserialize(
+                "{\"amount\":\"150\",\"paymentDate\":\"2026-12-15\",\"type\":\"PRECOURT_REMINDER_COSTS\","
+                + "\"interestType\":\"FIXED\",\"interestRate\":\"5.5\",\"beginDate\":\"2026-03-01T09:30:00\",\"name\":\" \"}");
+        assertEquals("150,00 \u20ac", ToolArgumentPresenter.formatArgument("book_claim_payment", "amount", args));
+        assertEquals("15.12.2026", ToolArgumentPresenter.formatArgument("book_claim_payment", "paymentDate", args));
+        assertEquals("Mahnkosten", ToolArgumentPresenter.formatArgument("add_claim_component", "type", args));
+        assertEquals("5,5 %", ToolArgumentPresenter.formatArgument("add_claim_component", "interestRate", args));
+        assertEquals("01.03.2026 09:30", ToolArgumentPresenter.formatArgument("create_event", "beginDate", args));
+        assertEquals("", ToolArgumentPresenter.formatArgument("create_event", "name", args));
+        assertEquals("", ToolArgumentPresenter.formatArgument("create_event", "missing", args));
+        assertEquals("", ToolArgumentPresenter.formatArgument("create_event", "missing", null));
+    }
+
+    @Test
     public void testInvalidJson() {
         assertTrue(new ToolArgumentPresenter(null).present(null, "x", "not json").isEmpty());
         assertTrue(new ToolArgumentPresenter(null).present(null, "x", "[1,2]").isEmpty());

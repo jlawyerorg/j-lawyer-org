@@ -1480,17 +1480,29 @@ public class ToolRegistry {
     private static final String REFERENCE_DATA_KINDS = "calendars, event_types, users, my_groups, invoice_pools, folder_templates, form_types, mailboxes, letter_heads, document_tags, case_tags, contact_tags";
 
     private static String formatClaimComponentSummary(JsonObject args) {
+        final String tool = "add_claim_component";
         StringBuilder sb = new StringBuilder("Forderungsposition hinzufügen: ").append(args.getOrDefault("name", ""))
-                .append(", ").append(args.getOrDefault("amount", "")).append(" EUR (").append(args.getOrDefault("type", "")).append(")");
+                .append(", ").append(ToolArgumentPresenter.formatArgument(tool, "amount", args))
+                .append(" (").append(ToolArgumentPresenter.formatArgument(tool, "type", args)).append(")");
         String interestType = hasArg(args, "interestType") ? args.get("interestType").toString().trim() : "";
+        String rate = ToolArgumentPresenter.formatArgument(tool, "interestRate", args);
+        String from = ToolArgumentPresenter.formatArgument(tool, "interestFrom", args);
         if ("FIXED".equalsIgnoreCase(interestType)) {
-            sb.append(", ").append(args.getOrDefault("interestRate", "")).append(" % Zinsen ab ").append(args.getOrDefault("interestFrom", ""));
+            sb.append(", ").append(rate).append(" Zinsen ab ").append(from);
         } else if ("BASIS_RELATED".equalsIgnoreCase(interestType)) {
-            sb.append(", ").append(args.getOrDefault("interestRate", "")).append(" Prozentpunkte über dem Basiszinssatz ab ").append(args.getOrDefault("interestFrom", ""));
+            sb.append(", ").append(rate).append(" ab ").append(from);
         } else {
             sb.append(", unverzinst");
         }
         return sb.toString();
+    }
+
+    /**
+     * An argument formatted for a summary as in the approval dialog (dates, amounts, enum labels);
+     * IDs are not resolved.
+     */
+    private static String summaryArg(ToolCall tc, JsonObject args, String key) {
+        return ToolArgumentPresenter.formatArgument(tc.getToolName(), key, args);
     }
 
     private static boolean hasArg(JsonObject args, String key) {
@@ -1784,7 +1796,7 @@ public class ToolRegistry {
                         return "Dokumentensuche: '" + args.get("query") + "' in " + args.getOrDefault("fileNumber", "") + " (Seite " + args.getOrDefault("page", "1") + ")";
                     }
                     if (hasArg(args, "fromDate") || hasArg(args, "toDate")) {
-                        return "Dokumentenliste: " + args.getOrDefault("fileNumber", "") + " (" + args.getOrDefault("fromDate", "") + " bis " + args.getOrDefault("toDate", "") + ")";
+                        return "Dokumentenliste: " + args.getOrDefault("fileNumber", "") + " (" + summaryArg(tc, args, "fromDate") + " bis " + summaryArg(tc, args, "toDate") + ")";
                     }
                     return "Dokumentenliste: " + args.getOrDefault("fileNumber", "") + " (Seite " + args.getOrDefault("page", "1") + ")";
                 case "get_document_text":
@@ -1823,11 +1835,11 @@ public class ToolRegistry {
                     return "Zusammenhang: " + args.getOrDefault("contactIdA", "") + " / " + args.getOrDefault("contactIdB", "");
                 case "get_open_events":
                     if (hasArg(args, "fromDate") || hasArg(args, "toDate")) {
-                        return "Termine: " + args.getOrDefault("fromDate", "") + " - " + args.getOrDefault("toDate", "");
+                        return "Termine: " + summaryArg(tc, args, "fromDate") + " - " + summaryArg(tc, args, "toDate");
                     }
                     return "Alle offenen Termine";
                 case "find_free_slots":
-                    return "Freie Termine suchen: " + args.getOrDefault("fromDate", "") + " - " + args.getOrDefault("toDate", "");
+                    return "Freie Termine suchen: " + summaryArg(tc, args, "fromDate") + " - " + summaryArg(tc, args, "toDate");
                 case "search_invoices":
                     if (hasArg(args, "caseId")) {
                         return "Offene Rechnungen der Akte";
@@ -1836,7 +1848,7 @@ public class ToolRegistry {
                         return "Rechnungssuche: '" + args.get("query") + "'";
                     }
                     if (hasArg(args, "fromDate") || hasArg(args, "toDate")) {
-                        return "Rechnungssuche: " + args.getOrDefault("fromDate", "") + " - " + args.getOrDefault("toDate", "") + " (Seite " + args.getOrDefault("page", "1") + ")";
+                        return "Rechnungssuche: " + summaryArg(tc, args, "fromDate") + " - " + summaryArg(tc, args, "toDate") + " (Seite " + args.getOrDefault("page", "1") + ")";
                     }
                     return "Offene Rechnungen (Seite " + args.getOrDefault("page", "1") + ")";
                 case "get_document_content":
@@ -1846,7 +1858,9 @@ public class ToolRegistry {
                 case "delete_document":
                     return "Dokument löschen: " + args.getOrDefault("documentId", "");
                 case "create_event":
-                    return "Termin erstellen: " + args.getOrDefault("summary", "") + formatReminderSummary(args.get("reminderMinutes"));
+                    return "Termin erstellen: " + args.getOrDefault("summary", "")
+                            + (hasArg(args, "beginDate") ? " am " + summaryArg(tc, args, "beginDate") : "")
+                            + formatReminderSummary(args.get("reminderMinutes"));
                 case "update_event":
                     return "Termin aktualisieren: " + args.getOrDefault("eventId", "") + formatReminderSummary(args.get("reminderMinutes"));
                 case "create_note":
@@ -1937,8 +1951,8 @@ public class ToolRegistry {
                 case "search_emails":
                     String mailQuery = String.valueOf(args.getOrDefault("query", "")).trim();
                     return (mailQuery.isEmpty() ? "Neueste E-Mails auflisten" : "E-Mails durchsuchen: '" + mailQuery + "'")
-                            + (args.containsKey("fromDate") ? " ab " + args.get("fromDate") : "")
-                            + (args.containsKey("toDate") ? " bis " + args.get("toDate") : "")
+                            + (args.containsKey("fromDate") ? " ab " + summaryArg(tc, args, "fromDate") : "")
+                            + (args.containsKey("toDate") ? " bis " + summaryArg(tc, args, "toDate") : "")
                             + (args.containsKey("folder") ? " (Ordner: " + args.get("folder") + ")" : "")
                             + ("all".equalsIgnoreCase(String.valueOf(args.getOrDefault("scope", ""))) ? " (alle Ordner)" : "");
                 case "get_email":
@@ -1970,14 +1984,14 @@ public class ToolRegistry {
                     return "Forderungskonten der Akte: " + args.getOrDefault("caseId", "");
                 case "get_claim_ledger":
                     return "Forderungskonto lesen" + (hasArg(args, "ledgerId") ? ": " + args.get("ledgerId") : " der Akte " + args.getOrDefault("caseId", ""))
-                            + (hasArg(args, "keyDate") ? ", Stichtag " + args.get("keyDate") : "");
+                            + (hasArg(args, "keyDate") ? ", Stichtag " + summaryArg(tc, args, "keyDate") : "");
                 case "create_claim_ledger":
                     return "Forderungskonto anlegen in Akte: " + args.getOrDefault("caseId", "")
                             + (hasArg(args, "name") ? " (" + args.get("name") + ")" : "");
                 case "add_claim_component":
                     return formatClaimComponentSummary(args);
                 case "book_claim_payment":
-                    return "Zahlung verbuchen: " + args.getOrDefault("amount", "") + " EUR vom " + args.getOrDefault("paymentDate", "")
+                    return "Zahlung verbuchen: " + summaryArg(tc, args, "amount") + " vom " + summaryArg(tc, args, "paymentDate")
                             + " auf Forderungskonto " + args.getOrDefault("ledgerId", "");
                 case "list_scans":
                     return "Scans auflisten";
@@ -3169,7 +3183,7 @@ public class ToolRegistry {
             parts.add("Schlagworte " + op + " '" + args.get("keywords") + "'");
         }
         if (args.containsKey("receivedDate")) {
-            parts.add("Eingang '" + args.get("receivedDate") + "'");
+            parts.add("Eingang '" + ToolArgumentPresenter.formatArgument("update_document_metadata", "receivedDate", args) + "'");
         }
         if (args.containsKey("correspondentContactId") || args.containsKey("correspondentName") || args.containsKey("correspondentDirection")) {
             parts.add("Von/An");
