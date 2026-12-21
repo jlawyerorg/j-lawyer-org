@@ -457,13 +457,13 @@ public class ToolRegistry {
                         new ToolParameter("name", "string", "Bezeichnung der Position, z. B. 'Rechnung 4711 vom 01.03.2026'", true),
                         new ToolParameter("amount", "string", "Betrag als Dezimalzahl, z. B. 1000.00", true),
                         new ToolParameter("claimDate", "string", "Datum der Forderung (z. B. Rechnungsdatum) im Format yyyy-MM-dd; nur für MAIN_CLAIM und INTEREST_ARREARS (optional)", false),
-                        new ToolParameter("interestType", "string", "NONE (unverzinst, Standard), FIXED (fester Zinssatz) oder BASIS_RELATED (Prozentpunkte über dem Basiszinssatz)", false),
-                        new ToolParameter("interestRate", "string", "Bei FIXED der Zinssatz in Prozent pro Jahr, bei BASIS_RELATED die Prozentpunkte über dem Basiszinssatz (z. B. 5 oder 9); Pflicht bei Zinsen", false),
+                        new ToolParameter("interestType", "string", "Zinsart: NONE (unverzinst, Standard), FIXED (fester Zinssatz) oder BASIS_RELATED (Prozentpunkte über dem Basiszinssatz)", false),
+                        new ToolParameter("interestRate", "string", "Zinssatz: bei FIXED in Prozent pro Jahr, bei BASIS_RELATED die Prozentpunkte über dem Basiszinssatz (z. B. 5 oder 9); Pflicht bei Zinsen", false),
                         new ToolParameter("interestFrom", "string", "Zinsbeginn im Format yyyy-MM-dd; Pflicht bei Zinsen", false),
-                        new ToolParameter("interestOnService", "string", "true, wenn die Zinsen erst ab Zustellung des Mahnbescheids laufen (optional, nur mit Zinsen)", false),
-                        new ToolParameter("claimReason", "string", "Anspruchsbegründung, nur für MAIN_CLAIM: " + ClaimLedgerToolJson.claimReasonList() + " (optional)", false),
+                        new ToolParameter("interestOnService", "string", "Zinsen ab Zustellung des Mahnbescheids: true, wenn die Zinsen erst ab Zustellung laufen (optional, nur mit Zinsen)", false),
+                        new ToolParameter("claimReason", "string", "Anspruchsbegründung (nur MAIN_CLAIM): " + ClaimLedgerToolJson.claimReasonList() + " (optional)", false),
                         new ToolParameter("claimReasonReference", "string", "Zeichen des Belegs, z. B. die Rechnungsnummer, nur für MAIN_CLAIM (optional)", false),
-                        new ToolParameter("paymentClaim", "string", "true für eine Entgeltforderung (§ 288 Abs. 2 BGB) (optional)", false),
+                        new ToolParameter("paymentClaim", "string", "Entgeltforderung (§ 288 Abs. 2 BGB): true oder false (optional)", false),
                         new ToolParameter("comment", "string", "Beschreibung der Position (optional)", false)),
                 ToolDefinition.RISK_MEDIUM));
 

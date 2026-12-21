@@ -27,6 +27,7 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.Scrollable;
@@ -39,6 +40,11 @@ import org.json.simple.Jsoner;
  * Displays tool parameters in a human-readable format with German descriptions.
  */
 public class ToolApprovalDialog extends JDialog {
+
+    /** Width of the parameter column in pixels; longer descriptions wrap. */
+    private static final int KEY_COLUMN_WIDTH = 260;
+    /** Longer parameter descriptions are shortened in the table; the full text is shown as tooltip. */
+    private static final int MAX_KEY_LENGTH = 90;
 
     private String approvalResult = "deny";
 
@@ -228,6 +234,17 @@ public class ToolApprovalDialog extends JDialog {
         gc.anchor = GridBagConstraints.NORTHWEST;
         gc.insets = new Insets(3, 4, 3, 10);
 
+        // Header row, so the two columns are recognizable as a table
+        gc.gridx = 0;
+        gc.weightx = 0;
+        gc.fill = GridBagConstraints.NONE;
+        tablePanel.add(headerCell("Parameter", KEY_COLUMN_WIDTH), gc);
+        gc.gridx = 1;
+        gc.weightx = 1.0;
+        gc.fill = GridBagConstraints.HORIZONTAL;
+        tablePanel.add(headerCell("Wert", -1), gc);
+        gc.gridy++;
+
         for (Map.Entry<String, Object> entry : args.entrySet()) {
             String key = entry.getKey();
             Object val = entry.getValue();
@@ -235,18 +252,40 @@ public class ToolApprovalDialog extends JDialog {
                 continue;
             }
 
-            String displayKey = resolveDisplayKey(toolDef, key);
+            String fullKey = resolveDisplayKey(toolDef, key);
+            String displayKey = fullKey;
+            if (displayKey.length() > MAX_KEY_LENGTH) {
+                displayKey = displayKey.substring(0, MAX_KEY_LENGTH).trim() + "\u2026";
+            }
             String displayValue = val.toString();
             if (displayValue.length() > 200) {
                 displayValue = displayValue.substring(0, 200) + "\u2026";
             }
 
+            // Separator line between rows
+            gc.gridx = 0;
+            gc.gridwidth = 2;
+            gc.weightx = 1.0;
+            gc.fill = GridBagConstraints.HORIZONTAL;
+            gc.insets = new Insets(0, 4, 0, 4);
+            JSeparator sep = new JSeparator();
+            sep.setForeground(new Color(215, 215, 215));
+            tablePanel.add(sep, gc);
+            gc.gridy++;
+            gc.gridwidth = 1;
+            gc.insets = new Insets(3, 4, 3, 10);
+
+            // Key column: fixed width, long parameter descriptions wrap instead of pushing the values out of view
             gc.gridx = 0;
             gc.weightx = 0;
             gc.fill = GridBagConstraints.NONE;
-            JLabel keyLabel = new JLabel(displayKey);
+            JLabel keyLabel = new JLabel("<html><div style='width:" + KEY_COLUMN_WIDTH + "px'>"
+                    + escapeHtml(displayKey) + "</div></html>");
             keyLabel.setFont(keyLabel.getFont().deriveFont(Font.PLAIN, keyLabel.getFont().getSize2D() - 1f));
             keyLabel.setForeground(new Color(100, 100, 100));
+            if (!fullKey.equals(key)) {
+                keyLabel.setToolTipText("<html><b>" + escapeHtml(key) + "</b><br>" + escapeHtml(fullKey) + "</html>");
+            }
             tablePanel.add(keyLabel, gc);
 
             gc.gridx = 1;
@@ -266,6 +305,19 @@ public class ToolApprovalDialog extends JDialog {
 
         wrapper.add(tablePanel, BorderLayout.CENTER);
         return wrapper;
+    }
+
+    private static JLabel headerCell(String text, int width) {
+        String html = width > 0
+                ? "<html><div style='width:" + width + "px'>" + text + "</div></html>"
+                : text;
+        JLabel label = new JLabel(html);
+        label.setFont(label.getFont().deriveFont(Font.BOLD, label.getFont().getSize2D() - 1f));
+        return label;
+    }
+
+    private static String escapeHtml(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private String resolveDisplayKey(ToolDefinition toolDef, String paramName) {
