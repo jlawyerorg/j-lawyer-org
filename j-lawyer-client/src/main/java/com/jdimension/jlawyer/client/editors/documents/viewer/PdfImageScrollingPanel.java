@@ -1384,9 +1384,9 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
                 this.visiblePages.put(i, pageComponent);
             }
             pageComponent.setPage(i, this.iconFor(i));
-            int width = this.layoutModel.getSlotWidth(i);
-            int x = Math.max(0, (panelWidth - width) / 2);
-            Rectangle bounds = new Rectangle(x, this.layoutModel.topOf(i), width, this.layoutModel.getSlotHeight(i));
+            // page components span the whole width (like the former BoxLayout did), so that their dark
+            // background fills the container instead of framing the page
+            Rectangle bounds = new Rectangle(0, this.layoutModel.topOf(i), panelWidth, this.layoutModel.getSlotHeight(i));
             if (!bounds.equals(pageComponent.getBounds())) {
                 pageComponent.setBounds(bounds);
             }
