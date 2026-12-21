@@ -48,6 +48,7 @@ import javax.swing.KeyStroke;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.Scrollable;
 import javax.swing.UIManager;
+import javax.swing.text.View;
 import org.json.simple.Jsoner;
 
 /**
@@ -305,13 +306,26 @@ public class ToolApprovalDialog extends JDialog {
     private void fitToContent() {
         Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
         int width = Math.min(DIALOG_WIDTH, screen.width - 40);
-        // lay out twice at the target width so wrapped texts report their real height
+        // Wrapped texts know their height only once they have a width: lay out at the target width,
+        // invalidate the whole tree (a second validate() alone is a no-op on a valid tree) and lay out again.
         setSize(width, 700);
         validate();
+        invalidateTree(getContentPane());
         validate();
+        Insets insets = getInsets();
         int height = contentPanel.getPreferredSize().height + buttonPanel.getPreferredSize().height
-                + getInsets().top + getInsets().bottom + 8;
+                + insets.top + insets.bottom + 8;
         setSize(width, Math.max(MIN_HEIGHT, Math.min(height, screen.height - 80)));
+        validate();
+    }
+
+    private static void invalidateTree(Component c) {
+        c.invalidate();
+        if (c instanceof java.awt.Container) {
+            for (Component child : ((java.awt.Container) c).getComponents()) {
+                invalidateTree(child);
+            }
+        }
     }
 
     private JPanel buildParametersPanel(List<PresentedArgument> arguments, Color cardBg, Color borderColor, Color secondaryText) {
@@ -417,7 +431,7 @@ public class ToolApprovalDialog extends JDialog {
     }
 
     private static JTextArea wrappingText(String text) {
-        JTextArea area = new JTextArea(text);
+        JTextArea area = new WrappingTextArea(text);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
         area.setEditable(false);
@@ -533,6 +547,34 @@ public class ToolApprovalDialog extends JDialog {
                 g2.dispose();
             }
             super.paintComponent(g);
+        }
+    }
+
+    /**
+     * Text area whose preferred height is the wrapped height at its current width (or a default
+     * width before the first layout), and whose preferred width is small, so layouts stretch it
+     * instead of reserving the width of the longest unwrapped line.
+     */
+    private static class WrappingTextArea extends JTextArea {
+
+        private static final int DEFAULT_WIDTH = 400;
+        private static final int MIN_PREFERRED_WIDTH = 50;
+
+        WrappingTextArea(String text) {
+            super(text);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            if (isPreferredSizeSet() || getUI() == null) {
+                return super.getPreferredSize();
+            }
+            Insets in = getInsets();
+            int width = getWidth() > 0 ? getWidth() : DEFAULT_WIDTH;
+            View root = getUI().getRootView(this);
+            root.setSize(Math.max(1, width - in.left - in.right), Integer.MAX_VALUE);
+            int height = (int) Math.ceil(root.getPreferredSpan(View.Y_AXIS)) + in.top + in.bottom;
+            return new Dimension(MIN_PREFERRED_WIDTH, height);
         }
     }
 
