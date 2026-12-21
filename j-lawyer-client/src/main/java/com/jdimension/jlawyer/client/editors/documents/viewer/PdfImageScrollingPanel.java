@@ -745,6 +745,10 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     // Global key dispatcher to make LEFT/RIGHT work regardless of focus quirks
     private transient java.awt.KeyEventDispatcher arrowKeyDispatcher;
 
+    // timer waiting for a not yet rendered page to become available after a navigation request
+    private transient javax.swing.Timer jumpTimer;
+    private static final long JUMP_TIMEOUT_MS = 60000;
+
     /**
      * Creates new form PlaintextPanel
      *
@@ -763,7 +767,6 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         this.fileName = fileName;
         this.content = content;
         this.saveCallback = saveCallback;
-        this.lblTotalPages.setIcon(null);
         ThreadUtils.updateLabel(this.lblContent, "");
 
         tabs.putClientProperty("JTabbedPane.tabRotation", "left");
@@ -837,6 +840,10 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     @Override
     public void removeNotify() {
         uninstallArrowKeyDispatcher();
+        if (jumpTimer != null) {
+            jumpTimer.stop();
+            jumpTimer = null;
+        }
         super.removeNotify();
     }
 
@@ -851,6 +858,8 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
             if (viewerWindow == null || activeWindow == null || viewerWindow != activeWindow) return false;
             if (!this.isShowing()) return false;
             if (tabs.getSelectedIndex() != 0) return false;
+            // let the page number field handle cursor keys itself
+            if (java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() == txtCurrentPage) return false;
 
             int key = e.getKeyCode();
             if (key == java.awt.event.KeyEvent.VK_RIGHT) {
@@ -899,28 +908,54 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         }
 
         // Otherwise, render ahead including the desired page
-        int from = renderedPages;
-        int to = Math.max(desired, renderedPages) + getMaxRenderPages() - 1;
-        renderContent(currentPage, from, to, this.zoomFactor, true);
+        final int to = Math.max(desired, renderedPages) + getMaxRenderPages() - 1;
+        renderContent(currentPage, renderedPages, to, this.zoomFactor, true);
 
-        // Wait until the page is available, then scroll to it
+        // Wait until the page is available, then scroll to it. A previous navigation request still waiting is
+        // superseded by this one.
+        if (jumpTimer != null) {
+            jumpTimer.stop();
+        }
+        final long started = System.currentTimeMillis();
         javax.swing.Timer t = new javax.swing.Timer(100, null);
         t.addActionListener(ev -> {
-            if (!rendering && desired < renderedPages && desired < pnlPages.getComponentCount()) {
+            if (rendering) {
+                if (System.currentTimeMillis() - started > JUMP_TIMEOUT_MS) {
+                    log.warn("giving up waiting for PDF page " + (desired + 1) + " to be rendered");
+                    t.stop();
+                }
+                return;
+            }
+            if (desired < renderedPages && desired < pnlPages.getComponentCount()) {
                 scrollToPage(desired, true);
                 t.stop();
+            } else if (desired >= totalPages || System.currentTimeMillis() - started > JUMP_TIMEOUT_MS) {
+                log.warn("unable to navigate to PDF page " + (desired + 1));
+                t.stop();
+            } else {
+                // the rendering request might have been skipped because another rendering was in progress
+                renderContent(currentPage, renderedPages, to, this.zoomFactor, true);
             }
         });
         t.setRepeats(true);
+        jumpTimer = t;
         t.start();
     }
 
     private void setCurrentPage(int pageIndex, boolean requestFocus) {
-        lblCurrentPage.setText("" + (pageIndex + 1) + "/" + renderedPages);
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> this.setCurrentPage(pageIndex, requestFocus));
+            return;
+        }
+        // do not overwrite a page number the user is currently typing
+        if (!txtCurrentPage.isFocusOwner()) {
+            txtCurrentPage.setText("" + (pageIndex + 1));
+        }
+        lblCurrentPage.setText("/ " + totalPages);
         cmdFirstPage.setEnabled(currentPage > 0);
         cmdPageBackward.setEnabled(currentPage > 0);
-        cmdLastPage.setEnabled((currentPage + 1) < renderedPages);
-        cmdPageForward.setEnabled((currentPage + 1) < renderedPages);
+        cmdLastPage.setEnabled((currentPage + 1) < totalPages);
+        cmdPageForward.setEnabled((currentPage + 1) < totalPages);
 
         if (!this.cmdPageForward.isEnabled() && requestFocus) {
             this.cmdPageBackward.requestFocus();
@@ -938,13 +973,12 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
 
         cmdPageForward = new javax.swing.JButton();
         cmdPageBackward = new javax.swing.JButton();
+        txtCurrentPage = new javax.swing.JTextField();
         lblCurrentPage = new javax.swing.JLabel();
         cmdFirstPage = new javax.swing.JButton();
         cmdLastPage = new javax.swing.JButton();
         sliderZoom = new javax.swing.JSlider();
         cmdFitToScreen = new javax.swing.JButton();
-        jLabel1 = new javax.swing.JLabel();
-        lblTotalPages = new javax.swing.JLabel();
         cmdRotateRight = new javax.swing.JButton();
         cmdRotateLeft = new javax.swing.JButton();
         tabs = new javax.swing.JTabbedPane();
@@ -975,7 +1009,24 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
             }
         });
 
-        lblCurrentPage.setText("1/1");
+        txtCurrentPage.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
+        txtCurrentPage.setText("1");
+        txtCurrentPage.setToolTipText("Seitenzahl eingeben und Enter drücken, um zur Seite zu springen");
+        txtCurrentPage.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent evt) {
+                txtCurrentPageFocusGained(evt);
+            }
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                txtCurrentPageFocusLost(evt);
+            }
+        });
+        txtCurrentPage.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                txtCurrentPageActionPerformed(evt);
+            }
+        });
+
+        lblCurrentPage.setText("/ 1");
 
         cmdFirstPage.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/2leftarrow.png"))); // NOI18N
         cmdFirstPage.addActionListener(new java.awt.event.ActionListener() {
@@ -1009,11 +1060,6 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
                 cmdFitToScreenActionPerformed(evt);
             }
         });
-
-        jLabel1.setText("gesamt:");
-
-        lblTotalPages.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/warning.png"))); // NOI18N
-        lblTotalPages.setText("100");
 
         cmdRotateRight.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/rotate_right_20dp.png"))); // NOI18N
         cmdRotateRight.setToolTipText("alle Seiten des Dokuments um 90° nach rechts drehen");
@@ -1111,11 +1157,9 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(cmdLastPage)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(lblCurrentPage)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                .addComponent(jLabel1)
+                .addComponent(txtCurrentPage, javax.swing.GroupLayout.PREFERRED_SIZE, 45, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(lblTotalPages)
+                .addComponent(lblCurrentPage)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                 .addComponent(cmdRotateLeft)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -1140,9 +1184,8 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
                                 .addComponent(sliderZoom, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                                 .addComponent(cmdFitToScreen)
                                 .addComponent(cmdRotateRight))
-                            .addComponent(jLabel1, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                            .addComponent(cmdRotateLeft, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                            .addComponent(lblTotalPages, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
+                            .addComponent(txtCurrentPage, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addComponent(cmdRotateLeft, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
                     .addComponent(cmdLastPage))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(tabs))
@@ -1181,7 +1224,7 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     }//GEN-LAST:event_cmdPageBackwardActionPerformed
 
     private void cmdPageForwardActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdPageForwardActionPerformed
-        this.scrollToPage(this.currentPage + 1, true);
+        this.navigateToPage(this.currentPage + 1, false);
     }//GEN-LAST:event_cmdPageForwardActionPerformed
 
     private void cmdFirstPageActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdFirstPageActionPerformed
@@ -1189,8 +1232,38 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     }//GEN-LAST:event_cmdFirstPageActionPerformed
 
     private void cmdLastPageActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdLastPageActionPerformed
-        this.scrollToPage(this.renderedPages - 1, true);
+        this.navigateToPage(this.totalPages - 1, false);
     }//GEN-LAST:event_cmdLastPageActionPerformed
+
+    private void txtCurrentPageActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtCurrentPageActionPerformed
+        if (this.totalPages <= 0) {
+            this.txtCurrentPage.setText("" + (this.currentPage + 1));
+            return;
+        }
+        int target;
+        try {
+            target = Integer.parseInt(this.txtCurrentPage.getText().trim());
+        } catch (NumberFormatException nfe) {
+            this.txtCurrentPage.setText("" + (this.currentPage + 1));
+            this.txtCurrentPage.selectAll();
+            return;
+        }
+        target = Math.max(1, Math.min(target, this.totalPages));
+        this.txtCurrentPage.setText("" + target);
+
+        // move the focus out of the page number field, so that the arrow keys page through the document again
+        this.txtCurrentPage.transferFocus();
+        this.navigateToPage(target - 1, false);
+    }//GEN-LAST:event_txtCurrentPageActionPerformed
+
+    private void txtCurrentPageFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_txtCurrentPageFocusGained
+        SwingUtilities.invokeLater(this.txtCurrentPage::selectAll);
+    }//GEN-LAST:event_txtCurrentPageFocusGained
+
+    private void txtCurrentPageFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_txtCurrentPageFocusLost
+        // discard an input that has not been confirmed with Enter
+        this.txtCurrentPage.setText("" + (this.currentPage + 1));
+    }//GEN-LAST:event_txtCurrentPageFocusLost
 
     private void sliderZoomStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_sliderZoomStateChanged
         if (this.sliderZoom.getValue() == this.lastZoomFactorRequest) {
@@ -1373,14 +1446,12 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     private javax.swing.JButton cmdRotateLeft;
     private javax.swing.JButton cmdRotateRight;
     private javax.swing.JEditorPane htmlInvoice;
-    private javax.swing.JLabel jLabel1;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JScrollPane jScrollPane2;
     private javax.swing.JScrollPane jScrollPane3;
     private javax.swing.JScrollPane jScrollPane4;
     private javax.swing.JLabel lblContent;
     private javax.swing.JLabel lblCurrentPage;
-    private javax.swing.JLabel lblTotalPages;
     private javax.swing.JPanel pnlInvoice;
     private javax.swing.JPanel pnlInvoiceXml;
     private javax.swing.JPanel pnlPages;
@@ -1388,6 +1459,7 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     private javax.swing.JSlider sliderZoom;
     private javax.swing.JTextArea taText;
     private javax.swing.JTabbedPane tabs;
+    private javax.swing.JTextField txtCurrentPage;
     private javax.swing.JTextPane xmlInvoice;
     // End of variables declaration//GEN-END:variables
 
@@ -1423,7 +1495,6 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
                 PDDocument inputPDF = PDDocument.load(new ByteArrayInputStream(content));
                 PDFRenderer pdfRenderer = new PDFRenderer(inputPDF);
 
-                this.lblTotalPages.setText("" + inputPDF.getNumberOfPages());
                 this.totalPages = inputPDF.getNumberOfPages();
 
                 this.cmdFirstPage.setEnabled(false);
