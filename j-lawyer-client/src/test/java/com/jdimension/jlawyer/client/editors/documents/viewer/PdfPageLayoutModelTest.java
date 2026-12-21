@@ -20,12 +20,22 @@ public class PdfPageLayoutModelTest {
 
     @Test
     public void iconSizeFitsAvailableHeightAndZoom() {
-        int[] size = PdfPageLayoutModel.computeIconSize(A4_W, A4_H, 855, 100);
+        int[] size = PdfPageLayoutModel.computeIconSize(A4_W, A4_H, 800, 100);
         assertEquals(800, size[1]);
         assertEquals((int) (A4_W * (800f / A4_H)), size[0]);
 
-        int[] zoomed = PdfPageLayoutModel.computeIconSize(A4_W, A4_H, 855, 200);
+        int[] zoomed = PdfPageLayoutModel.computeIconSize(A4_W, A4_H, 800, 200);
         assertEquals(1600, zoomed[1]);
+    }
+
+    @Test
+    public void pageFillsViewHeightAt100Percent() {
+        PdfPageLayoutModel m = portraitPages(1);
+        m.setComponentMetrics(40, 30, 0, 0);
+        m.layout(900, 100);
+        assertEquals(870, m.getIconHeight(0));
+        assertEquals(900, m.getSlotHeight(0));
+        assertEquals(900, m.getTotalHeight());
     }
 
     @Test
@@ -36,7 +46,7 @@ public class PdfPageLayoutModelTest {
 
     @Test
     public void landscapePagesAreShrunk() {
-        int[] size = PdfPageLayoutModel.computeIconSize(A4_H, A4_W, 855, 100);
+        int[] size = PdfPageLayoutModel.computeIconSize(A4_H, A4_W, 800, 100);
         assertTrue(size[0] > size[1]);
         assertEquals((int) (800 / (297f / 210f)), size[1]);
     }
@@ -45,7 +55,8 @@ public class PdfPageLayoutModelTest {
     public void offsetsArePrefixSums() {
         PdfPageLayoutModel m = portraitPages(3);
         m.setComponentMetrics(20, 10, 0, 0);
-        m.layout(855, 100);
+        // the page component including its overhead fills the view height at 100%
+        m.layout(810, 100);
         int slot = 800 + 10;
         assertEquals(0, m.topOf(0));
         assertEquals(slot, m.topOf(1));
@@ -60,7 +71,7 @@ public class PdfPageLayoutModelTest {
     public void minimumSlotSizeApplies() {
         PdfPageLayoutModel m = portraitPages(2);
         m.setComponentMetrics(0, 0, 5000, 2000);
-        m.layout(855, 25);
+        m.layout(800, 25);
         assertEquals(2000, m.getSlotHeight(0));
         assertEquals(5000, m.getSlotWidth(0));
         assertEquals(4000, m.getTotalHeight());
@@ -70,7 +81,7 @@ public class PdfPageLayoutModelTest {
     public void pageAtFindsPageAndClamps() {
         PdfPageLayoutModel m = portraitPages(3);
         m.setComponentMetrics(0, 0, 0, 0);
-        m.layout(855, 100);
+        m.layout(800, 100);
         assertEquals(0, m.pageAt(-5));
         assertEquals(0, m.pageAt(0));
         assertEquals(0, m.pageAt(799));
@@ -85,7 +96,7 @@ public class PdfPageLayoutModelTest {
     public void mixedPageSizes() {
         PdfPageLayoutModel m = new PdfPageLayoutModel(new float[]{A4_W, A4_H, A4_W}, new float[]{A4_H, A4_W, A4_H});
         m.setComponentMetrics(0, 0, 0, 0);
-        m.layout(855, 100);
+        m.layout(800, 100);
         int landscapeHeight = m.getIconHeight(1);
         assertTrue(landscapeHeight < 800);
         assertEquals(800 + landscapeHeight, m.topOf(2));
@@ -97,7 +108,7 @@ public class PdfPageLayoutModelTest {
         int count = 5000;
         PdfPageLayoutModel m = portraitPages(count);
         m.setComponentMetrics(0, 10, 0, 0);
-        m.layout(855, 100);
+        m.layout(810, 100);
         int slot = 810;
         assertEquals(count * slot, m.getTotalHeight());
         assertEquals(4321, m.pageAt(4321 * slot + 5));
@@ -108,7 +119,7 @@ public class PdfPageLayoutModelTest {
     @Test
     public void emptyDocument() {
         PdfPageLayoutModel m = portraitPages(0);
-        m.layout(855, 100);
+        m.layout(800, 100);
         assertEquals(0, m.getPageCount());
         assertEquals(0, m.getTotalHeight());
         assertEquals(0, m.pageAt(100));

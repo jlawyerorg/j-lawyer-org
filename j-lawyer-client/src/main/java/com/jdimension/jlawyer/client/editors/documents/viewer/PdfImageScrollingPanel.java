@@ -797,7 +797,7 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         this.zoomTimer = new javax.swing.Timer(ZOOM_DEBOUNCE_MS, e -> this.applyZoom(this.sliderZoom.getValue()));
         this.zoomTimer.setRepeats(false);
         this.resizeTimer = new javax.swing.Timer(RESIZE_DEBOUNCE_MS, e -> {
-            if (this.layoutModel != null && this.getHeight() != this.layoutHeight) {
+            if (this.layoutModel != null && this.getFitHeight() != this.layoutHeight) {
                 this.relayout(this.capturePosition());
             }
         });
@@ -1303,7 +1303,7 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         if (this.layoutModel == null) {
             return;
         }
-        int height = Math.max(this.getHeight(), 0);
+        int height = this.getFitHeight();
         if (height != this.layoutHeight || this.zoomFactor != this.layoutZoom) {
             // page images change their size - previously rendered images are outdated
             this.layoutGeneration++;
@@ -1441,8 +1441,29 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
 
     private PdfPageImage createPageComponent() {
         PdfPageImage pageComponent = new PdfPageImage(this, this.readOnly);
-        pageComponent.setBorder(new EmptyBorder(0, 0, 10, 0));
+        // same gap below the page as above it, so that a page fitted to the view has even margins
+        pageComponent.setBorder(new EmptyBorder(0, 0, pageComponent.getTopGap(), 0));
         return pageComponent;
+    }
+
+    /**
+     * Height available for one page component when fitting a page to the view: the height of the viewport
+     * without a horizontal scroll bar, so that showing or hiding the scroll bar does not change the layout.
+     *
+     * @return height in pixels
+     */
+    private int getFitHeight() {
+        int height = this.jScrollPane1.getHeight();
+        if (height <= 0) {
+            // not laid out yet - estimate from the panel height minus the toolbar
+            return Math.max(this.getHeight() - 55, 0);
+        }
+        java.awt.Insets insets = this.jScrollPane1.getInsets();
+        height = height - insets.top - insets.bottom;
+        if (this.jScrollPane1.getColumnHeader() != null && this.jScrollPane1.getColumnHeader().isVisible()) {
+            height -= this.jScrollPane1.getColumnHeader().getHeight();
+        }
+        return Math.max(height, 0);
     }
 
     /**

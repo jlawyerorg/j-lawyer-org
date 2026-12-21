@@ -666,6 +666,7 @@ package com.jdimension.jlawyer.client.editors.documents.viewer;
 import java.awt.Color;
 import javax.swing.Icon;
 import javax.swing.JOptionPane;
+import javax.swing.LayoutStyle;
 import javax.swing.SwingConstants;
 import javax.swing.border.LineBorder;
 import themes.colors.DefaultColorTheme;
@@ -726,6 +727,13 @@ public class PdfPageImage extends javax.swing.JPanel {
         this.lblPageNumber.setText("S. " + (pageIndex+1));
     }
     
+    /**
+     * @return gap between the top edge of this component and the page image, as used by the layout
+     */
+    public int getTopGap() {
+        return Math.max(0, LayoutStyle.getInstance().getContainerGap(this.lblPage, SwingConstants.NORTH, this));
+    }
+
     public void highlightPage(boolean highlight) {
         if(highlight) {
             LineBorder lb=new LineBorder(DefaultColorTheme.COLOR_LOGO_GREEN,10);

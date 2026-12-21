@@ -674,6 +674,8 @@ final class PdfPageLayoutModel {
 
     /** ratio of the long and the short side of an A4 page, used to shrink landscape pages like before */
     private static final float LANDSCAPE_FACTOR = 297f / 210f;
+    /** minimum height of a page image at 100% zoom */
+    private static final int MIN_FIT_HEIGHT = 400;
 
     // page sizes in PDF points, with the page rotation already applied
     private final float[] pageWidth;
@@ -718,18 +720,17 @@ final class PdfPageLayoutModel {
     }
 
     /**
-     * Computes the logical display size of a page image - same formula the preview has always used: the page is
-     * fitted to the available height, multiplied by the zoom factor, and landscape pages are shrunk by the A4 side
-     * ratio.
+     * Computes the logical display size of a page image: at 100% the page image is fitted to the given height
+     * (at least 400 pixels), multiplied by the zoom factor, and landscape pages are shrunk by the A4 side ratio.
      *
      * @param widthPt page width in points
      * @param heightPt page height in points
-     * @param availableHeight height of the preview panel in pixels
+     * @param fitHeight height of the page image at 100% zoom in pixels
      * @param zoomPercent zoom factor in percent
      * @return width and height in logical pixels, each at least 1
      */
-    static int[] computeIconSize(float widthPt, float heightPt, int availableHeight, int zoomPercent) {
-        int height = Math.max(availableHeight - 55, 400);
+    static int[] computeIconSize(float widthPt, float heightPt, int fitHeight, int zoomPercent) {
+        int height = Math.max(fitHeight, MIN_FIT_HEIGHT);
         float scaleFactor = heightPt > 0 ? (float) height / heightPt : 1f;
         int width = (int) (widthPt * scaleFactor);
 
@@ -760,16 +761,18 @@ final class PdfPageLayoutModel {
     }
 
     /**
-     * (Re-)computes all page sizes and offsets.
+     * (Re-)computes all page sizes and offsets. At 100% zoom, a page component including its overhead fills the
+     * given view height.
      *
-     * @param availableHeight height of the preview panel in pixels
+     * @param viewHeight height of the visible area in pixels
      * @param zoomPercent zoom factor in percent
      */
-    void layout(int availableHeight, int zoomPercent) {
+    void layout(int viewHeight, int zoomPercent) {
         int y = 0;
         int maxW = 0;
+        int fitHeight = viewHeight - this.overheadHeight;
         for (int i = 0; i < this.pageWidth.length; i++) {
-            int[] size = computeIconSize(this.pageWidth[i], this.pageHeight[i], availableHeight, zoomPercent);
+            int[] size = computeIconSize(this.pageWidth[i], this.pageHeight[i], fitHeight, zoomPercent);
             this.iconWidth[i] = size[0];
             this.iconHeight[i] = size[1];
             this.tops[i] = y;
