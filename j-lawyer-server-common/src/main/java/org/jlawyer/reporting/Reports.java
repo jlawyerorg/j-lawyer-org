@@ -698,6 +698,12 @@ public class Reports {
     public static final String RPT_ACCOUNTS_ESCROW="accounts.escrow";
     public static final String RPT_ACCOUNTS_EARNINGS="accounts.earnings";
     public static final String RPT_ACCOUNTS_BOOKINGS="accounts.bookings";
+
+    // personal reports: scoped to the cases whose lawyer is the calling user
+    public static final String RPT_MY_INVOICES_ALL="my.invoices.all";
+    public static final String RPT_MY_INVOICES_OPEN="my.invoices.open";
+    public static final String RPT_MY_ACCOUNTS_EARNINGS="my.accounts.earnings";
+    public static final String RPT_MY_CASES="my.cases";
     
     
 }

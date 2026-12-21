@@ -1372,6 +1372,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
         mnuTimesheetDescriptions = new javax.swing.JMenuItem();
         mnuParallelTimesheetLogs = new javax.swing.JMenuItem();
         mnuTimesheetInput = new javax.swing.JMenuItem();
+        mnuReportSettings = new javax.swing.JMenuItem();
         jSeparator2 = new javax.swing.JSeparator();
         mnuUserProfile = new javax.swing.JMenuItem();
         mnuProfileInfo = new javax.swing.JMenuItem();
@@ -2214,6 +2215,15 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
         mnuTimesheet.add(mnuTimesheetInput);
 
         mnuOptions.add(mnuTimesheet);
+
+        mnuReportSettings.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_show_chart_black_48dp.png"))); // NOI18N
+        mnuReportSettings.setText("Auswertungen");
+        mnuReportSettings.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                mnuReportSettingsActionPerformed(evt);
+            }
+        });
+        mnuOptions.add(mnuReportSettings);
         mnuOptions.add(jSeparator2);
 
         mnuUserProfile.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/identity.png"))); // NOI18N
@@ -3112,6 +3122,14 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
 
     }//GEN-LAST:event_mnuVoipSoftphoneSettingsActionPerformed
 
+    private void mnuReportSettingsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuReportSettingsActionPerformed
+        if (checkAdmin()) {
+            ReportSettingsDialog dlg = new ReportSettingsDialog(this, true);
+            FrameUtils.centerDialog(dlg, this);
+            dlg.setVisible(true);
+        }
+    }//GEN-LAST:event_mnuReportSettingsActionPerformed
+
     private void mnuSecurityActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuSecurityActionPerformed
 
         if (checkAdmin()) {
@@ -3643,6 +3661,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     private javax.swing.JMenuItem mnuPdfStamps;
     private javax.swing.JMenuItem mnuProfileInfo;
     private javax.swing.JMenuItem mnuPrinterFavorites;
+    private javax.swing.JMenuItem mnuReportSettings;
     private javax.swing.JMenuItem mnuScanOptions;
     private javax.swing.JMenuItem mnuSearchIndex;
     private javax.swing.JMenuItem mnuSecurity;

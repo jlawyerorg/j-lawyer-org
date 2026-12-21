@@ -663,7 +663,10 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.services;
 
+import com.jdimension.jlawyer.persistence.ServerSettingsBean;
+import com.jdimension.jlawyer.persistence.ServerSettingsBeanFacadeLocal;
 import com.jdimension.jlawyer.persistence.utils.JDBCUtils;
+import com.jdimension.jlawyer.server.services.settings.ServerSettingsKeys;
 import com.jdimension.jlawyer.server.utils.SecurityUtils;
 import java.awt.Color;
 import java.math.BigDecimal;
@@ -706,8 +709,30 @@ public class ReportService implements ReportServiceRemote, ReportServiceLocal {
 
     private static final Logger log = Logger.getLogger(ReportService.class.getName());
 
-    private static final String PRIVILEGE_COMMON = "commonReportRole";
     private static final String PRIVILEGE_CONFIDENTIAL = "confidentialReportRole";
+
+    // invoice status labels in invoice lists
+    private static final String INVOICE_STATUS_LIST_CASE = "case "
+            + "when inv.invoice_status = 10 then 'neu' "
+            + "when inv.invoice_status = 20 then 'offen' "
+            + "when inv.invoice_status = 21 then 'offen - 1. Mahnstufe' "
+            + "when inv.invoice_status = 22 then 'offen - 2. Mahnstufe' "
+            + "when inv.invoice_status = 23 then 'offen - 3. Mahnstufe' "
+            + "when inv.invoice_status = 24 then 'offen - nicht vollstreckbar' "
+            + "when inv.invoice_status = 30 then 'bezahlt' "
+            + "when inv.invoice_status = 40 then 'storniert' "
+            + "else 'unbekannt' end";
+    // invoice status labels in totals by status
+    private static final String INVOICE_STATUS_AGGREGATE_CASE = "CASE "
+            + "WHEN inv.invoice_status = 10 THEN 'Entwurf / neu' "
+            + "WHEN inv.invoice_status = 20 THEN 'offen' "
+            + "WHEN inv.invoice_status = 21 THEN 'offen - 1. Mahnstufe' "
+            + "WHEN inv.invoice_status = 22 THEN 'offen - 2. Mahnstufe' "
+            + "WHEN inv.invoice_status = 23 THEN 'offen - 3. Mahnstufe' "
+            + "WHEN inv.invoice_status = 24 THEN 'offen - nicht vollstreckbar' "
+            + "WHEN inv.invoice_status = 30 THEN 'bezahlt' "
+            + "WHEN inv.invoice_status = 40 THEN 'storniert' "
+            + "ELSE 'unbekannt' END";
 
     // hour of day at which a working day starts in the employee activity report (activities before belong to the previous day)
     private static final int WORKDAY_START_HOUR = 4;
@@ -716,47 +741,19 @@ public class ReportService implements ReportServiceRemote, ReportServiceLocal {
     private SessionContext context;
     @EJB
     private SecurityServiceLocal securityFacade;
+    @EJB
+    private ServerSettingsBeanFacadeLocal settingsFacade;
 
     @Override
     @RolesAllowed({"commonReportRole"})
     public ReportResult invokeReport(String reportId, Object... params) throws Exception {
-        // fixed values - could be refactored later to be taken from database
-        HashMap<String, String> reportPrivs = new HashMap<>();
-        reportPrivs.put(Reports.RPT_CASES_BYMONTH, PRIVILEGE_CONFIDENTIAL);
-        reportPrivs.put(Reports.RPT_CASES_BYYEAR, PRIVILEGE_COMMON);
-
-        reportPrivs.put(Reports.RPT_INV_ALL, PRIVILEGE_COMMON);
-        reportPrivs.put(Reports.RPT_INV_OPEN, PRIVILEGE_COMMON);
-        reportPrivs.put(Reports.RPT_INV_DRAFTS, PRIVILEGE_COMMON);
-        reportPrivs.put(Reports.RPT_INV_OVERDUE, PRIVILEGE_COMMON);
-
-        reportPrivs.put(Reports.RPT_PAY_ALL, PRIVILEGE_COMMON);
-
-        reportPrivs.put(Reports.RPT_TSHEETS_OPEN_OVERVIEW, PRIVILEGE_COMMON);
-        reportPrivs.put(Reports.RPT_TSHEETS_OPEN_POSITIONS, PRIVILEGE_COMMON);
-        reportPrivs.put(Reports.RPT_TSHEETS_VALUES, PRIVILEGE_CONFIDENTIAL);
-        reportPrivs.put(Reports.RPT_TSHEETS_VALUES_USER, PRIVILEGE_COMMON);
-        reportPrivs.put(Reports.RPT_TSHEETS_VALUES_USER_TODAY, PRIVILEGE_COMMON);
-
-        reportPrivs.put(Reports.RPT_EMPLOYEE_ACTIVITY, PRIVILEGE_CONFIDENTIAL);
-
-        reportPrivs.put(Reports.RPT_CASES_BYSIZE, PRIVILEGE_COMMON);
-        reportPrivs.put(Reports.RPT_CASES_UNSECURED, PRIVILEGE_COMMON);
-        reportPrivs.put(Reports.RPT_CASES_WITHOUT_INVOICE, PRIVILEGE_COMMON);
-
-        reportPrivs.put(Reports.RPT_REVENUE_BYCUSTOMER, PRIVILEGE_CONFIDENTIAL);
-
-        reportPrivs.put(Reports.RPT_ACCOUNTS_ESCROW, PRIVILEGE_COMMON);
-        reportPrivs.put(Reports.RPT_ACCOUNTS_EARNINGS, PRIVILEGE_CONFIDENTIAL);
-        reportPrivs.put(Reports.RPT_ACCOUNTS_BOOKINGS, PRIVILEGE_CONFIDENTIAL);
-
-        if (!reportPrivs.containsKey(reportId)) {
+        ReportMetadata metadata = ReportCatalog.findById(reportId);
+        if (metadata == null) {
             throw new Exception("Report " + reportId + " ist nicht definiert");
         }
 
         // common privilege checked by JAAS, confidential privilege needs to be checked explicitly
-        String requiredPrivilege = reportPrivs.get(reportId);
-        if (PRIVILEGE_CONFIDENTIAL.equalsIgnoreCase(requiredPrivilege) && !(context.isCallerInRole(PRIVILEGE_CONFIDENTIAL))) {
+        if (this.getEffectiveSecurityType(metadata) == ReportMetadata.SECURITY_CONFIDENTIAL && !(context.isCallerInRole(PRIVILEGE_CONFIDENTIAL))) {
             throw new Exception("Report benötigt erweiterte Berechtigungen");
         }
 
@@ -1603,9 +1600,166 @@ public class ReportService implements ReportServiceRemote, ReportServiceLocal {
             });
             result.getTables().addAll(sortedSubTables);
 
+        } else if (Reports.RPT_MY_INVOICES_ALL.equals(reportId)) {
+            // personal reports: every query, including aggregates, is restricted to cases.lawyer = caller
+            Object[] myParams = withCallerPrincipal(params);
+
+            String query = myInvoiceListQuery(false, "inv.created >=? and inv.created<=? and cases.lawyer=?");
+            result.getTables().add(getTable(true, "Meine Rechnungen / Belege", query, List.of("Nettobetrag", "Bruttobetrag", "Zahlungseingang"), myParams));
+
+            String query2 = "SELECT invt.display_name AS Belegart, " + INVOICE_STATUS_AGGREGATE_CASE + " AS Status, "
+                    + "SUM(ROUND(inv.total, 2)) AS Nettobetrag "
+                    + "FROM invoices inv "
+                    + "LEFT JOIN invoice_types invt ON inv.invoice_type = invt.id "
+                    + "JOIN cases cases ON inv.case_id = cases.id "
+                    + "WHERE inv.created >= ? AND inv.created <= ? AND cases.lawyer = ? "
+                    + "GROUP BY Belegart, Status";
+            result.getTables().add(getTable(false, "kumulierte Werte nach Belegstatus", query2, null, myParams));
+
+        } else if (Reports.RPT_MY_INVOICES_OPEN.equals(reportId)) {
+            Object[] myParams = withCallerPrincipal(params);
+            String openInvoices = "invt.turnover=1 and inv.invoice_status>=20 and inv.invoice_status<30";
+
+            String query = myInvoiceListQuery(true, openInvoices + " and inv.due_date >=? and inv.due_date<=? and cases.lawyer=?");
+            result.getTables().add(getTable(true, "Meine offenen Rechnungen", query, List.of("Nettobetrag", "Bruttobetrag", "Zahlungseingang"), myParams));
+
+            String query2 = "SELECT invt.display_name AS Belegart, " + INVOICE_STATUS_AGGREGATE_CASE + " AS Status, "
+                    + "SUM(ROUND(inv.total, 2)) AS Nettobetrag "
+                    + "FROM invoices inv "
+                    + "LEFT JOIN invoice_types invt ON inv.invoice_type = invt.id "
+                    + "JOIN cases cases ON inv.case_id = cases.id "
+                    + "WHERE " + openInvoices + " AND inv.due_date >= ? AND inv.due_date <= ? AND cases.lawyer = ? "
+                    + "GROUP BY Belegart, Status";
+            result.getTables().add(getTable(false, "kumulierte Werte nach Belegstatus", query2, null, myParams));
+
+            // one row per calendar day of the period; the own open invoices are filtered in the joined subquery,
+            // so that days with invoices of other lawyers still appear (with amount 0)
+            String query3 = "SELECT MIN(myinv.case_id) as case_id,\n"
+                    + "       'Fälligkeitsdatum' as Faelligkeitsdatum,\n"
+                    + "       DATE_FORMAT(calendar.Faelligkeitsdatum,'%Y-%m-%d') as Faelligkeit,\n"
+                    + "       COALESCE(SUM(myinv.total_gross), 0) as Rechnungsbetrag\n"
+                    + "FROM (\n"
+                    + "    SELECT DATE_FORMAT(? + INTERVAL a + b * 10 + c * 100 DAY, '%Y-%m-%d') as Faelligkeitsdatum\n"
+                    + "    FROM (\n"
+                    + "        SELECT 0 as a UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9\n"
+                    + "    ) a\n"
+                    + "    CROSS JOIN (\n"
+                    + "        SELECT 0 as b UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9\n"
+                    + "    ) b\n"
+                    + "    CROSS JOIN (\n"
+                    + "        SELECT 0 as c UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9\n"
+                    + "    ) c\n"
+                    + "    WHERE ? + INTERVAL a + b * 10 + c * 100 DAY BETWEEN ? AND ?\n"
+                    + ") calendar\n"
+                    + "LEFT JOIN (\n"
+                    + "    SELECT inv.case_id, inv.total_gross, inv.due_date FROM invoices inv\n"
+                    + "    JOIN invoice_types invt ON inv.invoice_type = invt.id\n"
+                    + "    JOIN cases cases ON inv.case_id = cases.id\n"
+                    + "    WHERE " + openInvoices + " AND inv.due_date >= ? AND inv.due_date <= ? AND cases.lawyer = ?\n"
+                    + ") myinv ON calendar.Faelligkeitsdatum = DATE_FORMAT(myinv.due_date, '%Y-%m-%d')\n"
+                    + "GROUP BY calendar.Faelligkeitsdatum\n"
+                    + "ORDER BY calendar.Faelligkeitsdatum";
+
+            Object[] chartParams = new Object[]{params[0], params[0], params[0], params[1], params[0], params[1], myParams[myParams.length - 1]};
+            result.getBarCharts().add(getBarChart(true, "Meine offenen Rechnungen / Belege nach Fälligkeitsdatum", "Datum", "Summe Rechnungsbeträge", query3, 2, 3, 4, chartParams));
+
+        } else if (Reports.RPT_MY_ACCOUNTS_EARNINGS.equals(reportId)) {
+            Object[] myParams = withCallerPrincipal(params);
+            String myBookings = "FROM case_account_entries ca JOIN cases c ON ca.case_id = c.id "
+                    + "WHERE ca.entry_date >= ? AND ca.entry_date <= ? AND c.lawyer = ? ";
+
+            String queryMonth = "SELECT DATE_FORMAT(ca.entry_date, '%Y-%m') AS Monat, SUM(ca.in_earnings) AS Einnahmen, SUM(ca.out_spendings) AS Ausgaben, "
+                    + "SUM(ca.in_earnings) - SUM(ca.out_spendings) AS Ergebnis " + myBookings
+                    + "GROUP BY Monat ORDER BY Monat ASC";
+            result.getTables().add(getTable(false, "Einnahmen pro Monat", queryMonth, List.of("Einnahmen", "Ausgaben", "Ergebnis"), myParams));
+
+            String queryYear = "SELECT YEAR(ca.entry_date) AS Jahr, SUM(ca.in_earnings) AS Einnahmen, SUM(ca.out_spendings) AS Ausgaben, "
+                    + "SUM(ca.in_earnings) - SUM(ca.out_spendings) AS Ergebnis " + myBookings
+                    + "GROUP BY Jahr ORDER BY Jahr ASC";
+            result.getTables().add(getTable(false, "Einnahmen pro Jahr", queryYear, List.of("Einnahmen", "Ausgaben", "Ergebnis"), myParams));
+
+            String queryMonthChart = "SELECT 'Einnahmen', DATE_FORMAT(ca.entry_date, '%Y-%m') AS Monat, SUM(ca.in_earnings) AS Einnahmen " + myBookings
+                    + "GROUP BY Monat ORDER BY Monat ASC";
+            result.getBarCharts().add(getBarChart(false, "Einnahmen pro Monat", "Monat", "Einnahmen", queryMonthChart, 1, 2, 3, myParams));
+
+            String queryYearChart = "SELECT 'Einnahmen', YEAR(ca.entry_date) AS Jahr, SUM(ca.in_earnings) AS Einnahmen " + myBookings
+                    + "GROUP BY Jahr ORDER BY Jahr ASC";
+            result.getBarCharts().add(getBarChart(false, "Einnahmen pro Jahr", "Jahr", "Einnahmen", queryYearChart, 1, 2, 3, myParams));
+
+            String queryCases = "SELECT * FROM (SELECT c.id AS case_id, c.fileNumber AS Aktenzeichen, c.name AS Rubrum, c.reason AS wegen, c.assistant AS Sachbearbeiter, "
+                    + "c.subjectField AS Sachgebiet, SUM(ca.in_earnings) AS Einnahmen, SUM(ca.out_spendings) AS Ausgaben, SUM(ca.in_earnings) - SUM(ca.out_spendings) AS Ergebnis "
+                    + myBookings
+                    + "GROUP BY c.id ORDER BY Ergebnis DESC) t1 WHERE Ergebnis <> 0";
+            result.getTables().add(getTable(true, "Ergebnis pro Akte", queryCases, List.of("Einnahmen", "Ausgaben", "Ergebnis"), myParams));
+
+        } else if (Reports.RPT_MY_CASES.equals(reportId)) {
+            Object[] myParams = withCallerPrincipal(params);
+            String myCases = "FROM cases c WHERE c.date_created >= ? AND c.date_created <= ? AND c.lawyer = ? ";
+
+            String queryMonth = "SELECT DATE_FORMAT(c.date_created, '%Y-%m') AS Monat, COUNT(*) AS Akten " + myCases
+                    + "GROUP BY Monat ORDER BY Monat ASC";
+            result.getTables().add(getTable(false, "Akten pro Monat", queryMonth, null, myParams));
+
+            String queryMonthChart = "SELECT 'Akten', DATE_FORMAT(c.date_created, '%Y-%m') AS Monat, COUNT(*) AS Akten " + myCases
+                    + "GROUP BY Monat ORDER BY Monat ASC";
+            result.getBarCharts().add(getBarChart(false, "Akten pro Monat", "Monat", "Anzahl Akten", queryMonthChart, 1, 2, 3, myParams));
+
+            String queryYear = "SELECT YEAR(c.date_created) AS Jahr, COUNT(*) AS Akten " + myCases
+                    + "GROUP BY Jahr ORDER BY Jahr ASC";
+            result.getTables().add(getTable(false, "Akten pro Jahr", queryYear, null, myParams));
+
+            String querySubjectField = "SELECT IFNULL(NULLIF(c.subjectField, ''), 'unbekannt') AS Sachgebiet, COUNT(*) AS Akten " + myCases
+                    + "GROUP BY Sachgebiet ORDER BY Akten DESC";
+            result.getTables().add(getTable(false, "Akten nach Sachgebiet", querySubjectField, null, myParams));
+
+            String querySubjectFieldMonth = "SELECT IFNULL(NULLIF(c.subjectField, ''), 'unbekannt') AS Sachgebiet, DATE_FORMAT(c.date_created, '%Y-%m') AS Monat, COUNT(*) AS Akten " + myCases
+                    + "GROUP BY Sachgebiet, Monat ORDER BY Monat ASC";
+            result.getBarCharts().add(getLineChart(false, "Akten pro Monat nach Sachgebiet", "Monat", "Anzahl Akten", querySubjectFieldMonth, 1, 2, 3, myParams));
+
+            String queryList = "SELECT c.id AS case_id, c.fileNumber AS Aktenzeichen, c.name AS Rubrum, c.reason AS wegen, "
+                    + "IFNULL(NULLIF(c.subjectField, ''), 'unbekannt') AS Sachgebiet, c.assistant AS Sachbearbeiter, DATE_FORMAT(c.date_created, '%Y-%m-%d') AS angelegt " + myCases
+                    + "ORDER BY c.date_created ASC";
+            result.getTables().add(getTable(true, "Meine Akten", queryList, null, myParams));
+
         }
 
         return result;
+    }
+
+    /**
+     * Appends the principal id of the caller as the last query parameter. Personal reports use it to restrict
+     * every query to the cases whose lawyer is the caller - it is taken from the security context only, never
+     * from client supplied parameters.
+     *
+     * @param params the report parameters
+     * @return a copy of the parameters with the caller principal appended
+     */
+    private Object[] withCallerPrincipal(Object... params) {
+        Object[] newParams = Arrays.copyOf(params, params.length + 1);
+        newParams[newParams.length - 1] = context.getCallerPrincipal().getName();
+        return newParams;
+    }
+
+    /**
+     * Invoice list query of the personal invoice reports, with the same columns as the firm-wide invoice
+     * reports.
+     *
+     * @param withDaysOverdue whether to include the column TageFaellig
+     * @param whereClause the condition of the where clause, must reference the case as alias "cases"
+     * @return the query
+     */
+    private static String myInvoiceListQuery(boolean withDaysOverdue, String whereClause) {
+        return "SELECT inv.case_id, inv.invoice_no as RNr, invt.display_name as Belegart, cont.company as EmpfaengerFirma, cont.name as EmpfaengerName, \n"
+                + "    " + INVOICE_STATUS_LIST_CASE + " as Status,\n"
+                + "    round(inv.total, 2) Nettobetrag, round(inv.total_gross, 2) Bruttobetrag, ifnull(round(sum(ifnull(acce.in_earnings, 0) - ifnull(acce.out_spendings, 0) + ifnull(acce.in_expenditure, 0)), 2), 0) Zahlungseingang, inv.currency as Waehrung, DATE_FORMAT(inv.created,'%Y-%m-%d') as erstellt,\n"
+                + "    DATE_FORMAT(inv.due_date,'%Y-%m-%d') as faellig, " + (withDaysOverdue ? "TIMESTAMPDIFF(DAY, inv.due_date, curdate()) as TageFaellig, " : "")
+                + "inv.name as Bezeichnung, inv.description as Beschreibung, inv.sender_id as Von, cases.fileNumber as Aktenzeichen, cases.name as Rubrum, cases.reason as wegen, cases.lawyer as Anwalt, cases.assistant as Sachbearbeiter FROM invoices inv\n"
+                + "left join case_account_entries acce on acce.invoice_id=inv.id  \n"
+                + "left join contacts cont on inv.contact_id=cont.id\n"
+                + "left join invoice_types invt on inv.invoice_type=invt.id\n"
+                + "join cases cases on inv.case_id=cases.id\n"
+                + "where " + whereClause + "\n"
+                + "group by inv.id";
     }
 
     private ReportResultTable getTable(boolean caseIdColumn, String name, String query, List<String> sumColumns, Object... params) {
@@ -2044,7 +2198,27 @@ public class ReportService implements ReportServiceRemote, ReportServiceLocal {
     @Override
     @RolesAllowed({"commonReportRole"})
     public List<ReportMetadata> getAvailableReports() {
-        return ReportCatalog.getAllReports();
+        List<ReportMetadata> reports = new ArrayList<>();
+        for (ReportMetadata m : ReportCatalog.getAllReports()) {
+            // copies: the catalog entries are shared and carry the defaults
+            ReportMetadata copy = new ReportMetadata(m);
+            copy.setSecurityType(this.getEffectiveSecurityType(m));
+            reports.add(copy);
+        }
+        return reports;
+    }
+
+    /**
+     * Determines the privilege of a report: the override stored in the server settings, or the default of the
+     * report catalog if there is no valid override.
+     *
+     * @param metadata catalog entry of the report
+     * @return the effective security type
+     */
+    private int getEffectiveSecurityType(ReportMetadata metadata) {
+        ServerSettingsBean override = this.settingsFacade.find(ServerSettingsKeys.SERVERCONF_REPORTS_PRIVILEGE_PREFIX + metadata.getReportId());
+        String value = override == null ? null : override.getSettingValue();
+        return ReportCatalog.resolveSecurityType(metadata.getSecurityType(), value);
     }
 
     @Override

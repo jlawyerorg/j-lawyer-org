@@ -665,6 +665,8 @@ package com.jdimension.jlawyer.client.editors.reporting;
 
 import com.jdimension.jlawyer.client.editors.ThemeableEditor;
 import com.jdimension.jlawyer.client.editors.history.HistoryPanel;
+import com.jdimension.jlawyer.client.settings.ClientSettings;
+import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -673,9 +675,13 @@ import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JTabbedPane;
+import org.apache.log4j.Logger;
+import org.jlawyer.reporting.ReportMetadata;
 import org.jlawyer.reporting.Reports;
 
 /**
@@ -683,6 +689,8 @@ import org.jlawyer.reporting.Reports;
  * @author jens
  */
 public class ReportingPanel extends javax.swing.JPanel implements ThemeableEditor {
+
+    private static final Logger log = Logger.getLogger(ReportingPanel.class.getName());
 
     private Image backgroundImage = null;
 
@@ -692,6 +700,70 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
     public ReportingPanel() {
         
         ArrayList<Report> allReports=new ArrayList<>();
+        
+        // personal reports: scoped by the server to the cases whose lawyer is the current user
+        Report myInvoicesAll=new Report();
+        myInvoicesAll.setName("Meine Rechnungen / Belege");
+        myInvoicesAll.setDescription("<html>Alle <b>Rechnungen / Belege</b> der Akten, in denen ich als Anwalt / Anwältin eingetragen bin</html>");
+        myInvoicesAll.setClassName(DynamicReportContainerPanel.class.getName());
+        myInvoicesAll.setCategory("Meine Auswertungen");
+        myInvoicesAll.setSequence(10);
+        myInvoicesAll.setReportId(Reports.RPT_MY_INVOICES_ALL);
+        myInvoicesAll.setTypeChart(false);
+        myInvoicesAll.setTypeTable(true);
+        myInvoicesAll.setSecurityType(Report.SECURITY_COMMON);
+        Date myFromDate=new Date();
+        myFromDate.setMonth(0);
+        myFromDate.setDate(1);
+        myInvoicesAll.setDefaultBeginDate(myFromDate);
+        myInvoicesAll.setDefaultEndDate(new Date());
+        myInvoicesAll.setDateSelectionLabel("erstellt");
+        allReports.add(myInvoicesAll);
+        
+        Report myInvoicesOpen=new Report();
+        myInvoicesOpen.setName("Meine offenen Rechnungen");
+        myInvoicesOpen.setDescription("<html><b>Offene Rechnungen</b> der Akten, in denen ich als Anwalt / Anwältin eingetragen bin</html>");
+        myInvoicesOpen.setClassName(DynamicReportContainerPanel.class.getName());
+        myInvoicesOpen.setCategory("Meine Auswertungen");
+        myInvoicesOpen.setSequence(20);
+        myInvoicesOpen.setReportId(Reports.RPT_MY_INVOICES_OPEN);
+        myInvoicesOpen.setTypeChart(true);
+        myInvoicesOpen.setTypeTable(true);
+        myInvoicesOpen.setSecurityType(Report.SECURITY_COMMON);
+        myInvoicesOpen.setDefaultBeginDate(new Date(System.currentTimeMillis() - 30l*24l*60l*60l*1000l));
+        myInvoicesOpen.setDefaultEndDate(new Date(System.currentTimeMillis() + 30l*24l*60l*60l*1000l));
+        myInvoicesOpen.setDateSelectionLabel("fällig");
+        allReports.add(myInvoicesOpen);
+        
+        Report myEarnings=new Report();
+        myEarnings.setName("Meine Einnahmen");
+        myEarnings.setDescription("<html><b>Einnahmen</b> pro Monat / Jahr und <b>Ergebnis pro Akte</b>, basierend auf den Aktenkonten meiner Akten</html>");
+        myEarnings.setClassName(DynamicReportContainerPanel.class.getName());
+        myEarnings.setCategory("Meine Auswertungen");
+        myEarnings.setSequence(30);
+        myEarnings.setReportId(Reports.RPT_MY_ACCOUNTS_EARNINGS);
+        myEarnings.setTypeChart(true);
+        myEarnings.setTypeTable(true);
+        myEarnings.setSecurityType(Report.SECURITY_COMMON);
+        myEarnings.setDefaultBeginDate(myFromDate);
+        myEarnings.setDefaultEndDate(new Date());
+        myEarnings.setDateSelectionLabel("Buchungsdatum");
+        allReports.add(myEarnings);
+        
+        Report myCases=new Report();
+        myCases.setName("Meine Akten");
+        myCases.setDescription("<html><b>Aufkommen meiner Akten</b> pro Monat / Jahr und nach Sachgebiet</html>");
+        myCases.setClassName(DynamicReportContainerPanel.class.getName());
+        myCases.setCategory("Meine Auswertungen");
+        myCases.setSequence(40);
+        myCases.setReportId(Reports.RPT_MY_CASES);
+        myCases.setTypeChart(true);
+        myCases.setTypeTable(true);
+        myCases.setSecurityType(Report.SECURITY_COMMON);
+        myCases.setDefaultBeginDate(myFromDate);
+        myCases.setDefaultEndDate(new Date());
+        myCases.setDateSelectionLabel("Erstellungsdatum der Akten");
+        allReports.add(myCases);
         
         Report invoicesOpen=new Report();
         invoicesOpen.setName("Offene Rechnungen");
@@ -1077,6 +1149,8 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
         casesUnsecured.setDefaultEndDate(toDate);
         allReports.add(casesUnsecured);
 
+        applyEffectiveSecurityTypes(allReports);
+
         DecimalFormat df=new DecimalFormat("000");
         Collections.sort(allReports, (Object arg0, Object arg1) -> {
             String s1=((Report)arg0).getCategory() + df.format(((Report)arg0).getSequence());
@@ -1122,6 +1196,31 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
             this.pnlEntries.add(rep);
         }
 
+    }
+
+    /**
+     * Replaces the hard-coded security types with the effective privileges of the installation, which an
+     * administrator may have overridden. Only affects the confidential marker - the server enforces the
+     * privileges anyway. If the privileges cannot be determined, the hard-coded values are kept.
+     *
+     * @param reports the report entries
+     */
+    private static void applyEffectiveSecurityTypes(List<Report> reports) {
+        try {
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+            HashMap<String, Integer> effective = new HashMap<>();
+            for (ReportMetadata m : locator.lookupReportServiceRemote().getAvailableReports()) {
+                effective.put(m.getReportId(), m.getSecurityType());
+            }
+            for (Report r : reports) {
+                Integer securityType = effective.get(r.getReportId());
+                if (securityType != null) {
+                    r.setSecurityType(securityType);
+                }
+            }
+        } catch (Throwable t) {
+            log.warn("could not determine the effective report privileges, using defaults", t);
+        }
     }
 
     @Override

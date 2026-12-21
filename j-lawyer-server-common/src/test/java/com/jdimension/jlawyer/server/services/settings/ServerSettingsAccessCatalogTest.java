@@ -76,6 +76,14 @@ public class ServerSettingsAccessCatalogTest {
     }
 
     @Test
+    public void reportPrivilegeOverridesRequireAdmin() {
+        ServerSettingsAccessCatalog.Rule r = ServerSettingsAccessCatalog.resolve(ServerSettingsKeys.SERVERCONF_REPORTS_PRIVILEGE_PREFIX + "invoices.all");
+        Assert.assertEquals(ServerSettingsKeys.SERVERCONF_REPORTS_PRIVILEGE_PREFIX, r.getKey());
+        Assert.assertEquals(SettingRole.LOGIN, r.getRead());
+        Assert.assertEquals(SettingRole.ADMIN, r.getWrite());
+    }
+
+    @Test
     public void longestPrefixWins() {
         // data.customfields.archivefile.involved. is longer than data.customfields.archivefile.
         ServerSettingsAccessCatalog.Rule r = ServerSettingsAccessCatalog.resolve(ServerSettingsKeys.DATA_CUSTOMFIELD_ARCHIVEFILE_INVOLVED_PREFIX + "1");

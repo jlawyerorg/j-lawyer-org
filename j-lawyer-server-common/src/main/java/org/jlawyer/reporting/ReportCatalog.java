@@ -758,7 +758,80 @@ public class ReportCatalog {
                 "Tabellarische Auswertungen aller Akten ohne Zugriffsbeschraenkungen",
                 "Systemwartung", 20, false, true, ReportMetadata.SECURITY_COMMON, null));
 
+        reports.add(new ReportMetadata(Reports.RPT_MY_INVOICES_ALL, "Meine Rechnungen / Belege",
+                "Alle Rechnungen / Belege der Akten, in denen ich als Anwalt / Anwaeltin eingetragen bin (Zuordnung ueber den aktuellen Anwalt der Akte)",
+                "Meine Auswertungen", 10, false, true, ReportMetadata.SECURITY_COMMON, "erstellt"));
+
+        reports.add(new ReportMetadata(Reports.RPT_MY_INVOICES_OPEN, "Meine offenen Rechnungen",
+                "Offene Rechnungen der Akten, in denen ich als Anwalt / Anwaeltin eingetragen bin (Zuordnung ueber den aktuellen Anwalt der Akte)",
+                "Meine Auswertungen", 20, true, true, ReportMetadata.SECURITY_COMMON, "faellig"));
+
+        reports.add(new ReportMetadata(Reports.RPT_MY_ACCOUNTS_EARNINGS, "Meine Einnahmen",
+                "Einnahmen pro Monat / Jahr und Ergebnis pro Akte, basierend auf den Aktenkonten meiner Akten (Zuordnung ueber den aktuellen Anwalt der Akte)",
+                "Meine Auswertungen", 30, true, true, ReportMetadata.SECURITY_COMMON, "Buchungsdatum"));
+
+        reports.add(new ReportMetadata(Reports.RPT_MY_CASES, "Meine Akten",
+                "Aufkommen meiner Akten pro Monat / Jahr und nach Sachgebiet (Zuordnung ueber den aktuellen Anwalt der Akte)",
+                "Meine Auswertungen", 40, true, true, ReportMetadata.SECURITY_COMMON, "Erstellungsdatum der Akten"));
+
         ALL_REPORTS = Collections.unmodifiableList(reports);
+    }
+
+    /**
+     * Server setting value of a privilege override that makes a report available to the common report role.
+     */
+    public static final String PRIVILEGE_VALUE_COMMON = "common";
+    /**
+     * Server setting value of a privilege override that restricts a report to the confidential report role.
+     */
+    public static final String PRIVILEGE_VALUE_CONFIDENTIAL = "confidential";
+
+    /**
+     * Returns the catalog entry of a report.
+     *
+     * @param reportId the report id
+     * @return the metadata, or null if there is no report with this id
+     */
+    public static ReportMetadata findById(String reportId) {
+        if (reportId == null) {
+            return null;
+        }
+        for (ReportMetadata m : ALL_REPORTS) {
+            if (reportId.equals(m.getReportId())) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Determines the effective security type of a report from its default and the stored override.
+     *
+     * @param defaultSecurityType the default security type of the report
+     * @param overrideValue value of the privilege override setting, may be null
+     * @return {@link ReportMetadata#SECURITY_COMMON} or {@link ReportMetadata#SECURITY_CONFIDENTIAL}; the
+     * default if the override is missing or invalid
+     */
+    public static int resolveSecurityType(int defaultSecurityType, String overrideValue) {
+        if (overrideValue != null) {
+            String v = overrideValue.trim();
+            if (PRIVILEGE_VALUE_COMMON.equalsIgnoreCase(v)) {
+                return ReportMetadata.SECURITY_COMMON;
+            } else if (PRIVILEGE_VALUE_CONFIDENTIAL.equalsIgnoreCase(v)) {
+                return ReportMetadata.SECURITY_CONFIDENTIAL;
+            }
+        }
+        return defaultSecurityType;
+    }
+
+    /**
+     * Converts a security type into the value of a privilege override setting.
+     *
+     * @param securityType {@link ReportMetadata#SECURITY_COMMON} or {@link ReportMetadata#SECURITY_CONFIDENTIAL}
+     * @return the setting value
+     */
+    public static String toPrivilegeValue(int securityType) {
+        return securityType == ReportMetadata.SECURITY_CONFIDENTIAL ? PRIVILEGE_VALUE_CONFIDENTIAL : PRIVILEGE_VALUE_COMMON;
     }
 
     /**
