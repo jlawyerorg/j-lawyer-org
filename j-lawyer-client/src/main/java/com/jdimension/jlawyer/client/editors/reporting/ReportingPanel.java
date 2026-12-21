@@ -665,17 +665,35 @@ package com.jdimension.jlawyer.client.editors.reporting;
 
 import com.jdimension.jlawyer.client.editors.ThemeableEditor;
 import com.jdimension.jlawyer.client.editors.history.HistoryPanel;
+import com.jdimension.jlawyer.client.settings.ClientSettings;
+import com.jdimension.jlawyer.client.settings.UserSettings;
+import com.jdimension.jlawyer.client.ui.theme.EditorStyle;
+import com.jdimension.jlawyer.client.ui.theme.EntryRowPanel;
+import com.jdimension.jlawyer.client.ui.theme.UiColors;
+import com.jdimension.jlawyer.client.ui.theme.UiFonts;
+import com.jdimension.jlawyer.client.utils.DesktopUtils;
+import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Image;
-import java.text.DecimalFormat;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Date;
-import javax.swing.BoxLayout;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import javax.swing.BorderFactory;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JTabbedPane;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import org.apache.log4j.Logger;
+import org.jlawyer.reporting.ReportMetadata;
 import org.jlawyer.reporting.Reports;
 
 /**
@@ -684,14 +702,117 @@ import org.jlawyer.reporting.Reports;
  */
 public class ReportingPanel extends javax.swing.JPanel implements ThemeableEditor {
 
+    private static final Logger log = Logger.getLogger(ReportingPanel.class.getName());
+
     private Image backgroundImage = null;
+
+    private static final String ROLE_CONFIDENTIAL = "confidentialReportRole";
+    private static final int MAX_RECENT = 5;
+
+    // all reports, sorted by category and sequence
+    private final List<Report> allReports = new ArrayList<>();
+    private final boolean confidentialAllowed;
 
     /**
      * Creates new form ReportingPanel
      */
     public ReportingPanel() {
         
-        ArrayList<Report> allReports=new ArrayList<>();
+        List<Report> allReports=this.allReports;
+        
+        // personal reports: scoped by the server to the cases whose lawyer is the current user
+        Report myInvoicesAll=new Report();
+        myInvoicesAll.setName("Meine Rechnungen / Belege");
+        myInvoicesAll.setDescription("<html>Alle <b>Rechnungen / Belege</b> der Akten, in denen ich als Anwalt / Anwältin eingetragen bin</html>");
+        myInvoicesAll.setClassName(DynamicReportContainerPanel.class.getName());
+        myInvoicesAll.setCategory("Meine Auswertungen");
+        myInvoicesAll.setSequence(10);
+        myInvoicesAll.setReportId(Reports.RPT_MY_INVOICES_ALL);
+        myInvoicesAll.setTypeChart(false);
+        myInvoicesAll.setTypeTable(true);
+        myInvoicesAll.setSecurityType(Report.SECURITY_COMMON);
+        Date myFromDate=new Date();
+        myFromDate.setMonth(0);
+        myFromDate.setDate(1);
+        myInvoicesAll.setDefaultBeginDate(myFromDate);
+        myInvoicesAll.setDefaultEndDate(new Date());
+        myInvoicesAll.setDateSelectionLabel("erstellt");
+        allReports.add(myInvoicesAll);
+        
+        Report myInvoicesOpen=new Report();
+        myInvoicesOpen.setName("Meine offenen Rechnungen");
+        myInvoicesOpen.setDescription("<html><b>Offene Rechnungen</b> der Akten, in denen ich als Anwalt / Anwältin eingetragen bin</html>");
+        myInvoicesOpen.setClassName(DynamicReportContainerPanel.class.getName());
+        myInvoicesOpen.setCategory("Meine Auswertungen");
+        myInvoicesOpen.setSequence(20);
+        myInvoicesOpen.setReportId(Reports.RPT_MY_INVOICES_OPEN);
+        myInvoicesOpen.setTypeChart(true);
+        myInvoicesOpen.setTypeTable(true);
+        myInvoicesOpen.setSecurityType(Report.SECURITY_COMMON);
+        myInvoicesOpen.setDefaultBeginDate(new Date(System.currentTimeMillis() - 30l*24l*60l*60l*1000l));
+        myInvoicesOpen.setDefaultEndDate(new Date(System.currentTimeMillis() + 30l*24l*60l*60l*1000l));
+        myInvoicesOpen.setDateSelectionLabel("fällig");
+        allReports.add(myInvoicesOpen);
+        
+        Report myEarnings=new Report();
+        myEarnings.setName("Meine Einnahmen");
+        myEarnings.setDescription("<html><b>Einnahmen</b> pro Monat / Jahr und <b>Ergebnis pro Akte</b>, basierend auf den Aktenkonten meiner Akten</html>");
+        myEarnings.setClassName(DynamicReportContainerPanel.class.getName());
+        myEarnings.setCategory("Meine Auswertungen");
+        myEarnings.setSequence(30);
+        myEarnings.setReportId(Reports.RPT_MY_ACCOUNTS_EARNINGS);
+        myEarnings.setTypeChart(true);
+        myEarnings.setTypeTable(true);
+        myEarnings.setSecurityType(Report.SECURITY_COMMON);
+        myEarnings.setDefaultBeginDate(myFromDate);
+        myEarnings.setDefaultEndDate(new Date());
+        myEarnings.setDateSelectionLabel("Buchungsdatum");
+        allReports.add(myEarnings);
+        
+        Report myCases=new Report();
+        myCases.setName("Meine Akten");
+        myCases.setDescription("<html><b>Aufkommen meiner Akten</b> pro Monat / Jahr und nach Sachgebiet</html>");
+        myCases.setClassName(DynamicReportContainerPanel.class.getName());
+        myCases.setCategory("Meine Auswertungen");
+        myCases.setSequence(40);
+        myCases.setReportId(Reports.RPT_MY_CASES);
+        myCases.setTypeChart(true);
+        myCases.setTypeTable(true);
+        myCases.setSecurityType(Report.SECURITY_COMMON);
+        myCases.setDefaultBeginDate(myFromDate);
+        myCases.setDefaultEndDate(new Date());
+        myCases.setDateSelectionLabel("Erstellungsdatum der Akten");
+        allReports.add(myCases);
+        
+        Report timeSheetsValuesMine=new Report();
+        timeSheetsValuesMine.setName("Meine gebuchten Zeiten (Zeitraum)");
+        timeSheetsValuesMine.setDescription("<html><b>Werte aller durch mich gebuchten Zeiten</b>, gruppiert nach Monat / Jahr</html>");
+        timeSheetsValuesMine.setClassName(DynamicReportContainerPanel.class.getName());
+        timeSheetsValuesMine.setCategory("Meine Auswertungen");
+        timeSheetsValuesMine.setSequence(50);
+        timeSheetsValuesMine.setReportId(Reports.RPT_TSHEETS_VALUES_USER);
+        timeSheetsValuesMine.setTypeChart(false);
+        timeSheetsValuesMine.setTypeTable(true);
+        timeSheetsValuesMine.setSecurityType(Report.SECURITY_COMMON);
+        timeSheetsValuesMine.setDefaultBeginDate(myFromDate);
+        timeSheetsValuesMine.setDefaultEndDate(new Date());
+        timeSheetsValuesMine.setDateSelectionLabel("Zeiten gebucht");
+        allReports.add(timeSheetsValuesMine);
+        
+        Report timeSheetsValuesMineToday=new Report();
+        timeSheetsValuesMineToday.setName("Meine gebuchten Zeiten (heute)");
+        timeSheetsValuesMineToday.setDescription("<html><b>Durch mich gebuchte Tätigkeiten eines Tages</b> mit Lücken, zur Kontrolle der vollständigen Zeiterfassung</html>");
+        timeSheetsValuesMineToday.setClassName(DynamicReportContainerPanel.class.getName());
+        timeSheetsValuesMineToday.setCategory("Meine Auswertungen");
+        timeSheetsValuesMineToday.setSequence(60);
+        timeSheetsValuesMineToday.setReportId(Reports.RPT_TSHEETS_VALUES_USER_TODAY);
+        timeSheetsValuesMineToday.setTypeChart(true);
+        timeSheetsValuesMineToday.setTypeTable(true);
+        timeSheetsValuesMineToday.setSecurityType(Report.SECURITY_COMMON);
+        timeSheetsValuesMineToday.setDefaultBeginDate(new Date());
+        timeSheetsValuesMineToday.setDefaultEndDate(new Date());
+        timeSheetsValuesMineToday.setDateSelectionLabel("Tag");
+        allReports.add(timeSheetsValuesMineToday);
         
         Report invoicesOpen=new Report();
         invoicesOpen.setName("Offene Rechnungen");
@@ -937,40 +1058,6 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
         timeSheetsValues.setDateSelectionLabel("Zeiten gebucht");
         allReports.add(timeSheetsValues);
         
-        Report timeSheetsValuesMine=new Report();
-        timeSheetsValuesMine.setName("Meine gebuchten Zeiten (Zeitraum)");
-        timeSheetsValuesMine.setDescription("<html><b>Werte aller durch mich gebuchten Zeiten</b>, gruppiert nach Monat / Jahr</html>");
-        timeSheetsValuesMine.setClassName(DynamicReportContainerPanel.class.getName());
-        timeSheetsValuesMine.setCategory("Zeiterfassung");
-        timeSheetsValuesMine.setSequence(22);
-        timeSheetsValuesMine.setReportId(Reports.RPT_TSHEETS_VALUES_USER);
-        timeSheetsValuesMine.setTypeChart(false);
-        timeSheetsValuesMine.setTypeTable(true);
-        timeSheetsValuesMine.setSecurityType(Report.SECURITY_COMMON);
-        fromDate=new Date();
-        fromDate.setMonth(0);
-        fromDate.setDate(1);
-        timeSheetsValuesMine.setDefaultBeginDate(fromDate);
-        toDate=new Date();
-        timeSheetsValuesMine.setDefaultEndDate(toDate);
-        timeSheetsValuesMine.setDateSelectionLabel("Zeiten gebucht");
-        allReports.add(timeSheetsValuesMine);
-        
-        Report timeSheetsValuesMineToday=new Report();
-        timeSheetsValuesMineToday.setName("Meine gebuchten Zeiten (heute)");
-        timeSheetsValuesMineToday.setDescription("<html><b>Durch mich gebuchte Tätigkeiten eines Tages</b> mit Lücken, zur Kontrolle der vollständigen Zeiterfassung</html>");
-        timeSheetsValuesMineToday.setClassName(DynamicReportContainerPanel.class.getName());
-        timeSheetsValuesMineToday.setCategory("Zeiterfassung");
-        timeSheetsValuesMineToday.setSequence(23);
-        timeSheetsValuesMineToday.setReportId(Reports.RPT_TSHEETS_VALUES_USER_TODAY);
-        timeSheetsValuesMineToday.setTypeChart(true);
-        timeSheetsValuesMineToday.setTypeTable(true);
-        timeSheetsValuesMineToday.setSecurityType(Report.SECURITY_COMMON);
-        timeSheetsValuesMineToday.setDefaultBeginDate(new Date());
-        timeSheetsValuesMineToday.setDefaultEndDate(new Date());
-        timeSheetsValuesMineToday.setDateSelectionLabel("Tag");
-        allReports.add(timeSheetsValuesMineToday);
-        
         Report employeeReport=new Report();
         employeeReport.setName("Mitarbeiterreport");
         employeeReport.setDescription("<html>Tabellarische Auswertungen zu <b>Aktenaktivitäten</b> einer Mitarbeiterin / eines Mitarbeiters</html>");
@@ -1077,29 +1164,29 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
         casesUnsecured.setDefaultEndDate(toDate);
         allReports.add(casesUnsecured);
 
-        DecimalFormat df=new DecimalFormat("000");
-        Collections.sort(allReports, (Object arg0, Object arg1) -> {
-            String s1=((Report)arg0).getCategory() + df.format(((Report)arg0).getSequence());
-            String s2=((Report)arg0).getCategory() + df.format(((Report)arg0).getSequence());
-            return s1.compareTo(s2);
-        });
-        
-        String lastCategory="";
-        for(Report r: allReports) {
-            if(!lastCategory.equals(r.getCategory()))
-                r.setFirstInCategory(true);
-            lastCategory=r.getCategory();
-        }
-        
+        applyEffectiveSecurityTypes(allReports);
+
+        // categories in the order of the overview, within a category by sequence and name
+        allReports.sort(Comparator
+                .comparingInt((Report r) -> ReportCategoryStyle.of(r.getCategory()).getRank())
+                .thenComparing(Report::getCategory)
+                .thenComparingInt(Report::getSequence)
+                .thenComparing(Report::getName));
+
+        this.confidentialAllowed = isConfidentialAllowed();
+
         initComponents();
         this.jScrollPane1.getVerticalScrollBar().setUnitIncrement(16);
-        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleTitle(this.lblPanelTitle, null);
+        EditorStyle.styleTitle(this.lblPanelTitle, this.lblPanelSubtitle);
+        EditorStyle.styleGlassSearchField(this.txtSearch);
+        this.txtSearch.putClientProperty(com.formdev.flatlaf.FlatClientProperties.PLACEHOLDER_TEXT, "Auswertung suchen ...");
         // white tabs - also for the reports that are opened as tabs later
-        com.jdimension.jlawyer.client.ui.theme.EditorStyle.styleMainTabs(this.tabbedPane);
-        // the report list: white rows on the card
-        this.jScrollPane1.setBorder(javax.swing.BorderFactory.createLineBorder(com.jdimension.jlawyer.client.ui.theme.UiColors.SEPARATOR));
-        this.jScrollPane1.getViewport().setOpaque(true);
-        this.jScrollPane1.getViewport().setBackground(java.awt.Color.WHITE);
+        EditorStyle.styleMainTabs(this.tabbedPane);
+        // the tiles lie directly on the light card
+        this.jScrollPane1.setBorder(BorderFactory.createEmptyBorder());
+        this.jScrollPane1.setViewportBorder(null);
+        this.jScrollPane1.getViewport().setOpaque(false);
+        this.pnlEntries.setBorder(BorderFactory.createEmptyBorder(4, 14, 14, 14));
 
         tabbedPane.putClientProperty("JTabbedPane.tabClosable", true);
         tabbedPane.putClientProperty("JTabbedPane.tabCloseCallback",
@@ -1112,16 +1199,213 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
         // prevent closing first tab
         Component c = tabbedPane.getComponentAt( 0 );
         ((JComponent)c).putClientProperty( "JTabbedPane.tabClosable", false );
-        
-        BoxLayout boxLayout=new BoxLayout(this.pnlEntries, BoxLayout.Y_AXIS);
-        this.pnlEntries.setLayout(boxLayout);
-        
-        for(Report r: allReports) {
-            ReportEntryPanel rep=new ReportEntryPanel(this.tabbedPane);
-            rep.setEntry(r);
-            this.pnlEntries.add(rep);
+
+        this.txtSearch.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                buildEntries();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                buildEntries();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                buildEntries();
+            }
+        });
+
+        this.buildEntries();
+    }
+
+    /**
+     * @return true if the current user has the confidential report role; true as well if the roles cannot be
+     * determined - the server enforces the privileges anyway, the overview must not lock reports by mistake
+     */
+    private static boolean isConfidentialAllowed() {
+        try {
+            return UserSettings.getInstance().isCurrentUserInRole(ROLE_CONFIDENTIAL);
+        } catch (Throwable t) {
+            log.warn("could not determine the report roles of the current user", t);
+            return true;
+        }
+    }
+
+    private boolean isLocked(Report r) {
+        return r.getSecurityType() == Report.SECURITY_CONFIDENTIAL && !this.confidentialAllowed;
+    }
+
+    /**
+     * @return the key of a report in the list of recently used reports: its id, or the class name for
+     * client-side reports without an id
+     */
+    private static String recentKey(Report r) {
+        return (r.getReportId() != null && !r.getReportId().isEmpty()) ? r.getReportId() : r.getClassName();
+    }
+
+    private static String searchText(Report r) {
+        String text = r.getName() + " " + r.getDescription() + " " + r.getCategory();
+        return text.replaceAll("<[^>]*>", " ").toLowerCase(Locale.GERMAN);
+    }
+
+    private List<Report> recentReports() {
+        List<Report> recent = new ArrayList<>();
+        String[] keys;
+        try {
+            keys = UserSettings.getInstance().getNonEmptySettingArray(UserSettings.CONF_REPORTS_RECENT);
+        } catch (Throwable t) {
+            log.warn("could not read the recently used reports", t);
+            return recent;
+        }
+        for (String key : keys) {
+            for (Report r : this.allReports) {
+                // unknown keys (e.g. of removed reports) are skipped, locked reports are not offered
+                if (key.equals(recentKey(r)) && !this.isLocked(r)) {
+                    recent.add(r);
+                    break;
+                }
+            }
+            if (recent.size() >= MAX_RECENT) {
+                break;
+            }
+        }
+        return recent;
+    }
+
+    private void rememberRecent(Report report) {
+        try {
+            String key = recentKey(report);
+            List<String> keys = new ArrayList<>(Arrays.asList(UserSettings.getInstance().getNonEmptySettingArray(UserSettings.CONF_REPORTS_RECENT)));
+            keys.remove(key);
+            keys.add(0, key);
+            while (keys.size() > MAX_RECENT) {
+                keys.remove(keys.size() - 1);
+            }
+            UserSettings.getInstance().setSettingArray(UserSettings.CONF_REPORTS_RECENT, keys.toArray(new String[0]));
+        } catch (Throwable t) {
+            log.warn("could not store the recently used reports", t);
+        }
+    }
+
+    /**
+     * (Re)builds the overview: the recently used reports, then one section with a tile grid per category,
+     * restricted to the reports matching the search text.
+     */
+    private void buildEntries() {
+        String query = this.txtSearch.getText() == null ? "" : this.txtSearch.getText().trim().toLowerCase(Locale.GERMAN);
+
+        Map<String, List<Report>> byCategory = new LinkedHashMap<>();
+        int matches = 0;
+        for (Report r : this.allReports) {
+            if (query.isEmpty() || searchText(r).contains(query)) {
+                byCategory.computeIfAbsent(r.getCategory(), k -> new ArrayList<>()).add(r);
+                matches++;
+            }
+        }
+        int categories = (int) this.allReports.stream().map(Report::getCategory).distinct().count();
+        if (query.isEmpty()) {
+            this.lblPanelSubtitle.setText(this.allReports.size() + " Auswertungen in " + categories + " Kategorien");
+        } else {
+            this.lblPanelSubtitle.setText(matches + " von " + this.allReports.size() + " Auswertungen");
         }
 
+        this.pnlEntries.removeAll();
+        if (query.isEmpty()) {
+            List<Report> recent = this.recentReports();
+            if (!recent.isEmpty()) {
+                this.addSection(ReportCategoryStyle.CATEGORY_RECENT, recent);
+            }
+        }
+        for (Map.Entry<String, List<Report>> e : byCategory.entrySet()) {
+            this.addSection(e.getKey(), e.getValue());
+        }
+        if (matches == 0) {
+            JLabel empty = new JLabel("Keine Auswertung gefunden");
+            empty.setForeground(EntryRowPanel.TEXT_MUTED);
+            empty.setFont(empty.getFont().deriveFont(15f));
+            empty.setBorder(BorderFactory.createEmptyBorder(24, 4, 0, 0));
+            empty.setAlignmentX(Component.LEFT_ALIGNMENT);
+            this.pnlEntries.add(empty);
+        }
+        this.pnlEntries.revalidate();
+        this.pnlEntries.repaint();
+    }
+
+    private void addSection(String category, List<Report> reports) {
+        ReportCategoryStyle style = ReportCategoryStyle.of(category);
+        JLabel header = new JLabel("<html>" + category + "&nbsp;&nbsp;<font color='#94a3b8'>" + reports.size() + "</font></html>");
+        header.setIcon(style.badge(26, false));
+        header.setIconTextGap(10);
+        header.setFont(UiFonts.exo2Bold(17f));
+        header.setForeground(UiColors.CARD_TITLE);
+        header.setBorder(BorderFactory.createEmptyBorder(this.pnlEntries.getComponentCount() == 0 ? 6 : 20, 0, 10, 0));
+        header.setAlignmentX(Component.LEFT_ALIGNMENT);
+        this.pnlEntries.add(header);
+
+        ReportGridLayout.GridPanel grid = new ReportGridLayout.GridPanel();
+        grid.setAlignmentX(Component.LEFT_ALIGNMENT);
+        for (Report r : reports) {
+            grid.add(new ReportTilePanel(r, this.isLocked(r), this::openReport));
+        }
+        this.pnlEntries.add(grid);
+    }
+
+    /**
+     * Opens a report in a new tab, or explains why the user may not run it.
+     *
+     * @param report the report
+     */
+    private void openReport(Report report) {
+        if (this.isLocked(report)) {
+            JOptionPane.showMessageDialog(this, "Die Auswertung \"" + report.getName() + "\" erfordert das Recht \"vertrauliche Auswertungen\".\n"
+                    + "Die Rechte werden in der Nutzerverwaltung vergeben.", DesktopUtils.POPUP_TITLE_HINT, JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        JComponent reportComponent;
+        try {
+            Object instance = Class.forName(report.getClassName()).getDeclaredConstructor().newInstance();
+            reportComponent = (JComponent) instance;
+            if (reportComponent instanceof ReportResultPanel) {
+                ((ReportResultPanel) reportComponent).initialize(report.getName(), report.getReportId(), report.getDefaultBeginDate(), report.getDefaultEndDate(), report.getDateSelectionLabel());
+            }
+        } catch (Exception ex) {
+            log.error("Error creating report from class " + report.getClassName(), ex);
+            JOptionPane.showMessageDialog(this, "Fehler beim Laden des Reports: " + ex.getMessage(), java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/JKanzleiGUI").getString("msg.title.error"), JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        this.tabbedPane.addTab(report.getName(), reportComponent);
+        this.tabbedPane.setSelectedComponent(reportComponent);
+
+        this.rememberRecent(report);
+        this.buildEntries();
+    }
+
+    /**
+     * Replaces the hard-coded security types with the effective privileges of the installation, which an
+     * administrator may have overridden. Only affects the confidential marker - the server enforces the
+     * privileges anyway. If the privileges cannot be determined, the hard-coded values are kept.
+     *
+     * @param reports the report entries
+     */
+    private static void applyEffectiveSecurityTypes(List<Report> reports) {
+        try {
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+            HashMap<String, Integer> effective = new HashMap<>();
+            for (ReportMetadata m : locator.lookupReportServiceRemote().getAvailableReports()) {
+                effective.put(m.getReportId(), m.getSecurityType());
+            }
+            for (Report r : reports) {
+                Integer securityType = effective.get(r.getReportId());
+                if (securityType != null) {
+                    r.setSecurityType(securityType);
+                }
+            }
+        } catch (Throwable t) {
+            log.warn("could not determine the effective report privileges, using defaults", t);
+        }
     }
 
     @Override
@@ -1148,16 +1432,12 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
 
         jLabel18 = new javax.swing.JLabel();
         lblPanelTitle = new javax.swing.JLabel();
+        lblPanelSubtitle = new javax.swing.JLabel();
+        txtSearch = new javax.swing.JTextField();
         tabbedPane = new javax.swing.JTabbedPane();
         cardEntries = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jScrollPane1 = new javax.swing.JScrollPane();
-        pnlEntries = new javax.swing.JPanel();
-
-        addComponentListener(new java.awt.event.ComponentAdapter() {
-            public void componentResized(java.awt.event.ComponentEvent evt) {
-                formComponentResized(evt);
-            }
-        });
+        pnlEntries = new com.jdimension.jlawyer.client.ui.theme.WidthTrackingPanel();
 
         jLabel18.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons32/baseline_insert_chart_black_48dp.png"))); // NOI18N
 
@@ -1165,11 +1445,15 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
         lblPanelTitle.setForeground(new java.awt.Color(255, 255, 255));
         lblPanelTitle.setText("Auswertungen");
 
+        lblPanelSubtitle.setForeground(new java.awt.Color(255, 255, 255));
+        lblPanelSubtitle.setText("Auswertungen in Kategorien");
+
+        txtSearch.setToolTipText("Auswertungen nach Name, Beschreibung oder Kategorie filtern");
+
         jScrollPane1.setOpaque(false);
 
-        pnlEntries.setMaximumSize(new java.awt.Dimension(32767, 327670));
         pnlEntries.setOpaque(false);
-        pnlEntries.setLayout(new java.awt.GridLayout(1, 1));
+        pnlEntries.setLayout(new javax.swing.BoxLayout(pnlEntries, javax.swing.BoxLayout.Y_AXIS));
         jScrollPane1.setViewportView(pnlEntries);
 
         cardEntries.setLayout(new java.awt.BorderLayout());
@@ -1187,7 +1471,11 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
                     .add(layout.createSequentialGroup()
                         .add(jLabel18, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                        .add(lblPanelTitle, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                        .add(layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
+                            .add(lblPanelTitle, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .add(lblPanelSubtitle, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+                        .add(18, 18, 18)
+                        .add(txtSearch, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 280, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                     .add(tabbedPane, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
@@ -1197,25 +1485,26 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
                 .addContainerGap()
                 .add(layout.createParallelGroup(org.jdesktop.layout.GroupLayout.CENTER)
                     .add(jLabel18, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
-                    .add(lblPanelTitle, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
+                    .add(layout.createSequentialGroup()
+                        .add(lblPanelTitle, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
+                        .add(lblPanelSubtitle, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
+                    .add(txtSearch, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                 .add(tabbedPane, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, 0, Short.MAX_VALUE)
                 .addContainerGap())
         );
     }// </editor-fold>//GEN-END:initComponents
 
-    private void formComponentResized(java.awt.event.ComponentEvent evt) {//GEN-FIRST:event_formComponentResized
-        this.pnlEntries.setMaximumSize(new Dimension(this.getWidth(), Integer.MAX_VALUE));
-    }//GEN-LAST:event_formComponentResized
-
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
+    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel cardEntries;
     private javax.swing.JLabel jLabel18;
     private javax.swing.JScrollPane jScrollPane1;
+    private javax.swing.JLabel lblPanelSubtitle;
     protected javax.swing.JLabel lblPanelTitle;
-    private javax.swing.JPanel pnlEntries;
+    private com.jdimension.jlawyer.client.ui.theme.WidthTrackingPanel pnlEntries;
     private javax.swing.JTabbedPane tabbedPane;
-    private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel cardEntries;
+    private javax.swing.JTextField txtSearch;
     // End of variables declaration//GEN-END:variables
 
     @Override
