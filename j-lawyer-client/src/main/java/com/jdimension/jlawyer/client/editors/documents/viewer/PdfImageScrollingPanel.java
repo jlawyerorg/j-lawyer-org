@@ -970,6 +970,7 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
             }
         });
 
+        txtCurrentPage.setColumns(4);
         txtCurrentPage.setHorizontalAlignment(javax.swing.JTextField.RIGHT);
         txtCurrentPage.setText("1");
         txtCurrentPage.setToolTipText("Seitenzahl eingeben und Enter drücken, um zur Seite zu springen");
@@ -1119,7 +1120,7 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(cmdLastPage)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(txtCurrentPage, javax.swing.GroupLayout.PREFERRED_SIZE, 45, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(txtCurrentPage, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(lblCurrentPage)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
