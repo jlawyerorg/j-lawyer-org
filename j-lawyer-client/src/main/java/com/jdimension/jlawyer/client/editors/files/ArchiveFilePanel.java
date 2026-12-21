@@ -2277,6 +2277,16 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         }
     }
 
+    /**
+     * Resets the details, messages and tags of the documents next to the document list after the
+     * list has been cleared, e.g. when another case is loaded. The document list does not notify
+     * about a cleared selection, so the tabs would keep showing a document of the previous case.
+     */
+    private void clearDocumentSideTabs() {
+        this.updateDocumentSideTabs();
+        this.buildDocumentTagEditor(this.documentTagPanel, new ArrayList<>());
+    }
+
     // the keywords used in this case, offered while typing keywords
     private List<String> getCaseKeywords() {
         java.util.TreeMap<String, String> unique = new java.util.TreeMap<>();
@@ -3022,6 +3032,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         ThreadUtils.setWaitCursor(this);
 
         this.caseFolderPanel1.clearDocuments();
+        this.clearDocumentSideTabs();
         this.cmdClearSearchActionPerformed(null);
 
         this.closeInvolvedPartyEntryPanelSubscriptions();
@@ -3239,6 +3250,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.lblArchivedSince.setText("");
 
         this.caseFolderPanel1.clearDocuments();
+        this.clearDocumentSideTabs();
 
         this.clearTableModel(this.tblHistory);
 
@@ -11587,6 +11599,13 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     public void newMessageForSubmission(InstantMessage msg) {
 
         if (this.dto == null || this.dto.getId() == null) {
+            return;
+        }
+
+        // a message may only refer to a document of the case it is submitted for
+        if (msg.getDocumentContext() != null && findDocument(this.caseFolderPanel1.getDocuments(), msg.getDocumentContext().getId()) == null) {
+            log.warn("Refusing to submit instant message for case " + this.dto.getId() + ": document " + msg.getDocumentContext().getId() + " does not belong to this case");
+            JOptionPane.showMessageDialog(EditorsRegistry.getInstance().getMainWindow(), "Nachricht konnte nicht gesendet werden: Das Dokument \"" + msg.getDocumentContext().getName() + "\" gehört nicht zur geöffneten Akte.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
             return;
         }
 
