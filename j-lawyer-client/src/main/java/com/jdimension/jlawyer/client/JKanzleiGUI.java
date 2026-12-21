@@ -3124,8 +3124,8 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
 
     private void mnuReportSettingsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuReportSettingsActionPerformed
         if (checkAdmin()) {
+            // sizes and centers itself on the screen of the main window
             ReportSettingsDialog dlg = new ReportSettingsDialog(this, true);
-            FrameUtils.centerDialog(dlg, this);
             dlg.setVisible(true);
         }
     }//GEN-LAST:event_mnuReportSettingsActionPerformed

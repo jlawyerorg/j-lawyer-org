@@ -665,7 +665,6 @@ package com.jdimension.jlawyer.client.configuration;
 
 import com.jdimension.jlawyer.client.settings.ServerSettings;
 import com.jdimension.jlawyer.client.utils.DesktopUtils;
-import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.server.services.settings.ServerSettingsKeys;
 import java.util.ArrayList;
 import java.util.List;
@@ -711,7 +710,28 @@ public class ReportSettingsDialog extends javax.swing.JDialog {
 
         this.loadPrivileges();
 
-        FrameUtils.fitDialogToScreen(this, 80f);
+        this.fitAndCenterOnScreen(parent, 0.8d);
+    }
+
+    /**
+     * Sizes the dialog to a share of the usable area (without task bars) of the screen that shows the parent,
+     * and centers it on that screen - independent of the size and position of the parent window.
+     *
+     * @param parent the parent frame, may be null (primary screen)
+     * @param share share of the usable screen area in both directions, e.g. 0.8
+     */
+    private void fitAndCenterOnScreen(java.awt.Frame parent, double share) {
+        java.awt.GraphicsConfiguration gc = (parent != null) ? parent.getGraphicsConfiguration()
+                : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
+        java.awt.Rectangle bounds = gc.getBounds();
+        java.awt.Insets insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        java.awt.Rectangle usable = new java.awt.Rectangle(bounds.x + insets.left, bounds.y + insets.top,
+                bounds.width - insets.left - insets.right, bounds.height - insets.top - insets.bottom);
+
+        this.setSize((int) (usable.width * share), (int) (usable.height * share));
+        // design kit look before positioning - it is applied only once, the later centering does not repeat it
+        com.jdimension.jlawyer.client.ui.theme.DialogStyle.apply(this);
+        this.setLocation(usable.x + (usable.width - this.getWidth()) / 2, usable.y + (usable.height - this.getHeight()) / 2);
     }
 
     private static String toLabel(int securityType) {
