@@ -980,10 +980,16 @@ public class AssistantChatPanel extends JDialog {
                                 // Show approval dialog on EDT
                                 final AtomicReference<String> approvalResult = new AtomicReference<>();
                                 final String dialogTitle = toolSummary;
+                                // prepare the arguments here, off the EDT: resolving case, contact and document IDs needs server calls
+                                final ToolDefinition toolDef = toolRegistry.getToolDefinition(tc.getToolName());
+                                final List<ToolArgumentPresenter.PresentedArgument> presentedArgs
+                                        = new ToolArgumentPresenter(ToolArgumentPresenter.remoteResolver())
+                                                .present(toolDef, tc.getToolName(), tc.getArguments());
+                                final String toolGroup = ToolRegistry.getToolGroup(tc.getToolName());
                                 SwingUtilities.invokeAndWait(() -> {
-                                    ToolDefinition toolDef = toolRegistry.getToolDefinition(tc.getToolName());
                                     ToolApprovalDialog approvalDialog = new ToolApprovalDialog(
-                                            owner, dialogTitle, tc.getToolName(), riskLevel, toolDef, tc.getArguments());
+                                            owner, dialogTitle, tc.getToolName(), riskLevel, toolDef, tc.getArguments(),
+                                            toolGroup, presentedArgs);
                                     approvalDialog.setVisible(true);
                                     approvalResult.set(approvalDialog.getApprovalResult());
                                 });

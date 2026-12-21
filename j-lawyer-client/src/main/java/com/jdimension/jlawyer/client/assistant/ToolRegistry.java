@@ -1727,6 +1727,16 @@ public class ToolRegistry {
         return toolId;
     }
 
+    /**
+     * Tool group a tool belongs to, e.g. for choosing an icon in the approval dialog.
+     *
+     * @param toolId the tool ID as called by the model
+     * @return the group, or null for unknown tools and the load_tools meta tool
+     */
+    public static String getToolGroup(String toolId) {
+        return TOOL_GROUPS.get(normalizeToolName(toolId));
+    }
+
     public ToolDefinition getToolDefinition(String toolId) {
         toolId = normalizeToolName(toolId);
         if (TOOL_LOAD_TOOLS.equals(toolId)) {
