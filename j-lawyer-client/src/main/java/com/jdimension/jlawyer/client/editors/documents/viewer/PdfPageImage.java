@@ -664,7 +664,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 package com.jdimension.jlawyer.client.editors.documents.viewer;
 
 import java.awt.Color;
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 import javax.swing.JOptionPane;
 import javax.swing.SwingConstants;
 import javax.swing.border.LineBorder;
@@ -707,7 +707,17 @@ public class PdfPageImage extends javax.swing.JPanel {
         return this.pageIndex;
     }
 
-    public void setPage(int pageIndex, ImageIcon image) {
+    /**
+     * Shows a page. Does nothing if the same page is already shown with an equal icon, so that the preview can
+     * call this on every scroll event without causing re-layouts.
+     *
+     * @param pageIndex zero-based page index
+     * @param image page image, e.g. a {@link PdfPageIcon}
+     */
+    public void setPage(int pageIndex, Icon image) {
+        if (this.pageIndex == pageIndex && image != null && image.equals(this.lblPage.getIcon()) && this.lblPage.getText().isEmpty()) {
+            return;
+        }
         this.pageIndex=pageIndex;
         this.lblPage.setIcon(image);
         this.lblPage.setText("");

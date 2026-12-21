@@ -665,31 +665,31 @@ package com.jdimension.jlawyer.client.editors.documents.viewer;
 
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.utils.StringUtils;
-import com.jdimension.jlawyer.client.utils.SystemUtils;
 import com.jdimension.jlawyer.client.utils.ThreadUtils;
 import com.jdimension.jlawyer.client.utils.einvoice.EInvoiceUtils;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
-import java.awt.Graphics2D;
 import java.awt.Point;
-import java.awt.RenderingHints;
-import java.awt.event.AdjustmentEvent;
+import java.awt.Rectangle;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.geom.AffineTransform;
-import java.awt.image.BaseMultiResolutionImage;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import javax.imageio.ImageIO;
-import javax.swing.ImageIcon;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import javax.swing.JOptionPane;
-import javax.swing.JScrollBar;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.text.BadLocationException;
@@ -698,59 +698,78 @@ import javax.swing.text.StyleConstants;
 import javax.swing.text.StyleContext;
 import javax.swing.text.StyledDocument;
 import org.apache.log4j.Logger;
+import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.rendering.ImageType;
-import org.apache.pdfbox.rendering.PDFRenderer;
 import org.mustangproject.ZUGFeRD.ZUGFeRDImporter;
 import themes.colors.DefaultColorTheme;
 
 /**
+ * Scrolling preview of a PDF document. Pages are shown in a virtual list: the layout of all pages is computed from
+ * the page sizes right after opening the document, but components exist and images are rendered only for the
+ * visible pages plus a small buffer. Rendered images are kept in a size-bounded cache, so that documents with
+ * thousands of pages can be viewed with bounded memory.
  *
  * @author jens
  */
 public class PdfImageScrollingPanel extends javax.swing.JPanel implements PreviewPanel {
 
     private static final Logger log = Logger.getLogger(PdfImageScrollingPanel.class.getName());
-    private static final int MAX_RENDER_PAGES_DEFAULT = 10;
-    private static final int MAX_RENDER_PAGES_HIDPI = 5;
-    private transient Object zoomSemaphore = "";
 
-    HashMap<Integer, File> orgImage = new HashMap<>();
+    // number of pages kept as components (and rendered) before and after the visible pages
+    private static final int PAGE_BUFFER = 2;
+    private static final int ZOOM_DEBOUNCE_MS = 150;
+    private static final int RESIZE_DEBOUNCE_MS = 200;
+    // main memory PDFBox may use when modifying the document (rotate / delete pages)
+    private static final long PDF_EDIT_MAIN_MEMORY_BYTES = 64L * 1024L * 1024L;
 
-    // current page / request page for displaying / rendering
+    // current page / request page for displaying
     int currentPage = 0;
     private byte[] content = null;
-    private int renderedPages = 0;
     private int totalPages = 0;
     private String fileName = null;
     private String documentId = null;
 
     private int zoomFactor = 100;
-    private int lastZoomFactorRequest = -1;
 
     private DocumentPreviewSaveCallback saveCallback = null;
 
-    private boolean rendering = false;
-
-    // scroll position to restore after a zoom change has re-rendered all pages:
-    // page index and the relative vertical / horizontal offsets (0..1) within the view
-    private volatile boolean zoomRendering = false;
-    private volatile int zoomRestorePage = 0;
-    private volatile float zoomRestoreOffsetInPage = 0f;
-    private volatile float zoomRestoreHorizontal = 0f;
-
-    private boolean readOnly=false;
+    private boolean readOnly = false;
 
     // Global key dispatcher to make LEFT/RIGHT work regardless of focus quirks
     private transient java.awt.KeyEventDispatcher arrowKeyDispatcher;
 
-    // timer waiting for a not yet rendered page to become available after a navigation request
-    private transient javax.swing.Timer jumpTimer;
-    private static final long JUMP_TIMEOUT_MS = 60000;
+    // rendering of the currently shown document
+    private transient PdfRenderService renderService = null;
+    private boolean renderServiceReady = false;
+    private transient PdfPageLayoutModel layoutModel = null;
+    private final transient PdfPageImageCache imageCache = new PdfPageImageCache(PdfPageImageCache.defaultBudget());
+    private final transient Set<Integer> failedPages = new HashSet<>();
+    private final transient PdfRenderService.Listener renderListener = new RenderListener();
+
+    // page components currently shown, by page index, and components available for reuse
+    private final transient Map<Integer, PdfPageImage> visiblePages = new HashMap<>();
+    private final transient ArrayDeque<PdfPageImage> sparePages = new ArrayDeque<>();
+    // overhead width, overhead height, min width, min height of a page component - measured once
+    private int[] pageComponentMetrics = null;
+
+    // the layout generation changes whenever the size of the page images changes (zoom, panel height)
+    private int layoutGeneration = 0;
+    private int layoutHeight = -1;
+    private int layoutZoom = -1;
+
+    // showContent has been called - the document is (re-)opened when the panel is shown again
+    private boolean documentRequested = false;
+    // position to restore and cache entries to drop once a re-opened document is available
+    private float[] pendingRestorePosition = null;
+    private Set<Integer> pendingInvalidatePages = null;
+    private boolean pendingInvalidateAll = true;
+
+    private transient javax.swing.Timer zoomTimer;
+    private transient javax.swing.Timer resizeTimer;
 
     /**
-     * Creates new form PlaintextPanel
+     * Creates new form PdfImageScrollingPanel
      *
      * @param readOnly
      * @param fileName
@@ -759,11 +778,11 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
      */
     public PdfImageScrollingPanel(boolean readOnly, String fileName, byte[] content, DocumentPreviewSaveCallback saveCallback) {
         initComponents();
-        
-        this.readOnly=readOnly;
+
+        this.readOnly = readOnly;
         this.cmdRotateLeft.setEnabled(!readOnly);
         this.cmdRotateRight.setEnabled(!readOnly);
-        
+
         this.fileName = fileName;
         this.content = content;
         this.saveCallback = saveCallback;
@@ -775,40 +794,22 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         this.jScrollPane1.getVerticalScrollBar().setUnitIncrement(32);
         this.jScrollPane1.getHorizontalScrollBar().setUnitIncrement(16);
 
-        this.jScrollPane1.getVerticalScrollBar().addAdjustmentListener((AdjustmentEvent e) -> {
-            // Assuming scrollPane is your JScrollPane instance
-
-            int viewPosition = jScrollPane1.getViewport().getViewPosition().y;
-
-            int totalHeight = 0;
-            Component[] components = pnlPages.getComponents();
-            int labelIndex = -1;
-
-            // Calculate the index of the JLabel currently displayed
-            for (int i = 0; i < components.length; i++) {
-                totalHeight += components[i].getHeight();
-                if (totalHeight > viewPosition) {
-                    labelIndex = i;
-                    break;
-                }
+        this.zoomTimer = new javax.swing.Timer(ZOOM_DEBOUNCE_MS, e -> this.applyZoom(this.sliderZoom.getValue()));
+        this.zoomTimer.setRepeats(false);
+        this.resizeTimer = new javax.swing.Timer(RESIZE_DEBOUNCE_MS, e -> {
+            if (this.layoutModel != null && this.getHeight() != this.layoutHeight) {
+                this.relayout(this.capturePosition());
             }
+        });
+        this.resizeTimer.setRepeats(false);
 
-            // Now you have the index of the JLabel currently displayed
-            // You can access it like this:
-            if (labelIndex != -1 && labelIndex < components.length) {
-
-                // begin rendering additional pages once the user scrolls to the bottom
-                JScrollBar scrollBar = (JScrollBar) e.getAdjustable();
-                int max = scrollBar.getMaximum();
-                int extent = scrollBar.getModel().getExtent();
-                int value = scrollBar.getValue();
-                if (value + extent >= max) {
-                    this.renderContent(labelIndex, renderedPages, renderedPages + getMaxRenderPages(), zoomFactor, false);
+        this.jScrollPane1.getViewport().addChangeListener(e -> this.onViewportChanged());
+        this.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (layoutModel != null) {
+                    resizeTimer.restart();
                 }
-
-                currentPage = labelIndex;
-                this.setCurrentPage(labelIndex, false);
-
             }
         });
 
@@ -835,15 +836,18 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     public void addNotify() {
         super.addNotify();
         installArrowKeyDispatcher();
+        if (this.documentRequested && this.renderService == null && this.content != null) {
+            // resources have been released when the panel was removed - open the document again
+            this.openDocument(this.layoutModel != null, null);
+        }
     }
 
     @Override
     public void removeNotify() {
         uninstallArrowKeyDispatcher();
-        if (jumpTimer != null) {
-            jumpTimer.stop();
-            jumpTimer = null;
-        }
+        this.zoomTimer.stop();
+        this.resizeTimer.stop();
+        this.releaseResources();
         super.removeNotify();
     }
 
@@ -887,59 +891,16 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         }
     }
 
-    // removed old local KeyBindings; handled via KeyEventDispatcher now
-
     private void navigateToPage(int targetPage, boolean fitToScreen) {
-        if (totalPages <= 0) return;
-        if (targetPage < 0) targetPage = 0;
-        if (targetPage > totalPages - 1) targetPage = totalPages - 1;
-
-        final int desired = targetPage;
+        if (this.layoutModel == null || totalPages <= 0) return;
 
         // Optionally fit to page to show the whole page when flipping
         if (fitToScreen && this.sliderZoom.getValue() != 100) {
             this.sliderZoom.setValue(100);
+            this.applyZoom(100);
         }
 
-        // If page is already rendered, just scroll
-        if (desired < renderedPages && desired < pnlPages.getComponentCount()) {
-            scrollToPage(desired, true);
-            return;
-        }
-
-        // Otherwise, render ahead including the desired page
-        final int to = Math.max(desired, renderedPages) + getMaxRenderPages() - 1;
-        renderContent(currentPage, renderedPages, to, this.zoomFactor, true);
-
-        // Wait until the page is available, then scroll to it. A previous navigation request still waiting is
-        // superseded by this one.
-        if (jumpTimer != null) {
-            jumpTimer.stop();
-        }
-        final long started = System.currentTimeMillis();
-        javax.swing.Timer t = new javax.swing.Timer(100, null);
-        t.addActionListener(ev -> {
-            if (rendering) {
-                if (System.currentTimeMillis() - started > JUMP_TIMEOUT_MS) {
-                    log.warn("giving up waiting for PDF page " + (desired + 1) + " to be rendered");
-                    t.stop();
-                }
-                return;
-            }
-            if (desired < renderedPages && desired < pnlPages.getComponentCount()) {
-                scrollToPage(desired, true);
-                t.stop();
-            } else if (desired >= totalPages || System.currentTimeMillis() - started > JUMP_TIMEOUT_MS) {
-                log.warn("unable to navigate to PDF page " + (desired + 1));
-                t.stop();
-            } else {
-                // the rendering request might have been skipped because another rendering was in progress
-                renderContent(currentPage, renderedPages, to, this.zoomFactor, true);
-            }
-        });
-        t.setRepeats(true);
-        jumpTimer = t;
-        t.start();
+        scrollToPage(targetPage, true);
     }
 
     private void setCurrentPage(int pageIndex, boolean requestFocus) {
@@ -983,7 +944,7 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         cmdRotateLeft = new javax.swing.JButton();
         tabs = new javax.swing.JTabbedPane();
         jScrollPane1 = new javax.swing.JScrollPane();
-        pnlPages = new javax.swing.JPanel();
+        pnlPages = new com.jdimension.jlawyer.client.editors.documents.viewer.VirtualPagesPanel();
         lblContent = new javax.swing.JLabel();
         pnlText = new javax.swing.JPanel();
         jScrollPane4 = new javax.swing.JScrollPane();
@@ -1080,12 +1041,13 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         tabs.setTabPlacement(javax.swing.JTabbedPane.LEFT);
         tabs.setFont(tabs.getFont());
 
-        pnlPages.setLayout(new javax.swing.BoxLayout(pnlPages, javax.swing.BoxLayout.PAGE_AXIS));
+        pnlPages.setLayout(null);
 
         lblContent.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         lblContent.setText("Lade...");
         lblContent.setVerticalAlignment(javax.swing.SwingConstants.TOP);
         pnlPages.add(lblContent);
+        lblContent.setBounds(0, 0, lblContent.getPreferredSize().width, lblContent.getPreferredSize().height);
 
         jScrollPane1.setViewportView(pnlPages);
 
@@ -1193,30 +1155,19 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     }// </editor-fold>//GEN-END:initComponents
 
     private void scrollToPage(int page, boolean requestFocus) {
-
-        if (this.zoomRendering) {
-            // pages are currently being re-rendered for a new zoom factor - navigate to the
-            // requested page once the re-rendering has finished
-            this.zoomRestorePage = Math.max(0, page);
-            this.zoomRestoreOffsetInPage = 0f;
-            this.zoomRestoreHorizontal = 0f;
+        if (this.layoutModel == null || this.totalPages <= 0) {
+            return;
         }
+        page = Math.max(0, Math.min(page, this.totalPages - 1));
 
-        int totalHeight = 0;
-        Component[] components = pnlPages.getComponents();
+        JViewport viewport = this.jScrollPane1.getViewport();
+        int maxY = Math.max(0, this.layoutModel.getTotalHeight() - viewport.getExtentSize().height);
+        viewport.setViewPosition(new Point(0, Math.min(this.layoutModel.topOf(page), maxY)));
+        // the viewport does not fire a change event if the position did not change
+        this.updateVisiblePages();
 
-        // Calculate the index of the JLabel currently displayed
-        for (int i = 0; i < components.length; i++) {
-
-            if (i == page) {
-                this.currentPage = page;
-                this.jScrollPane1.getViewport().setViewPosition(new Point(0, totalHeight));
-                this.setCurrentPage(page, requestFocus);
-                break;
-            }
-            totalHeight += components[i].getHeight();
-
-        }
+        this.currentPage = page;
+        this.setCurrentPage(page, requestFocus);
     }
 
     private void cmdPageBackwardActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdPageBackwardActionPerformed
@@ -1266,155 +1217,19 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     }//GEN-LAST:event_txtCurrentPageFocusLost
 
     private void sliderZoomStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_sliderZoomStateChanged
-        if (this.sliderZoom.getValue() == this.lastZoomFactorRequest) {
+        int value = this.sliderZoom.getValue();
+        if (this.layoutModel == null) {
+            // nothing shown yet - just remember the zoom factor
+            this.zoomFactor = value;
             return;
         }
-        if (rendering) {
-            return;
+        if (this.sliderZoom.getValueIsAdjusting()) {
+            // the user is dragging the slider - apply the zoom once it rests for a moment
+            this.zoomTimer.restart();
+        } else {
+            this.applyZoom(value);
         }
-
-        this.lastZoomFactorRequest = this.sliderZoom.getValue();
-
-        if (this.orgImage.isEmpty()) {
-            // nothing rendered yet - just remember the zoom factor. Starting the re-render thread here
-            // would reset the rendering flag while an initial rendering is still in progress
-            this.zoomFactor = this.sliderZoom.getValue();
-            return;
-        }
-
-        // remember the current position - removing all pages below resets the scroll position to the top
-        this.captureScrollPosition();
-        this.zoomRendering = true;
-
-        new Thread(() -> {
-            rendering = true;
-            this.zoomFactor = this.sliderZoom.getValue();
-            int threadZoomFactor = this.sliderZoom.getValue();
-            ClientSettings.getInstance().setConfiguration("pdf.zoomfactor", "" + this.zoomFactor);
-
-            try {
-                synchronized (zoomSemaphore) {
-                    if (threadZoomFactor != sliderZoom.getValue()) {
-                        rendering = false;
-                        return;
-                    }
-                }
-
-                SwingUtilities.invokeAndWait(() -> {
-                    this.pnlPages.removeAll();
-                });
-
-                int i = 0;
-                while (this.orgImage.containsKey(i)) {
-                    // need to subtract the height of the page navigation buttons, but
-                    // the panel has not been layed out yet, so there is no height we could query
-                    int height = Math.max(this.getHeight() - 55, 400);
-
-                    BufferedImage img = loadBufferedImage(this.orgImage.get(i));
-                    float scaleFactor = (float) height / (float) img.getHeight();
-                    int width = (int) ((float) img.getWidth() * scaleFactor);
-
-                    height = (int) ((float) height * ((float) ((float) zoomFactor / 100f)));
-                    width = (int) ((float) width * ((float) ((float) zoomFactor / 100f)));
-
-                    if (width > height) {
-                        // landscape format
-                        height = (int) (height / (297f / 210f));
-                        width = (int) (width / (297f / 210f));
-                    }
-
-                    final java.awt.Image displayImage = createHiDpiAwareImage(img, width, height, getDisplayScaleFactor());
-
-                    final int iIndex = i;
-                    SwingUtilities.invokeAndWait(() -> {
-
-                        synchronized (zoomSemaphore) {
-                            if (threadZoomFactor != sliderZoom.getValue()) {
-                                rendering = false;
-                                return;
-                            }
-
-                            PdfPageImage pnlPage = new PdfPageImage(this, this.readOnly);
-                            pnlPage.setBorder(new EmptyBorder(0, 0, 10, 0));
-                            pnlPage.setPage(iIndex, new ImageIcon(displayImage));
-                            pnlPages.add(pnlPage);
-                        }
-                    });
-                    i++;
-                }
-                SwingUtilities.invokeAndWait(() -> {
-                    pnlPages.repaint();
-                    pnlPages.updateUI();
-                    restoreScrollPosition();
-                });
-                rendering = false;
-            } catch (Throwable t) {
-                log.error("Error adjust PDF zoom factor in separate thread", t);
-                rendering = false;
-            } finally {
-                zoomRendering = false;
-            }
-        }).start();
-
     }//GEN-LAST:event_sliderZoomStateChanged
-
-    /**
-     * Remembers the currently displayed page and the relative scroll offsets, so that the position can be
-     * restored after the pages have been re-rendered (e.g. for a new zoom factor).
-     */
-    private void captureScrollPosition() {
-        Point viewPos = this.jScrollPane1.getViewport().getViewPosition();
-        Component[] components = pnlPages.getComponents();
-        int page = 0;
-        float offsetInPage = 0f;
-        int top = 0;
-        for (int i = 0; i < components.length; i++) {
-            int h = components[i].getHeight();
-            if (top + h > viewPos.y || i == components.length - 1) {
-                page = i;
-                offsetInPage = h > 0 ? Math.max(0f, Math.min(1f, (float) (viewPos.y - top) / (float) h)) : 0f;
-                break;
-            }
-            top += h;
-        }
-        int viewWidth = pnlPages.getWidth();
-        int extentWidth = this.jScrollPane1.getViewport().getExtentSize().width;
-        float horizontal = (viewWidth - extentWidth) > 0 ? (float) viewPos.x / (float) (viewWidth - extentWidth) : 0f;
-
-        this.zoomRestorePage = page;
-        this.zoomRestoreOffsetInPage = offsetInPage;
-        this.zoomRestoreHorizontal = Math.max(0f, Math.min(1f, horizontal));
-    }
-
-    /**
-     * Restores the position captured by {@link #captureScrollPosition()}. Must be called on the event dispatch
-     * thread after all pages have been added to the pages panel.
-     */
-    private void restoreScrollPosition() {
-        // lay out synchronously, so that the page heights reflect the new zoom factor
-        this.jScrollPane1.validate();
-
-        Component[] components = pnlPages.getComponents();
-        if (components.length == 0) {
-            return;
-        }
-        int page = Math.min(this.zoomRestorePage, components.length - 1);
-        int y = 0;
-        for (int i = 0; i < page; i++) {
-            y += components[i].getHeight();
-        }
-        y += (int) (components[page].getHeight() * this.zoomRestoreOffsetInPage);
-
-        Dimension extent = this.jScrollPane1.getViewport().getExtentSize();
-        int maxY = Math.max(0, pnlPages.getHeight() - extent.height);
-        int maxX = Math.max(0, pnlPages.getWidth() - extent.width);
-        int x = (int) (maxX * this.zoomRestoreHorizontal);
-
-        this.jScrollPane1.getViewport().setViewPosition(new Point(x, Math.min(y, maxY)));
-        this.currentPage = page;
-        this.setCurrentPage(page, false);
-    }
-
 
     private void cmdFitToScreenActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdFitToScreenActionPerformed
         this.sliderZoom.setValue(100);
@@ -1436,6 +1251,354 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         this.rotatePage(pageIndexes, degrees);
     }
 
+    /**
+     * Applies a new zoom factor: the layout is recomputed immediately and the current page and position within
+     * the page are kept. Only the visible pages are rendered again; until then, their previous images are shown
+     * stretched.
+     *
+     * @param value zoom factor in percent
+     */
+    private void applyZoom(int value) {
+        this.zoomTimer.stop();
+        if (this.layoutModel == null) {
+            this.zoomFactor = value;
+            return;
+        }
+        if (value == this.zoomFactor && value == this.layoutZoom) {
+            return;
+        }
+        float[] position = this.capturePosition();
+        this.zoomFactor = value;
+        ClientSettings.getInstance().setConfiguration("pdf.zoomfactor", "" + this.zoomFactor);
+        this.relayout(position);
+    }
+
+    /**
+     * Remembers the currently displayed page and the relative scroll offsets.
+     *
+     * @return page index, relative vertical offset within the page (0..1), relative horizontal position (0..1)
+     */
+    private float[] capturePosition() {
+        if (this.layoutModel == null || this.layoutModel.getPageCount() == 0) {
+            return new float[]{0f, 0f, 0f};
+        }
+        JViewport viewport = this.jScrollPane1.getViewport();
+        Point viewPos = viewport.getViewPosition();
+        int page = this.layoutModel.pageAt(viewPos.y);
+        int slotHeight = this.layoutModel.getSlotHeight(page);
+        float offsetInPage = slotHeight > 0 ? (float) (viewPos.y - this.layoutModel.topOf(page)) / (float) slotHeight : 0f;
+
+        int scrollableWidth = this.pnlPages.getWidth() - viewport.getExtentSize().width;
+        float horizontal = scrollableWidth > 0 ? (float) viewPos.x / (float) scrollableWidth : 0f;
+
+        return new float[]{page, Math.max(0f, Math.min(1f, offsetInPage)), Math.max(0f, Math.min(1f, horizontal))};
+    }
+
+    /**
+     * Recomputes the layout of all pages for the current panel height and zoom factor and restores a position.
+     *
+     * @param position position as returned by {@link #capturePosition()}
+     */
+    private void relayout(float[] position) {
+        if (this.layoutModel == null) {
+            return;
+        }
+        int height = Math.max(this.getHeight(), 0);
+        if (height != this.layoutHeight || this.zoomFactor != this.layoutZoom) {
+            // page images change their size - previously rendered images are outdated
+            this.layoutGeneration++;
+            this.layoutHeight = height;
+            this.layoutZoom = this.zoomFactor;
+        }
+
+        int[] metrics = this.getPageComponentMetrics();
+        this.layoutModel.setComponentMetrics(metrics[0], metrics[1], metrics[2], metrics[3]);
+        this.layoutModel.layout(height, this.zoomFactor);
+
+        this.releasePageComponents();
+        this.pnlPages.setContentSize(new Dimension(this.layoutModel.getMaxSlotWidth(), this.layoutModel.getTotalHeight()));
+        // lay out synchronously, so that the new size is known before the position is restored
+        this.jScrollPane1.validate();
+
+        int count = this.layoutModel.getPageCount();
+        int page = count == 0 ? 0 : Math.max(0, Math.min((int) position[0], count - 1));
+        JViewport viewport = this.jScrollPane1.getViewport();
+        Dimension extent = viewport.getExtentSize();
+        int y = 0;
+        if (count > 0) {
+            y = this.layoutModel.topOf(page) + (int) (this.layoutModel.getSlotHeight(page) * position[1]);
+        }
+        int maxY = Math.max(0, this.layoutModel.getTotalHeight() - extent.height);
+        int maxX = Math.max(0, this.pnlPages.getWidth() - extent.width);
+        viewport.setViewPosition(new Point((int) (maxX * position[2]), Math.min(y, maxY)));
+        this.updateVisiblePages();
+
+        this.currentPage = page;
+        this.setCurrentPage(page, false);
+    }
+
+    private void onViewportChanged() {
+        if (this.layoutModel == null || this.layoutModel.getPageCount() == 0) {
+            return;
+        }
+        int page = this.layoutModel.pageAt(this.jScrollPane1.getViewport().getViewPosition().y);
+        this.currentPage = page;
+        this.setCurrentPage(page, false);
+        this.updateVisiblePages();
+    }
+
+    /**
+     * Makes sure that exactly the visible pages plus a small buffer have components, positions them and requests
+     * rendering of those that have no up-to-date image yet.
+     */
+    private void updateVisiblePages() {
+        if (this.layoutModel == null || this.layoutModel.getPageCount() == 0) {
+            return;
+        }
+        int count = this.layoutModel.getPageCount();
+        Rectangle viewRect = this.jScrollPane1.getViewport().getViewRect();
+        int firstVisible = this.layoutModel.pageAt(viewRect.y);
+        int lastVisible = this.layoutModel.pageAt(viewRect.y + Math.max(0, viewRect.height - 1));
+        int first = Math.max(0, firstVisible - PAGE_BUFFER);
+        int last = Math.min(count - 1, lastVisible + PAGE_BUFFER);
+
+        Iterator<Map.Entry<Integer, PdfPageImage>> it = this.visiblePages.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<Integer, PdfPageImage> e = it.next();
+            if (e.getKey() < first || e.getKey() > last) {
+                this.pnlPages.remove(e.getValue());
+                this.sparePages.push(e.getValue());
+                it.remove();
+            }
+        }
+
+        int panelWidth = Math.max(this.pnlPages.getWidth(), this.layoutModel.getMaxSlotWidth());
+        for (int i = first; i <= last; i++) {
+            PdfPageImage pageComponent = this.visiblePages.get(i);
+            if (pageComponent == null) {
+                pageComponent = this.sparePages.poll();
+                if (pageComponent == null) {
+                    pageComponent = this.createPageComponent();
+                }
+                this.pnlPages.add(pageComponent);
+                this.visiblePages.put(i, pageComponent);
+            }
+            pageComponent.setPage(i, this.iconFor(i));
+            int width = this.layoutModel.getSlotWidth(i);
+            int x = Math.max(0, (panelWidth - width) / 2);
+            Rectangle bounds = new Rectangle(x, this.layoutModel.topOf(i), width, this.layoutModel.getSlotHeight(i));
+            if (!bounds.equals(pageComponent.getBounds())) {
+                pageComponent.setBounds(bounds);
+            }
+            pageComponent.validate();
+        }
+        this.pnlPages.repaint();
+
+        this.scheduleRendering(firstVisible, lastVisible, first, last);
+    }
+
+    private void scheduleRendering(int firstVisible, int lastVisible, int first, int last) {
+        if (this.renderService == null || !this.renderServiceReady) {
+            return;
+        }
+        // visible pages first, then the buffer pages closest to the visible ones
+        List<Integer> order = new ArrayList<>();
+        for (int i = firstVisible; i <= lastVisible; i++) {
+            order.add(i);
+        }
+        for (int d = 1; d <= PAGE_BUFFER; d++) {
+            if (lastVisible + d <= last) {
+                order.add(lastVisible + d);
+            }
+            if (firstVisible - d >= first) {
+                order.add(firstVisible - d);
+            }
+        }
+
+        double displayScale = getDisplayScaleFactor();
+        List<PdfRenderService.Request> requests = new ArrayList<>();
+        for (int page : order) {
+            if (this.failedPages.contains(page)) {
+                continue;
+            }
+            PdfPageImageCache.Entry entry = this.imageCache.get(page);
+            if (entry != null && entry.generation == this.layoutGeneration) {
+                continue;
+            }
+            int width = (int) Math.ceil(this.layoutModel.getIconWidth(page) * displayScale);
+            int height = (int) Math.ceil(this.layoutModel.getIconHeight(page) * displayScale);
+            requests.add(new PdfRenderService.Request(page, width, height, this.layoutGeneration));
+        }
+        this.renderService.schedule(requests);
+    }
+
+    private PdfPageIcon iconFor(int page) {
+        PdfPageImageCache.Entry entry = this.imageCache.get(page);
+        BufferedImage image = entry == null ? null : entry.image;
+        return new PdfPageIcon(this.layoutModel.getIconWidth(page), this.layoutModel.getIconHeight(page), page, image,
+                image == null && this.failedPages.contains(page));
+    }
+
+    private PdfPageImage createPageComponent() {
+        PdfPageImage pageComponent = new PdfPageImage(this, this.readOnly);
+        pageComponent.setBorder(new EmptyBorder(0, 0, 10, 0));
+        return pageComponent;
+    }
+
+    /**
+     * Measures once how much space a page component needs in addition to its page image.
+     *
+     * @return overhead width, overhead height, minimum width, minimum height
+     */
+    private int[] getPageComponentMetrics() {
+        if (this.pageComponentMetrics == null) {
+            final int probeSize = 1000;
+            PdfPageImage probe = this.createPageComponent();
+            probe.setPage(0, new PdfPageIcon(probeSize, probeSize, 0, null, false));
+            Dimension large = probe.getPreferredSize();
+            probe.setPage(1, new PdfPageIcon(1, 1, 1, null, false));
+            Dimension small = probe.getPreferredSize();
+            this.pageComponentMetrics = new int[]{large.width - probeSize, large.height - probeSize, small.width, small.height};
+        }
+        return this.pageComponentMetrics;
+    }
+
+    private void releasePageComponents() {
+        for (PdfPageImage pageComponent : this.visiblePages.values()) {
+            this.pnlPages.remove(pageComponent);
+            this.sparePages.push(pageComponent);
+        }
+        this.visiblePages.clear();
+    }
+
+    /**
+     * (Re-)opens the current content in a new render service.
+     *
+     * @param keepPosition true to keep the current layout and position until the document is available, e.g.
+     * after pages have been rotated or removed
+     * @param invalidatePages pages whose cached images must be dropped; null to drop all
+     */
+    private void openDocument(boolean keepPosition, Set<Integer> invalidatePages) {
+        this.closeRenderService();
+        if (this.content == null) {
+            log.info("PDF to render has no byte content (null)");
+            this.clearPages();
+            this.showStatus("Daten für die Vorschaudarstellung sind ungültig.");
+            return;
+        }
+        if (this.content.length > 5000000) {
+            log.info("Rendering large PDF " + this.fileName + " with " + this.content.length + " bytes.");
+        }
+
+        if (keepPosition && this.layoutModel != null) {
+            this.pendingRestorePosition = this.capturePosition();
+        } else {
+            this.pendingRestorePosition = null;
+            this.clearPages();
+            this.showStatus("Lade...");
+        }
+        this.pendingInvalidateAll = invalidatePages == null;
+        this.pendingInvalidatePages = invalidatePages;
+
+        this.renderService = new PdfRenderService(this.content, this.renderListener);
+    }
+
+    /**
+     * Removes the shown document from the view: no layout, no page components, no images.
+     */
+    private void clearPages() {
+        this.layoutModel = null;
+        this.totalPages = 0;
+        this.currentPage = 0;
+        this.releasePageComponents();
+        this.sparePages.clear();
+        this.imageCache.clear();
+        this.failedPages.clear();
+        this.pnlPages.setContentSize(null);
+        this.lblContent.setVisible(true);
+        this.pnlPages.revalidate();
+        this.pnlPages.repaint();
+    }
+
+    private void closeRenderService() {
+        if (this.renderService != null) {
+            this.renderService.close();
+            this.renderService = null;
+        }
+        this.renderServiceReady = false;
+    }
+
+    /**
+     * Closes the document and drops all rendered images. The page layout is kept, so that the document can be
+     * re-opened at the same position.
+     */
+    private void releaseResources() {
+        this.closeRenderService();
+        this.imageCache.clear();
+        this.failedPages.clear();
+        this.releasePageComponents();
+        this.sparePages.clear();
+    }
+
+    private final class RenderListener implements PdfRenderService.Listener {
+
+        @Override
+        public void documentOpened(PdfRenderService service, float[] pageWidth, float[] pageHeight) {
+            if (service != renderService) {
+                return;
+            }
+            float[] position = pendingRestorePosition != null ? pendingRestorePosition : new float[]{0f, 0f, 0f};
+            pendingRestorePosition = null;
+
+            if (pendingInvalidateAll) {
+                imageCache.clear();
+            } else if (pendingInvalidatePages != null) {
+                for (int page : pendingInvalidatePages) {
+                    imageCache.remove(page);
+                }
+            }
+            pendingInvalidatePages = null;
+            pendingInvalidateAll = true;
+            failedPages.clear();
+
+            layoutModel = new PdfPageLayoutModel(pageWidth, pageHeight);
+            totalPages = pageWidth.length;
+            renderServiceReady = true;
+            showStatus("");
+            lblContent.setVisible(false);
+
+            relayout(position);
+        }
+
+        @Override
+        public void documentFailed(PdfRenderService service, Throwable t) {
+            if (service != renderService) {
+                return;
+            }
+            closeRenderService();
+            clearPages();
+            showStatus("Vorschau nicht verfügbar");
+        }
+
+        @Override
+        public void pageRendered(PdfRenderService service, PdfRenderService.Request request, BufferedImage image) {
+            if (service != renderService || layoutModel == null || request.page >= layoutModel.getPageCount()) {
+                return;
+            }
+            if (image == null) {
+                failedPages.add(request.page);
+            } else if (request.generation == layoutGeneration) {
+                imageCache.put(request.page, image, request.generation);
+            } else {
+                // rendered for a previous zoom factor / panel size
+                return;
+            }
+            PdfPageImage pageComponent = visiblePages.get(request.page);
+            if (pageComponent != null) {
+                pageComponent.setPage(request.page, iconFor(request.page));
+            }
+        }
+    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton cmdFirstPage;
@@ -1454,7 +1617,7 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     private javax.swing.JLabel lblCurrentPage;
     private javax.swing.JPanel pnlInvoice;
     private javax.swing.JPanel pnlInvoiceXml;
-    private javax.swing.JPanel pnlPages;
+    private com.jdimension.jlawyer.client.editors.documents.viewer.VirtualPagesPanel pnlPages;
     private javax.swing.JPanel pnlText;
     private javax.swing.JSlider sliderZoom;
     private javax.swing.JTextArea taText;
@@ -1466,173 +1629,6 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     @Override
     public void showStatus(String text) {
         ThreadUtils.updateLabel(this.lblContent, text);
-    }
-
-    private synchronized void renderContent(int currentIndex, int fromPageIndex, int toPageIndex, int zoomFactor, boolean requestFocus) {
-        if (rendering) {
-            log.info("PDFs are currently being rendered - skipping concurrent rendering");
-            return;
-        }
-
-        log.info("do rendering for " + fromPageIndex + " - " + toPageIndex);
-        this.sliderZoom.setEnabled(false);
-        this.cmdFitToScreen.setEnabled(false);
-        try {
-            if (content != null) {
-                if (content.length > 5000000) {
-                    log.info("Rendering large PDF " + this.fileName + " with " + content.length + " bytes.");
-                }
-            } else {
-                log.info("PDF to render has no byte content (null)");
-                this.showStatus("Daten für die Vorschaudarstellung sind ungültig.");
-                this.sliderZoom.setEnabled(true);
-                this.cmdFitToScreen.setEnabled(true);
-                return;
-            }
-
-            if (this.orgImage.isEmpty() || this.orgImage.size() < (toPageIndex + 1)) {
-
-                PDDocument inputPDF = PDDocument.load(new ByteArrayInputStream(content));
-                PDFRenderer pdfRenderer = new PDFRenderer(inputPDF);
-
-                this.totalPages = inputPDF.getNumberOfPages();
-
-                this.cmdFirstPage.setEnabled(false);
-                this.cmdPageBackward.setEnabled(false);
-                this.cmdLastPage.setEnabled(inputPDF.getNumberOfPages() > 1);
-                this.cmdPageForward.setEnabled(inputPDF.getNumberOfPages() > 1);
-
-                if (fromPageIndex < 0) {
-                    fromPageIndex = 0;
-                }
-
-                final int fromIndex = fromPageIndex;
-                final int toIndex = Math.min(toPageIndex, inputPDF.getNumberOfPages() - 1);
-
-                final int dpi = calculateDpi(inputPDF.getNumberOfPages());
-                log.info("rendering PDF with " + dpi + " DPI");
-
-                // claim the flag before the thread starts, so that a concurrent request (e.g. from the
-                // scroll listener) can not start a second rendering of the same pages
-                rendering = true;
-                new Thread(() -> {
-
-                    for (int i = fromIndex; i <= toIndex; i++) {
-                        try {
-                            BufferedImage buffImg = pdfRenderer.renderImageWithDPI(i, dpi, ImageType.RGB);
-                            orgImage.put(i, saveBufferedImage(buffImg));
-                            // need to subtract the height of the page navigation buttons, but
-                            // the panel has not been layed out yet, so there is no height we could query
-                            int height1 = Math.max(getHeight() - 55, 400);
-                            float scaleFactor = (float) height1 / (float) buffImg.getHeight();
-                            int width1 = (int) ((float) buffImg.getWidth() * scaleFactor);
-                            height1 = (int) ((float) height1 * ((float) ((float) zoomFactor / 100f)));
-                            width1 = (int) ((float) width1 * ((float) ((float) zoomFactor / 100f)));
-
-                            if (width1 > height1) {
-                                // landscape format
-                                height1 = (int) (height1 / (297f / 210f));
-                                width1 = (int) (width1 / (297f / 210f));
-                            }
-
-                            final java.awt.Image displayImage = createHiDpiAwareImage(buffImg, width1, height1, getDisplayScaleFactor());
-
-                            buffImg = null;
-
-                            final int iIndex = i;
-                            SwingUtilities.invokeAndWait(() -> {
-
-                                for (Component existing : pnlPages.getComponents()) {
-                                    if (existing instanceof PdfPageImage && ((PdfPageImage) existing).getPageIndex() == iIndex) {
-                                        // page has already been added by another rendering
-                                        return;
-                                    }
-                                }
-                                PdfPageImage pnlPage = new PdfPageImage(this, this.readOnly);
-                                pnlPage.setBorder(new EmptyBorder(0, 0, 10, 0));
-                                pnlPage.setPage(iIndex, new ImageIcon(displayImage));
-                                pnlPages.add(pnlPage);
-                                pnlPages.invalidate();
-                                pnlPages.revalidate();
-                                pnlPages.repaint();
-
-                            });
-
-                            renderedPages = i + 1;
-                        } catch (Throwable t) {
-                            log.error("Error rendering PDF page " + i, t);
-                            this.sliderZoom.setEnabled(true);
-                            this.cmdFitToScreen.setEnabled(true);
-                        }
-                    }
-
-                    try {
-                        this.sliderZoom.setEnabled(true);
-                        this.cmdFitToScreen.setEnabled(true);
-                        this.setCurrentPage(currentIndex, requestFocus);
-                        inputPDF.close();
-
-                    } catch (Throwable t) {
-                        log.error("Error rendering PDF in separate thread", t);
-                    }
-                    try {
-                        SwingUtilities.invokeAndWait(() -> {
-                            pnlPages.invalidate();
-                            pnlPages.revalidate();
-                            pnlPages.repaint();
-                        });
-                    } catch (Throwable t) {
-                        log.error("unable to update UI after PDF has been rendered", t);
-                    }
-                    rendering = false;
-                }).start();
-            }
-
-        } catch (Throwable t) {
-            log.error("error rendering PDF preview for " + this.fileName, t);
-            showStatus("Vorschau nicht verfügbar");
-            this.sliderZoom.setEnabled(true);
-            this.cmdFitToScreen.setEnabled(true);
-        }
-    }
-
-    public static int calculateDpi(int totalPages) {
-        int baseDpi = 200;
-        int minDpi = 120;
-
-        // macOS has a default scale factor of 2 - assume HiDPI for all Macs
-        if (SystemUtils.isMacOs()) {
-            return 300;
-        }
-
-        // Check for HiDPI: first try sun.java2d.uiScale system property
-        String uiScale = System.getProperty("sun.java2d.uiScale");
-        try {
-            if (uiScale != null && Double.parseDouble(uiScale) > 1.0) {
-                return 300;
-            }
-        } catch (Throwable t) {
-            log.warn("unable to get UI scale factor from system property", t);
-        }
-
-        // Fallback: detect display scaling via AWT graphics transform
-        // This reliably detects Windows DPI scaling (125%, 150%, 200%, etc.)
-        if (getDisplayScaleFactor() > 1.0) {
-            return 300;
-        }
-
-        if (totalPages <= 20) {
-            return 200;
-        }
-
-        // Adjust this factor to control the rate of DPI decrease
-        double factor = 0.01;
-
-        // Calculate DPI using an exponential decay function
-        int dpi = (int) (baseDpi * Math.exp(-factor * totalPages));
-
-        // Ensure DPI does not go below minDpi
-        return Math.max(dpi, minDpi);
     }
 
     private static double cachedDisplayScale = -1.0;
@@ -1658,91 +1654,13 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         return cachedDisplayScale;
     }
 
-    /**
-     * Returns the maximum number of pages to render at once.
-     * Reduced on HiDPI displays to keep memory usage in check,
-     * since each page image requires more pixels.
-     */
-    static int getMaxRenderPages() {
-        return getDisplayScaleFactor() > 1.0 ? MAX_RENDER_PAGES_HIDPI : MAX_RENDER_PAGES_DEFAULT;
-    }
-
-    /**
-     * Creates an image suitable for display on HiDPI screens.
-     * On standard displays (scale=1.0) returns a BufferedImage scaled to
-     * the logical dimensions.
-     * On HiDPI displays, wraps a high-res and a logical-res variant
-     * into a BaseMultiResolutionImage so the JLabel uses the correct
-     * logical size for layout but renders with full physical resolution.
-     */
-    static java.awt.Image createHiDpiAwareImage(BufferedImage sourceImage, int logicalWidth, int logicalHeight, double displayScale) {
-        if (displayScale <= 1.0) {
-            // Standard display: scale source to logical size
-            BufferedImage scaled = new BufferedImage(logicalWidth, logicalHeight, BufferedImage.TYPE_INT_RGB);
-            Graphics2D g = scaled.createGraphics();
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.drawImage(sourceImage, 0, 0, logicalWidth, logicalHeight, null);
-            g.dispose();
-            return scaled;
-        }
-
-        // HiDPI display: create physical-resolution variant
-        int physWidth = (int) (logicalWidth * displayScale);
-        int physHeight = (int) (logicalHeight * displayScale);
-
-        BufferedImage hiRes = new BufferedImage(physWidth, physHeight, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g2 = hiRes.createGraphics();
-        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.drawImage(sourceImage, 0, 0, physWidth, physHeight, null);
-        g2.dispose();
-
-        // 1x variant for correct JLabel layout sizing - scale down from hiRes
-        BufferedImage loRes = new BufferedImage(logicalWidth, logicalHeight, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g1 = loRes.createGraphics();
-        g1.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g1.drawImage(hiRes, 0, 0, logicalWidth, logicalHeight, null);
-        g1.dispose();
-
-        return new BaseMultiResolutionImage(loRes, hiRes);
-    }
-
-    private File saveBufferedImage(BufferedImage img) {
-        File outputFile = null;
-        try {
-            // Write the BufferedImage to disk
-            outputFile = File.createTempFile("" + System.currentTimeMillis(), "png");
-            ImageIO.write(img, "png", outputFile);
-            outputFile.deleteOnExit();
-
-        } catch (IOException e) {
-            log.error("Could not store buffered image for PDF page: " + outputFile.getAbsolutePath(), e);
-        }
-        return outputFile;
-    }
-
-    private BufferedImage loadBufferedImage(File f) {
-        BufferedImage image = null;
-        try {
-            // Read the image from disk
-            image = ImageIO.read(f);
-        } catch (IOException e) {
-            log.error("Could not load buffered image for PDF page: " + f.getAbsolutePath(), e);
-        }
-        return image;
-    }
-
     @Override
     public void showContent(String documentId, byte[] content) {
         this.documentId = documentId;
         this.content = content;
         this.currentPage = 0;
-        this.pnlPages.removeAll();
-        this.renderContent(0, 0, 9, this.zoomFactor, false);
-
+        this.documentRequested = true;
+        this.openDocument(false, null);
         this.tabs.setEnabledAt(1, false);
         this.tabs.setEnabledAt(2, false);
         this.tabs.setEnabledAt(3, false);
@@ -1850,7 +1768,7 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
     public void rotatePage(int[] pageIndexes, int degrees) {
 
         try {
-            PDDocument inputPDF = PDDocument.load(new ByteArrayInputStream(content));
+            PDDocument inputPDF = PDDocument.load(content, "", null, null, MemoryUsageSetting.setupMixed(PDF_EDIT_MAIN_MEMORY_BYTES));
             for (int pageNumber : pageIndexes) {
 
                 PDPage page = inputPDF.getPage(pageNumber);
@@ -1872,69 +1790,18 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
             return;
         }
 
+        // re-open the changed document at the same position; only the rotated pages need to be rendered again
+        Set<Integer> rotated = new HashSet<>();
         for (int pageIndex : pageIndexes) {
-            if (this.orgImage.containsKey(pageIndex)) {
-                BufferedImage bi = loadBufferedImage(this.orgImage.get(pageIndex));
-                BufferedImage rotated = rotateImage(bi, degrees);
-                this.orgImage.put(pageIndex, saveBufferedImage(rotated));
-
-                int height1 = Math.max(getHeight() - 55, 400);
-                float scaleFactor = (float) height1 / (float) rotated.getHeight();
-                int width1 = (int) ((float) rotated.getWidth() * scaleFactor);
-                height1 = (int) ((float) height1 * ((float) ((float) zoomFactor / 100f)));
-                width1 = (int) ((float) width1 * ((float) ((float) zoomFactor / 100f)));
-
-                if (width1 > height1) {
-                    // landscape format
-                    height1 = (int) (height1 / (297f / 210f));
-                    width1 = (int) (width1 / (297f / 210f));
-                }
-
-                java.awt.Image displayImage = createHiDpiAwareImage(rotated, width1, height1, getDisplayScaleFactor());
-
-                Component[] components = pnlPages.getComponents();
-                if (components[pageIndex] instanceof PdfPageImage) {
-                    ((PdfPageImage) components[pageIndex]).setPage(pageIndex, new ImageIcon(displayImage));
-                }
-            }
+            rotated.add(pageIndex);
         }
-    }
-
-    private static BufferedImage rotateImage(BufferedImage originalImage, double degrees) {
-        int width = originalImage.getWidth();
-        int height = originalImage.getHeight();
-        double radians = Math.toRadians(degrees);
-
-        // Calculate the new dimensions of the image based on the angle of rotation
-        double sin = Math.abs(Math.sin(radians));
-        double cos = Math.abs(Math.cos(radians));
-        int newWidth = (int) Math.floor(width * cos + height * sin);
-        int newHeight = (int) Math.floor(height * cos + width * sin);
-
-        // Create a new BufferedImage with the calculated dimensions
-        BufferedImage rotatedImage = new BufferedImage(newWidth, newHeight, originalImage.getType());
-
-        // Create a Graphics2D object from the rotated image
-        Graphics2D g2d = rotatedImage.createGraphics();
-
-        // Define the transformation: rotation around the center of the image
-        AffineTransform transform = new AffineTransform();
-        transform.translate(newWidth / 2.0, newHeight / 2.0); // Translate to the center of the new image
-        transform.rotate(radians); // Rotate by the specified angle
-        transform.translate(-width / 2.0, -height / 2.0); // Translate back to the origin
-
-        // Draw the original image onto the rotated image with the transformation applied
-        g2d.setTransform(transform);
-        g2d.drawImage(originalImage, 0, 0, null);
-        g2d.dispose();
-
-        return rotatedImage;
+        this.openDocument(true, rotated);
     }
 
     public void removePages(int[] pageIndexes) {
 
         try {
-            PDDocument inputPDF = PDDocument.load(new ByteArrayInputStream(content));
+            PDDocument inputPDF = PDDocument.load(content, "", null, null, MemoryUsageSetting.setupMixed(PDF_EDIT_MAIN_MEMORY_BYTES));
 
             // Remove pages from highest index to lowest to avoid index shifting
             Arrays.sort(pageIndexes);
@@ -1957,19 +1824,15 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
             return;
         }
 
-        // Clear and re-render the content
-        this.orgImage.clear();
-        this.pnlPages.removeAll();
-        this.renderedPages = 0;
-        this.totalPages = 0;
-        this.currentPage = 0;
-        this.renderContent(0, 0, getMaxRenderPages() - 1, this.zoomFactor, true);
-
+        // page indexes after the removed pages shift - re-open at the same position, dropping all images
+        this.openDocument(true, null);
     }
 
     @Override
     public void dispose() {
-        
+        this.zoomTimer.stop();
+        this.resizeTimer.stop();
+        this.releaseResources();
     }
 
 }
