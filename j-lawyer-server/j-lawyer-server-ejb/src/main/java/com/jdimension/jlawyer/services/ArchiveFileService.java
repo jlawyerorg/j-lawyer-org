@@ -875,8 +875,14 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
     private long lastSearchIndexSkipCheck = -1;
     private boolean skipSearchIndex = false;
 
-    private static final String PS_SEARCHENHANCED_2 = "select distinct(t1.id) from (select id from cases where ucase(name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(custom1) like ? or ucase(custom2) like ? or ucase(custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ? union select archiveFileKey as id from case_contacts where ucase(reference) like ?) t1";
-    private static final String PS_SEARCHENHANCED_4 = "select distinct(t1.id) from (select id from cases where (ucase(name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(custom1) like ? or ucase(custom2) like ? or ucase(custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ?) and archived=0 union select cc.archiveFileKey as id from case_contacts cc, cases c where ucase(reference) like ? and cc.archiveFileKey=c.id and c.archived=0) t1";
+    /**
+     * Matches the file number with common separator characters removed against a search term that has been
+     * normalized the same way (see {@link #normalizedFileNumberWildcard(String, String)}), so that e.g. a search for
+     * "1826" finds the case with file number "018/26".
+     */
+    private static final String SQL_COND_FILENUMBER_NORMALIZED = "replace(replace(replace(replace(replace(ucase(fileNumber),'/',''),'-',''),'.',''),' ',''),'_','') like ?";
+    private static final String PS_SEARCHENHANCED_2 = "select distinct(t1.id) from (select id from cases where ucase(name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(custom1) like ? or ucase(custom2) like ? or ucase(custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ? or " + SQL_COND_FILENUMBER_NORMALIZED + " union select archiveFileKey as id from case_contacts where ucase(reference) like ?) t1";
+    private static final String PS_SEARCHENHANCED_4 = "select distinct(t1.id) from (select id from cases where (ucase(name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(custom1) like ? or ucase(custom2) like ? or ucase(custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ? or " + SQL_COND_FILENUMBER_NORMALIZED + ") and archived=0 union select cc.archiveFileKey as id from case_contacts cc, cases c where ucase(reference) like ? and cc.archiveFileKey=c.id and c.archived=0) t1";
 
     @Override
     @RolesAllowed({"loginRole"})
@@ -3642,6 +3648,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         try {
             con = utils.getConnection();
             String wildCard = "%" + StringUtils.germanToUpperCase(query) + "%";
+            String fileNumberWildCard = normalizedFileNumberWildcard(query, wildCard);
 
             if (withArchive) {
                 // with archive
@@ -3670,7 +3677,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                             + "left join case_tags on (case_tags.archiveFileKey=cases.id and case_tags.tagName in (" + inClauseCase + ")) \n"
                             + "left join case_documents on (case_documents.archiveFileKey=cases.id and case_documents.deleted=0) \n"
                             + "left join document_tags on (document_tags.documentKey=case_documents.id and document_tags.tagName in (" + inClauseDoc + ")) \n"
-                            + "where not (case_tags.tagName is null and document_tags.tagName is null) and (ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(cases.custom1) like ? or ucase(cases.custom2) like ? or ucase(cases.custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ?)");
+                            + "where not (case_tags.tagName is null and document_tags.tagName is null) and (ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(cases.custom1) like ? or ucase(cases.custom2) like ? or ucase(cases.custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ? or " + SQL_COND_FILENUMBER_NORMALIZED + ")");
 
                     int index = 1;
                     for (String t : tagName) {
@@ -3691,6 +3698,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     st.setString(index + 7, wildCard);
                     st.setString(index + 8, wildCard);
                     st.setString(index + 9, wildCard);
+                    st.setString(index + 10, fileNumberWildCard);
 
                 } else {
                     // with archive but no tag
@@ -3705,7 +3713,8 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     st.setString(8, wildCard);
                     st.setString(9, wildCard);
                     st.setString(10, wildCard);
-                    st.setString(11, wildCard);
+                    st.setString(11, fileNumberWildCard);
+                    st.setString(12, wildCard);
                 }
             } else // without archive
             if (withTag || withDocumentTag) {
@@ -3733,7 +3742,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                         + "left join case_tags on (case_tags.archiveFileKey=cases.id and case_tags.tagName in (" + inClauseCase + ")) \n"
                         + "left join case_documents on (case_documents.archiveFileKey=cases.id and case_documents.deleted=0) \n"
                         + "left join document_tags on (document_tags.documentKey=case_documents.id and document_tags.tagName in (" + inClauseDoc + ")) \n"
-                        + "where cases.archived=0 and not (case_tags.tagName is null and document_tags.tagName is null) and (ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(cases.custom1) like ? or ucase(cases.custom2) like ? or ucase(cases.custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ?)");
+                        + "where cases.archived=0 and not (case_tags.tagName is null and document_tags.tagName is null) and (ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(cases.custom1) like ? or ucase(cases.custom2) like ? or ucase(cases.custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ? or " + SQL_COND_FILENUMBER_NORMALIZED + ")");
 
                 int index = 1;
                 for (String t : tagName) {
@@ -3754,6 +3763,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                 st.setString(index + 7, wildCard);
                 st.setString(index + 8, wildCard);
                 st.setString(index + 9, wildCard);
+                st.setString(index + 10, fileNumberWildCard);
             } else {
                 // without archive and no tag
                 st = con.prepareStatement(PS_SEARCHENHANCED_4);
@@ -3767,7 +3777,8 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                 st.setString(8, wildCard);
                 st.setString(9, wildCard);
                 st.setString(10, wildCard);
-                st.setString(11, wildCard);
+                st.setString(11, fileNumberWildCard);
+                st.setString(12, wildCard);
             }
 
             rs = st.executeQuery();
@@ -3808,6 +3819,23 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         }
 
         return (ArchiveFileBean[]) list.toArray(new ArchiveFileBean[list.size()]);
+    }
+
+    /**
+     * Builds the LIKE parameter for {@link #SQL_COND_FILENUMBER_NORMALIZED}: the upper-cased search term with the
+     * same separator characters removed that are stripped from the file number in SQL ('/', '-', '.', ' ', '_').
+     * If nothing remains after normalization (e.g. the search term consists of separators only), the regular
+     * wildcard is returned, so the condition behaves like the plain file number match.
+     */
+    private static String normalizedFileNumberWildcard(String query, String fallbackWildCard) {
+        if (query == null) {
+            return fallbackWildCard;
+        }
+        String normalized = StringUtils.germanToUpperCase(query).replaceAll("[/\\-. _]", "");
+        if (normalized.isEmpty()) {
+            return fallbackWildCard;
+        }
+        return "%" + normalized + "%";
     }
 
     /**
@@ -3923,6 +3951,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         try {
             con = utils.getConnection();
             String wildCard = "%" + StringUtils.germanToUpperCase(query) + "%";
+            String fileNumberWildCard = normalizedFileNumberWildcard(query, wildCard);
 
             if (withTag || withDocumentTag) {
                 List<String> params = new ArrayList<>();
@@ -3935,7 +3964,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                         + "left join case_tags on (case_tags.archiveFileKey=cases.id and " + caseTagCond + ") \n"
                         + "left join case_documents on (case_documents.archiveFileKey=cases.id and case_documents.deleted=0) \n"
                         + "left join document_tags on (document_tags.documentKey=case_documents.id and " + docTagCond + ") \n"
-                        + "where " + archiveFilter + "not (case_tags.tagName is null and document_tags.tagName is null) and (ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(cases.custom1) like ? or ucase(cases.custom2) like ? or ucase(cases.custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ?)");
+                        + "where " + archiveFilter + "not (case_tags.tagName is null and document_tags.tagName is null) and (ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(cases.custom1) like ? or ucase(cases.custom2) like ? or ucase(cases.custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ? or " + SQL_COND_FILENUMBER_NORMALIZED + ")");
 
                 int index = 1;
                 for (String p : params) {
@@ -3944,15 +3973,18 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                 for (int i = 0; i < 10; i++) {
                     st.setString(index++, wildCard);
                 }
+                st.setString(index++, fileNumberWildCard);
             } else {
                 if (withArchive) {
                     st = con.prepareStatement(PS_SEARCHENHANCED_2);
                 } else {
                     st = con.prepareStatement(PS_SEARCHENHANCED_4);
                 }
-                for (int i = 1; i <= 11; i++) {
+                for (int i = 1; i <= 10; i++) {
                     st.setString(i, wildCard);
                 }
+                st.setString(11, fileNumberWildCard);
+                st.setString(12, wildCard);
             }
 
             rs = st.executeQuery();
@@ -4853,6 +4885,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         try {
             con = utils.getConnection();
             String wildCard = "%" + StringUtils.germanToUpperCase(query) + "%";
+            String fileNumberWildCard = normalizedFileNumberWildcard(query, wildCard);
 
             if (withArchive) {
                 // with archive
@@ -4888,7 +4921,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                             + "union \n"
                             + "select cases.id cid, document_tags.tagName tagname from cases, document_tags, case_documents where document_tags.tagName in (" + inClauseDoc + ") and document_tags.documentKey=case_documents.id and case_documents.archiveFileKey=cases.id and case_documents.deleted=0\n"
                             + ") alltags2\n"
-                            + "where cid in (select cases.id from cases where (ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(custom1) like ? or ucase(custom2) like ? or ucase(custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ?))\n"
+                            + "where cid in (select cases.id from cases where (ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(custom1) like ? or ucase(custom2) like ? or ucase(custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ? or " + SQL_COND_FILENUMBER_NORMALIZED + "))\n"
                             + ")");
                     int index = 1;
                     for (String t : documentTagNames) {
@@ -4913,6 +4946,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     st.setString(index + 7, wildCard);
                     st.setString(index + 8, wildCard);
                     st.setString(index + 9, wildCard);
+                    st.setString(index + 10, fileNumberWildCard);
                 } else {
                     // with archive but no tag
                     threeColumns = true;
@@ -4927,7 +4961,8 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                     st.setString(8, wildCard);
                     st.setString(9, wildCard);
                     st.setString(10, wildCard);
-                    st.setString(11, wildCard);
+                    st.setString(11, fileNumberWildCard);
+                    st.setString(12, wildCard);
                 }
             } else // without archive
             if (withTag || withDocumentTag) {
@@ -4961,7 +4996,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                         + "union \n"
                         + "select cases.id cid, document_tags.tagName tagname from cases, document_tags, case_documents where document_tags.tagName in (" + inClauseDoc + ") and document_tags.documentKey=case_documents.id and case_documents.archiveFileKey=cases.id and case_documents.deleted=0\n"
                         + ") alltags2\n"
-                        + "where cid in (select cases.id from cases where archived=0 and (ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(custom1) like ? or ucase(custom2) like ? or ucase(custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ?))\n"
+                        + "where cid in (select cases.id from cases where archived=0 and (ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(custom1) like ? or ucase(custom2) like ? or ucase(custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ? or " + SQL_COND_FILENUMBER_NORMALIZED + "))\n"
                         + ")");
                 int index = 1;
                 for (String t : documentTagNames) {
@@ -4986,6 +5021,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                 st.setString(index + 7, wildCard);
                 st.setString(index + 8, wildCard);
                 st.setString(index + 9, wildCard);
+                st.setString(index + 10, fileNumberWildCard);
             } else {
                 threeColumns = true;
                 // without archive and no tag
@@ -5000,7 +5036,8 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                 st.setString(8, wildCard);
                 st.setString(9, wildCard);
                 st.setString(10, wildCard);
-                st.setString(11, wildCard);
+                st.setString(11, fileNumberWildCard);
+                st.setString(12, wildCard);
             }
 
             rs = st.executeQuery();
@@ -5094,6 +5131,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         try {
             con = utils.getConnection();
             String wildCard = "%" + StringUtils.germanToUpperCase(query) + "%";
+            String fileNumberWildCard = normalizedFileNumberWildcard(query, wildCard);
 
             if (withTag || withDocumentTag) {
                 // Build tag conditions with value filtering
@@ -5133,7 +5171,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                         + "union \n"
                         + "select cases.id cid, document_tags.tagName tagname from cases, document_tags, case_documents where document_tags.tagName in (" + innerDocInClause + ") and document_tags.documentKey=case_documents.id and case_documents.archiveFileKey=cases.id and case_documents.deleted=0\n"
                         + ") alltags2\n"
-                        + "where cid in (select cases.id from cases where " + archiveFilter + "(ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(custom1) like ? or ucase(custom2) like ? or ucase(custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ?))\n"
+                        + "where cid in (select cases.id from cases where " + archiveFilter + "(ucase(cases.name) like ? or ucase(fileNumber) like ? or ucase(filenumberext) like ? or ucase(reason) like ? or ucase(custom1) like ? or ucase(custom2) like ? or ucase(custom3) like ? or ucase(subjectField) like ? or ucase(lawyer) like ? or ucase(assistant) like ? or " + SQL_COND_FILENUMBER_NORMALIZED + "))\n"
                         + ")");
 
                 int index = 1;
@@ -5142,11 +5180,14 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
                 for (String p : innerCaseParams) { st.setString(index++, p); }
                 for (String p : innerDocParams1) { st.setString(index++, p); }
                 for (int i = 0; i < 10; i++) { st.setString(index++, wildCard); }
+                st.setString(index++, fileNumberWildCard);
             } else {
                 threeColumns = true;
                 String archivePs = withArchive ? PS_SEARCHENHANCED_2 : PS_SEARCHENHANCED_4;
                 st = con.prepareStatement("select archiveFileKey, IF(tag_value IS NOT NULL, CONCAT(tagName, ': ', tag_value), tagName), IF(tag_value IS NOT NULL, CONCAT(tagName, ': ', tag_value), tagName) from case_tags where archiveFileKey in (" + archivePs + ")");
-                for (int i = 1; i <= 11; i++) { st.setString(i, wildCard); }
+                for (int i = 1; i <= 10; i++) { st.setString(i, wildCard); }
+                st.setString(11, fileNumberWildCard);
+                st.setString(12, wildCard);
             }
 
             rs = st.executeQuery();
