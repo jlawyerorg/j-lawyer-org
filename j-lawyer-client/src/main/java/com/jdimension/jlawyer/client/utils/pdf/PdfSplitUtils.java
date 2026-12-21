@@ -768,13 +768,27 @@ public class PdfSplitUtils {
     public static List<byte[]> split(byte[] pdf, List<int[]> ranges) throws IOException {
         List<byte[]> parts = new ArrayList<>();
         for (int[] range : ranges) {
-            try (PDDocument source = PDDocument.load(pdf); PDDocument part = extractPages(source, range[0], range[1])) {
-                ByteArrayOutputStream bout = new ByteArrayOutputStream();
-                part.save(bout);
-                parts.add(bout.toByteArray());
-            }
+            parts.add(splitPart(pdf, range));
         }
         return parts;
+    }
+
+    /**
+     * Creates a single part of a document with {@link #extractPages(PDDocument, int, int)}. The source is loaded
+     * freshly for the part, so this can be called once per part of the same document, e.g. to report progress or to
+     * cancel between the parts - see {@link #split(byte[], List)}.
+     *
+     * @param pdf the document to split
+     * @param range the range of the part as {fromIndex inclusive, toIndex exclusive}
+     * @return the saved part
+     * @throws IOException if the document can not be loaded or the part can not be created
+     */
+    public static byte[] splitPart(byte[] pdf, int[] range) throws IOException {
+        try (PDDocument source = PDDocument.load(pdf); PDDocument part = extractPages(source, range[0], range[1])) {
+            ByteArrayOutputStream bout = new ByteArrayOutputStream();
+            part.save(bout);
+            return bout.toByteArray();
+        }
     }
 
     /**

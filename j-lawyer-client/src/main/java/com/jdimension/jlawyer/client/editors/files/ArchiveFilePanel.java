@@ -752,7 +752,6 @@ import com.jdimension.jlawyer.client.voip.EpostPdfConversionStep;
 import com.jdimension.jlawyer.client.voip.EpostPdfMergeStep;
 import com.jdimension.jlawyer.client.voip.EpostPdfOrderingStep;
 import com.jdimension.jlawyer.client.utils.pdf.PdfPageReorderDialog;
-import com.jdimension.jlawyer.client.utils.pdf.PdfSplitUtils;
 import com.jdimension.jlawyer.client.voip.EpostWizardDialog;
 import com.jdimension.jlawyer.client.voip.SendFaxDialog;
 import com.jdimension.jlawyer.client.wizard.WizardDataContainer;
@@ -842,7 +841,6 @@ import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
 import net.sf.jasperreports.engine.util.JRLoader;
 import net.sf.jasperreports.view.JRViewer;
 import org.apache.log4j.Logger;
-import org.apache.pdfbox.pdmodel.PDDocument;
 import org.jlawyer.data.tree.GenericNode;
 import org.jlawyer.plugins.calculation.GenericCalculationTable;
 import org.jlawyer.plugins.calculation.StyledCalculationTable;
@@ -10517,111 +10515,10 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             return;
         }
 
-        try {
-            for (ArchiveFileDocumentsBean doc : selectedDocs) {
-                byte[] content = CachingDocumentLoader.getInstance().getDocument(doc.getId());
-                String tempPath = FileUtils.createTempFile(doc.getName(), content);
-                List<String> tempFiles = new ArrayList<>();
-                tempFiles.add(tempPath);
-
-                try {
-                    PDDocument document = PDDocument.load(new File(tempPath));
-                    int pageCount = document.getNumberOfPages();
-                    document.close();
-
-                    for (int page : splitPages) {
-                        if (page <= 0 || page >= pageCount) {
-                            JOptionPane.showMessageDialog(this,
-                                    "Ungültige Seitenzahl: " + page + ". Das Dokument hat " + pageCount + " Seiten.",
-                                    "Fehler",
-                                    JOptionPane.ERROR_MESSAGE);
-                            return;
-                        }
-                    }
-
-                    // doppelte Seitenzahlen ergeben keinen leeren Teil
-                    List<int[]> partRanges = PdfSplitUtils.toPartRanges(splitPages, pageCount);
-                    // jeder Teil nur mit seinen eigenen Seiten, ohne Verweise auf Seiten außerhalb des Teils
-                    List<byte[]> parts = PdfSplitUtils.split(content, partRanges);
-
-                    ClientSettings settings = ClientSettings.getInstance();
-                    JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-                    ArchiveFileServiceRemote remote = locator.lookupArchiveFileServiceRemote();
-
-                    // Erstelle für jeden Abschnitt ein neues temporäres Dokument
-                    for (int i = 0; i < partRanges.size(); i++) {
-                        // Erstelle eine neue temporäre Datei für diesen Teil
-                        String partTempPath = FileUtils.createTempFile("part_" + (i + 1) + "_" + doc.getName(), parts.get(i));
-                        tempFiles.add(partTempPath);
-
-                        // Generiere Namen für das neue Dokument
-                        String baseName = doc.getName();
-                        if (baseName.toLowerCase().endsWith(".pdf")) {
-                            baseName = baseName.substring(0, baseName.length() - 4);
-                        }
-                        String newName = baseName + "_Teil" + (i + 1) + ".pdf";
-
-                        boolean documentExists = remote.doesDocumentExist(dto.getId(), newName);  // Hier brauchen wir noch die richtige ID
-                        if (documentExists) {
-                            int response = JOptionPane.showOptionDialog(
-                                    EditorsRegistry.getInstance().getMainWindow(),
-                                    "Eine Datei mit dem Namen '" + newName + "' existiert bereits, soll diese ersetzt werden?",
-                                    "Datei ersetzen?",
-                                    JOptionPane.YES_NO_OPTION,
-                                    JOptionPane.WARNING_MESSAGE,
-                                    null,
-                                    new String[]{"Ja", "Nein"},
-                                    "Nein");
-
-                            if (response != JOptionPane.YES_OPTION) {
-                                continue;
-                            }
-
-                            // Finde und lösche existierendes Dokument
-                            final String searchName = newName;
-                            ArchiveFileDocumentsBean existingDoc = this.caseFolderPanel1.getDocuments().stream()
-                                    .filter(iterDoc -> searchName.equals(iterDoc.getName()))
-                                    .findAny()
-                                    .orElse(null);
-
-                            if (existingDoc != null) {
-                                remote.removeDocument(existingDoc.getId());
-                                remote.removeDocumentFromBin(existingDoc.getId());
-                                caseFolderPanel1.removeDocument(existingDoc);
-                            }
-                        }
-
-                        // Lese den Inhalt der temporären Datei
-                        byte[] newContent = FileUtils.readFile(new File(partTempPath));
-
-                        // Füge neues Dokument hinzu
-                        ArchiveFileDocumentsBean newDocument = remote.addDocument(dto.getId(), newName, newContent, doc.getDictateSign(), null);
-
-                        // Setze zusätzliche Eigenschaften
-                        newDocument.setSize(newContent.length);
-                        if (doc.getFolder() != null) {
-                            newDocument.setFolder(doc.getFolder());
-                            ArrayList<String> documentIds = new ArrayList<>();
-                            documentIds.add(newDocument.getId());
-                            remote.moveDocumentsToFolder(documentIds, doc.getFolder().getId());
-                        }
-
-                        // Füge Dokument zur Ansicht hinzu
-                        caseFolderPanel1.addDocument(newDocument, null);
-                    }
-                } finally {
-                    for (String tempFile : tempFiles) {
-                        FileUtils.cleanupTempFile(tempFile);
-                    }
-                }
-            }
-        } catch (Exception ex) {
-            log.error("Error splitting PDF", ex);
-            JOptionPane.showMessageDialog(this,
-                    "Fehler beim Splitten des Dokuments: " + ex.getMessage(),
-                    com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR,
-                    JOptionPane.ERROR_MESSAGE);
-        }
+        ProgressIndicator pi = new ProgressIndicator(EditorsRegistry.getInstance().getMainWindow(), true);
+        pi.setShowCancelButton(true);
+        SplitDocumentsAction a = new SplitDocumentsAction(pi, this.dto, this.caseFolderPanel1, selectedDocs, splitPages);
+        a.start();
     }//GEN-LAST:event_mnuSplitPdfActionPerformed
 
     private void mnuAnonymizePdfActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuAnonymizePdfActionPerformed
