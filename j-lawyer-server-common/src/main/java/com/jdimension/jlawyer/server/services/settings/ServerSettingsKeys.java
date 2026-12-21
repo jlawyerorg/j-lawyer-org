@@ -848,6 +848,10 @@ public class ServerSettingsKeys {
     @SettingAccess(read = SettingRole.SYSADMIN, write = SettingRole.SYSADMIN)
     public static final String SERVERCONF_SCANNER_OCRCMD="jlawyer.server.observe.ocrcmd";
     
+    // privilege override per report: key prefix + report id, value "common" or "confidential"
+    @SettingAccess(read = SettingRole.LOGIN, write = SettingRole.ADMIN, prefix = true)
+    public static final String SERVERCONF_REPORTS_PRIVILEGE_PREFIX="jlawyer.server.reports.privilege.";
+
     @SettingAccess(read = SettingRole.LOGIN, write = SettingRole.ADMIN, prefix = true)
     public static final String DATA_CUSTOMFIELD_ADDRESS_PREFIX="data.customfields.address.";
     @SettingAccess(read = SettingRole.LOGIN, write = SettingRole.ADMIN, prefix = true)

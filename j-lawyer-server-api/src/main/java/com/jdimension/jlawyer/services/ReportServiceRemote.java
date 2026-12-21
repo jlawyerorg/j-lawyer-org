@@ -675,11 +675,26 @@ import org.jlawyer.reporting.ReportResult;
 @Remote
 public interface ReportServiceRemote {
 
+    /**
+     * Executes a server-side report. The caller needs the common report role; reports whose effective
+     * privilege is confidential additionally require the confidential report role. The effective privilege
+     * is the per-installation override stored in the server settings
+     * (prefix {@code jlawyer.server.reports.privilege.}), or the default of the report catalog if there is
+     * no valid override. Personal reports ({@code my.*}) only contain data of cases whose lawyer is the
+     * calling user; the user is taken from the security context, never from the parameters.
+     *
+     * @param reportId the report id, see {@link org.jlawyer.reporting.Reports}
+     * @param params report parameters, usually the begin and end date of the period
+     * @return the tables and charts of the report
+     * @throws Exception if the report is unknown, the caller lacks the required privilege, or the report fails
+     */
     ReportResult invokeReport(String reportId, Object... params) throws Exception;
 
     /**
      * Returns metadata for all available server-side reports, including their
      * identifiers, names, descriptions, categories, and security types.
+     * The security type is the effective privilege of the installation, i.e. it
+     * reflects privilege overrides configured by an administrator.
      *
      * @return list of report metadata entries
      */

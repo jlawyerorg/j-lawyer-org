@@ -700,6 +700,9 @@ public class UserSettingsKeys {
     public static final String CONF_DESKTOP_ONLYMYREVIEWS = "client.desktop.onlymyreviews";
     public static final String CONF_DESKTOP_ONLYMYTAGGED = "client.desktop.onlymytagged";
     public static final String CONF_DESKTOP_LASTFILTERTAG = "client.desktop.lastfiltertag";
+
+    // report ids (or class names of client-side reports) of the recently opened reports, most recent first
+    public static final String CONF_REPORTS_RECENT = "client.reports.recent";
     public static final String CONF_DESKTOP_LASTFILTERUSERS = "client.desktop.lastfilterusers";
     public static final String CONF_DESKTOP_LASTFILTERUSERS_TAGGED = "client.desktop.lastfilterusers.tagged";
     public static final String CONF_DESKTOP_LASTFILTERUSERS_LASTCHANGED = "client.desktop.lastfilterusers.lastchanged";

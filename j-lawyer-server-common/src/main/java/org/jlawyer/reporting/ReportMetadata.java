@@ -703,6 +703,16 @@ public class ReportMetadata implements Serializable {
     }
 
     /**
+     * Creates a copy of the given metadata.
+     *
+     * @param other the metadata to copy
+     */
+    public ReportMetadata(ReportMetadata other) {
+        this(other.reportId, other.name, other.description, other.category, other.sequence, other.typeChart, other.typeTable, other.securityType, other.dateSelectionLabel);
+        this.singleDay = other.singleDay;
+    }
+
+    /**
      * @return the reportId
      */
     public String getReportId() {
