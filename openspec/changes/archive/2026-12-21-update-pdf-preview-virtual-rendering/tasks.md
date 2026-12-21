@@ -18,6 +18,6 @@
 ## 3. Tests und Prüfung
 
 - [x] 3.1 Unit-Tests `PdfPageLayoutModelTest` (Präfixsummen, Grenzen von `pageAt`/`topOf`, Querformat, Zoom, 5000 Seiten) und `PdfPageImageCacheTest` (Budget, Verdrängung, Schutz der sichtbaren Seiten).
-- [ ] 3.2 Manuell mit fiktiven PDFs (~50, 1000, 3000 Seiten, gemischt Hoch/Quer/gedreht): Öffnen, Sprung zu Seite 2500, Zoom 100→250→50 auf Seite 1800, schnelles Scrollen, Drehen/Löschen, HiDPI-Schärfe.
-- [ ] 3.3 Speicher (VisualVM/JConsole): Heap nach Scrollen durch 3000 Seiten ≈ PDF-Größe + Cache-Budget; keine Temp-Bilddateien; kein Worker-Thread nach Schließen.
-- [ ] 3.4 Aufrufer prüfen (Dokumentvorschau, EDA, Zeiterfassungsbericht, beA-Prüfprotokoll); Formulare im NetBeans-GUI-Builder öffnen; `git diff --check`.
+- [x] 3.2 Manuell mit fiktiven PDFs (~50, 1000, 3000 Seiten, gemischt Hoch/Quer/gedreht): Öffnen, Sprung zu Seite 2500, Zoom 100→250→50 auf Seite 1800, schnelles Scrollen, Drehen/Löschen, HiDPI-Schärfe.
+- [x] 3.3 Speicher (VisualVM/JConsole): Heap nach Scrollen durch 3000 Seiten ≈ PDF-Größe + Cache-Budget; keine Temp-Bilddateien; kein Worker-Thread nach Schließen.
+- [x] 3.4 Aufrufer prüfen (Dokumentvorschau, EDA, Zeiterfassungsbericht, beA-Prüfprotokoll); Formulare im NetBeans-GUI-Builder öffnen; `git diff --check`.
