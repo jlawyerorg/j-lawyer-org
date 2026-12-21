@@ -697,6 +697,7 @@ import com.jdimension.jlawyer.client.utils.AttachmentListCellRenderer;
 import com.jdimension.jlawyer.client.utils.AudioUtils;
 import com.jdimension.jlawyer.client.utils.CaseUtils;
 import com.jdimension.jlawyer.client.utils.ComponentUtils;
+import com.jdimension.jlawyer.client.utils.FileConverter;
 import com.jdimension.jlawyer.client.utils.FileUtils;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.client.utils.HtmlUtils;
@@ -2116,6 +2117,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
         jSeparator3 = new javax.swing.JPopupMenu.Separator();
         btGroupReviews = new javax.swing.ButtonGroup();
         popAttachments = new javax.swing.JPopupMenu();
+        mnuConvertAttachmentToPdf = new javax.swing.JMenuItem();
         mnuRemoveAttachment = new javax.swing.JMenuItem();
         popAssistant = new javax.swing.JPopupMenu();
         jSplitPane1 = new javax.swing.JSplitPane();
@@ -2208,6 +2210,16 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
         });
         popRecipientsBcc.add(mnuSearchRecipientBcc);
         popRecipientsBcc.add(jSeparator3);
+
+        mnuConvertAttachmentToPdf.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/pdf.png"))); // NOI18N
+        mnuConvertAttachmentToPdf.setText("in PDF konvertieren");
+        mnuConvertAttachmentToPdf.setToolTipText("ausgewählte Anhänge vor dem Versand in PDF umwandeln");
+        mnuConvertAttachmentToPdf.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                mnuConvertAttachmentToPdfActionPerformed(evt);
+            }
+        });
+        popAttachments.add(mnuConvertAttachmentToPdf);
 
         mnuRemoveAttachment.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/cancel.png"))); // NOI18N
         mnuRemoveAttachment.setText("entfernen");
@@ -2846,6 +2858,13 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
             }
         }
 
+        this.updateEncryptionAvailability();
+    }//GEN-LAST:event_mnuRemoveAttachmentActionPerformed
+
+    /**
+     * Encryption is only available if all attachments are PDF documents.
+     */
+    private void updateEncryptionAvailability() {
         Object[] allEntries = ((DefaultListModel) this.lstAttachments.getModel()).toArray();
         boolean pdfOnly = true;
         for (Object e : allEntries) {
@@ -2855,7 +2874,145 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
             }
         }
         this.enableEncryption(pdfOnly);
-    }//GEN-LAST:event_mnuRemoveAttachmentActionPerformed
+    }
+
+    /**
+     * Returns the names of the selected attachments that are no PDF yet but could be converted to PDF.
+     */
+    private List<String> getSelectedConvertibleAttachments() {
+        ArrayList<String> names = new ArrayList<>();
+        FileConverter conv = FileConverter.getInstance();
+        for (Object o : this.lstAttachments.getSelectedValuesList()) {
+            String name = o.toString();
+            if (!name.toLowerCase().endsWith(".pdf") && this.attachments.containsKey(name) && conv.supportsInputFormat(name)) {
+                names.add(name);
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Replaces an attachment by its PDF version, keeping its position in the list and its link to a
+     * case document.
+     *
+     * @param oldName name of the attachment as shown in the list
+     * @param pdfUrl the converted PDF
+     * @return false if an attachment with the name of the PDF already exists
+     */
+    private boolean replaceAttachment(String oldName, String pdfUrl) {
+        String oldUrl = this.attachments.get(oldName);
+        String newName = new File(pdfUrl).getName();
+        if (oldUrl == null || (!newName.equals(oldName) && this.attachments.containsKey(newName))) {
+            return false;
+        }
+
+        this.attachments.remove(oldName);
+        this.attachments.put(newName, pdfUrl);
+
+        DefaultListModel model = (DefaultListModel) this.lstAttachments.getModel();
+        int idx = model.indexOf(oldName);
+        if (idx >= 0) {
+            model.set(idx, newName);
+        } else {
+            model.addElement(newName);
+        }
+
+        String docId = this.attachmentDocumentIds.remove(oldUrl);
+        if (docId != null) {
+            this.attachmentDocumentIds.put(pdfUrl, docId);
+        }
+        return true;
+    }
+
+    private void mnuConvertAttachmentToPdfActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuConvertAttachmentToPdfActionPerformed
+        final List<String> toConvert = this.getSelectedConvertibleAttachments();
+        if (toConvert.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Die ausgewählten Anhänge sind bereits PDF-Dokumente oder können nicht in PDF konvertiert werden.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_HINT, JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        final HashMap<String, String> sourceUrls = new HashMap<>();
+        final HashMap<String, String> sourceDocIds = new HashMap<>();
+        for (String name : toConvert) {
+            String url = this.attachments.get(name);
+            sourceUrls.put(name, url);
+            String docId = this.attachmentDocumentIds.get(url);
+            if (docId != null) {
+                sourceDocIds.put(name, docId);
+            }
+        }
+
+        ProgressIndicator pi = new ProgressIndicator(this, true);
+        pi.setShowCancelButton(toConvert.size() > 1);
+        ProgressableAction a = new ProgressableAction(pi, false) {
+            @Override
+            public int getMax() {
+                return toConvert.size();
+            }
+
+            @Override
+            public int getMin() {
+                return 0;
+            }
+
+            @Override
+            public boolean execute() throws Exception {
+                FileConverter conv = FileConverter.getInstance();
+                ArchiveFileServiceRemote afs = null;
+                final ArrayList<String> errors = new ArrayList<>();
+                for (final String name : toConvert) {
+                    if (this.isCancelled()) {
+                        break;
+                    }
+                    this.progress("Konvertiere zu PDF: " + name);
+                    try {
+                        String srcUrl = sourceUrls.get(name);
+                        String pdfUrl;
+                        ArchiveFileDocumentsBean doc = null;
+                        String docId = sourceDocIds.get(name);
+                        if (docId != null) {
+                            // case documents linked to an invoice are converted to an electronic invoice, same as "send as PDF"
+                            if (afs == null) {
+                                ClientSettings settings = ClientSettings.getInstance();
+                                afs = JLawyerServiceLocator.getInstance(settings.getLookupProperties()).lookupArchiveFileServiceRemote();
+                            }
+                            doc = afs.getDocument(docId);
+                        }
+                        if (doc != null) {
+                            pdfUrl = conv.convertToPDF(srcUrl, doc);
+                        } else {
+                            pdfUrl = conv.convertToPDF(srcUrl);
+                        }
+                        try {
+                            // give some more time to LibreOffice to shut down
+                            Thread.sleep(2500);
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                        }
+                        new File(pdfUrl).deleteOnExit();
+                        final String convertedUrl = pdfUrl;
+                        SwingUtilities.invokeAndWait(() -> {
+                            if (!replaceAttachment(name, convertedUrl)) {
+                                errors.add(name + ": es existiert bereits ein Anhang mit dem Namen " + new File(convertedUrl).getName());
+                            }
+                        });
+                    } catch (Exception ex) {
+                        log.error("Error converting attachment " + name + " to PDF", ex);
+                        errors.add(name + ": " + ex.getMessage());
+                    }
+                }
+
+                SwingUtilities.invokeLater(() -> {
+                    updateEncryptionAvailability();
+                    if (!errors.isEmpty()) {
+                        JOptionPane.showMessageDialog(SendEmailFrame.this, "Nicht alle Anhänge konnten in PDF konvertiert werden:\n" + String.join("\n", errors), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+                    }
+                });
+                return true;
+            }
+        };
+        a.start();
+    }//GEN-LAST:event_mnuConvertAttachmentToPdfActionPerformed
 
     private void cmdRecipientsCcActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdRecipientsCcActionPerformed
         this.popRecipientsCc.show(this.cmdRecipientsCc, 0, 0);
@@ -2871,6 +3028,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
     private void lstAttachmentsMousePressed(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lstAttachmentsMousePressed
         if (evt.getModifiers() == MouseEvent.BUTTON2_MASK || evt.getModifiers() == MouseEvent.BUTTON2_DOWN_MASK || evt.getModifiers() == MouseEvent.BUTTON3_MASK || evt.getModifiers() == MouseEvent.BUTTON3_DOWN_MASK) {
             if (this.lstAttachments.getSelectedValues().length > 0) {
+                this.mnuConvertAttachmentToPdf.setEnabled(!this.getSelectedConvertibleAttachments().isEmpty());
                 this.popAttachments.show(this.lstAttachments, evt.getX(), evt.getY());
             }
         }
@@ -3867,6 +4025,7 @@ public class SendEmailFrame extends javax.swing.JFrame implements SendCommunicat
     private javax.swing.JToolBar jToolBar1;
     private javax.swing.JLabel lblEncryption;
     private javax.swing.JList lstAttachments;
+    private javax.swing.JMenuItem mnuConvertAttachmentToPdf;
     private javax.swing.JMenuItem mnuRemoveAttachment;
     private javax.swing.JMenuItem mnuSearchRecipient;
     private javax.swing.JMenuItem mnuSearchRecipientBcc;
