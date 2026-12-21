@@ -30,7 +30,7 @@
 - LRU (`LinkedHashMap`, access-order) mit Byte-Budget `min(192 MB, Runtime.maxMemory() / 4)`; Größe = Breite × Höhe × 4. Bei Überschreitung werden zuerst die am längsten nicht sichtbaren Seiten verdrängt.
 - Einträge merken die Generation; veraltete Bilder dürfen bis zum Eintreffen des neuen Bildes gestreckt gezeichnet werden.
 
-### HiDPI-Darstellung (`HiDpiPageIcon`)
+### HiDPI-Darstellung (`PdfPageIcon`)
 - `Icon` mit logischer Größe, das das physisch gerenderte Bild bilinear auf die logische Größe zeichnet; Java2D bildet das auf HiDPI-Displays 1:1 auf Gerätepixel ab. Ohne Bild: Platzhalter (Hintergrund, „Seite n wird geladen…“).
 
 ### Zoom und Größenänderung

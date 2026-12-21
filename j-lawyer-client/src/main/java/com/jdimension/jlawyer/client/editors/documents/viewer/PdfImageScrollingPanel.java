@@ -1394,6 +1394,9 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         }
         this.pnlPages.repaint();
 
+        // images of the pages on screen must survive rendering of the buffer pages, otherwise a visible page
+        // would fall back to its placeholder on the next scroll event and be rendered again (flickering)
+        this.imageCache.setPinned(firstVisible, lastVisible);
         this.scheduleRendering(firstVisible, lastVisible, first, last);
     }
 
@@ -1416,8 +1419,20 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
         }
 
         double displayScale = getDisplayScaleFactor();
+        int visibleCount = lastVisible - firstVisible + 1;
+        long plannedBytes = 0;
         List<PdfRenderService.Request> requests = new ArrayList<>();
-        for (int page : order) {
+        for (int n = 0; n < order.size(); n++) {
+            int page = order.get(n);
+            int width = (int) Math.ceil(this.layoutModel.getIconWidth(page) * displayScale);
+            int height = (int) Math.ceil(this.layoutModel.getIconHeight(page) * displayScale);
+            long bytes = (long) width * (long) height * 4L;
+            // buffer pages only as far as the cache can hold them next to the visible pages - rendering more
+            // would just evict them again before they are scrolled into view
+            if (n >= visibleCount && plannedBytes + bytes > this.imageCache.getBudgetBytes()) {
+                break;
+            }
+            plannedBytes += bytes;
             if (this.failedPages.contains(page)) {
                 continue;
             }
@@ -1425,8 +1440,6 @@ public class PdfImageScrollingPanel extends javax.swing.JPanel implements Previe
             if (entry != null && entry.generation == this.layoutGeneration) {
                 continue;
             }
-            int width = (int) Math.ceil(this.layoutModel.getIconWidth(page) * displayScale);
-            int height = (int) Math.ceil(this.layoutModel.getIconHeight(page) * displayScale);
             requests.add(new PdfRenderService.Request(page, width, height, this.layoutGeneration));
         }
         this.renderService.schedule(requests);

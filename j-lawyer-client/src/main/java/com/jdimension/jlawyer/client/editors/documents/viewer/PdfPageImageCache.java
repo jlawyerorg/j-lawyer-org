@@ -692,6 +692,9 @@ final class PdfPageImageCache {
     private final long budgetBytes;
     private long usedBytes = 0;
     private final LinkedHashMap<Integer, Entry> entries = new LinkedHashMap<>(16, 0.75f, true);
+    // pages currently shown on screen - never evicted, so that a visible page does not lose its image
+    private int pinnedFirst = -1;
+    private int pinnedLast = -1;
 
     PdfPageImageCache(long budgetBytes) {
         this.budgetBytes = Math.max(1, budgetBytes);
@@ -702,6 +705,26 @@ final class PdfPageImageCache {
      */
     static long defaultBudget() {
         return Math.min(MAX_BUDGET_BYTES, Runtime.getRuntime().maxMemory() / 4);
+    }
+
+    long getBudgetBytes() {
+        return this.budgetBytes;
+    }
+
+    /**
+     * Protects a range of pages from eviction, typically the pages currently visible on screen. Pinned pages may
+     * exceed the budget; they become evictable again once another range is pinned.
+     *
+     * @param first first zero-based page index to protect, inclusive; negative to protect no page
+     * @param last last zero-based page index to protect, inclusive
+     */
+    synchronized void setPinned(int first, int last) {
+        this.pinnedFirst = first;
+        this.pinnedLast = last;
+    }
+
+    private boolean isPinned(int page) {
+        return this.pinnedFirst >= 0 && page >= this.pinnedFirst && page <= this.pinnedLast;
     }
 
     static long sizeOf(BufferedImage image) {
@@ -718,7 +741,7 @@ final class PdfPageImageCache {
 
     /**
      * Stores the image of a page, replacing a previous one, and evicts least recently used pages while the budget
-     * is exceeded. The page just stored is never evicted by this call.
+     * is exceeded. The page just stored and pinned pages are never evicted by this call.
      *
      * @param page zero-based page index
      * @param image rendered image
@@ -736,7 +759,7 @@ final class PdfPageImageCache {
         Iterator<Map.Entry<Integer, Entry>> it = this.entries.entrySet().iterator();
         while (this.usedBytes > this.budgetBytes && it.hasNext()) {
             Map.Entry<Integer, Entry> eldest = it.next();
-            if (eldest.getKey() == page) {
+            if (eldest.getKey() == page || this.isPinned(eldest.getKey())) {
                 continue;
             }
             this.usedBytes -= eldest.getValue().bytes;
@@ -754,6 +777,8 @@ final class PdfPageImageCache {
     synchronized void clear() {
         this.entries.clear();
         this.usedBytes = 0;
+        this.pinnedFirst = -1;
+        this.pinnedLast = -1;
     }
 
     synchronized long getUsedBytes() {

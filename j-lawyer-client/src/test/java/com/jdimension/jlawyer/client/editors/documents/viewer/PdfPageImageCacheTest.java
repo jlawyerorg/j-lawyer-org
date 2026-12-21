@@ -44,6 +44,29 @@ public class PdfPageImageCacheTest {
     }
 
     @Test
+    public void pinnedPagesAreNotEvicted() {
+        PdfPageImageCache cache = new PdfPageImageCache(800);
+        cache.put(0, image(), 1);
+        cache.put(1, image(), 1);
+        cache.setPinned(0, 1);
+
+        // budget exceeded, but pages 0 and 1 are on screen
+        cache.put(2, image(), 1);
+        assertNotNull(cache.get(0));
+        assertNotNull(cache.get(1));
+        assertNotNull(cache.get(2));
+
+        // once the view moves on, the former pages become evictable again
+        cache.setPinned(2, 2);
+        cache.put(3, image(), 1);
+        assertNull(cache.get(0));
+        assertNull(cache.get(1));
+        assertNotNull(cache.get(2));
+        assertNotNull(cache.get(3));
+        assertEquals(800, cache.getUsedBytes());
+    }
+
+    @Test
     public void replaceUpdatesSizeAndGeneration() {
         PdfPageImageCache cache = new PdfPageImageCache(10000);
         cache.put(0, image(), 1);
