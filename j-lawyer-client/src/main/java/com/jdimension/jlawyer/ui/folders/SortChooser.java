@@ -1062,7 +1062,7 @@ public class SortChooser extends JPanel {
             if (b.isSelected()) {
                 // FlatLaf paints selected toggle buttons with its own colors, so set them via style
                 b.putClientProperty("FlatLaf.style", "selectedBackground: " + hex(selectedBg) + "; selectedForeground: " + hex(selectedFg)
-                        + "; hoverSelectedBackground: " + hex(selectedBg) + "; pressedSelectedBackground: " + hex(selectedBg.darker()));
+                        + "; hoverBackground: " + hex(selectedBg) + "; pressedBackground: " + hex(selectedBg.darker()));
                 b.setBackground(selectedBg);
                 b.setForeground(selectedFg);
             }
