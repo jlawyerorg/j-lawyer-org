@@ -34,12 +34,12 @@
 - [x] 4.2 `ServerToolDefinitionsTest` unchanged; the new tools are either ported or excluded
 
 ## 5. Verification
-- [ ] 5.1 Run the unit tests (`ClaimLedgerToolsTest`, `ServerToolDefinitionsTest`)
-- [ ] 5.2 Ledger dialog: add a position with interest and one without; the initial bookings
+- [x] 5.1 Run the unit tests (`ClaimLedgerToolsTest`, `ServerToolDefinitionsTest`)
+- [x] 5.2 Ledger dialog: add a position with interest and one without; the initial bookings
       look the same as before the change
-- [ ] 5.3 Chat: create a ledger with a main claim (interest above base rate) and reminder costs;
+- [x] 5.3 Chat: create a ledger with a main claim (interest above base rate) and reminder costs;
       the ledger looks the same as one created in the dialog, incl. initial bookings
-- [ ] 5.4 Chat: balance today and at a key date matches the "Summen" tab
-- [ ] 5.5 Chat: book a payment; the allocation matches the dialog's automatic split
-- [ ] 5.6 Scheduled prompt: only the two read tools can be selected
-- [ ] 5.7 Asking for a dunning letter: no claims tool creates a document
+- [x] 5.4 Chat: balance today and at a key date matches the "Summen" tab
+- [x] 5.5 Chat: book a payment; the allocation matches the dialog's automatic split
+- [x] 5.6 Scheduled prompt: only the two read tools can be selected
+- [x] 5.7 Asking for a dunning letter: no claims tool creates a document
