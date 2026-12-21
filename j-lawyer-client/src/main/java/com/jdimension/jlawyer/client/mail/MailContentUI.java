@@ -861,6 +861,18 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
         Platform.setImplicitExit(false);
         Platform.runLater(() -> {
             webView = new WebView();
+            // Ctrl + mouse wheel zooms the mail content, plain scrolling stays unchanged
+            webView.setOnScroll(e -> {
+                if (e.isControlDown()) {
+                    double zoom = webView.getZoom();
+                    if (e.getDeltaY() > 0) {
+                        webView.setZoom(Math.min(5.0, zoom + 0.1));
+                    } else if (e.getDeltaY() < 0) {
+                        webView.setZoom(Math.max(0.1, zoom - 0.1));
+                    }
+                    e.consume();
+                }
+            });
             WebViewRegister register = WebViewRegister.getInstance();
             register.register(webViewId, webView);
             webView.getEngine().getLoadWorker()
