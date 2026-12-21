@@ -732,11 +732,11 @@ public class ReportCatalog {
 
         reports.add(new ReportMetadata(Reports.RPT_TSHEETS_VALUES_USER, "Meine gebuchten Zeiten (Zeitraum)",
                 "Werte aller durch mich gebuchten Zeiten, gruppiert nach Monat / Jahr",
-                "Zeiterfassung", 22, false, true, ReportMetadata.SECURITY_COMMON, "Zeiten gebucht"));
+                "Meine Auswertungen", 50, false, true, ReportMetadata.SECURITY_COMMON, "Zeiten gebucht"));
 
         reports.add(new ReportMetadata(Reports.RPT_TSHEETS_VALUES_USER_TODAY, "Meine gebuchten Zeiten (heute)",
                 "Durch mich gebuchte Taetigkeiten eines Tages mit Luecken, zur Kontrolle der vollstaendigen Zeiterfassung",
-                "Zeiterfassung", 23, true, true, ReportMetadata.SECURITY_COMMON, "Tag").singleDay());
+                "Meine Auswertungen", 60, true, true, ReportMetadata.SECURITY_COMMON, "Tag").singleDay());
 
         reports.add(new ReportMetadata(Reports.RPT_EMPLOYEE_ACTIVITY, "Mitarbeiterreport",
                 "Tabellarische Auswertungen zu Aktenaktivitaeten einer Mitarbeiterin / eines Mitarbeiters",

@@ -765,6 +765,36 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
         myCases.setDateSelectionLabel("Erstellungsdatum der Akten");
         allReports.add(myCases);
         
+        Report timeSheetsValuesMine=new Report();
+        timeSheetsValuesMine.setName("Meine gebuchten Zeiten (Zeitraum)");
+        timeSheetsValuesMine.setDescription("<html><b>Werte aller durch mich gebuchten Zeiten</b>, gruppiert nach Monat / Jahr</html>");
+        timeSheetsValuesMine.setClassName(DynamicReportContainerPanel.class.getName());
+        timeSheetsValuesMine.setCategory("Meine Auswertungen");
+        timeSheetsValuesMine.setSequence(50);
+        timeSheetsValuesMine.setReportId(Reports.RPT_TSHEETS_VALUES_USER);
+        timeSheetsValuesMine.setTypeChart(false);
+        timeSheetsValuesMine.setTypeTable(true);
+        timeSheetsValuesMine.setSecurityType(Report.SECURITY_COMMON);
+        timeSheetsValuesMine.setDefaultBeginDate(myFromDate);
+        timeSheetsValuesMine.setDefaultEndDate(new Date());
+        timeSheetsValuesMine.setDateSelectionLabel("Zeiten gebucht");
+        allReports.add(timeSheetsValuesMine);
+        
+        Report timeSheetsValuesMineToday=new Report();
+        timeSheetsValuesMineToday.setName("Meine gebuchten Zeiten (heute)");
+        timeSheetsValuesMineToday.setDescription("<html><b>Durch mich gebuchte Tätigkeiten eines Tages</b> mit Lücken, zur Kontrolle der vollständigen Zeiterfassung</html>");
+        timeSheetsValuesMineToday.setClassName(DynamicReportContainerPanel.class.getName());
+        timeSheetsValuesMineToday.setCategory("Meine Auswertungen");
+        timeSheetsValuesMineToday.setSequence(60);
+        timeSheetsValuesMineToday.setReportId(Reports.RPT_TSHEETS_VALUES_USER_TODAY);
+        timeSheetsValuesMineToday.setTypeChart(true);
+        timeSheetsValuesMineToday.setTypeTable(true);
+        timeSheetsValuesMineToday.setSecurityType(Report.SECURITY_COMMON);
+        timeSheetsValuesMineToday.setDefaultBeginDate(new Date());
+        timeSheetsValuesMineToday.setDefaultEndDate(new Date());
+        timeSheetsValuesMineToday.setDateSelectionLabel("Tag");
+        allReports.add(timeSheetsValuesMineToday);
+        
         Report invoicesOpen=new Report();
         invoicesOpen.setName("Offene Rechnungen");
         invoicesOpen.setDescription("<html>Alle <b>offenen Rechnungen</b> im Überblick</html>");
@@ -1008,40 +1038,6 @@ public class ReportingPanel extends javax.swing.JPanel implements ThemeableEdito
         timeSheetsValues.setDefaultEndDate(toDate);
         timeSheetsValues.setDateSelectionLabel("Zeiten gebucht");
         allReports.add(timeSheetsValues);
-        
-        Report timeSheetsValuesMine=new Report();
-        timeSheetsValuesMine.setName("Meine gebuchten Zeiten (Zeitraum)");
-        timeSheetsValuesMine.setDescription("<html><b>Werte aller durch mich gebuchten Zeiten</b>, gruppiert nach Monat / Jahr</html>");
-        timeSheetsValuesMine.setClassName(DynamicReportContainerPanel.class.getName());
-        timeSheetsValuesMine.setCategory("Zeiterfassung");
-        timeSheetsValuesMine.setSequence(22);
-        timeSheetsValuesMine.setReportId(Reports.RPT_TSHEETS_VALUES_USER);
-        timeSheetsValuesMine.setTypeChart(false);
-        timeSheetsValuesMine.setTypeTable(true);
-        timeSheetsValuesMine.setSecurityType(Report.SECURITY_COMMON);
-        fromDate=new Date();
-        fromDate.setMonth(0);
-        fromDate.setDate(1);
-        timeSheetsValuesMine.setDefaultBeginDate(fromDate);
-        toDate=new Date();
-        timeSheetsValuesMine.setDefaultEndDate(toDate);
-        timeSheetsValuesMine.setDateSelectionLabel("Zeiten gebucht");
-        allReports.add(timeSheetsValuesMine);
-        
-        Report timeSheetsValuesMineToday=new Report();
-        timeSheetsValuesMineToday.setName("Meine gebuchten Zeiten (heute)");
-        timeSheetsValuesMineToday.setDescription("<html><b>Durch mich gebuchte Tätigkeiten eines Tages</b> mit Lücken, zur Kontrolle der vollständigen Zeiterfassung</html>");
-        timeSheetsValuesMineToday.setClassName(DynamicReportContainerPanel.class.getName());
-        timeSheetsValuesMineToday.setCategory("Zeiterfassung");
-        timeSheetsValuesMineToday.setSequence(23);
-        timeSheetsValuesMineToday.setReportId(Reports.RPT_TSHEETS_VALUES_USER_TODAY);
-        timeSheetsValuesMineToday.setTypeChart(true);
-        timeSheetsValuesMineToday.setTypeTable(true);
-        timeSheetsValuesMineToday.setSecurityType(Report.SECURITY_COMMON);
-        timeSheetsValuesMineToday.setDefaultBeginDate(new Date());
-        timeSheetsValuesMineToday.setDefaultEndDate(new Date());
-        timeSheetsValuesMineToday.setDateSelectionLabel("Tag");
-        allReports.add(timeSheetsValuesMineToday);
         
         Report employeeReport=new Report();
         employeeReport.setName("Mitarbeiterreport");

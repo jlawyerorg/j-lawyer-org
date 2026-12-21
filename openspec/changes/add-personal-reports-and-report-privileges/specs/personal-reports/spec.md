@@ -1,11 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: Personal reports
-The system SHALL provide the reports "Meine Rechnungen / Belege" (`my.invoices.all`), "Meine offenen Rechnungen" (`my.invoices.open`), "Meine Einnahmen" (`my.accounts.earnings`) and "Meine Akten" (`my.cases`) in the category "Meine Auswertungen". Their default privilege SHALL be common.
+The system SHALL provide the reports "Meine Rechnungen / Belege" (`my.invoices.all`), "Meine offenen Rechnungen" (`my.invoices.open`), "Meine Einnahmen" (`my.accounts.earnings`) and "Meine Akten" (`my.cases`) in the category "Meine Auswertungen". Their default privilege SHALL be common. The existing reports "Meine gebuchten Zeiten (Zeitraum)" and "Meine gebuchten Zeiten (heute)" SHALL be listed in the same category instead of "Zeiterfassung".
 
 #### Scenario: Personal reports listed
 - **WHEN** a user with the common report role opens "Auswertungen"
 - **THEN** the four personal reports are listed in the category "Meine Auswertungen" without the confidential marker
+- **AND** "Meine gebuchten Zeiten (Zeitraum)" and "Meine gebuchten Zeiten (heute)" are listed in the same category
 
 ### Requirement: Scope by case lawyer of the caller
 Every table and chart of a personal report, including aggregates and totals, SHALL only include data of cases whose lawyer (`cases.lawyer`) equals the principal id of the calling user. The principal SHALL be determined by the server from the security context and SHALL NOT be taken from request parameters.

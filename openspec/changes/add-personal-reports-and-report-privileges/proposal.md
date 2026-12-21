@@ -27,6 +27,7 @@ Making the existing reports confidential globally would break other installation
   - `my.invoices.open`: "Meine offenen Rechnungen"
   - `my.accounts.earnings`: "Meine Einnahmen"
   - `my.cases`: "Meine Akten"
+  - The existing timesheet reports "Meine gebuchten Zeiten (Zeitraum)" / "(heute)" move from "Zeiterfassung" to this category (client list and `ReportCatalog`).
   - All of them filter server-side on `cases.lawyer = <caller principal>`. The principal is never taken from client parameters. The filter applies to *every* table and chart of the report, including aggregates, and is combined with the existing case permission filter.
 - No database migration (server settings table only). No change to existing reports for installations that do not configure overrides.
 

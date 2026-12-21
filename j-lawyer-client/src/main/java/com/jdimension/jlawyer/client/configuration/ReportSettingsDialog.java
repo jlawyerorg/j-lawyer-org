@@ -665,6 +665,7 @@ package com.jdimension.jlawyer.client.configuration;
 
 import com.jdimension.jlawyer.client.settings.ServerSettings;
 import com.jdimension.jlawyer.client.utils.DesktopUtils;
+import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.server.services.settings.ServerSettingsKeys;
 import java.util.ArrayList;
 import java.util.List;
@@ -709,6 +710,8 @@ public class ReportSettingsDialog extends javax.swing.JDialog {
         this.tblPrivileges.getTableHeader().setReorderingAllowed(false);
 
         this.loadPrivileges();
+
+        FrameUtils.fitDialogToScreen(this, 80f);
     }
 
     private static String toLabel(int securityType) {
