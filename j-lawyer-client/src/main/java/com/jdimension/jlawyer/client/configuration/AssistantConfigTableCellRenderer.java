@@ -696,16 +696,16 @@ public class AssistantConfigTableCellRenderer extends DefaultTableCellRenderer {
                 break;
         }
 
+        // colors must be set explicitly for every column: this renderer instance is shared by all cells, and
+        // DefaultTableCellRenderer.setBackground() also stores the color as "unselected background". Skipping a
+        // column would let that column inherit the color of the previously rendered cell (e.g. the selection
+        // color), which leaves deselected rows highlighted.
         if (isSelected) {
             ((JLabel) ((Component) returnRenderer)).setForeground(Color.WHITE);
-            if (column != 1) {
-                ((JLabel) ((Component) returnRenderer)).setBackground(DefaultColorTheme.COLOR_LOGO_BLUE);
-            }
+            ((JLabel) ((Component) returnRenderer)).setBackground(DefaultColorTheme.COLOR_LOGO_BLUE);
         } else {
             ((JLabel) ((Component) returnRenderer)).setForeground(Color.BLACK);
-            if (column != 1) {
-                ((JLabel) ((Component) returnRenderer)).setBackground(Color.WHITE);
-            }
+            ((JLabel) ((Component) returnRenderer)).setBackground(Color.WHITE);
         }
 
         return (Component) returnRenderer;
