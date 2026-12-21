@@ -38,3 +38,13 @@
 - [ ] 5.3 Non-admin `setSetting` on the prefix is rejected
 - [ ] 5.4 Two lawyers with invoices/bookings: each personal report (tables, totals, charts) only contains the caller's cases
 - [ ] 5.5 REST v7 `getAvailableReports` returns the effective `securityType`
+
+## 6. Report overview in the new look (desktop client)
+
+- [x] 6.1 `ReportCategoryStyle`: order, accent colour and symbol per category; round badge with the symbol in white
+- [x] 6.2 `ReportGridLayout` (+ `GridPanel`): equally wide columns (1-4, min. 300px), row height = highest tile, relayout on width change
+- [x] 6.3 `ReportTilePanel` (.java + .form, extends `EntryRowPanel`): badge, name, description (`WrappingLabel`), chips, click anywhere opens; locked look and hint
+- [x] 6.4 `ReportingPanel` (+ .form): subtitle with counts, search field, sections per category in fixed order (fixes the broken sort comparator), "Zuletzt genutzt", new tab is selected
+- [x] 6.5 `UserSettingsKeys.CONF_REPORTS_RECENT`; store max. 5 keys (report id or class name), most recent first
+- [x] 6.6 Remove `ReportEntryPanel` (.java + .form)
+- [ ] 6.7 Manual check: order/colours, 1-4 columns while resizing, search incl. empty hint, recent list across restarts, locked tiles with and without the confidential role, both forms open in the NetBeans GUI builder

@@ -663,252 +663,183 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.client.editors.reporting;
 
-import javax.swing.JComponent;
-import javax.swing.JOptionPane;
-import javax.swing.JTabbedPane;
-import org.apache.log4j.Logger;
-import themes.colors.DefaultColorTheme;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Insets;
+import java.awt.LayoutManager;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
+ * Lays out the report tiles of a category as a grid of equally wide columns: as many columns as fit
+ * the width (each at least {@link #MIN_TILE_WIDTH} wide, at most {@link #MAX_COLUMNS}), all tiles of a
+ * row as high as the highest one.
+ * <p>
+ * The height depends on the width, because the descriptions wrap. Use it in a {@link GridPanel}, which
+ * lays out again whenever its width changes.
  *
  * @author jens
  */
-public class ReportEntryPanel extends javax.swing.JPanel {
-    
-    private static final Logger log=Logger.getLogger(ReportEntryPanel.class.getName());
-    
-    private JTabbedPane reportPane=null;
-    private Report entry=null;
+public class ReportGridLayout implements LayoutManager {
+
+    /** the narrowest a tile may get before the grid uses one column less */
+    public static final int MIN_TILE_WIDTH = 300;
+    /** the most columns, even on very wide screens */
+    public static final int MAX_COLUMNS = 4;
+
+    private final int hgap;
+    private final int vgap;
 
     /**
-     * Creates new form ReportEntryPanel
-     * @param reportPane
+     * @param hgap space between two columns
+     * @param vgap space between two rows
      */
-    private static final javax.swing.Icon CATEGORY_DOT = new javax.swing.Icon() {
-        @Override
-        public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
-            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(com.jdimension.jlawyer.client.ui.theme.UiColors.ACCENT);
-            g2.fillOval(x, y + 2, 7, 7);
-            g2.dispose();
-        }
+    public ReportGridLayout(int hgap, int vgap) {
+        this.hgap = hgap;
+        this.vgap = vgap;
+    }
 
-        @Override
-        public int getIconWidth() {
-            return 9;
-        }
+    private int columns(int innerWidth) {
+        int cols = (innerWidth + this.hgap) / (MIN_TILE_WIDTH + this.hgap);
+        return Math.max(1, Math.min(MAX_COLUMNS, cols));
+    }
 
-        @Override
-        public int getIconHeight() {
-            return 11;
+    private static List<Component> visible(Container target) {
+        List<Component> list = new ArrayList<>();
+        for (Component c : target.getComponents()) {
+            if (c.isVisible()) {
+                list.add(c);
+            }
         }
-    };
+        return list;
+    }
 
-    public ReportEntryPanel(JTabbedPane reportPane) {
-        initComponents();
-        this.applyModernLook();
-        
-        this.reportPane=reportPane;
+    private int columnWidth(int innerWidth, int cols) {
+        return Math.max(1, (innerWidth - (cols - 1) * this.hgap) / cols);
     }
 
     /**
-     * The entries are rows on a light card: transparent, separated by a thin line, highlighted
-     * while the mouse is over them; the category is a section heading.
+     * Height of a tile laid out at the given width. Tiles with wrapping texts report their height for
+     * their current width; a tile that has not got its width yet is sized for it first.
      */
-    private void applyModernLook() {
-        this.setOpaque(false);
-        this.setBackground(com.jdimension.jlawyer.client.ui.theme.UiColors.TABLE_STRIPE);
-        this.setBorder(javax.swing.BorderFactory.createMatteBorder(0, 0, 1, 0, com.jdimension.jlawyer.client.ui.theme.UiColors.SEPARATOR));
-        this.lblCategory.setOpaque(false);
-        this.lblCategory.setForeground(com.jdimension.jlawyer.client.ui.theme.UiColors.CARD_TITLE);
-        this.lblDescription.setForeground(new java.awt.Color(71, 85, 105));
-        this.cmdPlay.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
-        java.awt.event.MouseAdapter hover = new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseEntered(java.awt.event.MouseEvent e) {
-                setOpaque(true);
-                repaint();
+    private static int tileHeight(Component c, int width) {
+        if (c.getWidth() != width) {
+            c.setSize(width, c.getHeight());
+            if (c instanceof Container) {
+                ((Container) c).doLayout();
             }
+        }
+        return c.getPreferredSize().height;
+    }
 
-            @Override
-            public void mouseExited(java.awt.event.MouseEvent e) {
-                java.awt.Point p = javax.swing.SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), ReportEntryPanel.this);
-                if (!contains(p)) {
-                    setOpaque(false);
-                    repaint();
+    /**
+     * @param target the container
+     * @param innerWidth the width available for the tiles
+     * @param apply true to place the tiles, false to only measure
+     * @return the height of all rows
+     */
+    private int layout(Container target, int innerWidth, boolean apply) {
+        Insets insets = target.getInsets();
+        List<Component> tiles = visible(target);
+        if (tiles.isEmpty()) {
+            return 0;
+        }
+        int cols = this.columns(innerWidth);
+        int colWidth = this.columnWidth(innerWidth, cols);
+        int y = insets.top;
+        for (int rowStart = 0; rowStart < tiles.size(); rowStart += cols) {
+            int rowEnd = Math.min(tiles.size(), rowStart + cols);
+            int rowHeight = 0;
+            for (int i = rowStart; i < rowEnd; i++) {
+                rowHeight = Math.max(rowHeight, tileHeight(tiles.get(i), colWidth));
+            }
+            if (apply) {
+                int x = insets.left;
+                for (int i = rowStart; i < rowEnd; i++) {
+                    tiles.get(i).setBounds(x, y, colWidth, rowHeight);
+                    x += colWidth + this.hgap;
                 }
             }
-        };
-        this.addMouseListener(hover);
-        for (java.awt.Component c : this.getComponents()) {
-            c.addMouseListener(hover);
+            y += rowHeight;
+            if (rowEnd < tiles.size()) {
+                y += this.vgap;
+            }
+        }
+        return y - insets.top;
+    }
+
+    private static int innerWidth(Container target) {
+        Insets insets = target.getInsets();
+        int width = target.getWidth();
+        if (width <= 0 && target.getParent() != null) {
+            // not laid out yet: assume the width of the parent
+            width = target.getParent().getWidth();
+        }
+        if (width <= 0) {
+            width = MAX_COLUMNS * MIN_TILE_WIDTH;
+        }
+        return Math.max(1, width - insets.left - insets.right);
+    }
+
+    @Override
+    public Dimension preferredLayoutSize(Container target) {
+        synchronized (target.getTreeLock()) {
+            Insets insets = target.getInsets();
+            int height = this.layout(target, innerWidth(target), false);
+            // the width follows the container; ask only for the narrowest sensible width
+            return new Dimension(MIN_TILE_WIDTH + insets.left + insets.right, height + insets.top + insets.bottom);
         }
     }
-    
-    public void setEntry(Report report) {
-        this.entry=report;
-        
-        this.lblTable.setText("");
-        this.lblChart.setText("");
-        this.lblSpecial.setText("");
-        
-        if(report.isTypeTable()) {
-            this.lblTable.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/table.png")));
-            this.lblTable.setToolTipText("Report stellt Informationen in tabellarischer Form bereit");
-        } else {
-            this.lblTable.setIcon(null);
-            this.lblTable.setToolTipText("");
+
+    @Override
+    public Dimension minimumLayoutSize(Container target) {
+        return this.preferredLayoutSize(target);
+    }
+
+    @Override
+    public void layoutContainer(Container target) {
+        synchronized (target.getTreeLock()) {
+            this.layout(target, innerWidth(target), true);
         }
-        
-        if(report.isTypeChart()) {
-            this.lblChart.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/chart.png")));
-            this.lblChart.setToolTipText("Report stellt Informationen in grafischer Form bereit");
-        } else {
-            this.lblChart.setIcon(null);
-            this.lblChart.setToolTipText("");
-        }
-        
-        if(report.isTypeSpecial()) {
-            this.lblSpecial.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/gui.png")));
-            this.lblSpecial.setToolTipText("Report stellt Informationen über eine spezialisierte Oberfläche bereit");
-        } else {
-            this.lblSpecial.setIcon(null);
-            this.lblSpecial.setToolTipText("");
-        }
-        
-        if(report.isFirstInCategory()) {
-            // first report of a category: the category as section heading with an accent dot
-            this.lblCategory.setText(report.getCategory());
-            this.lblCategory.setIcon(CATEGORY_DOT);
-            this.lblCategory.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 0, 2, 0));
-        } else {
-            this.lblCategory.setText("");
-            this.lblCategory.setIcon(null);
-            this.lblCategory.setBorder(null);
-        }
-        this.lblName.setText(report.getName());
-        this.lblDescription.setText(report.getDescription());
-        
-        if(report.getSecurityType()!=Report.SECURITY_CONFIDENTIAL) {
-            this.lblConfidential.setIcon(null);
-            this.lblConfidential.setToolTipText(null);
-        }
-        
+    }
+
+    @Override
+    public void addLayoutComponent(String name, Component comp) {
+        // nothing to remember
+    }
+
+    @Override
+    public void removeLayoutComponent(Component comp) {
+        // nothing to remember
     }
 
     /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
+     * A transparent container for report tiles: grid layout, as wide as its parent allows, laid out again
+     * when its width changes (the height of the grid depends on it).
      */
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
-    private void initComponents() {
+    public static class GridPanel extends javax.swing.JPanel {
 
-        lblCategory = new javax.swing.JLabel();
-        lblName = new javax.swing.JLabel();
-        lblDescription = new javax.swing.JLabel();
-        lblSpecial = new javax.swing.JLabel();
-        lblChart = new javax.swing.JLabel();
-        lblTable = new javax.swing.JLabel();
-        cmdPlay = new javax.swing.JButton();
-        lblConfidential = new javax.swing.JLabel();
-
-        lblCategory.setFont(lblCategory.getFont().deriveFont(lblCategory.getFont().getStyle() | java.awt.Font.BOLD, lblCategory.getFont().getSize()+2));
-        lblCategory.setText("Kategorie");
-        lblCategory.setOpaque(true);
-
-        lblName.setFont(lblName.getFont().deriveFont(lblName.getFont().getStyle() | java.awt.Font.BOLD));
-        lblName.setText("Name");
-
-        lblDescription.setFont(lblDescription.getFont());
-        lblDescription.setText("jLabel1");
-
-        lblSpecial.setText("Spezial");
-
-        lblChart.setText("Chart");
-
-        lblTable.setText("Tabelle");
-
-        cmdPlay.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_slideshow_black_48dp.png"))); // NOI18N
-        cmdPlay.setToolTipText("Report aufrufen");
-        cmdPlay.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                cmdPlayActionPerformed(evt);
-            }
-        });
-
-        lblConfidential.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_lock_red_48dp.png"))); // NOI18N
-        lblConfidential.setToolTipText("Report ist nur mit erweiterten Rechten ausführbar");
-
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
-        this.setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(layout.createSequentialGroup()
-                        .addComponent(cmdPlay)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblName)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblConfidential)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblTable)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblChart)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(lblSpecial)
-                        .addGap(0, 0, Short.MAX_VALUE))
-                    .addComponent(lblDescription, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(lblCategory, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                .addContainerGap())
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addComponent(lblCategory)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
-                    .addComponent(lblChart, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(lblTable, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(lblConfidential, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(lblName, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(cmdPlay, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                    .addComponent(lblSpecial, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(lblDescription)
-                .addContainerGap())
-        );
-    }// </editor-fold>//GEN-END:initComponents
-
-    private void cmdPlayActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdPlayActionPerformed
-        JComponent reportComponent=null;
-        try {
-            Object report = Class.forName(this.entry.getClassName()).newInstance();
-            reportComponent=(JComponent)report;
-            if(reportComponent instanceof ReportResultPanel)
-                ((ReportResultPanel)reportComponent).initialize(this.entry.getName(), this.entry.getReportId(), this.entry.getDefaultBeginDate(), this.entry.getDefaultEndDate(), this.entry.getDateSelectionLabel());
-        } catch (Exception ex) {
-            log.error("Error creating report from class " + this.entry.getClassName(), ex);
-            JOptionPane.showMessageDialog(this, "Fehler beim Laden des Reports: " + ex.getMessage(), java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/JKanzleiGUI").getString("msg.title.error"), JOptionPane.ERROR_MESSAGE);
+        public GridPanel() {
+            // the tiles (EntryRowPanel) already keep a gap below themselves
+            super(new ReportGridLayout(12, 4));
+            this.setOpaque(false);
         }
-        
-        this.reportPane.addTab(this.entry.getName(), reportComponent);
-    }//GEN-LAST:event_cmdPlayActionPerformed
 
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, this.getPreferredSize().height);
+        }
 
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JButton cmdPlay;
-    private javax.swing.JLabel lblCategory;
-    private javax.swing.JLabel lblChart;
-    private javax.swing.JLabel lblConfidential;
-    private javax.swing.JLabel lblDescription;
-    private javax.swing.JLabel lblName;
-    private javax.swing.JLabel lblSpecial;
-    private javax.swing.JLabel lblTable;
-    // End of variables declaration//GEN-END:variables
+        @Override
+        @SuppressWarnings("deprecation")
+        public void reshape(int x, int y, int w, int h) {
+            int oldWidth = this.getWidth();
+            super.reshape(x, y, w, h);
+            if (w != oldWidth) {
+                // other column count or wrapping: the preferred height changes
+                this.revalidate();
+            }
+        }
+    }
 }

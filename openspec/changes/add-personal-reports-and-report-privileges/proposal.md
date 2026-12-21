@@ -29,15 +29,17 @@ Making the existing reports confidential globally would break other installation
   - `my.cases`: "Meine Akten"
   - The existing timesheet reports "Meine gebuchten Zeiten (Zeitraum)" / "(heute)" move from "Zeiterfassung" to this category (client list and `ReportCatalog`).
   - All of them filter server-side on `cases.lawyer = <caller principal>`. The principal is never taken from client parameters. The filter applies to *every* table and chart of the report, including aggregates, and is combined with the existing case permission filter.
+- **Report overview in the new look** (desktop client): the list of report rows is replaced by a category tile grid (symbol and accent colour per category, 1-4 columns), a search field, a header with counts, a section "Zuletzt genutzt" stored in the user settings (`client.reports.recent`), and pale tiles with a hint for reports the user may not run.
 - No database migration (server settings table only). No change to existing reports for installations that do not configure overrides.
 
 ## Impact
 
-- Affected specs: new capabilities `report-privileges`, `personal-reports`
+- Affected specs: new capabilities `report-privileges`, `personal-reports`, `report-overview`
 - Affected code:
   - `j-lawyer-server-common`: `org/jlawyer/reporting/Reports.java`, `ReportCatalog.java` (new IDs + metadata, default lookup), `ServerSettingsKeys.java` (new prefix with `@SettingAccess`)
   - `j-lawyer-server-ejb`: `ReportService.java` (effective privilege resolution, new report queries), `ReportServiceLocal.java`
   - `j-lawyer-server-api`: `ReportServiceRemote.java` (JavaDoc for changed `getAvailableReports` semantics)
   - `j-lawyer-io`: `ReportsEndpointV7` (unchanged signature, returns effective privilege)
+  - `j-lawyer-client`: `editors/reporting/ReportingPanel.java` + `.form` (overview), new `ReportTilePanel` (+ `.form`), `ReportGridLayout`, `ReportCategoryStyle`, removed `ReportEntryPanel`; `UserSettingsKeys.CONF_REPORTS_RECENT` (server-common)
   - `j-lawyer-client`: `ReportingPanel.java` (new entries, effective privilege), `settings/ServerSettings.java` (mirror constant), new `configuration/ReportSettingsDialog.java` + `.form`, `JKanzleiGUI.java` + `.form` (menu entry)
 - Attribution caveat (documented, not solved): personal reports attribute figures via the case's *current* lawyer. Reassigning a case moves its historic figures with it.
