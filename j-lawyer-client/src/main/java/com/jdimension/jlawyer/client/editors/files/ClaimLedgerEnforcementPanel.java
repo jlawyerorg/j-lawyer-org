@@ -1048,6 +1048,38 @@ public class ClaimLedgerEnforcementPanel extends javax.swing.JPanel {
     }// </editor-fold>//GEN-END:initComponents
 
     private void cmdNewMeasureActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdNewMeasureActionPerformed
+        newMeasure(null);
+    }//GEN-LAST:event_cmdNewMeasureActionPerformed
+
+    /**
+     * Selects a measure in the table, as when the ledger is opened from the cross-case list of
+     * measures. An unknown id leaves the selection as it is.
+     *
+     * @param measureId the id of the measure
+     */
+    public void selectMeasure(String measureId) {
+        if (measureId == null) {
+            return;
+        }
+        for (int i = 0; i < this.measures.size(); i++) {
+            if (measureId.equals(this.measures.get(i).getId())) {
+                this.tblMeasures.setRowSelectionInterval(i, i);
+                this.tblMeasures.scrollRectToVisible(this.tblMeasures.getCellRect(i, 0, true));
+                return;
+            }
+        }
+    }
+
+    /**
+     * Begins a new measure on a given title, as when it is started from the title overview.
+     *
+     * @param titleId the title to preselect, or null for the newest one
+     */
+    public void startMeasureForTitle(String titleId) {
+        newMeasure(titleId);
+    }
+
+    private void newMeasure(String titleId) {
         if (this.ledger == null || this.ledger.getId() == null) {
             return;
         }
@@ -1072,6 +1104,7 @@ public class ClaimLedgerEnforcementPanel extends javax.swing.JPanel {
         EnforcementMeasureDialog dialog = new EnforcementMeasureDialog(
                 (java.awt.Dialog) javax.swing.SwingUtilities.getWindowAncestor(this), true);
         dialog.setLedger(this.ledger.getId(), titles);
+        dialog.selectTitle(titleId);
         dialog.setLocationRelativeTo(this);
         dialog.setVisible(true);
 
@@ -1091,7 +1124,7 @@ public class ClaimLedgerEnforcementPanel extends javax.swing.JPanel {
             return;
         }
         loadMeasures();
-    }//GEN-LAST:event_cmdNewMeasureActionPerformed
+    }
 
     private void cmdCostsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdCostsActionPerformed
         EnforcementMeasure measure = selectedMeasure();

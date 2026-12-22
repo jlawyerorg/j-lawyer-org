@@ -1483,11 +1483,9 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         if (includeSubLedgers) {
-            for (ClaimLedger candidate : this.claimLedgersFacade.findAll()) {
-                if (candidate.getParentLedger() != null && ledgerId.equals(candidate.getParentLedger().getId())) {
-                    statement.getSubLedgerStatements().add(
-                            assembleClaimStatement(candidate.getId(), effectiveKeyDate, true));
-                }
+            for (ClaimLedger sub : this.claimLedgersFacade.findByParentLedgerId(ledgerId)) {
+                statement.getSubLedgerStatements().add(
+                        assembleClaimStatement(sub.getId(), effectiveKeyDate, true));
             }
         }
 
@@ -1629,12 +1627,12 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
 
         List<ClaimLedgerSummary> rows = new ArrayList<>();
 
-        for (ClaimLedger ledger : this.claimLedgersFacade.findAll()) {
+        // archived cases are left out by the query already - they are the larger part of any
+        // installation that has been in use for a while, and each ledger still read costs a
+        // calculation of its totals
+        for (ClaimLedger ledger : this.claimLedgersFacade.findForOverview(effectiveFilter.isIncludeArchivedCases())) {
             ArchiveFileBean caseFile = ledger.getArchiveFileKey();
             if (caseFile == null || !allowedCases.contains(caseFile.getId())) {
-                continue;
-            }
-            if (caseFile.isArchived() && !effectiveFilter.isIncludeArchivedCases()) {
                 continue;
             }
             if (!matches(effectiveFilter.getResponsibleLawyer(), caseFile.getLawyer())) {
@@ -1667,6 +1665,16 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
                 continue;
             }
 
+            // the stage is the one shown on the ledger card, and it is determined as of today
+            // whatever the key date of the list: it says where the matter stands now
+            com.jdimension.jlawyer.pojo.ClaimProcessStatus process = assembleProcessStatus(ledger,
+                    ClaimLedgerKeyDate.isToday(keyDate) ? totals.getOpenClaim()
+                    : calculateClaimLedgerTotals(ledger.getId(), new Date()).getOpenClaim());
+            if (effectiveFilter.getProcessStage() != null
+                    && effectiveFilter.getProcessStage() != process.getCurrentStage()) {
+                continue;
+            }
+
             ClaimLedgerSummary row = new ClaimLedgerSummary();
             row.setLedgerId(ledger.getId());
             row.setLedgerName(ledger.getName());
@@ -1693,6 +1701,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
                 }
             }
             row.setLimitationDate(earliestLimitation);
+            row.setProcessStage(process.getCurrentStage());
 
             rows.add(row);
         }
@@ -1705,7 +1714,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
     public String exportBalanceListAsCsv(List<ClaimLedgerSummary> rows) throws Exception {
 
         StringBuilder sb = new StringBuilder();
-        sb.append("Akte;Bezeichnung;Forderungskonto;Gläubiger;Schuldner;Anwalt;Hauptforderung;Zinsen;Kosten;Offen gesamt;Tituliert;Verjährung\n");
+        sb.append("Akte;Bezeichnung;Forderungskonto;Gläubiger;Schuldner;Anwalt;Stand;Hauptforderung;Zinsen;Kosten;Offen gesamt;Tituliert;Verjährung\n");
 
         BigDecimal sumMain = BigDecimal.ZERO;
         BigDecimal sumInterest = BigDecimal.ZERO;
@@ -1720,6 +1729,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
                 sb.append(csv(r.getCreditors())).append(";");
                 sb.append(csv(r.getDebtors())).append(";");
                 sb.append(csv(r.getResponsibleLawyer())).append(";");
+                sb.append(csv(r.getProcessStage() == null ? null : r.getProcessStage().getLabel())).append(";");
                 sb.append(amount(r.getOpenMainClaim())).append(";");
                 sb.append(amount(r.getAccruedInterest())).append(";");
                 sb.append(amount(r.getOpenCosts())).append(";");
@@ -1734,7 +1744,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
             }
         }
 
-        sb.append("Summe;;;;;;");
+        sb.append("Summe;;;;;;;");
         sb.append(amount(sumMain)).append(";");
         sb.append(amount(sumInterest)).append(";");
         sb.append(amount(sumCosts)).append(";");
@@ -3246,8 +3256,24 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
                 this.securityFacade.getGroupsForUser(context.getCallerPrincipal().getName()),
                 ledger.getArchiveFileKey(), this.caseGroupsFacade);
 
+        return assembleProcessStatus(ledger, calculateClaimLedgerTotals(ledgerId, new Date()).getOpenClaim());
+    }
+
+    /**
+     * Assembles where a ledger stands in the recovery process, as of today.
+     *
+     * Access is not checked here; the callers have done that. The open amount is passed in because
+     * both callers have just calculated it, and the calculation is the expensive part.
+     *
+     * @param ledger the ledger
+     * @param openAmount the open total of the ledger as of today
+     * @return the status, never null
+     */
+    private com.jdimension.jlawyer.pojo.ClaimProcessStatus assembleProcessStatus(ClaimLedger ledger,
+            BigDecimal openAmount) {
+
         ClaimProcessStatusAssembler.Input input = new ClaimProcessStatusAssembler.Input();
-        input.setOpenAmount(calculateClaimLedgerTotals(ledgerId, new Date()).getOpenClaim());
+        input.setOpenAmount(openAmount);
         input.setClaimDueSince(firstBookingOf(ledger));
         input.setStageEvents(this.dunningStageEventsFacade.findByLedger(ledger));
         input.setDunningCases(this.dunningCasesFacade.findByLedger(ledger));

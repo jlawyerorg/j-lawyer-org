@@ -693,5 +693,17 @@ public class ClaimLedgerFacade extends AbstractFacade<ClaimLedger> implements Cl
         return (List<ClaimLedger>) em.createNamedQuery("ClaimLedger.findByArchiveFileKey").setParameter("archiveFileKey", archiveFileKey).getResultList();
         
     }
+
+    @Override
+    public List<ClaimLedger> findByParentLedgerId(String parentLedgerId) {
+        return em.createNamedQuery("ClaimLedger.findByParentLedgerId", ClaimLedger.class)
+                .setParameter("parentLedgerId", parentLedgerId).getResultList();
+    }
+
+    @Override
+    public List<ClaimLedger> findForOverview(boolean includeArchivedCases) {
+        return em.createNamedQuery(includeArchivedCases ? "ClaimLedger.findInCases"
+                : "ClaimLedger.findInNonArchivedCases", ClaimLedger.class).getResultList();
+    }
     
 }

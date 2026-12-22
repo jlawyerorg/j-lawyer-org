@@ -2483,6 +2483,50 @@ public class ClaimLedgerDialog extends javax.swing.JDialog implements EventConsu
     /**
      * @return the cancelled
      */
+    /**
+     * Shows the tab "Mahnverfahren" with a given procedure, and optionally starts the application
+     * for a Vollstreckungsbescheid on it. Used when the ledger is opened from the cross-case
+     * dunning worklist; call it after {@link #setEntry(ClaimLedger)}.
+     *
+     * @param dunningCaseId the procedure to show
+     * @param applyForEnforcementOrder whether to start the Vollstreckungsbescheid application
+     */
+    public void showDunningCase(String dunningCaseId, boolean applyForEnforcementOrder) {
+        this.jTabbedPane1.setSelectedComponent(this.pnlCourtDunning);
+        this.pnlCourtDunning.selectDunningCase(dunningCaseId);
+        if (applyForEnforcementOrder) {
+            this.pnlCourtDunning.startVollstreckungsbescheidApplication();
+        }
+    }
+
+    /**
+     * Shows the tab "Zwangsvollstreckung" with a given measure selected. Call it after
+     * {@link #setEntry(ClaimLedger)}.
+     *
+     * @param measureId the measure to select
+     */
+    public void showEnforcementMeasure(String measureId) {
+        this.jTabbedPane1.setSelectedComponent(this.pnlEnforcement);
+        this.pnlEnforcement.selectMeasure(measureId);
+    }
+
+    /**
+     * Shows the tab "Titel" with a given title selected, and optionally begins a new measure on it
+     * on the tab "Zwangsvollstreckung". Call it after {@link #setEntry(ClaimLedger)}.
+     *
+     * @param titleId the title
+     * @param newMeasure whether to begin a new measure on the title
+     */
+    public void showTitle(String titleId, boolean newMeasure) {
+        if (newMeasure) {
+            this.jTabbedPane1.setSelectedComponent(this.pnlEnforcement);
+            this.pnlEnforcement.startMeasureForTitle(titleId);
+        } else {
+            this.jTabbedPane1.setSelectedComponent(this.pnlTitles);
+            this.pnlTitles.selectTitle(titleId);
+        }
+    }
+
     public boolean isCancelled() {
         return cancelled;
     }
