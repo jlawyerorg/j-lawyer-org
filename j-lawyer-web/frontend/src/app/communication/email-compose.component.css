@@ -49,6 +49,27 @@
   font: inherit; font-size: .82rem; padding: 0 2px;
 }
 
+/* Template picker: case (search / chip) + template select in one row */
+.cmp-tpl-fields { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.cmp-tpl-fields > .cmp-ac-wrap, .cmp-tpl-fields > .cmp-case { flex: 1 1 50%; }
+.cmp-tpl-fields > .cmp-tpl-sel { flex: 1 1 50%; }
+.cmp-case {
+  min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px;
+  border: 1px solid var(--jl-line-strong); border-radius: 8px; background: var(--jl-surface-alt); font-size: .84rem;
+}
+.cmp-case-fn, .cmp-ac-fn { flex: none; font-weight: 650; color: var(--jl-ink); font-variant-numeric: tabular-nums; }
+.cmp-case-name { min-width: 0; color: var(--jl-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp-case-x { margin-left: auto; flex: none; border: 0; background: transparent; color: var(--jl-ink-faint); cursor: pointer; font-size: .8rem; padding: 0 2px; }
+.cmp-case-x:hover { color: var(--jl-red); }
+.cmp-ac-fn { font-size: .84rem; margin-right: 2px; }
+.cmp-chips { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cmp-chip {
+  max-width: 100%; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font: inherit; font-size: .78rem;
+  border: 1px dashed var(--jl-line-strong); border-radius: 999px; background: var(--jl-surface); color: var(--jl-ink); cursor: pointer;
+}
+.cmp-chip:hover { border-color: var(--jl-blue); color: var(--jl-blue); }
+.cmp-note { margin: -2px 0 0 72px; }
+
 .cmp-text {
   min-height: 240px; resize: vertical; font: inherit; font-size: .9rem; line-height: 1.5; color: var(--jl-ink);
   padding: 10px 12px; border: 1px solid var(--jl-line-strong); border-radius: 8px; background: var(--jl-surface);
@@ -97,4 +118,8 @@
   .cmp-dialog { width: 100vw; height: 100vh; max-height: none; border-radius: 0; transform: none; left: 0; top: 0; }
   .cmp-row { flex-wrap: wrap; }
   .cmp-row label { width: 100%; }
+  .cmp-row label:empty { display: none; }
+  .cmp-tpl-fields { flex-wrap: wrap; }
+  .cmp-tpl-fields > * { flex-basis: 100% !important; }
+  .cmp-note { margin-left: 0; }
 }

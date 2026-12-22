@@ -1239,6 +1239,121 @@
         "SEPATRANSFER": "Bank transfer",
         "OTHER": "Other"
       }
+    },
+    "conflict": {
+      "title": "Possible conflict of interest",
+      "request": "{{name}} is to be added as {{role}}.",
+      "intro": "The contact is involved in a different role in the following cases:",
+      "back": "Back",
+      "addAnyway": "Add anyway",
+      "saveAnyway": "Save anyway",
+      "checking": "Checking for conflicts …",
+      "checkFailed": "Conflicts of interest could not be checked. Click again to add anyway."
+    },
+    "archival": {
+      "title": "Archive case",
+      "checking": "Checking the case …",
+      "introOk": "All checks passed. The case can be archived.",
+      "introOpen": "{{count}} point(s) are still open. Confirm each open point to continue.",
+      "status": "{{done}} of {{total}} confirmed",
+      "archive": "Archive",
+      "running": "Archiving …",
+      "failedHint": "Confirm to continue without this check.",
+      "actionFailed": "Not all open entries could be closed automatically. Click “Archive” again to continue anyway.",
+      "calendar": {
+        "ok": "No open calendar entries",
+        "one": "1 open calendar entry",
+        "many": "{{count}} open calendar entries",
+        "hint": "Open follow-ups / deadlines / appointments will be marked as done when archiving.",
+        "failed": "Calendar entries could not be checked"
+      },
+      "invoices": {
+        "ok": "No documents in the open items list",
+        "one": "1 open invoice",
+        "many": "{{count}} open invoices",
+        "hint": "The invoices remain unchanged and are ignored.",
+        "failed": "Invoices could not be checked"
+      },
+      "payments": {
+        "ok": "No unfinished payments",
+        "one": "1 open payment",
+        "many": "{{count}} open payments",
+        "hint": "The payments remain unchanged and are ignored.",
+        "failed": "Payments could not be checked"
+      },
+      "timesheets": {
+        "ok": "No open timesheets",
+        "one": "1 open timesheet",
+        "many": "{{count}} open timesheets",
+        "hint": "Open timesheets will be closed when archiving.",
+        "failed": "Timesheets could not be checked"
+      },
+      "escrow": {
+        "ok": "Case account: escrow is balanced",
+        "open": "Case account: escrow not balanced",
+        "hint": "Balance {{balance}} – remains unchanged.",
+        "failed": "The case account could not be checked"
+      },
+      "expenditures": {
+        "ok": "Case account: expenses are balanced",
+        "open": "Case account: expenses not balanced",
+        "hint": "Balance {{balance}} – remains unchanged."
+      },
+      "messages": {
+        "ok": "All messages marked as done",
+        "one": "1 unfinished message",
+        "many": "{{count}} unfinished messages",
+        "hint": "Open mentions will be marked as done when archiving.",
+        "failed": "Messages could not be checked"
+      }
+    },
+    "historyAdd": {
+      "button": "Add entry",
+      "title": "Add history entry",
+      "date": "Date",
+      "time": "Time",
+      "text": "Description",
+      "placeholder": "e.g. phone call with client",
+      "add": "Add",
+      "saving": "Saving …",
+      "error": "The history entry could not be saved."
+    },
+    "fromTemplate": {
+      "action": "From template …",
+      "title": "Create document from template",
+      "close": "Close",
+      "cancel": "Cancel",
+      "create": "Create",
+      "creating": "Creating document …",
+      "moving": "Moving to folder …",
+      "converting": "Converting to PDF …",
+      "folder": "Template folder",
+      "rootFolder": "Templates (root folder)",
+      "filter": "Filter templates …",
+      "loading": "Loading templates …",
+      "noTemplates": "No templates in this folder.",
+      "noMatch": "No matching template.",
+      "nameTemplate": "Naming scheme",
+      "nameTemplateDefault": "Default",
+      "fileName": "File name (without extension)",
+      "nameLoading": "Determining file name …",
+      "nameRequired": "Please enter a file name.",
+      "nameNoExt": "Please enter the file name without an extension.",
+      "nameExists": "A document with this name already exists in the case.",
+      "target": "Target folder in the case",
+      "toPdf": "Also create a PDF",
+      "openAfter": "Open in preview after creation",
+      "placeholders": "Placeholders",
+      "pickTemplate": "Please select a template first.",
+      "analyzing": "Analysing template …",
+      "noPlaceholders": "The template contains no placeholders.",
+      "placeholdersHint": "Values are filled in automatically from the case when the document is created. Only enter a value to override it.",
+      "auto": "automatic",
+      "loadError": "Templates could not be loaded.",
+      "analyzeError": "The template could not be analysed.",
+      "createError": "The document could not be created.",
+      "moveError": "The document was created but could not be moved to the target folder.",
+      "pdfError": "The document was created but the PDF conversion failed."
     }
   },
   "kontakte": {
@@ -1491,6 +1606,19 @@
         "note": "Note",
         "custom": "Custom fields"
       }
+    },
+    "tags": {
+      "title": "Labels",
+      "error": "Labels could not be saved."
+    },
+    "similar": {
+      "checking": "Checking for duplicates…",
+      "title": "Similar contacts found",
+      "intro": "There are already {{count}} similar contact(s). Create a new contact anyway?",
+      "score": "Similarity",
+      "open": "Open existing",
+      "back": "Back to editing",
+      "saveAnyway": "Save anyway"
     }
   },
   "kalender": {
@@ -1561,7 +1689,14 @@
         "d1": "1 day"
       },
       "toCase": "Go to case",
-      "reminderEventOnly": "Reminders are available for appointments only."
+      "reminderEventOnly": "Reminders are available for appointments only.",
+      "tpl": {
+        "label": "Templates",
+        "days": "days",
+        "multiHint": "{{count}} templates selected – one entry is created per template.",
+        "related": "Follow-up entries from templates",
+        "offset": "{{days}} days offset"
+      }
     }
   },
   "desktop": {
@@ -1768,7 +1903,19 @@
     "close": "Close",
     "quoteHeader": "On {{date}}, {{from}} wrote:",
     "forwardHeader": "Forwarded message",
-    "error": "The message could not be sent."
+    "error": "The message could not be sent.",
+    "tpl": {
+      "label": "Template",
+      "casePlaceholder": "Search case for placeholders …",
+      "changeCase": "Remove / change case",
+      "choose": "Choose template …",
+      "needCase": "Template … (choose a case first)",
+      "none": "No email templates available",
+      "loading": "Loading template …",
+      "htmlConverted": "The HTML template was converted to plain text (the editor composes text emails).",
+      "confirmReplace": "Subject and text have already been edited. Replace them with the template?",
+      "loadError": "The template could not be loaded."
+    }
   },
   "bulkSave": {
     "title": "Save to case",
@@ -1940,7 +2087,17 @@
     "close": "Close",
     "cancel": "Cancel",
     "sending": "Sending …",
-    "error": "The return receipt could not be sent."
+    "error": "The return receipt could not be sent.",
+    "requestedShort": "A return receipt (eEB) was requested.",
+    "checkingAccess": "Checking access to the recipient postbox …",
+    "noAccess": "The eEB cannot be submitted here: the message was not sent to a postbox you have access to, or you are not signed in to beA.",
+    "notInPostbox": "The message can no longer be found in the beA postbox — no eEB can be submitted or rejected for it.",
+    "doneConfirmed": "eEB submitted on {{date}}.",
+    "doneRejected": "eEB rejected.",
+    "alreadyAnswered": "eEB has already been answered.",
+    "alreadyAnsweredInfo": "A return receipt for this message has already been submitted or rejected. It cannot be submitted again in beA.",
+    "saved": "The eEB response has been filed in the case.",
+    "saveError": "The eEB response could not be filed in the case."
   },
   "reporting": {
     "title": "Reports",
@@ -2078,5 +2235,20 @@
     "textColor": "Text color",
     "highlight": "Highlight color",
     "clearFormat": "Clear formatting"
+  },
+  "folderMenu": {
+    "actions": "Folder actions",
+    "newSubfolder": "New sub folder …",
+    "hide": "Hide folder",
+    "delete": "Delete folder …",
+    "noActions": "No actions available",
+    "newTitle": "Create new folder",
+    "newIn": "Sub folder of “{{name}}”",
+    "namePlaceholder": "Folder name",
+    "cancel": "Cancel",
+    "create": "Create",
+    "confirmDelete": "Really delete folder “{{name}}”? This cannot be undone.",
+    "createError": "The folder “{{name}}” could not be created.",
+    "deleteError": "The folder “{{name}}” could not be deleted."
   }
 }

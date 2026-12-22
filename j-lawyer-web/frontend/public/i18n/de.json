@@ -1239,6 +1239,121 @@
         "SEPATRANSFER": "Überweisung",
         "OTHER": "Sonstige"
       }
+    },
+    "conflict": {
+      "title": "Möglicher Interessenkonflikt",
+      "request": "{{name}} soll als {{role}} aufgenommen werden.",
+      "intro": "In folgenden Akten ist der Kontakt in anderer Rolle geführt:",
+      "back": "Zurück",
+      "addAnyway": "Trotzdem hinzufügen",
+      "saveAnyway": "Trotzdem speichern",
+      "checking": "Prüfe Interessenkonflikte …",
+      "checkFailed": "Interessenkonflikte konnten nicht geprüft werden. Erneut klicken, um trotzdem hinzuzufügen."
+    },
+    "archival": {
+      "title": "Akte archivieren",
+      "checking": "Prüfe die Akte …",
+      "introOk": "Alle Prüfpunkte sind erfüllt. Die Akte kann archiviert werden.",
+      "introOpen": "Vor dem Archivieren sind noch {{count}} Punkt(e) offen. Bestätige jeden offenen Punkt, um fortzufahren.",
+      "status": "{{done}} von {{total}} bestätigt",
+      "archive": "Archivieren",
+      "running": "Wird archiviert …",
+      "failedHint": "Bestätigen, um ohne diese Prüfung fortzufahren.",
+      "actionFailed": "Nicht alle offenen Einträge konnten automatisch geschlossen werden. Erneut auf „Archivieren“ klicken, um trotzdem fortzufahren.",
+      "calendar": {
+        "ok": "Keine offenen Kalendereinträge",
+        "one": "1 offener Kalendereintrag",
+        "many": "{{count}} offene Kalendereinträge",
+        "hint": "Offene Wiedervorlagen / Fristen / Termine werden beim Archivieren automatisch als erledigt markiert.",
+        "failed": "Kalendereinträge konnten nicht geprüft werden"
+      },
+      "invoices": {
+        "ok": "Keine Belege in der Offene-Posten-Liste",
+        "one": "1 offener Beleg",
+        "many": "{{count}} offene Belege",
+        "hint": "Die Belege bleiben unverändert und werden ignoriert.",
+        "failed": "Belege konnten nicht geprüft werden"
+      },
+      "payments": {
+        "ok": "Keine unabgeschlossenen Zahlungen",
+        "one": "1 offene Zahlung",
+        "many": "{{count}} offene Zahlungen",
+        "hint": "Die Zahlungen bleiben unverändert und werden ignoriert.",
+        "failed": "Zahlungen konnten nicht geprüft werden"
+      },
+      "timesheets": {
+        "ok": "Keine offenen Zeiterfassungsprojekte",
+        "one": "1 offenes Zeiterfassungsprojekt",
+        "many": "{{count}} offene Zeiterfassungsprojekte",
+        "hint": "Offene Zeiterfassungsprojekte werden beim Archivieren automatisch geschlossen.",
+        "failed": "Zeiterfassungsprojekte konnten nicht geprüft werden"
+      },
+      "escrow": {
+        "ok": "Aktenkonto: Fremdgelder sind ausgeglichen",
+        "open": "Aktenkonto: Fremdgelder nicht ausgeglichen",
+        "hint": "Saldo {{balance}} – bleibt unverändert.",
+        "failed": "Aktenkonto konnte nicht geprüft werden"
+      },
+      "expenditures": {
+        "ok": "Aktenkonto: Auslagen sind ausgeglichen",
+        "open": "Aktenkonto: Auslagen nicht ausgeglichen",
+        "hint": "Saldo {{balance}} – bleibt unverändert."
+      },
+      "messages": {
+        "ok": "Alle Nachrichten als erledigt markiert",
+        "one": "1 unerledigte Nachricht",
+        "many": "{{count}} unerledigte Nachrichten",
+        "hint": "Offene Erwähnungen werden beim Archivieren automatisch auf erledigt gesetzt.",
+        "failed": "Nachrichten konnten nicht geprüft werden"
+      }
+    },
+    "historyAdd": {
+      "button": "Eintrag hinzufügen",
+      "title": "Historieneintrag hinzufügen",
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "text": "Beschreibung",
+      "placeholder": "z. B. Telefonat mit Mandant",
+      "add": "Hinzufügen",
+      "saving": "Speichert …",
+      "error": "Der Historieneintrag konnte nicht gespeichert werden."
+    },
+    "fromTemplate": {
+      "action": "Aus Vorlage …",
+      "title": "Dokument aus Vorlage erstellen",
+      "close": "Schließen",
+      "cancel": "Abbrechen",
+      "create": "Erstellen",
+      "creating": "Erstelle Dokument …",
+      "moving": "Verschiebe in Ordner …",
+      "converting": "Konvertiere in PDF …",
+      "folder": "Vorlagenordner",
+      "rootFolder": "Vorlagen (Hauptordner)",
+      "filter": "Vorlagen filtern …",
+      "loading": "Lade Vorlagen …",
+      "noTemplates": "Keine Vorlagen in diesem Ordner.",
+      "noMatch": "Keine passende Vorlage.",
+      "nameTemplate": "Benennungsschema",
+      "nameTemplateDefault": "Standard",
+      "fileName": "Dateiname (ohne Erweiterung)",
+      "nameLoading": "Ermittle Dateinamen …",
+      "nameRequired": "Bitte einen Dateinamen eingeben.",
+      "nameNoExt": "Bitte den Dateinamen ohne Erweiterung eingeben.",
+      "nameExists": "Ein Dokument mit diesem Namen existiert bereits in der Akte.",
+      "target": "Zielordner in der Akte",
+      "toPdf": "Zusätzlich als PDF erzeugen",
+      "openAfter": "Nach dem Erstellen in der Vorschau öffnen",
+      "placeholders": "Platzhalter",
+      "pickTemplate": "Bitte zuerst eine Vorlage auswählen.",
+      "analyzing": "Analysiere Dokumentvorlage …",
+      "noPlaceholders": "Die Vorlage enthält keine Platzhalter.",
+      "placeholdersHint": "Die Werte werden beim Erstellen automatisch aus der Akte ermittelt. Nur ausfüllen, um einen Wert zu überschreiben.",
+      "auto": "automatisch",
+      "loadError": "Vorlagen konnten nicht geladen werden.",
+      "analyzeError": "Die Vorlage konnte nicht analysiert werden.",
+      "createError": "Das Dokument konnte nicht erstellt werden.",
+      "moveError": "Das Dokument wurde erstellt, konnte aber nicht in den Zielordner verschoben werden.",
+      "pdfError": "Das Dokument wurde erstellt, die PDF-Konvertierung ist jedoch fehlgeschlagen."
     }
   },
   "kontakte": {
@@ -1491,6 +1606,19 @@
         "note": "Notiz",
         "custom": "Eigene Felder"
       }
+    },
+    "tags": {
+      "title": "Etiketten",
+      "error": "Etiketten konnten nicht gespeichert werden."
+    },
+    "similar": {
+      "checking": "Prüfe auf Dubletten…",
+      "title": "Ähnliche Kontakte gefunden",
+      "intro": "Es gibt bereits {{count}} ähnliche(n) Kontakt(e). Trotzdem einen neuen Kontakt anlegen?",
+      "score": "Ähnlichkeit",
+      "open": "Vorhandenen öffnen",
+      "back": "Zurück zur Bearbeitung",
+      "saveAnyway": "Trotzdem speichern"
     }
   },
   "kalender": {
@@ -1561,7 +1689,14 @@
         "d1": "1 Tag"
       },
       "toCase": "Zur Akte",
-      "reminderEventOnly": "Erinnerungen sind nur für Termine verfügbar."
+      "reminderEventOnly": "Erinnerungen sind nur für Termine verfügbar.",
+      "tpl": {
+        "label": "Vorlagen",
+        "days": "Tage",
+        "multiHint": "{{count}} Vorlagen gewählt – es wird je Vorlage ein Eintrag angelegt.",
+        "related": "Folgeeinträge aus Vorlagen",
+        "offset": "{{days}} Tage Versatz"
+      }
     }
   },
   "desktop": {
@@ -1768,7 +1903,19 @@
     "close": "Schließen",
     "quoteHeader": "Am {{date}} schrieb {{from}}:",
     "forwardHeader": "Weitergeleitete Nachricht",
-    "error": "Die Nachricht konnte nicht gesendet werden."
+    "error": "Die Nachricht konnte nicht gesendet werden.",
+    "tpl": {
+      "label": "Vorlage",
+      "casePlaceholder": "Akte für Platzhalter suchen …",
+      "changeCase": "Akte entfernen / ändern",
+      "choose": "Vorlage wählen …",
+      "needCase": "Vorlage … (zuerst Akte wählen)",
+      "none": "Keine E-Mail-Vorlagen vorhanden",
+      "loading": "Vorlage wird geladen …",
+      "htmlConverted": "HTML-Vorlage wurde in reinen Text umgewandelt (der Editor erstellt Text-E-Mails).",
+      "confirmReplace": "Betreff und Text wurden bereits bearbeitet. Durch die Vorlage ersetzen?",
+      "loadError": "Die Vorlage konnte nicht geladen werden."
+    }
   },
   "bulkSave": {
     "title": "In Akte speichern",
@@ -1940,7 +2087,17 @@
     "close": "Schließen",
     "cancel": "Abbrechen",
     "sending": "Wird gesendet …",
-    "error": "Das Empfangsbekenntnis konnte nicht gesendet werden."
+    "error": "Das Empfangsbekenntnis konnte nicht gesendet werden.",
+    "requestedShort": "Es wurde ein eEB angefordert.",
+    "checkingAccess": "Zugang zum Empfängerpostfach wird geprüft …",
+    "noAccess": "Das eEB kann hier nicht abgegeben werden: Die Nachricht ging nicht an ein Postfach, auf das Sie Zugriff haben, oder Sie sind nicht an beA angemeldet.",
+    "notInPostbox": "Die Nachricht ist im beA-Postfach nicht mehr auffindbar — ein eEB kann dazu nicht abgegeben oder zurückgewiesen werden.",
+    "doneConfirmed": "eEB abgegeben am {{date}}.",
+    "doneRejected": "eEB zurückgewiesen.",
+    "alreadyAnswered": "eEB wurde bereits beantwortet.",
+    "alreadyAnsweredInfo": "Für diese Nachricht wurde bereits ein elektronisches Empfangsbekenntnis abgegeben oder zurückgewiesen. Eine erneute Abgabe ist im beA nicht möglich.",
+    "saved": "Die eEB-Antwort wurde in der Akte abgelegt.",
+    "saveError": "Die eEB-Antwort konnte nicht in der Akte abgelegt werden."
   },
   "reporting": {
     "title": "Auswertungen",
@@ -2078,5 +2235,20 @@
     "textColor": "Textfarbe",
     "highlight": "Texthervorhebung",
     "clearFormat": "Formatierung entfernen"
+  },
+  "folderMenu": {
+    "actions": "Ordneraktionen",
+    "newSubfolder": "Neuer Unterordner …",
+    "hide": "Ordner ausblenden",
+    "delete": "Ordner löschen …",
+    "noActions": "Keine Aktionen verfügbar",
+    "newTitle": "Neuen Ordner anlegen",
+    "newIn": "Unterordner von „{{name}}“",
+    "namePlaceholder": "Name des Ordners",
+    "cancel": "Abbrechen",
+    "create": "Anlegen",
+    "confirmDelete": "Ordner „{{name}}“ wirklich löschen? Das kann nicht rückgängig gemacht werden.",
+    "createError": "Der Ordner „{{name}}“ konnte nicht angelegt werden.",
+    "deleteError": "Der Ordner „{{name}}“ konnte nicht gelöscht werden."
   }
 }

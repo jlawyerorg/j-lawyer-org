@@ -14,6 +14,7 @@ import { CaseFilter, CasesService } from './cases.service';
 import { PinsService } from '../shell/pins.service';
 import { CaseEditorComponent } from './case-editor.component';
 import { PartyAddComponent } from './party-add.component';
+import { HistoryAddDialogComponent } from './history-add-dialog.component';
 import { PartyEditorComponent } from './party-editor.component';
 import { CustomField, CustomFieldsService } from '../settings/custom-fields.service';
 import { TimesheetEditorComponent, TimesheetSaveResult } from './timesheet-editor.component';
@@ -31,6 +32,7 @@ import { OfficeConfigService } from '../settings/office-config.service';
 import { DocumentBulkBarComponent } from './document-bulk-bar.component';
 import { DocumentMetadataDialogComponent } from './document-metadata-dialog.component';
 import { DocumentMessagesDialogComponent } from './document-messages-dialog.component';
+import { DocumentFromTemplateComponent, DocumentFromTemplateResult } from './document-from-template.component';
 import { CaseTimelineComponent } from './case-timeline.component';
 import {
   formatDurationMs, positionMillis, runningElapsed as elapsedOf, sumDuration, sumInvoiceable, sumNet, toServerDateTime,
@@ -90,10 +92,11 @@ interface TimesheetView extends CaseTimesheet {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslocoModule, FormsModule, IconComponent, DatePipe, DecimalPipe, DocumentPreviewComponent,
-    CaseEditorComponent, PartyAddComponent, PartyEditorComponent, EventEditorComponent,
+    CaseEditorComponent, PartyAddComponent, HistoryAddDialogComponent, PartyEditorComponent, EventEditorComponent,
     TimesheetEditorComponent, TimesheetDetailComponent, PositionEditorComponent, AccountEntryEditorComponent,
     InvoiceEditorComponent, InvoicePositionsComponent, PaymentEditorComponent, DocumentActionsComponent, OfficeEditorComponent,
-    DocumentBulkBarComponent, CaseTimelineComponent, DocumentMetadataDialogComponent, DocumentMessagesDialogComponent],
+    DocumentBulkBarComponent, CaseTimelineComponent, DocumentMetadataDialogComponent, DocumentMessagesDialogComponent,
+    DocumentFromTemplateComponent],
   template: `
     <div class="master-detail" [class.show-detail]="selectedId()">
       <!-- Aktenliste -->
@@ -510,11 +513,16 @@ interface TimesheetView extends CaseTimesheet {
                     </div>
                   </header>
                   <div class="col-body">
-                    <div class="dropzone" [class.over]="dragOver()" [class.busy]="docUploading()"
-                         (dragover)="onDragOver($event)" (dragleave)="onDragLeave()" (drop)="onDrop($event)"
-                         (click)="fileInput.click()">
-                      <jl-icon name="download" [size]="18" />
-                      <span>{{ (docUploading() ? 'akten.docs.uploading' : uploadHint()) | transloco: { folder: uploadTargetName() } }}</span>
+                    <div class="up-row">
+                      <div class="dropzone" [class.over]="dragOver()" [class.busy]="docUploading()"
+                           (dragover)="onDragOver($event)" (dragleave)="onDragLeave()" (drop)="onDrop($event)"
+                           (click)="fileInput.click()">
+                        <jl-icon name="download" [size]="18" />
+                        <span>{{ (docUploading() ? 'akten.docs.uploading' : uploadHint()) | transloco: { folder: uploadTargetName() } }}</span>
+                      </div>
+                      <button type="button" class="tpl-btn" (click)="templateDocDialog.set(true)" [title]="'akten.fromTemplate.title' | transloco">
+                        <jl-icon name="file-text" [size]="16" /><span>{{ 'akten.fromTemplate.action' | transloco }}</span>
+                      </button>
                     </div>
                     <input #fileInput type="file" multiple hidden (change)="onUpload($event)" />
                     <input #cameraInput type="file" accept="image/*" capture="environment" hidden (change)="onUpload($event)" />
@@ -615,13 +623,18 @@ interface TimesheetView extends CaseTimesheet {
                   <jl-document-metadata-dialog [docs]="md" [allDocs]="c.documents" [caseId]="c.id" [parties]="c.parties"
                                                (saved)="onDocPropertiesSaved()" (closed)="metaDialogDocs.set(null)" />
                 }
+                @if (templateDocDialog()) {
+                  <jl-document-from-template [caseId]="c.id" [folders]="docFolderOptions()" [initialFolderId]="uploadTargetFolderId()"
+                                             [existingNames]="docNameList()"
+                                             (created)="onDocFromTemplate($event)" (closed)="templateDocDialog.set(false)" />
+                }
                 @if (msgDialogDoc(); as mdoc) {
                   <jl-document-messages-dialog [doc]="mdoc" [caseId]="c.id" (sent)="reloadDetail()" (closed)="msgDialogDoc.set(null)" />
                 }
                 @if (docWide()) {
                   <aside class="doc-preview">
                     @if (previewDoc()) {
-                      <jl-document-preview [doc]="previewDoc()" [embedded]="true" (closed)="previewDoc.set(null)" />
+                      <jl-document-preview [doc]="previewDoc()" [embedded]="true" (closed)="previewDoc.set(null)" (documentAdded)="reloadDetail()" />
                     } @else {
                       <div class="doc-preview-empty">{{ 'akten.docs.previewHint' | transloco }}</div>
                     }
@@ -1057,6 +1070,13 @@ interface TimesheetView extends CaseTimesheet {
                 <div class="card-h">
                   <h3>{{ 'akten.tabs.history' | transloco }}</h3>
                   @if (history()) { <span class="card-count">{{ history()?.length ?? 0 }}</span> }
+                  @if (!c.archived) {
+                    <span class="ch-actions">
+                      <button type="button" class="add-btn" (click)="historyAdding.set(true)">
+                        <jl-icon name="plus" [size]="14" /> {{ 'akten.historyAdd.button' | transloco }}
+                      </button>
+                    </span>
+                  }
                 </div>
                 <div class="card-b">
                   @if (historyLoading()) {
@@ -1091,14 +1111,17 @@ interface TimesheetView extends CaseTimesheet {
     </div>
 
     @if (!docWide()) {
-      <jl-document-preview [doc]="previewDoc()" (closed)="previewDoc.set(null)" />
+      <jl-document-preview [doc]="previewDoc()" (closed)="previewDoc.set(null)" (documentAdded)="reloadDetail()" />
     }
 
     @if (editingCase(); as ed) {
       <jl-case-editor [caseData]="ed.data" (save)="onSaveCase($event)" (close)="editingCase.set(null)" />
     }
+    @if (historyAdding() && selectedId(); as hid) {
+      <jl-history-add-dialog [caseId]="hid" (saved)="historyAdding.set(false); loadHistory()" (close)="historyAdding.set(false)" />
+    }
     @if (partyAdding()) {
-      <jl-party-add [parties]="selected()?.parties ?? []"
+      <jl-party-add [parties]="selected()?.parties ?? []" [caseId]="selectedId() ?? ''"
                     (save)="onAddParty($event)" (close)="partyAdding.set(false)" />
     }
     @if (editingParty(); as p) {
@@ -1381,6 +1404,8 @@ export class AktenComponent {
   protected readonly history = signal<CaseHistoryEntry[] | null>(null);
   protected readonly historyLoading = signal(false);
   protected readonly historyError = signal(false);
+  /** True while the "add history entry" dialog is open. */
+  protected readonly historyAdding = signal(false);
 
   // Finance tab state (invoices + payments + case account, lazy-loaded per case)
   protected readonly invoices = signal<CaseInvoice[] | null>(null);
@@ -2050,6 +2075,30 @@ export class AktenComponent {
 
   // ----- Ordner (document folders: create / delete) -----
 
+  /** Whether the "Dokument aus Vorlage" dialog is open. */
+  protected readonly templateDocDialog = signal(false);
+
+  /** Target folder pre-selected in the "from template" dialog: the current upload target ('' = root). */
+  protected uploadTargetFolderId(): string {
+    return this.uploadTargetFolder();
+  }
+
+  /** Names of a case's documents (duplicate check in the "from template" dialog). */
+  protected readonly docNameList = computed(() => (this.selected()?.documents ?? []).map((d) => d.name));
+
+  /** A document was created from a template: close, reload the documents and optionally preview it. */
+  protected onDocFromTemplate(res: DocumentFromTemplateResult): void {
+    this.templateDocDialog.set(false);
+    this.reloadDetail();
+    if (res.openPreview) {
+      const dot = res.name.lastIndexOf('.');
+      const ext = dot > 0 ? res.name.substring(dot + 1).toUpperCase() : '';
+      if (previewKindOf(ext) !== 'none') {
+        this.previewDoc.set({ id: res.id, name: res.name, ext });
+      }
+    }
+  }
+
   /** Opens the folder-create dialog, defaulting the parent to the root folder. */
   protected openNewFolder(): void {
     this.newFolderName.set('');
@@ -2644,7 +2693,7 @@ export class AktenComponent {
     setTimeout(() => { if (this.flashParty() === addressId) { this.flashParty.set(null); } }, 1500);
   }
 
-  private loadHistory(): void {
+  protected loadHistory(): void {
     const id = this.selectedId();
     if (!id) {
       return;

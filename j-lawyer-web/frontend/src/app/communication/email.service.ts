@@ -5,9 +5,13 @@ import { API_ROOT } from '../core/api';
 import { AuthService } from '../core/auth/auth.service';
 import { InboxOrderService } from '../shared/inbox-order.service';
 import { applyStoredOrder } from '../shared/ordering';
-import { CaseSuggestions, MailAttachment, Mailbox, MailFolder, MailMessage, SendMailRequest } from './email.models';
+import {
+  CaseSuggestions, EmailTemplateContent, EmailTemplateInfo, MailAttachment, Mailbox, MailFolder, MailMessage,
+  SendMailRequest,
+} from './email.models';
 
 const EMAIL_V7 = `${API_ROOT}/v7/email`;
+const TEMPLATES_V6 = `${API_ROOT}/v6/templates`;
 /** Sentinel for a not-yet-loaded folder count (server returns -1 when includeCounts=false). */
 const COUNT_UNKNOWN = -1;
 /** Concurrency for the background per-folder count fetches (one IMAP SELECT each). */
@@ -187,6 +191,21 @@ export class EmailService {
     return this.http.put(`${EMAIL_V7}/mailboxes/${enc(mailboxId)}/folders/${enc(folderId)}/hidden`, { hidden });
   }
 
+  /**
+   * Creates a sub folder below `parentFolderId` (POST /mailboxes/{id}/folders). The server needs a
+   * parent (IMAP resolves the new folder relative to it), so top-level creation is not offered —
+   * mirrors the desktop client. Callers refresh the tree via {@link refreshFolders} afterwards.
+   */
+  createFolder(mailboxId: string, parentFolderId: string, folderName: string): Observable<MailFolder> {
+    return this.http.post<FolderDto>(`${EMAIL_V7}/mailboxes/${enc(mailboxId)}/folders`, { parentFolderId, folderName })
+      .pipe(map(toFolder));
+  }
+
+  /** Deletes a folder (server-side recursive incl. its messages and sub folders). */
+  deleteFolder(mailboxId: string, folderId: string): Observable<unknown> {
+    return this.http.delete(`${EMAIL_V7}/mailboxes/${enc(mailboxId)}/folders/${enc(folderId)}`);
+  }
+
   /** Re-fetches one mailbox's folder list (used after hide/unhide). */
   refreshFolders(mailboxId: string): void {
     this.listFolders(mailboxId).subscribe({
@@ -268,6 +287,29 @@ export class EmailService {
    */
   sendMail(mailboxId: string, req: SendMailRequest): Observable<unknown> {
     return this.http.post(`${EMAIL_V7}/mailboxes/${enc(mailboxId)}/send`, req);
+  }
+
+  /** All email templates (GET /v6/templates/email) — names + format; sorted by name. */
+  listTemplates(): Observable<EmailTemplateInfo[]> {
+    return this.http.get<Array<{ name?: string; format?: string }>>(`${TEMPLATES_V6}/email`).pipe(
+      map((rows) => (rows ?? [])
+        .map((r) => ({ name: r.name ?? '', format: r.format ?? 'text/plain' }))
+        .filter((r) => !!r.name)
+        .sort((a, b) => a.name.localeCompare(b.name))),
+    );
+  }
+
+  /**
+   * A template with all placeholders resolved server-side against the given case (its default
+   * parties, lawyer/assistant, case-form fields) — GET /v6/templates/email/{name}/{caseId}.
+   */
+  templateForCase(templateName: string, caseId: string): Observable<EmailTemplateContent> {
+    return this.http.get<Partial<EmailTemplateContent>>(`${TEMPLATES_V6}/email/${enc(templateName)}/${enc(caseId)}`).pipe(
+      map((r) => ({
+        subject: r?.subject ?? '', body: r?.body ?? '', mimeType: r?.mimeType ?? 'text/plain',
+        to: r?.to ?? '', cc: r?.cc ?? '', bcc: r?.bcc ?? '',
+      })),
+    );
   }
 
   /**

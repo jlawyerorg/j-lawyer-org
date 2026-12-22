@@ -5,6 +5,8 @@ import { IconComponent } from '../shared/icon.component';
 import { CasesService } from './cases.service';
 import { Party, PartyTypeOption, PartyUpdate } from './case.models';
 import { CustomField, CustomFieldsService } from '../settings/custom-fields.service';
+import { ContactsService } from '../contacts/contacts.service';
+import { ConflictGroup, ConflictOfInterestComponent, findConflicts } from './conflict-of-interest.component';
 
 /**
  * Modal editor for an existing party's detail fields (mirrors the desktop InvolvedPartyEntryPanel):
@@ -16,7 +18,7 @@ import { CustomField, CustomFieldsService } from '../settings/custom-fields.serv
   selector: 'jl-party-editor',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, TranslocoModule, IconComponent],
+  imports: [FormsModule, TranslocoModule, IconComponent, ConflictOfInterestComponent],
   template: `
     <div class="backdrop" (click)="close.emit()"></div>
     <div class="dialog" role="dialog" aria-modal="true">
@@ -28,6 +30,9 @@ import { CustomField, CustomFieldsService } from '../settings/custom-fields.serv
       </header>
 
       <div class="db">
+        @if (conflicts(); as cg) {
+          <jl-conflict-of-interest [name]="party().contactName || party().contact" [role]="f().involvementType" [groups]="cg" />
+        }
         <div class="linked">
           <jl-icon name="contacts" [size]="16" />
           <span>{{ party().contactName || party().contact || '—' }}</span>
@@ -65,8 +70,13 @@ import { CustomField, CustomFieldsService } from '../settings/custom-fields.serv
 
       <footer class="df">
         <span class="spacer"></span>
-        <button type="button" class="btn" (click)="close.emit()">{{ 'akten.editor.cancel' | transloco }}</button>
-        <button type="button" class="btn primary" (click)="submit()">{{ 'akten.editor.save' | transloco }}</button>
+        @if (conflicts()) {
+          <button type="button" class="btn" (click)="conflicts.set(null)">{{ 'akten.conflict.back' | transloco }}</button>
+          <button type="button" class="btn primary" (click)="save.emit(f())">{{ 'akten.conflict.saveAnyway' | transloco }}</button>
+        } @else {
+          <button type="button" class="btn" (click)="close.emit()">{{ 'akten.editor.cancel' | transloco }}</button>
+          <button type="button" class="btn primary" [disabled]="checking()" (click)="submit()">{{ 'akten.editor.save' | transloco }}</button>
+        }
       </footer>
     </div>
   `,
@@ -93,7 +103,8 @@ import { CustomField, CustomFieldsService } from '../settings/custom-fields.serv
     .df { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--jl-line); }
     .spacer { flex: 1; }
     .btn { font: inherit; font-size: .85rem; font-weight: 650; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--jl-line-strong); background: var(--jl-surface); color: var(--jl-ink); cursor: pointer; }
-    .btn:hover { border-color: var(--jl-blue); }
+    .btn:hover:not(:disabled) { border-color: var(--jl-blue); }
+    .btn:disabled { opacity: .5; cursor: default; }
     .btn.primary { background: var(--jl-blue); border-color: var(--jl-blue); color: #fff; }
     @media (max-width: 520px) { .row { flex-direction: column; } }
   `],
@@ -109,6 +120,12 @@ export class PartyEditorComponent implements OnInit {
 
   private readonly cases = inject(CasesService);
   private readonly customFieldsSvc = inject(CustomFieldsService);
+  private readonly contacts = inject(ContactsService);
+
+  /** True while the conflict-of-interest check (on a role change) runs. */
+  protected readonly checking = signal(false);
+  /** Set when changing the role revealed a conflict of interest; the user may still save. */
+  protected readonly conflicts = signal<ConflictGroup[] | null>(null);
 
   /** Configured (non-empty) custom fields for parties. */
   protected readonly customFields = signal<CustomField[]>([]);
@@ -154,7 +171,30 @@ export class PartyEditorComponent implements OnInit {
     this.f.update((cur) => ({ ...cur, [key]: value }));
   }
 
+  /**
+   * Saves; when the role was changed it first runs the conflict-of-interest check like the desktop
+   * (InvolvedPartyEntryPanel -> ConflictOfInterestUtils) and shows a non-blocking warning on a hit.
+   * A failed check does not block saving.
+   */
   protected submit(): void {
-    this.save.emit(this.f());
+    const f = this.f();
+    const type = (f.involvementType ?? '').trim();
+    if (!type || type === this.party().involvementType || !f.addressId) {
+      this.save.emit(f);
+      return;
+    }
+    this.checking.set(true);
+    this.contacts.involvements(f.addressId).subscribe({
+      next: (rows) => {
+        this.checking.set(false);
+        const found = findConflicts(rows, type, this.caseId());
+        if (found) {
+          this.conflicts.set(found);
+        } else {
+          this.save.emit(f);
+        }
+      },
+      error: () => { this.checking.set(false); this.save.emit(f); },
+    });
   }
 }

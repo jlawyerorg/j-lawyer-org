@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslocoModule } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
-import { ContactData } from './contact.models';
+import { ContactData, SimilarContact } from './contact.models';
+import { ContactsService } from './contacts.service';
 import { OptionGroupsService } from './option-groups.service';
 import { CustomFieldsService } from '../settings/custom-fields.service';
 
@@ -165,7 +167,7 @@ const TABS: TabDef[] = [
   selector: 'jl-contact-editor',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, TranslocoModule, IconComponent],
+  imports: [DecimalPipe, FormsModule, TranslocoModule, IconComponent],
   template: `
     <div class="backdrop" (click)="close.emit()"></div>
     <div class="dialog" role="dialog" aria-modal="true">
@@ -243,10 +245,36 @@ const TABS: TabDef[] = [
         }
         <span class="spacer"></span>
         <button type="button" class="btn" (click)="close.emit()">{{ 'kontakte.editor.cancel' | transloco }}</button>
-        <button type="button" class="btn primary" [disabled]="!canSave()" (click)="submit()">
-          {{ 'kontakte.editor.save' | transloco }}
+        <button type="button" class="btn primary" [disabled]="!canSave() || checking()" (click)="submit()">
+          {{ (checking() ? 'kontakte.similar.checking' : 'kontakte.editor.save') | transloco }}
         </button>
       </footer>
+
+      <!-- Duplicate warning before creating (desktop AddressPanel: "Ähnlichkeitssuche"). -->
+      @if (similar(); as hits) {
+        <div class="sim-backdrop"></div>
+        <div class="sim" role="alertdialog" aria-modal="true" aria-labelledby="jl-sim-title">
+          <h3 id="jl-sim-title"><jl-icon name="contacts" [size]="16" /> {{ 'kontakte.similar.title' | transloco }}</h3>
+          <p class="sim-intro">{{ 'kontakte.similar.intro' | transloco: { count: hits.length } }}</p>
+          <ul class="sim-list">
+            @for (h of hits; track h.id) {
+              <li>
+                <span class="sim-main">
+                  <b>{{ h.displayName }}</b>
+                  @if (h.addressLine) { <span class="sim-addr">{{ h.addressLine }}</span> }
+                </span>
+                <span class="sim-score" [title]="'kontakte.similar.score' | transloco">{{ h.similarity * 100 | number: '1.0-0' }} %</span>
+                <button type="button" class="btn sm" (click)="openExisting.emit(h.id)">{{ 'kontakte.similar.open' | transloco }}</button>
+              </li>
+            }
+          </ul>
+          <div class="sim-actions">
+            <button type="button" class="btn" (click)="similar.set(null)">{{ 'kontakte.similar.back' | transloco }}</button>
+            <span class="spacer"></span>
+            <button type="button" class="btn primary" (click)="saveAnyway()">{{ 'kontakte.similar.saveAnyway' | transloco }}</button>
+          </div>
+        </div>
+      }
     </div>
   `,
   styles: [`
@@ -290,7 +318,25 @@ const TABS: TabDef[] = [
     .btn.primary { background: var(--jl-blue); border-color: var(--jl-blue); color: #fff; }
     .btn.danger { border-color: transparent; color: var(--jl-red); }
     .btn.danger:hover { background: color-mix(in srgb, var(--jl-red) 12%, transparent); border-color: var(--jl-red); }
-    @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+    .sim-backdrop { position: absolute; inset: 0; background: rgba(6, 14, 22, .35); z-index: 2; }
+    .sim {
+      position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); display: flex; flex-direction: column;
+      background: var(--jl-surface); border: 1px solid var(--jl-line-strong); border-radius: 12px;
+      box-shadow: 0 18px 44px rgba(0,0,0,.3); padding: 16px 18px; gap: 10px;
+    }
+    .sim h3 { margin: 0; font-size: .98rem; font-weight: 800; display: flex; align-items: center; gap: 8px; color: var(--jl-warning, #d98a00); }
+    .sim-intro { margin: 0; font-size: .86rem; color: var(--jl-ink-soft); }
+    .sim-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; border: 1px solid var(--jl-line); border-radius: 9px; }
+    .sim-list li { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-bottom: 1px solid var(--jl-line); }
+    .sim-list li:last-child { border-bottom: 0; }
+    .sim-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .sim-main b { font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sim-addr { font-size: .78rem; color: var(--jl-ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sim-score { font-size: .74rem; font-weight: 700; color: var(--jl-ink-faint); font-variant-numeric: tabular-nums; }
+    .sim-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn.sm { padding: 5px 10px; font-size: .78rem; }
+    @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } .sim-score { display: none; } }
   `],
 })
 export class ContactEditorComponent implements OnInit {
@@ -300,7 +346,10 @@ export class ContactEditorComponent implements OnInit {
   readonly save = output<ContactData>();
   readonly remove = output<string>();
   readonly close = output<void>();
+  /** Emits the id of an existing (similar) contact the user chose to open instead of creating a new one. */
+  readonly openExisting = output<string>();
 
+  private readonly contactsSvc = inject(ContactsService);
   private readonly optionGroups = inject(OptionGroupsService);
   private readonly customFieldsSvc = inject(CustomFieldsService);
 
@@ -308,6 +357,12 @@ export class ContactEditorComponent implements OnInit {
   protected readonly activeTab = signal<string>(TABS[0].id);
   /** Working copy — a clone of the input contact (edit) or empty (create). */
   protected readonly f = signal<ContactData>({});
+  /** True while the duplicate check for a new contact runs. */
+  protected readonly checking = signal(false);
+  /** Similar existing contacts found for a new contact (warning shown); null = no warning open. */
+  protected readonly similar = signal<SimilarContact[] | null>(null);
+  /** The prepared payload waiting for "save anyway". */
+  private pending: ContactData | null = null;
   /** Configured (non-empty) custom-field labels for addresses, keyed by slot. */
   private readonly customLabels = signal<Record<string, string>>({});
 
@@ -387,14 +442,40 @@ export class ContactEditorComponent implements OnInit {
   }
 
   protected submit(): void {
-    if (this.canSave()) {
-      // Amounts are always sent (rounded to cents, empty = 0): the server keeps the stored value for
-      // absent (null) fields, so an emptied input must be sent as 0 to actually clear the amount.
-      const out: ContactData = { ...this.f() };
-      for (const key of AMOUNT_KEYS) {
-        const n = Number(out[key]);
-        out[key] = Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+    if (!this.canSave() || this.checking()) {
+      return;
+    }
+    // Amounts are always sent (rounded to cents, empty = 0): the server keeps the stored value for
+    // absent (null) fields, so an emptied input must be sent as 0 to actually clear the amount.
+    const out: ContactData = { ...this.f() };
+    for (const key of AMOUNT_KEYS) {
+      const n = Number(out[key]);
+      out[key] = Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+    }
+    if (out.id) {
+      this.save.emit(out);
+      return;
+    }
+    // New contact: like the desktop AddressPanel, look for similar existing contacts first and ask
+    // before creating a likely duplicate. A failed check never blocks saving.
+    this.checking.set(true);
+    this.contactsSvc.similar(out).subscribe((hits) => {
+      this.checking.set(false);
+      if (hits.length) {
+        this.pending = out;
+        this.similar.set(hits);
+      } else {
+        this.save.emit(out);
       }
+    });
+  }
+
+  /** "Trotzdem speichern" in the duplicate warning: create the new contact as entered. */
+  protected saveAnyway(): void {
+    const out = this.pending;
+    this.similar.set(null);
+    this.pending = null;
+    if (out) {
       this.save.emit(out);
     }
   }

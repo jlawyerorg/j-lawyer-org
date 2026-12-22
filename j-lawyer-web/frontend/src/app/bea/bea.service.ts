@@ -172,6 +172,27 @@ export class BeaService {
     );
   }
 
+  /**
+   * Creates a folder (POST /v8/bea/postboxes/{safeId}/folders, body = BeaFolder with name +
+   * parentId; parentId 0 means top level). Callers refresh the tree via {@link refreshFolders}.
+   */
+  createFolder(safeId: string, name: string, parentId: number): Observable<BeaFolder> {
+    return this.http.post<FolderDto>(`${BEA_V8}/postboxes/${enc(safeId)}/folders`, { name, parentId, safeId })
+      .pipe(map(toFolder));
+  }
+
+  /** Deletes a folder of a postbox (DELETE /v8/bea/postboxes/{safeId}/folders/{folderId}). */
+  deleteFolder(safeId: string, folderId: number): Observable<unknown> {
+    return this.http.delete(`${BEA_V8}/postboxes/${enc(safeId)}/folders/${folderId}`);
+  }
+
+  /** Re-fetches one postbox's folder list into the cache (no new beA login needed). */
+  refreshFolders(safeId: string): void {
+    this.listFolders(safeId).subscribe({
+      next: (flat) => this._folders.update((m) => ({ ...m, [safeId]: flat })),
+    });
+  }
+
   /** Lists a folder's messages via the filter derived from the download restriction + search. */
   searchMessages(
     safeId: string, folderId: number, r: BeaRestriction, senderNameContains?: string,

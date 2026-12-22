@@ -3,10 +3,11 @@ import { inject, Injectable, signal } from '@angular/core';
 import { catchError, defer, finalize, forkJoin, map, Observable, of, shareReplay, switchMap } from 'rxjs';
 import { API_ROOT } from '../core/api';
 import {
-  ContactCase, ContactData, ContactDetail, ContactDocument, ContactField, ContactKV, ContactSection,
-  ContactFilter, ContactOverview, ContactRelation, ContactRelationType, ContactType, RecipientSuggestion,
-  toContactRelationType,
+  ContactCase, ContactData, ContactInvolvement, ContactDetail, ContactDocument, ContactField, ContactKV, ContactSection,
+  ContactFilter, ContactOverview, ContactRelation, ContactRelationType, ContactTag, ContactType, RecipientSuggestion,
+  SimilarContact, toContactRelationType,
 } from './contact.models';
+import { MultiValueTagDef } from '../akten/case.models';
 
 const CONTACTS_V1 = `${API_ROOT}/v1/contacts`;
 const CONTACTS_V2 = `${API_ROOT}/v2/contacts`;
@@ -15,7 +16,15 @@ const CONTACTS_V7 = `${API_ROOT}/v7/contacts`;
 const CONTACTS_V8 = `${API_ROOT}/v8/contacts`;
 const RELATION_TYPES_V8 = `${API_ROOT}/v8/configuration/contact-relation-types`;
 const CASES_PARTIES = (caseId: string) => `${API_ROOT}/v1/cases/${caseId}/parties`;
+const TAG_TEMPLATES_V7 = `${API_ROOT}/v7/configuration/optiongroups/address.tags`;
+const MV_TAGS_V7 = `${API_ROOT}/v7/configuration/tags/multivalue/address`;
 const PAGE_SIZE = 50;
+/**
+ * Minimum similarity for the duplicate warning — the desktop AddressPanel asks
+ * AddressService.similaritySearch(dto, 0.85f). The REST endpoint POST /v1/contacts/similar uses a
+ * lower fixed threshold (0.6), so the client recomputes the same score and filters to 0.85.
+ */
+const SIMILARITY_THRESHOLD = 0.85;
 
 /** Wire shapes returned by j-lawyer-io (only the fields we consume). */
 interface ContactListDto {
@@ -50,6 +59,13 @@ interface ContactDto {
   complimentaryClose?: string; notice?: string;
   custom1?: string; custom2?: string; custom3?: string;
   externalId?: string; externalId2?: string; externalId3?: string; externalId4?: string; externalId5?: string;
+}
+interface TagDto { id: string; name?: string; tagValue?: string; }
+interface MultiValueTagDto { tagName?: string; values?: string[]; }
+// RestfulContactOverviewV1 (POST /v1/contacts/similar).
+interface SimilarContactDto {
+  id: string; name?: string; firstName?: string; company?: string;
+  street?: string; streetNumber?: string; zipCode?: string; city?: string;
 }
 interface AddressDocDto { id: string; name: string; size: number; creationDate: string; changeDate: string; }
 interface ContactCaseDto { id: string; fileNumber: string; name: string; reason: string; dateChanged: string; }
@@ -234,6 +250,32 @@ export class ContactsService {
     );
   }
 
+  /**
+   * Every involvement of the contact in a case — one row per (case, role), unlike {@link cases}
+   * which keeps only the first role per case. Read from GET /v5/contacts/{id}/cases plus each
+   * case's parties (/v1/cases/{id}/parties). Used for the conflict-of-interest check when a contact
+   * is added to a case (desktop: ConflictOfInterestUtils). Errors propagate, so the caller can tell
+   * "no other cases" from "could not check".
+   */
+  involvements(id: string): Observable<ContactInvolvement[]> {
+    return this.http.get<ContactCaseDto[]>(`${CONTACTS_V5}/${id}/cases`).pipe(
+      switchMap((list) => {
+        const rows = list ?? [];
+        if (!rows.length) { return of([] as ContactInvolvement[][]); }
+        return forkJoin(rows.map((c) =>
+          this.http.get<CasePartyDto[]>(`${CASES_PARTIES(c.id)}`).pipe(
+            catchError(() => of([] as CasePartyDto[])),
+            map((parties) => (parties ?? [])
+              .filter((p) => p.addressId === id && !!p.involvementType)
+              .map((p) => ({
+                caseId: c.id, fileNumber: c.fileNumber ?? '', name: c.name ?? '', role: p.involvementType ?? '',
+              } satisfies ContactInvolvement))),
+          )));
+      }),
+      map((perCase) => perCase.flat()),
+    );
+  }
+
   private partyTypeColors$?: Observable<Map<string, string>>;
 
   /** Party-type name -> CSS hex colour, from the configured party types. Cached app-wide. */
@@ -338,6 +380,96 @@ export class ContactsService {
     );
   }
 
+  // ----- Etiketten (contact tags) -----
+
+  /** The contact's labels (GET /v5/contacts/{id}/tags); [] on error. */
+  tags(id: string): Observable<ContactTag[]> {
+    return this.http.get<TagDto[]>(`${CONTACTS_V5}/${encodeURIComponent(id)}/tags`).pipe(
+      map((rows) => (rows ?? []).filter((t) => t.name).map((t) => ({ id: t.id, name: t.name!, value: t.tagValue ?? '' }))),
+      catchError(() => of([])),
+    );
+  }
+
+  private tagTemplates$?: Observable<string[]>;
+
+  /** The configured contact-label templates (option group address.tags). Cached app-wide. */
+  tagTemplates(): Observable<string[]> {
+    this.tagTemplates$ ??= this.http.get<{ value?: string }[]>(TAG_TEMPLATES_V7).pipe(
+      map((rows) => [...new Set((rows ?? []).map((o) => (o.value ?? '').trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b))),
+      catchError(() => of([])),
+      shareReplay(1),
+    );
+    return this.tagTemplates$;
+  }
+
+  private multiValueTags$?: Observable<MultiValueTagDef[]>;
+
+  /** The configured list-label ("multi-value") definitions for contacts. Cached app-wide. */
+  multiValueTags(): Observable<MultiValueTagDef[]> {
+    this.multiValueTags$ ??= this.http.get<MultiValueTagDto[]>(MV_TAGS_V7).pipe(
+      map((rows) => (rows ?? [])
+        .filter((t) => t.tagName)
+        .map((t) => ({ tagName: t.tagName!, values: (t.values ?? []).filter(Boolean) }))),
+      catchError(() => of([])),
+      shareReplay(1),
+    );
+    return this.multiValueTags$;
+  }
+
+  /**
+   * Sets a label on a contact (PUT /v5/contacts/{id}/tags). For a list label pass `tagValue`; the
+   * server updates the value in place when the label is already set (setTag by name).
+   */
+  addTag(contactId: string, name: string, tagValue?: string): Observable<unknown> {
+    const body: Record<string, string> = { name };
+    if (tagValue != null) {
+      body['tagValue'] = tagValue;
+    }
+    return this.write(this.http.put(`${CONTACTS_V5}/${encodeURIComponent(contactId)}/tags`, body));
+  }
+
+  /** Removes a label by its tag id (DELETE /v5/contacts/tags/{tagId}). */
+  removeTag(tagId: string): Observable<unknown> {
+    return this.write(this.http.delete(`${CONTACTS_V5}/tags/${encodeURIComponent(tagId)}`));
+  }
+
+  // ----- Dublettenprüfung -----
+
+  /**
+   * Existing contacts similar to a contact about to be created (POST /v1/contacts/similar), best
+   * match first. Mirrors the desktop: without a zip code there is no check (the server returns
+   * nothing); only matches with a similarity of at least 0.85 are returned. [] on error, so a failed
+   * check never blocks saving.
+   */
+  similar(data: ContactData): Observable<SimilarContact[]> {
+    if (!(data.zipCode ?? '').trim()) {
+      return of([]);
+    }
+    // Only the compared fields — the v1 POJO does not know every v2 field.
+    const body = {
+      name: data.name ?? '', firstName: data.firstName ?? '', company: data.company ?? '',
+      street: data.street ?? '', streetNumber: data.streetNumber ?? '',
+      zipCode: data.zipCode ?? '', city: data.city ?? '',
+    };
+    return this.http.post<SimilarContactDto[]>(`${CONTACTS_V1}/similar`, body).pipe(
+      map((rows) => (rows ?? [])
+        .map((r) => ({ r, sim: contactSimilarity(r, body) }))
+        .filter((x) => x.sim >= SIMILARITY_THRESHOLD)
+        .sort((a, b) => b.sim - a.sim)
+        .map(({ r, sim }) => ({
+          id: r.id,
+          displayName: displayNameOf(r.company ?? '', r.firstName ?? '', r.name ?? ''),
+          addressLine: [
+            [r.street, r.streetNumber].map((v) => (v ?? '').trim()).filter(Boolean).join(' '),
+            cityLine(r.zipCode ?? '', r.city ?? ''),
+          ].filter(Boolean).join(', '),
+          similarity: sim,
+        }))),
+      catchError(() => of([])),
+    );
+  }
+
   /** Wraps a write call with the shared `saving` flag, keeping the server's error for the caller. */
   private write<T>(call: Observable<T>): Observable<T> {
     return defer(() => {
@@ -345,6 +477,59 @@ export class ContactsService {
       return call;
     }).pipe(finalize(() => this.saving.set(false)));
   }
+}
+
+type SimilarityFields = Pick<SimilarContactDto, 'name' | 'firstName' | 'street' | 'streetNumber' | 'zipCode' | 'city'>;
+
+/**
+ * Average Jaro-Winkler similarity over first name, name, street, number, zip code and city — the
+ * same score as AddressService.calculateSimilarity on the server (blank values count as "").
+ */
+function contactSimilarity(a: SimilarityFields, b: SimilarityFields): number {
+  const keys: (keyof SimilarityFields)[] = ['firstName', 'name', 'street', 'streetNumber', 'zipCode', 'city'];
+  const sum = keys.reduce((acc, k) => acc + jaroWinkler(nonEmpty(a[k]), nonEmpty(b[k])), 0);
+  return sum / keys.length;
+}
+
+function nonEmpty(s: string | null | undefined): string {
+  return s == null || !s.trim() ? '' : s;
+}
+
+/** Port of org.jlawyer.text.similarity.JaroWinkler.jaroWinklerDistance (scaling factor 0.1). */
+function jaroWinkler(s1: string, s2: string): number {
+  if (s1 === s2) { return 1; }
+  const l1 = s1.length, l2 = s2.length;
+  if (l1 === 0 || l2 === 0) { return 0; }
+  const matchDistance = Math.trunc(Math.max(l1, l2) / 2) - 1;
+  const m1 = new Array<boolean>(l1).fill(false);
+  const m2 = new Array<boolean>(l2).fill(false);
+  let matches = 0;
+  for (let i = 0; i < l1; i++) {
+    const start = Math.max(0, i - matchDistance);
+    const end = Math.min(i + matchDistance + 1, l2);
+    for (let j = start; j < end; j++) {
+      if (m2[j] || s1.charAt(i) !== s2.charAt(j)) { continue; }
+      m1[i] = true;
+      m2[j] = true;
+      matches++;
+      break;
+    }
+  }
+  if (matches === 0) { return 0; }
+  let k = 0, transpositions = 0;
+  for (let i = 0; i < l1; i++) {
+    if (!m1[i]) { continue; }
+    while (!m2[k]) { k++; }
+    if (s1.charAt(i) !== s2.charAt(k)) { transpositions++; }
+    k++;
+  }
+  transpositions = Math.trunc(transpositions / 2);
+  const jaro = (matches / l1 + matches / l2 + (matches - transpositions) / matches) / 3;
+  let prefix = 0;
+  for (let i = 0; i < Math.min(4, l1, l2); i++) {
+    if (s1.charAt(i) === s2.charAt(i)) { prefix++; } else { break; }
+  }
+  return jaro + prefix * 0.1 * (1 - jaro);
 }
 
 function toContactRelation(dto: ContactRelationDto): ContactRelation {

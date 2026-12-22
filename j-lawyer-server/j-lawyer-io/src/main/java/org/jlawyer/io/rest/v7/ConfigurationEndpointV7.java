@@ -2838,13 +2838,18 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         }
     }
 
-    /** Returns all calendar entry templates (Ereignisvorlagen). Requires administrator permission. */
+    /**
+     * Returns all calendar entry templates (Ereignisvorlagen). Readable by every user (loginRole) so
+     * the templates can be applied when creating calendar entries - like the desktop client, which
+     * reads them via CalendarService (loginRole). Creating, changing and deleting templates still
+     * requires administrator permission.
+     */
     @Override
     @Path("/calendar-entry-templates")
     @GET
     @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
-    @RolesAllowed({"adminRole"})
-    @io.swagger.annotations.ApiOperation(value = "Returns all calendar entry templates. Requires administrator permission.", response = RestfulCalendarEntryTemplateV7.class, responseContainer = "List")
+    @RolesAllowed({"loginRole"})
+    @io.swagger.annotations.ApiOperation(value = "Returns all calendar entry templates.", response = RestfulCalendarEntryTemplateV7.class, responseContainer = "List")
     public Response getCalendarEntryTemplates() {
         try {
             InitialContext ic = new InitialContext();

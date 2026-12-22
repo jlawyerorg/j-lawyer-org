@@ -82,6 +82,17 @@ export interface BeaPreview {
   justizReference: string;
   body: string;
   attachments: PreviewAttachment[];
+  /** beA message id — needed to answer a requested eEB from within the case. */
+  messageId?: string;
+  /** True if the sender requested an eEB (elektronisches Empfangsbekenntnis). */
+  eebRequested?: boolean;
+  eebId?: string;
+  senderSafeId?: string;
+  /** Safe-IDs of the recipients — matched against the user's postboxes to decide eEB access. */
+  recipientSafeIds?: string[];
+  /** Case and folder of the document — the eEB response is filed next to it. */
+  caseId?: string;
+  folderId?: string;
 }
 
 /** Decides how (or whether) a document can be previewed, based on its extension. */

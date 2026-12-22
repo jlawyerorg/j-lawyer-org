@@ -1,8 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { defer, finalize, map, Observable, tap } from 'rxjs';
+import { concatMap, defer, finalize, from, map, Observable, tap, toArray } from 'rxjs';
 import { API_ROOT } from '../core/api';
-import { CalendarEvent, CalendarEventType, CalendarFilter, CalendarSetup, CalendarView, CaseRef, EventDraft, UserRef } from './calendar.models';
+import { CalendarEvent, CalendarEventType, CalendarFilter, CalendarSetup, CalendarView, CaseRef, EventDraft, EventTemplate, UserRef } from './calendar.models';
 import { addDays, endOfMonth, isoDay, startOfDay, startOfMonth, startOfWeekMon } from './calendar.dates';
 
 const CALENDAR_V8 = `${API_ROOT}/v8/calendar`;
@@ -10,6 +10,7 @@ const CALENDARS_V4 = `${API_ROOT}/v4/calendars`;
 const DUEDATE_V6 = `${API_ROOT}/v6/cases/duedate`;
 const CASES_V8 = `${API_ROOT}/v8/cases`;
 const USERS_V6 = `${API_ROOT}/v6/security/users`;
+const ENTRY_TEMPLATES_V7 = `${API_ROOT}/v7/configuration/calendar-entry-templates`;
 
 /** Wire shape returned by j-lawyer-io (only the fields we consume). */
 interface CalendarEventDto {
@@ -32,6 +33,12 @@ interface CasePageDto {
 /** Wire shape of GET /v6/security/users (only the fields the assignee picker needs). */
 interface UserDto {
   principalId: string; displayName: string;
+}
+
+/** Wire shape of GET /v7/configuration/calendar-entry-templates (RestfulCalendarEntryTemplateV7). */
+interface EntryTemplateDto {
+  id?: string; name?: string; description?: string; related?: boolean;
+  relatedName?: string; relatedDescription?: string; relatedOffsetDays?: number;
 }
 
 /**
@@ -59,6 +66,9 @@ export class CalendarService {
   readonly calendars = signal<CalendarSetup[]>([]);
   /** Login-enabled users offered as the entry's responsible person (loaded once, lazily). */
   readonly users = signal<UserRef[]>([]);
+  /** Event templates ("Ereignisvorlagen") for the entry editor; empty when none or not readable. */
+  readonly templates = signal<EventTemplate[]>([]);
+  private templatesRequested = false;
   /** True while a create/update/delete/toggle write is in flight. */
   readonly saving = signal(false);
 
@@ -192,6 +202,35 @@ export class CalendarService {
     });
   }
 
+  /**
+   * Loads the event templates for the entry editor (once per session). The server currently only
+   * serves them to `adminRole` (GET /v7/configuration/calendar-entry-templates); for other users the
+   * request fails and the list simply stays empty, hiding the template picker.
+   */
+  loadTemplates(): void {
+    if (this.templatesRequested) {
+      return;
+    }
+    this.templatesRequested = true;
+    this.http.get<EntryTemplateDto[]>(ENTRY_TEMPLATES_V7).subscribe({
+      next: (rows) => this.templates.set(
+        (rows ?? [])
+          .filter((t) => (t.name ?? '').trim())
+          .map((t) => ({
+            id: t.id ?? t.name!,
+            name: t.name!.trim(),
+            description: t.description ?? '',
+            related: !!t.related,
+            relatedName: t.relatedName ?? '',
+            relatedDescription: t.relatedDescription ?? '',
+            relatedOffsetDays: t.relatedOffsetDays ?? 0,
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      ),
+      error: () => this.templates.set([]),
+    });
+  }
+
   /** Case search for the create dialog's picker (by file number / name / …). */
   searchCases(query: string): Observable<CaseRef[]> {
     const params = new HttpParams().set('q', query).set('offset', 0).set('limit', 8);
@@ -203,14 +242,23 @@ export class CalendarService {
   /**
    * Creates (no id) or updates (with id) a calendar entry via the v6 duedate endpoints, reloading
    * the current view on success. Both endpoints require the owning case and target calendar.
+   * When creating, the draft's {@link EventDraft.followUps} are created sequentially afterwards
+   * (further event templates and their related entries, as the desktop's NewEventPanel does).
    * Returns a cold observable — the caller subscribes exactly once (see {@link toggleDone} for the
    * fire-and-forget variant).
    */
   save(draft: EventDraft): Observable<unknown> {
     const url = draft.id ? `${DUEDATE_V6}/update` : `${DUEDATE_V6}/create`;
+    // Follow-up entries (further templates / related entries) only apply when creating.
+    const followUps = draft.id ? [] : (draft.followUps ?? []);
     return defer(() => {
       this.saving.set(true);
-      return this.http.put(url, toDueDatePayload(draft));
+      return this.http.put(url, toDueDatePayload(draft)).pipe(
+        concatMap(() => from(followUps).pipe(
+          concatMap((f) => this.http.put(`${DUEDATE_V6}/create`, toDueDatePayload(f))),
+          toArray(),
+        )),
+      );
     }).pipe(
       tap(() => this.reload()),
       finalize(() => this.saving.set(false)),

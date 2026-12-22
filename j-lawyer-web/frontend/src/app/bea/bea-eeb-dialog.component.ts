@@ -115,6 +115,8 @@ export class BeaEebDialogComponent implements OnInit {
 
   /** Emitted with the sent eEB reply message after it was sent successfully. */
   readonly done = output<BeaMessage>();
+  /** Emitted when beA reports that the eEB was already confirmed or rejected (fault 0152). */
+  readonly alreadyAnswered = output<void>();
   readonly closed = output<void>();
 
   protected readonly date = signal(today());
@@ -143,7 +145,15 @@ export class BeaEebDialogComponent implements OnInit {
     this.error.set(null);
     this.sending.set(true);
     const done = (sent: BeaMessage) => { this.sending.set(false); this.done.emit(sent); };
-    const fail = (e: HttpErrorResponse) => { this.sending.set(false); this.error.set(this.msg(e)); };
+    const fail = (e: HttpErrorResponse) => {
+      this.sending.set(false);
+      if (isEebAlreadyAnswered(e)) {
+        this.error.set(this.transloco.translate('beaEeb.alreadyAnsweredInfo'));
+        this.alreadyAnswered.emit();
+        return;
+      }
+      this.error.set(this.msg(e));
+    };
 
     if (this.mode() === 'confirm') {
       const iso = `${this.date()}T12:00:00Z`;
@@ -171,6 +181,12 @@ export class BeaEebDialogComponent implements OnInit {
 }
 
 // ---------- module-scope helpers ----------
+
+/** beA fault 0152: an eEB for the message has already been submitted or rejected (see BeaFaultException). */
+function isEebAlreadyAnswered(e: HttpErrorResponse): boolean {
+  const message = e?.error?.message;
+  return typeof message === 'string' && /beA-Fehler 0152\b/.test(message);
+}
 
 /** Today as yyyy-MM-dd (local). */
 function today(): string {

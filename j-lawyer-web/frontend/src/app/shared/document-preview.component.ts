@@ -6,6 +6,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 import { IconComponent } from './icon.component';
 import { HtmlEditorComponent } from './html-editor.component';
 import { DocumentContentService } from './document-content.service';
+import { BeaDocumentEebComponent } from '../bea/bea-document-eeb.component';
 import {
   base64ToBytes, BeaPreview, bytesToText, DocPreviewKind, EmailPreview, mimeOf, previewKindOf, PreviewDoc,
 } from './document-preview.models';
@@ -20,7 +21,7 @@ import {
   selector: 'jl-document-preview',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule, IconComponent, HtmlEditorComponent],
+  imports: [TranslocoModule, IconComponent, HtmlEditorComponent, BeaDocumentEebComponent],
   template: `
     @if (doc(); as pd) {
       <div class="viewer" [class.embedded]="embedded()" (click)="embedded() ? null : close()">
@@ -75,6 +76,7 @@ import {
               </div>
             } @else if (kind() === 'bea' && bea(); as bm) {
               <div class="mailview">
+                <jl-bea-document-eeb [preview]="bm" (documentAdded)="documentAdded.emit()" />
                 <dl class="mail-head">
                   <dt>{{ 'preview.mail.subject' | transloco }}</dt><dd>{{ bm.subject || '—' }}</dd>
                   <dt>{{ 'preview.mail.from' | transloco }}</dt><dd>{{ bm.from || '—' }}</dd>
@@ -161,6 +163,8 @@ export class DocumentPreviewComponent {
   /** When true, renders in-flow filling the host (a side panel) instead of a fixed overlay. */
   readonly embedded = input(false);
   readonly closed = output<void>();
+  /** Emitted when an action in the preview filed a new document (e.g. an eEB response). */
+  readonly documentAdded = output<void>();
 
   private readonly contentService = inject(DocumentContentService);
   private readonly sanitizer = inject(DomSanitizer);

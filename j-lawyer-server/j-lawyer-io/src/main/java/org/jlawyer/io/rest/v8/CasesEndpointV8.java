@@ -723,7 +723,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
     /**
      * Structured preview of a beA message document (.bea): unmarshals the stored JAXB
      * representation and returns headers, the message body and the attachment list. Mirrors the
-     * Swing beA viewer. Case documents only.
+     * Swing beA viewer. Case documents only. Additionally returns the data needed to answer a
+     * requested eEB from within the case (messageId, eebRequested, eebId, senderSafeId,
+     * recipientSafeIds) and the document's caseId / folderId to file the eEB response next to it.
      *
      * @param id the document id
      * @response 401 User not authorized
@@ -741,8 +743,9 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
         try {
             InitialContext ic = new InitialContext();
             ArchiveFileServiceLocal cases = (ArchiveFileServiceLocal) ic.lookup(LOOKUP_CASES);
+            ArchiveFileDocumentsBean doc;
             try {
-                cases.getDocument(id); // enforces the per-case ACL for the caller
+                doc = cases.getDocument(id); // enforces the per-case ACL for the caller
             } catch (Exception notFoundOrForbidden) {
                 if (RestErrorResponses.statusFor(notFoundOrForbidden) == Response.Status.FORBIDDEN.getStatusCode()) {
                     return RestErrorResponses.fromException(notFoundOrForbidden);
@@ -795,6 +798,22 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             out.put("justizReference", nullSafe(msg.getReferenceJustice()));
             out.put("body", nullSafe(msg.getBody()));
             out.put("attachments", atts);
+            // eEB data: lets the client confirm/reject a requested eEB directly from the case
+            out.put("messageId", nullSafe(msg.getId()));
+            out.put("eebRequested", msg.isEebRequested());
+            out.put("eebId", nullSafe(msg.getEebId()));
+            out.put("senderSafeId", nullSafe(msg.getSenderSafeId()));
+            List<String> recipientSafeIds = new ArrayList<>();
+            if (msg.getRecipients() != null) {
+                for (com.jdimension.jlawyer.services.bea.rest.BeaRecipient r : msg.getRecipients()) {
+                    if (r.getSafeId() != null && !r.getSafeId().isEmpty()) {
+                        recipientSafeIds.add(r.getSafeId());
+                    }
+                }
+            }
+            out.put("recipientSafeIds", recipientSafeIds);
+            out.put("caseId", doc != null && doc.getArchiveFileKey() != null ? nullSafe(doc.getArchiveFileKey().getId()) : "");
+            out.put("folderId", doc != null && doc.getFolder() != null ? nullSafe(doc.getFolder().getId()) : "");
             return Response.ok(out).build();
         } catch (Exception ex) {
             log.error("Can not build beA preview for document " + id, ex);

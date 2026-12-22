@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslocoModule } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
 import { CalendarService } from './calendar.service';
-import { CalendarEvent, CaseRef, EventDraft } from './calendar.models';
+import { CalendarEvent, CaseRef, EventDraft, EventTemplate } from './calendar.models';
 
 /** Reminder options mirroring the desktop client (NewEventPanel): value in minutes, -1 = none. */
 const REMINDER_OPTIONS: { value: number; key: string }[] = [
@@ -83,10 +83,41 @@ const REMINDER_OPTIONS: { value: number; key: string }[] = [
           </select>
         </label>
 
+        <!-- Event templates (create only; mirrors the desktop NewEventPanel's multi-select list):
+             one selected template fills title + description, several create one entry each. -->
+        @if (!event() && cal.templates().length) {
+          <div class="fld">
+            <span class="lbl">{{ 'kalender.editor.tpl.label' | transloco }}</span>
+            <div class="tpl-list" role="group" [attr.aria-label]="'kalender.editor.tpl.label' | transloco">
+              @for (t of cal.templates(); track t.id) {
+                <button type="button" class="tpl" [class.on]="isTemplateSelected(t)" [attr.aria-pressed]="isTemplateSelected(t)"
+                        (click)="toggleTemplate(t)" [title]="t.description || t.name">
+                  @if (isTemplateSelected(t)) { <jl-icon name="check" [size]="12" /> }
+                  {{ t.name }}
+                  @if (t.related) { <span class="tpl-rel">+{{ t.relatedOffsetDays }} {{ 'kalender.editor.tpl.days' | transloco }}</span> }
+                </button>
+              }
+            </div>
+            @if (selectedTemplates().length > 1) {
+              <span class="hint">{{ 'kalender.editor.tpl.multiHint' | transloco: { count: selectedTemplates().length } }}</span>
+            }
+          </div>
+        }
+
         <!-- Title -->
         <label class="fld">
           <span class="lbl">{{ 'kalender.editor.summary' | transloco }}</span>
-          <input type="text" [ngModel]="summary()" (ngModelChange)="summary.set($event)" />
+          @if (selectedTemplates().length > 1) {
+            <span class="fixed multi">{{ multiSummary() }}</span>
+          } @else {
+            <input type="text" [ngModel]="summary()" (ngModelChange)="summary.set($event)"
+                   [attr.list]="cal.templates().length ? 'jl-ev-tpl-names' : null" autocomplete="off" />
+            @if (cal.templates().length) {
+              <datalist id="jl-ev-tpl-names">
+                @for (t of cal.templates(); track t.id) { <option [value]="t.name"></option> }
+              </datalist>
+            }
+          }
         </label>
 
         <!-- Date + time(s). Appointments carry begin+end date/time (multi-day possible); the
@@ -158,6 +189,29 @@ const REMINDER_OPTIONS: { value: number; key: string }[] = [
           <input type="checkbox" [ngModel]="done()" (ngModelChange)="done.set($event)" />
           {{ 'kalender.editor.done' | transloco }}
         </label>
+
+        <!-- Related follow-up entries proposed by the selected templates (desktop: a second dialog
+             after saving; here listed up front and created together, each can be deselected). -->
+        @if (relatedProposals().length) {
+          <div class="fld">
+            <span class="lbl">{{ 'kalender.editor.tpl.related' | transloco }}</span>
+            <ul class="rel-list">
+              @for (r of relatedProposals(); track r.template.id) {
+                <li>
+                  <label class="chk rel">
+                    <input type="checkbox" [ngModel]="!skippedRelated().has(r.template.id)"
+                           (ngModelChange)="toggleRelated(r.template, $event)" />
+                    <span class="rel-txt">
+                      <b>{{ r.summary || ('kalender.noSummary' | transloco) }}</b>
+                      <span class="rel-meta">{{ r.begin | date: (timed() ? 'EEE dd.MM.yyyy HH:mm' : 'EEE dd.MM.yyyy') }}
+                        · {{ 'kalender.editor.tpl.offset' | transloco: { days: r.template.relatedOffsetDays } }}</span>
+                    </span>
+                  </label>
+                </li>
+              }
+            </ul>
+          </div>
+        }
 
         @if (conflicts().length) {
           <div class="conflict-warn">
@@ -234,6 +288,21 @@ const REMINDER_OPTIONS: { value: number; key: string }[] = [
     .conflict-warn ul { margin: 4px 0 0; padding-left: 16px; }
     .conflict-warn li { font-size: .8rem; color: var(--jl-ink-soft); }
     .chk input { width: auto; }
+    .tpl-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 132px; overflow-y: auto; padding: 1px; }
+    .tpl { font: inherit; font-size: .8rem; font-weight: 600; padding: 4px 11px; border-radius: 20px; cursor: pointer;
+      border: 1px solid var(--jl-line-strong); background: var(--jl-surface); color: var(--jl-ink-soft);
+      display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+    .tpl:hover { border-color: var(--jl-blue); }
+    .tpl.on { background: color-mix(in srgb, var(--jl-blue) 14%, transparent); border-color: var(--jl-blue); color: var(--jl-blue); }
+    .tpl-rel { font-size: .7rem; font-weight: 700; color: var(--jl-ink-faint); }
+    .hint { font-size: .76rem; color: var(--jl-ink-faint); }
+    .fixed.multi { font-weight: 500; color: var(--jl-ink-soft); }
+    .rel-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .chk.rel { align-items: flex-start; font-weight: 500; }
+    .chk.rel input { margin-top: 3px; }
+    .rel-txt { display: flex; flex-direction: column; min-width: 0; }
+    .rel-txt b { font-size: .86rem; }
+    .rel-meta { font-size: .78rem; color: var(--jl-ink-faint); }
     .df { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--jl-line); }
     .spacer { flex: 1; }
     .btn { font: inherit; font-size: .85rem; font-weight: 650; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--jl-line-strong); background: var(--jl-surface); color: var(--jl-ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
@@ -280,12 +349,17 @@ export class EventEditorComponent implements OnInit {
   protected readonly endTime = signal('10:00');
   protected readonly reminderMinutes = signal(-1);
   protected readonly done = signal(false);
+  /** Ids of the event templates picked for a new entry (in selection order). */
+  protected readonly selectedTemplateIds = signal<string[]>([]);
+  /** Template ids whose related follow-up entry the user deselected. */
+  protected readonly skippedRelated = signal<ReadonlySet<string>>(new Set());
 
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private searchSeq = 0;
 
   constructor() {
     this.cal.loadUsers();
+    this.cal.loadTemplates();
     // When creating, default to a calendar as soon as the list arrives — an appointment calendar
     // for grid drags (so time fields show), otherwise the first calendar.
     effect(() => {
@@ -323,6 +397,37 @@ export class EventEditorComponent implements OnInit {
       && e.begin.getTime() < end
       && (e.end ?? new Date(e.begin.getTime() + 3_600_000)).getTime() > begin,
     );
+  });
+
+  /** The selected templates (create only), in selection order. */
+  protected readonly selectedTemplates = computed<EventTemplate[]>(() => {
+    const all = this.cal.templates();
+    return this.selectedTemplateIds()
+      .map((id) => all.find((t) => t.id === id))
+      .filter((t): t is EventTemplate => !!t);
+  });
+
+  /** The titles that will be created when several templates are selected (one entry each). */
+  protected readonly multiSummary = computed(() => this.selectedTemplates().map((t) => t.name).join(' · '));
+
+  /**
+   * Related follow-up entries proposed by the selected templates: title = the template's related
+   * name, description = entry description + related description, shifted by the offset in days —
+   * the same values the desktop prefills in its "weiterer Eintrag" dialog (CalendarUtils).
+   */
+  protected readonly relatedProposals = computed(() => {
+    if (this.event() || !this.beginDateStr()) {
+      return [];
+    }
+    const timed = this.timed();
+    const begin = combine(this.beginDateStr(), timed ? this.startTime() : '00:00');
+    return this.selectedTemplates()
+      .filter((t) => t.related)
+      .map((t) => ({
+        template: t,
+        summary: t.relatedName.trim(),
+        begin: shiftDays(begin, t.relatedOffsetDays),
+      }));
   });
 
   protected readonly caseLabel = computed(() => {
@@ -415,6 +520,37 @@ export class EventEditorComponent implements OnInit {
     this.selectedCase.set(null);
   }
 
+  protected isTemplateSelected(t: EventTemplate): boolean {
+    return this.selectedTemplateIds().includes(t.id);
+  }
+
+  /**
+   * Toggles a template. As in the desktop: with exactly one template selected its name and
+   * description are filled in (and stay editable); with none or several both fields are cleared
+   * (several templates create one entry per template, titled by the template name).
+   */
+  protected toggleTemplate(t: EventTemplate): void {
+    const ids = this.selectedTemplateIds();
+    const next = ids.includes(t.id) ? ids.filter((x) => x !== t.id) : [...ids, t.id];
+    this.selectedTemplateIds.set(next);
+    const sel = this.selectedTemplates();
+    if (sel.length === 1) {
+      this.summary.set(sel[0].name);
+      this.description.set(sel[0].description);
+    } else {
+      this.summary.set('');
+      this.description.set('');
+    }
+  }
+
+  protected toggleRelated(t: EventTemplate, on: boolean): void {
+    this.skippedRelated.update((cur) => {
+      const next = new Set(cur);
+      if (on) { next.delete(t.id); } else { next.add(t.id); }
+      return next;
+    });
+  }
+
   private resolveCaseId(): string {
     return this.event()?.caseId ?? this.presetCase()?.id ?? this.selectedCase()?.id ?? '';
   }
@@ -429,13 +565,14 @@ export class EventEditorComponent implements OnInit {
     const end = timed ? combine(this.endDateStr(), this.endTime()) : begin;
     const type = this.cal.calendars().find((c) => c.id === this.calendarId())?.eventType ?? 'followup';
     const ev = this.event();
-    this.save.emit({
+    const description = this.description().trim();
+    const base: EventDraft = {
       id: ev?.id,
       caseId: this.resolveCaseId(),
       calendar: this.calendarId(),
       type,
       summary: this.summary().trim(),
-      description: this.description().trim(),
+      description,
       location: this.location().trim(),
       assignee: this.assignee().trim(),
       begin: begin.getTime(),
@@ -443,7 +580,33 @@ export class EventEditorComponent implements OnInit {
       // Reminders apply to appointments only; deadlines/follow-ups store "no reminder".
       reminderMinutes: timed ? this.reminderMinutes() : -1,
       done: this.done(),
-    });
+    };
+    if (ev) {
+      this.save.emit(base);
+      return;
+    }
+    // Create: one entry per selected template when several are picked (titled by the template),
+    // otherwise the single (possibly overridden) title; plus the related follow-up entries.
+    const templates = this.selectedTemplates();
+    const entries: EventDraft[] = templates.length > 1
+      ? templates.map((t) => ({ ...base, summary: t.name }))
+      : [base];
+    const skipped = this.skippedRelated();
+    for (const t of templates) {
+      if (!t.related || skipped.has(t.id)) {
+        continue;
+      }
+      entries.push({
+        ...base,
+        summary: t.relatedName.trim(),
+        description: [description, t.relatedDescription.trim()].filter(Boolean).join('\n'),
+        begin: shiftDays(new Date(base.begin), t.relatedOffsetDays).getTime(),
+        end: shiftDays(new Date(base.end), t.relatedOffsetDays).getTime(),
+        done: false,
+      });
+    }
+    const [main, ...followUps] = entries;
+    this.save.emit(followUps.length ? { ...main, followUps } : main);
   }
 }
 
@@ -459,6 +622,13 @@ function toDateStr(d: Date): string {
 /** Local HH:mm for an <input type="time">. */
 function toTimeStr(d: Date): string {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+/** The same local wall-clock time shifted by whole calendar days (DST-safe, like Calendar.add(DAY_OF_YEAR)). */
+function shiftDays(d: Date, days: number): Date {
+  const r = new Date(d.getTime());
+  r.setDate(r.getDate() + days);
+  return r;
 }
 
 /** Combines a yyyy-MM-dd and HH:mm into a local Date. */

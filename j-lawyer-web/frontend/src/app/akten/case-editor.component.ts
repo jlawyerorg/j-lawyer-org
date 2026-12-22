@@ -5,6 +5,7 @@ import { IconComponent } from '../shared/icon.component';
 import { CasesService } from './cases.service';
 import { CaseGroup, CaseUserRef, CaseWrite } from './case.models';
 import { CustomField, CustomFieldsService } from '../settings/custom-fields.service';
+import { ArchivalCheckDialogComponent } from './archival-check-dialog.component';
 
 /**
  * Modal editor for a case's master data (Stammdaten). Works on a clone of the full case DTO (from
@@ -12,12 +13,15 @@ import { CustomField, CustomFieldsService } from '../settings/custom-fields.serv
  * unchanged on save. Anwalt/Sachbearbeiter are user dropdowns (their stored value is the login
  * principal id). Emits the working copy on save, or nothing on cancel — the parent does the REST
  * call. Rendered only while open (mounted via @if).
+ *
+ * When an existing case is newly marked "archiviert", saving first shows the pre-archival checklist
+ * (desktop: ArchivalDialog); cancelling it un-ticks "archiviert" again, as in the desktop client.
  */
 @Component({
   selector: 'jl-case-editor',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, TranslocoModule, IconComponent],
+  imports: [FormsModule, TranslocoModule, IconComponent, ArchivalCheckDialogComponent],
   template: `
     <div class="backdrop" (click)="close.emit()"></div>
     <div class="dialog" role="dialog" aria-modal="true">
@@ -125,6 +129,9 @@ import { CustomField, CustomFieldsService } from '../settings/custom-fields.serv
         </button>
       </footer>
     </div>
+    @if (archivalCheck() && f().id; as caseId) {
+      <jl-archival-check-dialog [caseId]="caseId" (confirmed)="onArchivalConfirmed()" (cancelled)="onArchivalCancelled()" />
+    }
   `,
   styles: [`
     :host { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; }
@@ -179,6 +186,9 @@ export class CaseEditorComponent implements OnInit {
   /** Configured (non-empty) custom fields for cases. */
   protected readonly customFields = signal<CustomField[]>([]);
 
+  /** True while the pre-archival checklist is shown. */
+  protected readonly archivalCheck = signal(false);
+
   protected readonly canSave = computed(() => !!(this.f().name ?? '').trim());
 
   ngOnInit(): void {
@@ -232,8 +242,26 @@ export class CaseEditorComponent implements OnInit {
   }
 
   protected submit(): void {
-    if (this.canSave()) {
-      this.save.emit(this.f());
+    if (!this.canSave()) {
+      return;
     }
+    const cur = this.f();
+    // Newly archiving an existing case -> run the pre-archival checklist first.
+    if (cur.id && cur.archived === 1 && this.caseData()?.archived !== 1) {
+      this.archivalCheck.set(true);
+      return;
+    }
+    this.save.emit(cur);
+  }
+
+  protected onArchivalConfirmed(): void {
+    this.archivalCheck.set(false);
+    this.save.emit(this.f());
+  }
+
+  /** Cancelling the checklist keeps the case unarchived (desktop: un-ticks the checkbox). */
+  protected onArchivalCancelled(): void {
+    this.archivalCheck.set(false);
+    this.upd('archived', 0);
   }
 }

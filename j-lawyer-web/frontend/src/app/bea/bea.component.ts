@@ -13,6 +13,7 @@ import { moveItem } from '../shared/ordering';
 import { BeaComposeComponent } from './bea-compose.component';
 import { BeaBulkSaveComponent, TargetCase } from './bea-bulk-save.component';
 import { BeaEebDialogComponent, EebMode } from './bea-eeb-dialog.component';
+import { FolderMenuComponent } from '../shared/folder-menu.component';
 import {
   BeaAttachment, BeaComposeMode, BeaFolder, BeaFolderNode, beaFolderOrder, BeaMessage, BeaMessageHeader,
   BeaProcessCard, BeaRestriction, BEA_RESTRICTIONS, Postbox,
@@ -44,7 +45,8 @@ interface PostboxFolders {
   selector: 'jl-bea',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule, IconComponent, RouterLink, BeaComposeComponent, BeaBulkSaveComponent, BeaEebDialogComponent, DocumentPreviewComponent],
+  imports: [TranslocoModule, IconComponent, RouterLink, BeaComposeComponent, BeaBulkSaveComponent, BeaEebDialogComponent, DocumentPreviewComponent,
+    FolderMenuComponent],
   template: `
     <div class="bea" [class.show-reader]="selectedId()"
          [class.m-folders]="mobilePane() === 'folders'"
@@ -92,15 +94,22 @@ interface PostboxFolders {
                       <span class="mbx-name">{{ row.postbox.label }}</span>
                     </div>
                   } @else {
-                    <button type="button" class="fld"
-                            [class.sel]="row.safeId === selectedSafeId() && row.folder.id === selectedFolderId()"
-                            [style.padding-left.px]="18 + row.folder.depth * 14"
-                            (click)="selectFolder(row.safeId, row.folder)">
-                      <span class="fld-name">{{ folderLabel(row.folder) }}</span>
-                      @if (row.folder.unreadMessageCount > 0) {
-                        <span class="fld-badge">{{ row.folder.unreadMessageCount }}</span>
-                      }
-                    </button>
+                    <div class="fld-row" (contextmenu)="$event.preventDefault(); fm.openAt($event.clientX, $event.clientY)">
+                      <button type="button" class="fld"
+                              [class.sel]="row.safeId === selectedSafeId() && row.folder.id === selectedFolderId()"
+                              [style.padding-left.px]="18 + row.folder.depth * 14"
+                              (click)="selectFolder(row.safeId, row.folder)">
+                        <span class="fld-name">{{ folderLabel(row.folder) }}</span>
+                        @if (row.folder.unreadMessageCount > 0) {
+                          <span class="fld-badge">{{ row.folder.unreadMessageCount }}</span>
+                        }
+                      </button>
+                      <jl-folder-menu #fm [folderName]="folderLabel(row.folder)"
+                                      [canDelete]="isDeletableFolder(row.folder)"
+                                      [busy]="folderBusy() === row.folder.id"
+                                      (createSubfolder)="createSubfolder(row.safeId, row.folder, $event)"
+                                      (deleteFolder)="deleteFolder(row.safeId, row.folder)" />
+                    </div>
                   }
                 }
               }
@@ -433,7 +442,7 @@ interface PostboxFolders {
       @if (message(); as msg) {
         <jl-bea-eeb-dialog [safeId]="selectedSafeId()!" [messageId]="msg.id" [recipientSafeId]="msg.senderSafeId"
                            [eebId]="msg.eebId" [mode]="m"
-                           (done)="onEebDone($event)" (closed)="eebMode.set(null)" />
+                           (done)="onEebDone($event)" (alreadyAnswered)="onEebAlreadyAnswered()" (closed)="eebMode.set(null)" />
       }
     }
 
@@ -902,6 +911,11 @@ export class BeaComponent {
     this.saveOpen.set(true);
   }
 
+  /** beA reports the eEB as already answered: drop the request bar, the dialog shows why. */
+  protected onEebAlreadyAnswered(): void {
+    this.message.update((m) => (m ? { ...m, eebRequested: false } : m));
+  }
+
   // ----- helpers -----
 
   // --- postbox reordering (drag & drop on the postbox headers) ---
@@ -955,6 +969,58 @@ export class BeaComponent {
   protected folderLabel(f: BeaFolder): string {
     const key = folderTypeKey(f.type);
     return key ? this.transloco.translate(key) : f.name;
+  }
+
+  // ----- folder management (create sub folder / delete) -----
+
+  /** Id of the folder a create/delete is running on (disables its menu). */
+  protected readonly folderBusy = signal<number | null>(null);
+
+  /**
+   * Only user-created folders can be deleted. The desktop client (BeaInboxPanel) blocks
+   * Inbox/Sent/Trash; the web client additionally protects the other beA standard folders
+   * (Drafts, Outbox).
+   */
+  protected isDeletableFolder(f: BeaFolder): boolean {
+    return !BEA_SYSTEM_FOLDER_TYPES.has((f.type ?? '').toUpperCase());
+  }
+
+  /** Creates a sub folder below `parent`, then reloads that postbox's folder list. */
+  protected createSubfolder(safeId: string, parent: BeaFolderNode, name: string): void {
+    if (this.folderBusy() != null) { return; }
+    this.folderBusy.set(parent.id);
+    this.api.createFolder(safeId, name, parent.id).subscribe({
+      next: () => { this.folderBusy.set(null); this.api.refreshFolders(safeId); },
+      error: () => {
+        this.folderBusy.set(null);
+        alert(this.transloco.translate('folderMenu.createError', { name }));
+      },
+    });
+  }
+
+  /** Deletes a (confirmed) folder, clears a now-orphaned selection and reloads the folder list. */
+  protected deleteFolder(safeId: string, folder: BeaFolderNode): void {
+    if (this.folderBusy() != null) { return; }
+    this.folderBusy.set(folder.id);
+    const removed = new Set<number>();
+    flatten([folder], (n) => removed.add(n.id));
+    this.api.deleteFolder(safeId, folder.id).subscribe({
+      next: () => {
+        this.folderBusy.set(null);
+        const fid = this.selectedFolderId();
+        if (this.selectedSafeId() === safeId && fid != null && removed.has(fid)) {
+          this.closeReader();
+          this.selectedFolderId.set(null);
+          this.messages.set(null);
+          this.mobilePane.set('folders');
+        }
+        this.api.refreshFolders(safeId);
+      },
+      error: () => {
+        this.folderBusy.set(null);
+        alert(this.transloco.translate('folderMenu.deleteError', { name: this.folderLabel(folder) }));
+      },
+    });
   }
 
   protected recipientNames(msg: BeaMessage): string {
@@ -1077,6 +1143,9 @@ function firstMatch(nodes: BeaFolderNode[], pred: (n: BeaFolderNode) => boolean)
   }
   return null;
 }
+
+/** beA standard folder types that must not be deleted. */
+const BEA_SYSTEM_FOLDER_TYPES = new Set(['INBOX', 'SENT', 'DRAFT', 'OUTBOX', 'TRASH']);
 
 /** i18n key for a well-known folder type, or '' to fall back to the server-provided name. */
 function folderTypeKey(type: string): string {

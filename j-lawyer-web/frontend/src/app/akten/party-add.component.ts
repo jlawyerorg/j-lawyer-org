@@ -6,6 +6,7 @@ import { IconComponent } from '../shared/icon.component';
 import { ContactsService } from '../contacts/contacts.service';
 import { CasesService } from './cases.service';
 import { ContactRef, Party, PartyTypeOption } from './case.models';
+import { ConflictGroup, ConflictOfInterestComponent, findConflicts } from './conflict-of-interest.component';
 
 /** A related contact of one of the case's parties, offered as a shortcut. */
 interface RelatedCandidate {
@@ -29,12 +30,16 @@ interface RelatedCandidate {
  * von – Max Müller"): picking one pre-fills the contact, so only the role is left to choose. The
  * candidates are read when the dialog opens, never while the case is loaded; a related contact that
  * is already a party of the case is marked as such and not addable again.
+ *
+ * Before emitting, the contact is checked for a conflict of interest like the desktop client
+ * (ConflictOfInterestUtils): if it is involved in other cases under a different role, the cases are
+ * listed and the user may go back or add it anyway — the warning never blocks.
  */
 @Component({
   selector: 'jl-party-add',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, TranslocoModule, IconComponent],
+  imports: [FormsModule, TranslocoModule, IconComponent, ConflictOfInterestComponent],
   template: `
     <div class="backdrop" (click)="close.emit()"></div>
     <div class="dialog" role="dialog" aria-modal="true">
@@ -46,6 +51,9 @@ interface RelatedCandidate {
       </header>
 
       <div class="db">
+        @if (conflicts(); as cg) {
+          <jl-conflict-of-interest [name]="selectedName()" [role]="involvementType()" [groups]="cg" />
+        } @else {
         <label class="fld">
           <span class="lbl">{{ 'akten.party.involvementType' | transloco }}</span>
           <select [ngModel]="involvementType()" (ngModelChange)="involvementType.set($event)">
@@ -113,14 +121,23 @@ interface RelatedCandidate {
             }
           }
         </div>
+        }
+        @if (checkError()) {
+          <p class="warn">{{ 'akten.conflict.checkFailed' | transloco }}</p>
+        }
       </div>
 
       <footer class="df">
         <span class="spacer"></span>
-        <button type="button" class="btn" (click)="close.emit()">{{ 'akten.editor.cancel' | transloco }}</button>
-        <button type="button" class="btn primary" [disabled]="!canSave()" (click)="submit()">
-          {{ 'akten.party.add' | transloco }}
-        </button>
+        @if (conflicts()) {
+          <button type="button" class="btn" (click)="conflicts.set(null)">{{ 'akten.conflict.back' | transloco }}</button>
+          <button type="button" class="btn primary" (click)="emitSave()">{{ 'akten.conflict.addAnyway' | transloco }}</button>
+        } @else {
+          <button type="button" class="btn" (click)="close.emit()">{{ 'akten.editor.cancel' | transloco }}</button>
+          <button type="button" class="btn primary" [disabled]="!canSave() || checking()" (click)="submit()">
+            {{ (checking() ? 'akten.conflict.checking' : 'akten.party.add') | transloco }}
+          </button>
+        }
       </footer>
     </div>
   `,
@@ -157,6 +174,7 @@ interface RelatedCandidate {
     .cl { flex: 1; min-width: 0; }
     .clear { border: 0; background: none; color: var(--jl-ink-soft); cursor: pointer; font-size: .9rem; }
     .muted { color: var(--jl-ink-faint); font-size: .82rem; padding: 8px 2px; }
+    .warn { margin: 0; color: var(--jl-red); font-size: .82rem; }
     .df { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--jl-line); }
     .spacer { flex: 1; }
     .btn { font: inherit; font-size: .85rem; font-weight: 650; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--jl-line-strong); background: var(--jl-surface); color: var(--jl-ink); cursor: pointer; }
@@ -168,6 +186,8 @@ interface RelatedCandidate {
 export class PartyAddComponent implements OnInit {
   /** The parties the case already has — the source of the related-contact shortcuts. */
   readonly parties = input<Party[]>([]);
+  /** The case the party is added to — needed by the conflict-of-interest check. */
+  readonly caseId = input('');
   readonly save = output<{ addressId: string; involvementType: string }>();
   readonly close = output<void>();
 
@@ -184,6 +204,14 @@ export class PartyAddComponent implements OnInit {
   protected readonly results = signal<ContactRef[]>([]);
   protected readonly selected = signal<ContactRef | null>(null);
   protected readonly searching = signal(false);
+  /** Plain display name of the selected contact (for the conflict warning). */
+  protected readonly selectedName = signal('');
+  /** True while the conflict-of-interest check runs. */
+  protected readonly checking = signal(false);
+  /** Set when the check found a conflict — the dialog then shows the warning instead of the form. */
+  protected readonly conflicts = signal<ConflictGroup[] | null>(null);
+  /** The check itself failed; a further click adds anyway (as in the desktop client). */
+  protected readonly checkError = signal(false);
 
   protected readonly canSave = computed(() => !!this.selected() && !!this.involvementType().trim());
 
@@ -247,6 +275,7 @@ export class PartyAddComponent implements OnInit {
     this.query.set('');
     this.results.set([]);
     this.selected.set({ id: r.contactId, label: `${r.label} ${r.name}`.trim() });
+    this.selectedName.set(r.name);
   }
 
   protected onSearch(value: string): void {
@@ -274,13 +303,48 @@ export class PartyAddComponent implements OnInit {
 
   protected pick(r: ContactRef): void {
     this.selected.set(r);
+    this.selectedName.set(r.label);
   }
 
   protected clearSelection(): void {
     this.selected.set(null);
   }
 
+  /**
+   * Runs the conflict-of-interest check, then adds the party — or shows the warning first when the
+   * contact appears in other cases under a different role. A failed check does not block.
+   */
   protected submit(): void {
+    const s = this.selected();
+    const type = this.involvementType().trim();
+    if (!s || !type || this.checking()) {
+      return;
+    }
+    if (this.checkError()) {
+      // The check could not run (error already shown) — a second click adds without it.
+      this.emitSave();
+      return;
+    }
+    this.checking.set(true);
+    this.checkError.set(false);
+    this.contacts.involvements(s.id).subscribe({
+      next: (rows) => {
+        this.checking.set(false);
+        const found = findConflicts(rows, type, this.caseId());
+        if (found) {
+          this.conflicts.set(found);
+        } else {
+          this.emitSave();
+        }
+      },
+      error: () => {
+        this.checking.set(false);
+        this.checkError.set(true);
+      },
+    });
+  }
+
+  protected emitSave(): void {
     const s = this.selected();
     if (s && this.involvementType().trim()) {
       this.save.emit({ addressId: s.id, involvementType: this.involvementType().trim() });
