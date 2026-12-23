@@ -696,6 +696,17 @@ import javax.ejb.Local;
 public interface ClaimLedgerServiceLocal {
 
     /**
+     * Returns a claim ledger by its id.
+     *
+     * @param ledgerId id of the claim ledger
+     * @return the ledger
+     * @throws ResourceNotFoundException if the ledger does not exist
+     * @throws CaseAccessDeniedException if the user may not access its case
+     * @throws Exception if the ledger cannot be read
+     */
+    ClaimLedger getClaimLedger(String ledgerId) throws Exception;
+
+    /**
      * Returns the creditors and debtors of a claim ledger, ordered by role and sequence number.
      *
      * @param ledgerId id of the claim ledger
@@ -1059,6 +1070,23 @@ public interface ClaimLedgerServiceLocal {
      * distribution does not add up to the payment
      */
     List<ClaimLedgerEntry> createPaymentSplit(PaymentSplitProposal proposal) throws Exception;
+
+    /**
+     * Calculates how a payment would be distributed over the positions of the ledger, without
+     * booking anything. The distribution follows the payment allocation mode configured for the
+     * ledger and can be passed to {@link #createPaymentSplit(PaymentSplitProposal)} once approved.
+     *
+     * @param ledgerId the id of the claim ledger
+     * @param amount the payment amount, must be greater than zero
+     * @param componentId the id of the position the payment was entered on, or null
+     * @param paymentDate the date of the payment; open interest is calculated up to that day
+     * @return the proposed distribution, including any surplus and a warning where the mode
+     * deviates from the statutory order
+     * @throws Exception if the ledger does not exist, the user may not access its case or the
+     * amount is not positive
+     */
+    PaymentSplitProposal calculatePaymentSplit(String ledgerId, java.math.BigDecimal amount,
+            String componentId, Date paymentDate) throws Exception;
 
     /**
      * Removes a booking from a claim ledger.

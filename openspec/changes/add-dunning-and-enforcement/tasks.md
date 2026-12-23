@@ -1623,7 +1623,28 @@
       area, because the order the firm entered them in the ledger is not the order the court reads.
       Our own tests could not have found this: they encoded our own assumption that the claims list
       held main claims only.
-- [ ] 5.4 Ledger REST endpoints (totals, payment booking, statement)
+- [x] 5.4 Ledger REST endpoints (totals, payment booking, statement)
+      *Built on 23.12.2026.* `ClaimLedgerEndpointV8` under `/v8/claimledgers`: the ledgers of a
+      case, a ledger with positions and parties, its bookings, the totals to a key date, the
+      process status, a payment preview and booking, and the claim statement as JSON. Scope by
+      decision: nothing is created or changed except payments, and the statement is not stored as
+      a document or exported as CSV.
+      - A payment is allocated by the allocation mode of the ledger; the request has no mode (the
+        spec scenario was rephrased accordingly). Preview and booking go through
+        `calculatePaymentSplit` and `createPaymentSplit`, the path of the desktop client. A payment
+        exceeding the claim is refused with 400 naming the surplus - the service refuses it too, but
+        as a plain exception, which would have been a 500.
+      - The entities are not serialised: 19 DTOs under `v8/pojo` (`RestfulClaim*V8` and others),
+        filled by `ClaimLedgerRestMapper`, tested in `ClaimLedgerRestMapperTest` including the
+        Jackson serialisation.
+      - `ClaimLedgerServiceLocal` gained `getClaimLedger` and `calculatePaymentSplit` (it was only
+        in the remote interface). An unknown ledger now raises `ResourceNotFoundException` in
+        `requireLedger`, `calculateClaimLedgerTotals` and `createPaymentSplit`, which REST maps to
+        404; the message is unchanged.
+      - *Found while doing this:* `EndpointServiceLocator.getClasses()` listed neither
+        `EnforcementEndpointV8` (4.8) nor `DunningEndpointV7` (3.9, 3.15). Without resource
+        scanning in `web.xml`, only the listed classes are deployed, so both were documented in
+        swagger but not reachable. Both are registered now, together with the new endpoint.
 - [x] 5.5 Documentation: user-facing description of the workflow, admin guide for court table, fee
       tables, reminder stages and form templates
       `doc/forderungskonto-und-mahnverfahren.html`. Updated on 20.12.2026: a chapter on enforcement

@@ -325,12 +325,25 @@ and SHALL be removed or reversed when the originating measure is deleted or canc
 ### Requirement: Claim Ledger REST API
 
 The REST API (current version) SHALL expose claim ledgers of a case, their components, bookings
-and totals for a key date, and SHALL allow creating a payment booking with an allocation mode and
-requesting a claim statement. Endpoints SHALL follow the existing authentication and error
-envelope conventions and SHALL be covered by the generated swagger specification.
+and totals for a key date, SHALL allow previewing and creating a payment booking, and SHALL allow
+requesting a claim statement. A payment SHALL be allocated by the allocation mode configured on
+the ledger; the request does not choose one. Endpoints SHALL follow the existing authentication and
+error envelope conventions and SHALL be covered by the generated swagger specification.
 
 #### Scenario: Booking a payment through REST
 
-- **WHEN** a client posts a payment of 150.00 EUR with allocation mode `LEGAL` to a ledger
+- **WHEN** a client posts a payment of 150.00 EUR to a ledger whose allocation mode is `LEGAL`
 - **THEN** the payment is booked and allocated as the desktop client would allocate it
 - **AND** the response contains the resulting allocations and the new totals
+
+#### Scenario: Previewing a payment through REST
+
+- **WHEN** a client asks for the allocation of a payment of 150.00 EUR without booking it
+- **THEN** the response contains the allocation the booking would produce, including any surplus
+- **AND** nothing is booked
+
+#### Scenario: Payment exceeding the claim
+
+- **WHEN** a client posts a payment larger than what is owed on the ledger
+- **THEN** the request is refused as a bad request naming the surplus
+- **AND** nothing is booked

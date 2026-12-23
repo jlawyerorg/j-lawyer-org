@@ -832,6 +832,12 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
 
     @Override
     @RolesAllowed({"readArchiveFileRole"})
+    public ClaimLedger getClaimLedger(String ledgerId) throws Exception {
+        return requireLedger(ledgerId);
+    }
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
     public List<ClaimLedgerParty> getParties(String ledgerId) throws Exception {
         ClaimLedger ledger = requireLedger(ledgerId);
         List<ClaimLedgerParty> parties = this.claimLedgerPartiesFacade.findByLedger(ledger);
@@ -2251,9 +2257,9 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
     }
 
     private ClaimLedger requireLedger(String ledgerId) throws Exception {
-        ClaimLedger ledger = this.claimLedgersFacade.find(ledgerId);
+        ClaimLedger ledger = ledgerId == null ? null : this.claimLedgersFacade.find(ledgerId);
         if (ledger == null) {
-            throw new Exception("Forderungskonto mit ID " + ledgerId + " existiert nicht!");
+            throw new ResourceNotFoundException("Forderungskonto mit ID " + ledgerId + " existiert nicht!");
         }
         if (!mayAccess(ledger.getArchiveFileKey())) {
             throw new CaseAccessDeniedException("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
@@ -3118,7 +3124,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         ClaimLedger ledger = this.claimLedgersFacade.find(proposal.getLedger().getId());
         if (ledger == null) {
             log.error("Claim ledger with id " + proposal.getLedger().getId() + " not found");
-            throw new Exception("Forderungskonto mit ID " + proposal.getLedger().getId() + " existiert nicht!");
+            throw new ResourceNotFoundException("Forderungskonto mit ID " + proposal.getLedger().getId() + " existiert nicht!");
         }
 
         // Check permissions
@@ -3376,7 +3382,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         ClaimLedger ledger = this.claimLedgersFacade.find(ledgerId);
         if (ledger == null) {
             log.error("Claim ledger with id " + ledgerId + " not found");
-            throw new Exception("Forderungskonto mit ID " + ledgerId + " existiert nicht!");
+            throw new ResourceNotFoundException("Forderungskonto mit ID " + ledgerId + " existiert nicht!");
         }
 
         ArchiveFileBean aFile = ledger.getArchiveFileKey();

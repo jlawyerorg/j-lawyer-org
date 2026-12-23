@@ -1009,6 +1009,19 @@ Maßnahmearten (<code>measuretypes</code>), das Ergebnis (<code>measures/{measur
 die Formularerzeugung (<code>measures/{measureId}/forms</code>) und die Forderungsaufstellung
 (<code>ledger/{ledgerId}/itemisation</code>). Fristen und Kosten sind dort noch nicht
 erreichbar.</p>
+<p>Für das Forderungskonto unter <code>/j-lawyer-io/rest/v8/claimledgers</code>: die Konten einer
+Akte (<code>case/{caseId}</code>), ein Konto mit Positionen und Beteiligten
+(<code>{ledgerId}</code>), seine Buchungen (<code>{ledgerId}/entries</code>), die Summen zum
+Stichtag (<code>{ledgerId}/totals?keyDate=</code>), der Stand des Verfahrens
+(<code>{ledgerId}/status</code>) und die Forderungsaufstellung
+(<code>{ledgerId}/statement?keyDate=&amp;includeSubLedgers=</code>). Eine Zahlung lässt sich
+vorab durchrechnen (<code>POST {ledgerId}/payments/preview</code>) und buchen
+(<code>POST {ledgerId}/payments</code>). Verrechnet wird nach dem Tilgungsmodus des Kontos und mit
+derselben Berechnung wie im Client; eine Zahlung über die offene Forderung hinaus wird abgelehnt.
+Konten und Positionen werden über REST nicht angelegt oder geändert, und die Aufstellung wird nicht
+als Dokument abgelegt.</p>
+<p>Datumswerte sind Millisekunden, Beträge Dezimalzahlen. Die vollständige Beschreibung zeigt die
+Swagger-Oberfläche unter <code>/j-lawyer-io/swagger-ui/</code>.</p>
 
 <h2 id="offen"><span class="num">10</span>Was noch nicht enthalten ist</h2>
 
@@ -1031,7 +1044,6 @@ erreichbar.</p>
   Wiedervorlagen der Akte und damit in der vorhandenen Übersicht der fälligen Wiedervorlagen.</li>
   <li><strong>Ratenpläne und Zahlungsvereinbarungen</strong> (§ 802b ZPO) einschließlich Stundung
   und Wiederaufnahme bei Verstoß &ndash; geplant für Version 3.6 (Ticket #3887).</li>
-  <li><strong>REST für das Forderungskonto</strong> (Summen, Zahlungsbuchung, Aufstellung).</li>
   <li><strong>EDA-Teilnahme.</strong> Eine eigene Kennziffer und ein mit dem Mahngericht
   abgestimmter Test müssen organisatorisch beantragt werden, bevor produktiv eingereicht wird.
   Verbindlich sind die <em>EDA-Konditionen Format 4.X</em> des OLG Stuttgart &ndash;
