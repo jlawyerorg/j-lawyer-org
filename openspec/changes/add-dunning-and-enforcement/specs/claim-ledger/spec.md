@@ -322,28 +322,6 @@ and SHALL be removed or reversed when the originating measure is deleted or canc
 - **THEN** the system offers to reverse the bookings it created
 - **AND** on confirmation the reversal is recorded as an adjustment, not by deleting history
 
-### Requirement: Installment Plan
-
-The system SHALL compute and store an installment plan (Tilgungsplan) for a claim ledger, either
-from a given installment amount (deriving the number of installments and the final installment)
-or from a given number of installments (deriving the installment amount), taking continuing
-interest into account and starting on a chosen date with a chosen interval. The plan SHALL be
-producible as a document for the debtor, SHALL create follow-ups for the due dates, and SHALL
-flag a missed installment when no matching payment was booked within a configurable grace period.
-
-#### Scenario: Plan derived from the installment amount
-
-- **WHEN** a plan of 100.00 EUR per month starting 2026-09-01 is computed for a ledger with an
-  open total of 1,250.00 EUR and continuing interest
-- **THEN** the plan lists every due date with its amount and the resulting remaining balance
-- **AND** the final installment settles the remaining balance including interest accrued
-
-#### Scenario: Missed installment detected
-
-- **WHEN** an installment is due and no payment covering it was booked within the grace period
-- **THEN** the plan marks that installment as missed
-- **AND** a follow-up is created for the responsible user
-
 ### Requirement: Claim Ledger REST API
 
 The REST API (current version) SHALL expose claim ledgers of a case, their components, bookings

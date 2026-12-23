@@ -1277,9 +1277,14 @@
       fields out of the entity and the copied ones out of the service and insists they agree, with
       the three deliberate exceptions named and checked for existence, so the list cannot rot again.
 
-- [ ] 5.1 Installment plan computation (from amount / from count) incl. continuing interest, plan
+- [x] 5.1 Installment plan computation (from amount / from count) incl. continuing interest, plan
       document, due-date follow-ups and missed-installment detection
-- [ ] 5.2 Payment agreement (§ 802b ZPO) with stay of measures and breach handling
+      *Moved out of this change on 23.12.2026* to issue #3887 (milestone 3.6), together with 5.2:
+      plan and agreement belong together and are not needed to complete this change. Not to be
+      confused with #2163 (also 3.6), a wizard that creates recurring claims such as rents on
+      the creditor's side.
+- [x] 5.2 Payment agreement (§ 802b ZPO) with stay of measures and breach handling
+      *Moved out of this change on 23.12.2026* to issue #3887, see 5.1.
 - [x] 5.3 Cross-case frame next to `editors/finance/ManagePaymentsFrame` (+ `.form`) holding the
       balance list, the dunning worklist and the enforcement/title portfolio (limitation, last
       measure, open amount), plus a desktop widget for overdue recovery deadlines. The dunning
