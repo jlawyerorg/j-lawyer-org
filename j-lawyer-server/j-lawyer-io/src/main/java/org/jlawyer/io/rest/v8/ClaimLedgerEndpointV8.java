@@ -662,14 +662,18 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package org.jlawyer.io.rest.v8;
 
+import com.jdimension.jlawyer.persistence.ClaimComponent;
 import com.jdimension.jlawyer.persistence.ClaimLedger;
 import com.jdimension.jlawyer.persistence.ClaimLedgerEntry;
+import com.jdimension.jlawyer.persistence.InterestRule;
 import com.jdimension.jlawyer.persistence.PaymentSplitProposal;
 import com.jdimension.jlawyer.services.ClaimLedgerServiceLocal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import javax.annotation.security.RolesAllowed;
 import javax.ejb.Stateless;
 import javax.naming.InitialContext;
@@ -722,6 +726,21 @@ public class ClaimLedgerEndpointV8 implements ClaimLedgerEndpointLocalV8 {
     }
 
     /**
+     * Maps a ledger with its positions, their interest rules and its parties.
+     *
+     * The interest rules are read through the service, as the desktop client does: the positions
+     * come back detached, and their lazy rule collection can no longer be loaded here.
+     */
+    private static RestfulClaimLedgerV8 toRest(ClaimLedgerServiceLocal svc, ClaimLedger ledger) throws Exception {
+        List<ClaimComponent> components = svc.getClaimComponents(ledger.getId());
+        Map<String, List<InterestRule>> rules = new HashMap<>();
+        for (ClaimComponent cmp : components) {
+            rules.put(cmp.getId(), svc.getClaimComponentInterestRules(cmp.getId()));
+        }
+        return ClaimLedgerRestMapper.toRest(ledger, components, rules, svc.getParties(ledger.getId()));
+    }
+
+    /**
      * Returns the claim ledgers of a case, with their positions and parties.
      *
      * @param caseId id of the case
@@ -739,8 +758,7 @@ public class ClaimLedgerEndpointV8 implements ClaimLedgerEndpointLocalV8 {
             ClaimLedgerServiceLocal svc = ledgers();
             List<RestfulClaimLedgerV8> result = new ArrayList<>();
             for (ClaimLedger ledger : svc.getClaimLedgers(caseId)) {
-                result.add(ClaimLedgerRestMapper.toRest(ledger, svc.getClaimComponents(ledger.getId()),
-                        svc.getParties(ledger.getId())));
+                result.add(toRest(svc, ledger));
             }
             return Response.ok(result).build();
         } catch (Exception ex) {
@@ -768,8 +786,7 @@ public class ClaimLedgerEndpointV8 implements ClaimLedgerEndpointLocalV8 {
         try {
             ClaimLedgerServiceLocal svc = ledgers();
             ClaimLedger ledger = svc.getClaimLedger(ledgerId);
-            return Response.ok(ClaimLedgerRestMapper.toRest(ledger, svc.getClaimComponents(ledgerId),
-                    svc.getParties(ledgerId))).build();
+            return Response.ok(toRest(svc, ledger)).build();
         } catch (Exception ex) {
             log.error("can not get claim ledger " + ledgerId, ex);
             return RestErrorResponses.serverError(ex);

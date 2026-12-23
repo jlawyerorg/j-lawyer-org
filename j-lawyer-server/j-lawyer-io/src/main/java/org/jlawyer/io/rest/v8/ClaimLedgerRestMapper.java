@@ -680,6 +680,7 @@ import com.jdimension.jlawyer.pojo.ContinuingInterest;
 import com.jdimension.jlawyer.pojo.DebtorBalance;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import org.jlawyer.io.rest.v8.pojo.RestfulClaimComponentBalanceV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulClaimComponentV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulClaimLedgerEntryV8;
@@ -722,7 +723,7 @@ public final class ClaimLedgerRestMapper {
     }
 
     public static RestfulClaimLedgerV8 toRest(ClaimLedger ledger, List<ClaimComponent> components,
-            List<ClaimLedgerParty> parties) {
+            Map<String, List<InterestRule>> rulesByComponentId, List<ClaimLedgerParty> parties) {
         RestfulClaimLedgerV8 dto = new RestfulClaimLedgerV8();
         dto.setId(ledger.getId());
         dto.setCaseId(ledger.getArchiveFileKey() == null ? null : ledger.getArchiveFileKey().getId());
@@ -733,7 +734,7 @@ public final class ClaimLedgerRestMapper {
         dto.setLastStatementDate(millis(ledger.getLastStatementDate()));
         if (components != null) {
             for (ClaimComponent cmp : components) {
-                dto.getComponents().add(toRest(cmp));
+                dto.getComponents().add(toRest(cmp, rulesByComponentId == null ? null : rulesByComponentId.get(cmp.getId())));
             }
         }
         if (parties != null) {
@@ -744,18 +745,28 @@ public final class ClaimLedgerRestMapper {
         return dto;
     }
 
-    public static RestfulClaimComponentV8 toRest(ClaimComponent cmp) {
+    /**
+     * Maps a position with its interest rules.
+     *
+     * The rules are passed in rather than read from the position: its collection is lazy, and the
+     * position is detached by the time it reaches the endpoint.
+     *
+     * @param cmp the position
+     * @param interestRules the interest rules of the position; null or empty if it bears no interest
+     * @return the position as it travels over REST
+     */
+    public static RestfulClaimComponentV8 toRest(ClaimComponent cmp, List<InterestRule> interestRules) {
         RestfulClaimComponentV8 dto = new RestfulClaimComponentV8();
         dto.setId(cmp.getId());
         dto.setName(cmp.getName());
         dto.setType(name(cmp.getType()));
         dto.setPrincipalAmount(cmp.getPrincipalAmount());
-        dto.setInterestBearing(cmp.isInterestBearing());
+        dto.setInterestBearing(interestRules != null && !interestRules.isEmpty());
         dto.setInterestStartMode(name(cmp.getInterestStartMode()));
         dto.setCatalogueNumber(cmp.getCatalogueNumber());
         dto.setComment(cmp.getComment());
-        if (cmp.getInterestRules() != null) {
-            for (InterestRule rule : cmp.getInterestRules()) {
+        if (interestRules != null) {
+            for (InterestRule rule : interestRules) {
                 RestfulInterestRuleV8 r = new RestfulInterestRuleV8();
                 r.setId(rule.getId());
                 r.setValidFrom(millis(rule.getValidFrom()));

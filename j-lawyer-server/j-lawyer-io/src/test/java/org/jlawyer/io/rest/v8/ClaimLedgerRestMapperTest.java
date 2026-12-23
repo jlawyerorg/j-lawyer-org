@@ -24,6 +24,8 @@ import com.jdimension.jlawyer.persistence.ClaimComponent;
 import com.jdimension.jlawyer.persistence.ClaimComponentType;
 import com.jdimension.jlawyer.persistence.ClaimLedger;
 import com.jdimension.jlawyer.persistence.ClaimLedgerEntry;
+import com.jdimension.jlawyer.persistence.InterestRule;
+import com.jdimension.jlawyer.persistence.InterestType;
 import com.jdimension.jlawyer.persistence.LedgerEntryType;
 import com.jdimension.jlawyer.persistence.PaymentAllocation;
 import com.jdimension.jlawyer.persistence.PaymentAllocationMode;
@@ -38,7 +40,9 @@ import com.jdimension.jlawyer.pojo.DebtorBalance;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -116,7 +120,20 @@ public class ClaimLedgerRestMapperTest {
         List<ClaimComponent> components = new ArrayList<>();
         components.add(cmp);
 
-        RestfulClaimLedgerV8 dto = ClaimLedgerRestMapper.toRest(ledger, components, new ArrayList<>());
+        // the entity's own rule collection is lazy and unusable once detached - the mapper must
+        // take the rules it is given and never touch it
+        cmp.setInterestRules(null);
+        InterestRule rule = new InterestRule();
+        rule.setId("rule-1");
+        rule.setComponent(cmp);
+        rule.setInterestType(InterestType.BASIS_RELATED);
+        rule.setBaseMargin(new BigDecimal("5.00"));
+        List<InterestRule> rules = new ArrayList<>();
+        rules.add(rule);
+        Map<String, List<InterestRule>> rulesByComponentId = new HashMap<>();
+        rulesByComponentId.put(cmp.getId(), rules);
+
+        RestfulClaimLedgerV8 dto = ClaimLedgerRestMapper.toRest(ledger, components, rulesByComponentId, new ArrayList<>());
 
         assertEquals("case-1", dto.getCaseId());
         assertEquals("LEGAL", dto.getAllocationMode());
@@ -124,6 +141,9 @@ public class ClaimLedgerRestMapperTest {
         assertEquals(0L, dto.getLastStatementDate());
         assertEquals(cmp.getId(), dto.getComponents().get(0).getId());
         assertEquals("MAIN_CLAIM", dto.getComponents().get(0).getType());
+        assertTrue(dto.getComponents().get(0).isInterestBearing());
+        assertEquals(1, dto.getComponents().get(0).getInterestRules().size());
+        assertEquals("BASIS_RELATED", dto.getComponents().get(0).getInterestRules().get(0).getInterestType());
 
         // the entities refer to each other in a circle; the DTO must serialise all the same
         String json = JSON.writeValueAsString(dto);
