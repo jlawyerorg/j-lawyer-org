@@ -1313,6 +1313,18 @@
         amount per title remains the itemisation of the measure (annexes 6–8).
       - The court filter of the worklist matches part of the court name in the client, rather
         than the `courtXJustizId` the server filter offers.
+      - Runtime (22.12.2026): the first version took minutes for 277 ledgers, with the load in
+        WildFly. Every row ran the full ledger-card calculation: interest computed twice per
+        component, the bookings of a component read again and the base rate queried once for
+        every interest period, plus component and debtor balances and continuing interest the
+        list does not show. In total tens of thousands of queries in one transaction, and before
+        each of them Hibernate dirty-checked every entity read so far. Now the lists (balance
+        list, measure and title portfolio) sum up through `ClaimLedgerService.sumUp`, the same
+        code the ledger card's totals start with, using `ClaimInterestCalculator.forReadOnlyBatch`,
+        which reads the base rates once and the bookings of each component once. The lists run
+        with `FlushModeType.COMMIT`. `ClaimInterestCalculatorTest` checks that both calculators
+        give the same periods and count the queries. The process stage per row
+        (`assembleProcessStatus`) is still computed in full.
 - [x] 5.3a Decide how a sub-ledger is assigned, and act on it. `ClaimLedger.parentLedger`
       (`parent_ledger_id`) exists from 1.2 and carries a real purpose: a claim that is titled,
       calculated or enforced separately while belonging to the same matter — the titled principal

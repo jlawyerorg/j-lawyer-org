@@ -738,6 +738,9 @@ import javax.annotation.security.RolesAllowed;
 import javax.ejb.EJB;
 import javax.ejb.SessionContext;
 import javax.ejb.Stateless;
+import javax.persistence.EntityManager;
+import javax.persistence.FlushModeType;
+import javax.persistence.PersistenceContext;
 import org.apache.log4j.Logger;
 
 /**
@@ -770,6 +773,10 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
 
     @Resource
     private SessionContext context;
+
+    // only used to keep read-only overviews from flushing before every query, see getBalanceList
+    @PersistenceContext(unitName = "j-lawyer-server-ejbPU")
+    private EntityManager em;
 
     @EJB
     private ClaimLedgerFacadeLocal claimLedgersFacade;
@@ -1609,6 +1616,20 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
     @Override
     @RolesAllowed({"readArchiveFileRole"})
     public List<ClaimLedgerSummary> getBalanceList(BalanceListFilter filter, Date keyDate) throws Exception {
+        // The list reads every ledger of the firm in one transaction and runs a good number of
+        // queries for each. Flushing before each of them would make Hibernate check every entity
+        // read so far for changes, again and again - the work grows with the square of the list.
+        // Nothing is written here, so there is nothing a query could miss.
+        FlushModeType previous = this.em.getFlushMode();
+        this.em.setFlushMode(FlushModeType.COMMIT);
+        try {
+            return balanceList(filter, keyDate);
+        } finally {
+            this.em.setFlushMode(previous);
+        }
+    }
+
+    private List<ClaimLedgerSummary> balanceList(BalanceListFilter filter, Date keyDate) throws Exception {
 
         BalanceListFilter effectiveFilter = filter == null ? new BalanceListFilter() : filter;
         // Zum Tagesende, wie in calculateClaimLedgerTotals: der Stichtag einer Massnahme kommt
@@ -1626,6 +1647,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         List<ClaimLedgerSummary> rows = new ArrayList<>();
+        ClaimInterestCalculator calculator = createOverviewCalculator();
 
         // archived cases are left out by the query already - they are the larger part of any
         // installation that has been in use for a while, and each ledger still read costs a
@@ -1658,7 +1680,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
                 continue;
             }
 
-            ClaimLedgerTotals totals = this.calculateClaimLedgerTotals(ledger.getId(), effectiveKeyDate);
+            ClaimLedgerTotals totals = sumUp(ledger, effectiveKeyDate, calculator);
 
             if (effectiveFilter.getMinimumOpenAmount() != null
                     && totals.getOpenClaim().compareTo(effectiveFilter.getMinimumOpenAmount()) < 0) {
@@ -1669,7 +1691,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
             // whatever the key date of the list: it says where the matter stands now
             com.jdimension.jlawyer.pojo.ClaimProcessStatus process = assembleProcessStatus(ledger,
                     ClaimLedgerKeyDate.isToday(keyDate) ? totals.getOpenClaim()
-                    : calculateClaimLedgerTotals(ledger.getId(), new Date()).getOpenClaim());
+                    : sumUp(ledger, ClaimLedgerKeyDate.endOfDay(new Date()), calculator).getOpenClaim());
             if (effectiveFilter.getProcessStage() != null
                     && effectiveFilter.getProcessStage() != process.getCurrentStage()) {
                 continue;
@@ -3453,6 +3475,31 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
 //        totalInterestCosts = totalInterestCosts.setScale(2, RoundingMode.HALF_UP);
 //        totalPayments = totalPayments.setScale(2, RoundingMode.HALF_UP);
 //        openClaim = openClaim.setScale(2, RoundingMode.HALF_UP);
+        ClaimLedgerTotals totals = sumUp(ledger, endOfKeyDate, claimInterestCalculator());
+
+        // Calculate component balances
+        for (ClaimComponent cmp : this.claimComponentsFacade.findByLedger(ledger)) {
+            ClaimComponentBalance balance = calculateComponentBalance(cmp, forDate);
+            totals.addComponentBalance(balance);
+        }
+
+        addDebtorBalances(totals, ledger, forDate);
+        addContinuingInterest(totals, ledger, forDate);
+
+        return totals;
+    }
+
+    /**
+     * Sums up the bookings of a ledger and the interest accrued since, up to the key date: main
+     * claim, costs, interest on each, payments and the open claim. Leaves out the balances per
+     * component and per debtor and the continuing interest, which only the ledger card shows.
+     *
+     * @param ledger the ledger
+     * @param endOfKeyDate the end of the key date
+     * @param calculator the interest calculator to compute with
+     * @return the totals, without component and debtor balances
+     */
+    private ClaimLedgerTotals sumUp(ClaimLedger ledger, Date endOfKeyDate, ClaimInterestCalculator calculator) {
         BigDecimal totalMain = BigDecimal.ZERO;
         BigDecimal totalCosts = BigDecimal.ZERO;
         BigDecimal totalInterestMain = BigDecimal.ZERO;
@@ -3502,7 +3549,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
                 continue;
             }
 
-            BigDecimal accruedInterest = claimInterestCalculator().calculateAccruedInterest(cmp, endOfKeyDate);
+            BigDecimal accruedInterest = calculator.calculateAccruedInterest(cmp, endOfKeyDate);
 
             if (cmp.getType() != null && cmp.getType().isMainClaim()) {
                 totalInterestMain = totalInterestMain.add(accruedInterest);
@@ -3534,16 +3581,17 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         totals.setTotalMain(totalMain);
         totals.setTotalPayments(totalPayments);
 
-        // Calculate component balances
-        for (ClaimComponent cmp : this.claimComponentsFacade.findByLedger(ledger)) {
-            ClaimComponentBalance balance = calculateComponentBalance(cmp, forDate);
-            totals.addComponentBalance(balance);
-        }
-
-        addDebtorBalances(totals, ledger, forDate);
-        addContinuingInterest(totals, ledger, forDate);
-
         return totals;
+    }
+
+    @Override
+    public ClaimInterestCalculator createOverviewCalculator() {
+        return ClaimInterestCalculator.forReadOnlyBatch(this.baseInterestFacade, this.claimLedgerEntriesFacade);
+    }
+
+    @Override
+    public ClaimLedgerTotals calculateOpenClaimForOverview(ClaimLedger ledger, Date forDate, ClaimInterestCalculator calculator) {
+        return sumUp(ledger, ClaimLedgerKeyDate.endOfDay(forDate), calculator);
     }
 
     /**

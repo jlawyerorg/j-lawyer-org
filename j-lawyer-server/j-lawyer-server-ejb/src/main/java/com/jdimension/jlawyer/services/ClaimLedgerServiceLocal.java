@@ -1079,6 +1079,28 @@ public interface ClaimLedgerServiceLocal {
      */
     ClaimLedgerTotals calculateClaimLedgerTotals(String ledgerId, Date forDate) throws Exception;
 
+    /**
+     * Creates the interest calculator for an overview over many ledgers: it reads the base rates
+     * once and the bookings of each component once. Nothing may be booked while it is in use.
+     *
+     * @return the calculator, to be passed to {@link #calculateOpenClaimForOverview}
+     */
+    ClaimInterestCalculator createOverviewCalculator();
+
+    /**
+     * Computes what an overview shows of a ledger: main claim, costs, the interest accrued on each,
+     * payments and the open claim. Unlike {@link #calculateClaimLedgerTotals(String, Date)} it
+     * leaves out the balances per component and per debtor and the continuing interest, and it
+     * does not check access: the caller has already restricted the ledgers to the cases the user
+     * may see.
+     *
+     * @param ledger the ledger
+     * @param forDate the key date
+     * @param calculator a calculator from {@link #createOverviewCalculator()}
+     * @return the totals, without component and debtor balances
+     */
+    ClaimLedgerTotals calculateOpenClaimForOverview(ClaimLedger ledger, Date forDate, ClaimInterestCalculator calculator);
+
 
     /**
      * Returns the reminder stages configured firm-wide, in their escalation order.

@@ -743,6 +743,9 @@ import javax.annotation.security.RolesAllowed;
 import javax.ejb.EJB;
 import javax.ejb.SessionContext;
 import javax.ejb.Stateless;
+import javax.persistence.EntityManager;
+import javax.persistence.FlushModeType;
+import javax.persistence.PersistenceContext;
 import org.apache.log4j.Logger;
 
 /**
@@ -813,6 +816,10 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
 
     @Resource
     private SessionContext context;
+
+    // only used to keep the read-only portfolio lists from flushing before every query
+    @PersistenceContext(unitName = "j-lawyer-server-ejbPU")
+    private EntityManager em;
 
     private final EnforcementFormPackage formPackage = new EnforcementFormPackage();
     private final EnforcementFormTemplateSelector templateSelector = new EnforcementFormTemplateSelector();
@@ -1291,11 +1298,24 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
     @RolesAllowed({"readArchiveFileRole"})
     public List<EnforcementMeasureListRow> getMeasureList(EnforcementMeasureListFilter filter)
             throws Exception {
+        // see ClaimLedgerService.getBalanceList: nothing is written, so there is no need to flush
+        // before each of the many queries over all ledgers
+        FlushModeType previous = this.em.getFlushMode();
+        this.em.setFlushMode(FlushModeType.COMMIT);
+        try {
+            return measureList(filter);
+        } finally {
+            this.em.setFlushMode(previous);
+        }
+    }
+
+    private List<EnforcementMeasureListRow> measureList(EnforcementMeasureListFilter filter) throws Exception {
 
         EnforcementMeasureListFilter f = filter == null ? new EnforcementMeasureListFilter() : filter;
         Set<String> allowedCases = allowedCasesOfCaller();
         Date today = new Date();
         List<EnforcementMeasureListRow> rows = new ArrayList<>();
+        ClaimInterestCalculator calculator = this.claimLedgerService.createOverviewCalculator();
 
         for (ClaimLedger ledger : this.claimLedgersFacade.findForOverview(f.isIncludeArchivedCases())) {
             ArchiveFileBean caseFile = ledger.getArchiveFileKey();
@@ -1329,7 +1349,7 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
                 // once per ledger and only for a ledger that has a row to show: the totals are
                 // the expensive part of the list
                 if (openAmount == null) {
-                    openAmount = this.claimLedgerService.calculateClaimLedgerTotals(ledger.getId(), today).getOpenClaim();
+                    openAmount = this.claimLedgerService.calculateOpenClaimForOverview(ledger, today, calculator).getOpenClaim();
                 }
 
                 EnforcementMeasureListRow row = new EnforcementMeasureListRow();
@@ -1384,11 +1404,22 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
     @Override
     @RolesAllowed({"readArchiveFileRole"})
     public List<EnforcementTitleListRow> getTitleList(EnforcementTitleListFilter filter) throws Exception {
+        FlushModeType previous = this.em.getFlushMode();
+        this.em.setFlushMode(FlushModeType.COMMIT);
+        try {
+            return titleList(filter);
+        } finally {
+            this.em.setFlushMode(previous);
+        }
+    }
+
+    private List<EnforcementTitleListRow> titleList(EnforcementTitleListFilter filter) throws Exception {
 
         EnforcementTitleListFilter f = filter == null ? new EnforcementTitleListFilter() : filter;
         Set<String> allowedCases = allowedCasesOfCaller();
         Date today = new Date();
         List<EnforcementTitleListRow> rows = new ArrayList<>();
+        ClaimInterestCalculator calculator = this.claimLedgerService.createOverviewCalculator();
 
         for (ClaimLedger ledger : this.claimLedgersFacade.findForOverview(f.isIncludeArchivedCases())) {
             ArchiveFileBean caseFile = ledger.getArchiveFileKey();
@@ -1426,7 +1457,7 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
                     continue;
                 }
                 if (openAmount == null) {
-                    openAmount = this.claimLedgerService.calculateClaimLedgerTotals(ledger.getId(), today).getOpenClaim();
+                    openAmount = this.claimLedgerService.calculateOpenClaimForOverview(ledger, today, calculator).getOpenClaim();
                 }
 
                 List<EnforcementMeasure> titleMeasures = measuresByTitle.get(title.getId());
