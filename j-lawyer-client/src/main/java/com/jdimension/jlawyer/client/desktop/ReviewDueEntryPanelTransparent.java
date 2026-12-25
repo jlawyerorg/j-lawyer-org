@@ -915,7 +915,7 @@ public class ReviewDueEntryPanelTransparent extends javax.swing.JPanel implement
         // paperclip for entries with linked documents - a click opens the case at this entry
         java.util.List<String> docNames = e.getLinkedDocumentNames();
         if (docNames != null && !docNames.isEmpty()) {
-            this.lblDocuments.setIcon(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getPaperclipIcon(16));
+            this.lblDocuments.setIcon(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getWhitePaperclipIcon(16));
             this.lblDocuments.setToolTipText(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getTooltipForNames(docNames));
             this.lblDocuments.setVisible(true);
         } else {

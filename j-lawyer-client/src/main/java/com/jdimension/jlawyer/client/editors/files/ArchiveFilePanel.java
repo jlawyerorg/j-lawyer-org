@@ -4786,7 +4786,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         });
 
-        cmdCalendarEntryFilter.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/calendar_day.png"))); // NOI18N
+        cmdCalendarEntryFilter.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/schedule.png"))); // NOI18N
         cmdCalendarEntryFilter.setToolTipText("Dokumente nach verknüpftem Kalendereintrag filtern");
         cmdCalendarEntryFilter.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mousePressed(java.awt.event.MouseEvent evt) {
@@ -11735,9 +11735,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     private void updateCalendarFilterButton() {
         boolean active = !this.calendarFilterEventIds.isEmpty();
-        this.cmdCalendarEntryFilter.setIcon(active
-                ? com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getPaperclipIcon(16)
-                : new javax.swing.ImageIcon(getClass().getResource("/icons16/calendar_day.png")));
+        this.cmdCalendarEntryFilter.setIcon(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getCalendarFilterIcon(active));
         this.cmdCalendarEntryFilter.setToolTipText(active
                 ? "Filter aktiv: Dokumente von " + (this.calendarFilterEventIds.size() == 1 ? "einem Kalendereintrag" : this.calendarFilterEventIds.size() + " Kalendereinträgen")
                 : "Dokumente nach verknüpftem Kalendereintrag filtern");

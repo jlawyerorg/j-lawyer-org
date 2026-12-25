@@ -686,6 +686,9 @@ public class CalendarDocumentLinkUtils {
     public static final int TOOLTIP_MAX_NAMES = 10;
 
     private static final Map<Integer, ImageIcon> ICONS = new HashMap<>();
+    private static final Map<Integer, ImageIcon> WHITE_ICONS = new HashMap<>();
+    private static ImageIcon calendarFilterIcon = null;
+    private static ImageIcon calendarFilterActiveIcon = null;
 
     private static final Logger log = Logger.getLogger(CalendarDocumentLinkUtils.class.getName());
 
@@ -743,6 +746,46 @@ public class CalendarDocumentLinkUtils {
             }
             return new ImageIcon(src.getImage().getScaledInstance(s, s, Image.SCALE_SMOOTH));
         });
+    }
+
+    /**
+     * Returns the paperclip in white, for dark or colored backgrounds such as the desktop panels.
+     *
+     * @param size width and height in pixels
+     * @return the white paperclip icon
+     */
+    public static synchronized ImageIcon getWhitePaperclipIcon(int size) {
+        return WHITE_ICONS.computeIfAbsent(size, s -> tint(getPaperclipIcon(s), java.awt.Color.WHITE));
+    }
+
+    /**
+     * Returns the icon of the document filter by calendar entry: a calendar, green while the filter
+     * is active - like the tag filter next to it.
+     *
+     * @param active true if documents are currently filtered by calendar entries
+     * @return the icon for the filter button
+     */
+    public static synchronized ImageIcon getCalendarFilterIcon(boolean active) {
+        if (calendarFilterIcon == null) {
+            calendarFilterIcon = new ImageIcon(CalendarDocumentLinkUtils.class.getResource("/icons/schedule.png"));
+            // same green as /icons16/favorites-green.png of the tag filter
+            calendarFilterActiveIcon = tint(calendarFilterIcon, new java.awt.Color(0x97bf0d));
+        }
+        return active ? calendarFilterActiveIcon : calendarFilterIcon;
+    }
+
+    /**
+     * Paints every visible pixel of an icon in one color, keeping its shape and transparency.
+     */
+    private static ImageIcon tint(ImageIcon src, java.awt.Color color) {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(src.getIconWidth(), src.getIconHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        g.drawImage(src.getImage(), 0, 0, null);
+        g.setComposite(java.awt.AlphaComposite.SrcIn);
+        g.setColor(color);
+        g.fillRect(0, 0, img.getWidth(), img.getHeight());
+        g.dispose();
+        return new ImageIcon(img);
     }
 
     /**
