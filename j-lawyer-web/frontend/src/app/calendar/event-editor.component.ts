@@ -155,7 +155,7 @@ const REMINDER_OPTIONS: { value: number; key: string }[] = [
         </label>
 
         <!-- Linked documents: read-only here (links are managed in the desktop client). -->
-        @if (event()?.documents.length) {
+        @if (event()?.documents?.length) {
           <div class="fld">
             <span class="lbl">{{ 'kalender.editor.documents' | transloco }}</span>
             <ul class="docs">
