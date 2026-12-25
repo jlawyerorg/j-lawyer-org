@@ -56,6 +56,9 @@
       with "Speichern"/"Verwerfen" and a save prompt on selection change, read-only linked
       document list, buttons "In Akte zeigen", "Verknüpfen…", "Entfernen" (no document
       actions, D5)
+- [x] 5.2a "bearbeiten" in the context menu of the case calendar table and double-click redirect
+      to the detail panel instead of opening `EditOrDuplicateEventDialog`, which stays in use
+      for duplicating and in the calendar view
 - [x] 5.3 Load links once per case via `getDocumentLinksForCase` in
       `ArchiveFileDetailLoadAction`, and show a paperclip column or icon in the case calendar
       table

@@ -892,6 +892,20 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
     }
 
     /**
+     * Moves the keyboard focus to the first editable field, if an entry is shown and may be edited.
+     */
+    public void focusEditor() {
+        if (this.event == null || this.readOnly) {
+            return;
+        }
+        java.awt.Component editor = this.cmbSummary.getEditor().getEditorComponent();
+        if (editor instanceof javax.swing.text.JTextComponent) {
+            ((javax.swing.text.JTextComponent) editor).selectAll();
+        }
+        editor.requestFocusInWindow();
+    }
+
+    /**
      * @return true if the user changed the shown entry without saving
      */
     public boolean isDirty() {

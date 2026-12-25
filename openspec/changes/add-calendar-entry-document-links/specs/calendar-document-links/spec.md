@@ -166,6 +166,12 @@ The calendar tab of a case SHALL present the entry table as the master and a det
 - **THEN** the entry is stored with the same validation and conflict check as in the edit dialog
 - **AND** the calendar table and all other views show the changed entry
 
+#### Scenario: "bearbeiten" in the case calendar tab
+- **WHEN** a user chooses "bearbeiten" in the context menu of the calendar table of a case, or double-clicks an entry
+- **THEN** no edit dialog is opened; the entry is shown in the detail panel and the keyboard focus moves to its summary field
+- **AND** if several entries are selected, only the first one stays selected
+- **AND** if the detail panel is collapsed, the divider is moved so that it becomes visible
+
 #### Scenario: Unsaved changes when selecting another entry
 - **WHEN** a user has unsaved changes in the detail panel and selects another entry
 - **THEN** the client asks whether to save the changes, and saves or discards them according to the answer

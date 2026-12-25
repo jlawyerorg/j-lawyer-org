@@ -9014,15 +9014,19 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     }//GEN-LAST:event_cmdAddNoteActionPerformed
 
     private void mnuEditReviewActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuEditReviewActionPerformed
-        int[] selectedRows = this.tblReviewReasons.getSelectedRows();
-        for (int i = 0; i < selectedRows.length; i++) {
-            //evt.getSource();
-            ArchiveFileReviewsBean review = (ArchiveFileReviewsBean) this.tblReviewReasons.getValueAt(selectedRows[i], ArchiveFileReviewReasonsTableModel.COLUMN_EVENT);
-            EditOrDuplicateEventDialog dlg = new EditOrDuplicateEventDialog(EditOrDuplicateEventDialog.MODE_EDIT, EditorsRegistry.getInstance().getMainWindow(), true, this.dto, review, this.tblReviewReasons);
-            dlg.setVisible(true);
-
-            break;
+        // entries of the case are edited in the detail panel below the table - no second editor
+        int row = this.tblReviewReasons.getSelectedRow();
+        if (row < 0) {
+            return;
         }
+        if (this.tblReviewReasons.getSelectedRowCount() > 1) {
+            this.tblReviewReasons.setRowSelectionInterval(row, row);
+        }
+        this.updateCalendarEntryDetail();
+        if (this.calendarEntryDetailPanel.getHeight() < this.calendarEntryDetailPanel.getMinimumSize().height) {
+            this.splitReviews.setDividerLocation(0.5d);
+        }
+        SwingUtilities.invokeLater(this.calendarEntryDetailPanel::focusEditor);
     }//GEN-LAST:event_mnuEditReviewActionPerformed
 
     private void mnuSetDocumentDateActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuSetDocumentDateActionPerformed

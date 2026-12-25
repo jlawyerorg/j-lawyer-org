@@ -105,7 +105,12 @@ calendar, reminder, description and status can be changed and are stored with
 "Speichern" (same validation and conflict check as `EditOrDuplicateEventDialog`, then
 `updateReview` without link changes); "Verwerfen" restores the stored values. Type and
 creator are shown read-only. Selecting another entry with unsaved changes asks whether to
-save them. Below the fields it shows a read-only list of the linked documents with icons,
+save them. Because the detail panel is the editor of the case calendar tab, "bearbeiten"
+in the table's context menu and a double-click on an entry no longer open
+`EditOrDuplicateEventDialog`; they move the focus into the detail panel instead. Two
+editors for the same entry would let a later save in the detail panel silently overwrite
+what was saved in the dialog. The dialog remains for duplicating and for the calendar
+view, which has no detail panel. Below the fields it shows a read-only list of the linked documents with icons,
 names and folders.
 
 The detail panel deliberately offers **no actions on the documents themselves**. Its only
