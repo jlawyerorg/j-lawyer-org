@@ -2510,7 +2510,11 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
         EnforcementCostProposal proposal = null;
         if (booked.isEmpty()) {
             try {
-                proposal = proposeCosts(measure.getId(), new java.math.BigDecimal("19.00"), false, false);
+                // Regelsatz, und der Vorsteuerabzug wie im Kostendialog aus dem Adressbuch - sonst
+                // zeigte das Formular eine Steuer, die der Dialog nicht vorschlaegt
+                boolean deductible = ClaimLedgerParty.creditorDeductsInputTax(
+                        this.claimLedgerService.getParties(ledger.getId()));
+                proposal = proposeCosts(measure.getId(), new java.math.BigDecimal("19.00"), deductible, false);
             } catch (Exception ex) {
                 // Ohne Gebuehrentabelle bleibt der Abschnitt leer - das Formular deshalb nicht zu
                 // erzeugen, waere unverhaeltnismaessig.

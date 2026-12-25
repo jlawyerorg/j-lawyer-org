@@ -950,10 +950,10 @@
       the period.
       *Still open:* a service-level test of the follow-up behaviour, which today rests on
       `ThirdPartyDeclarationDeadline` (7 tests) alone.
-- [~] 4.6 Enforcement cost proposal and booking (§ 788 ZPO, Nr. 3309/3310 VV RVG, GvKostG, court
-      fees), joint or single debtor, advanced-by-firm handling. **Proposal, booking and the dialog
-      are built; section IV of Anlage 6 is not filled from them yet, and the GvKostG table waits
-      for 0.3.**
+- [x] 4.6 Enforcement cost proposal and booking (§ 788 ZPO, Nr. 3309/3310 VV RVG, GvKostG, court
+      fees), joint or single debtor, advanced-by-firm handling. **Proposal, booking, the dialog and
+      section IV of Anlage 6 are built. The bailiff's costs stay a manual entry by decision (see
+      0.3).**
       Built on what the dunning procedure already had: the value tables of `V3_6_0_21` and the fee
       items of `V3_6_0_22`. `V3_6_0_46` adds the three that enforcement needs - Nr. 3309 VV RVG
       (0.3 per measure), Nr. 3310 (0.3 where a hearing takes place) and Nr. 2111 KV GKG, a fixed 20
@@ -1025,8 +1025,18 @@
       The line "Bisherige Vollstreckungskosten gemäß Aufstellung in weiterer Anlage" stays empty on
       purpose: it points at an annex we do not attach. Earlier enforcement costs stand in the free
       line of the same section instead - once, not twice.
-      *Still open in 4.6:* the GvKostG table (task 0.3), and a place for the VAT rate and the
-      deduction flag, which the dialog currently takes as 19 % and "not deductible".
+      *Closed on 26.12.2026: VAT rate and input-tax deduction.* No setting of its own for either.
+      The rate is the standard rate of § 12 Abs. 1 UStG, 19 %, which changes only by statute. The
+      deduction is taken from the address book, as the dunning procedure already does for its
+      declaration in the EDA export: a creditor marked "vorsteuerabzugsberechtigt" deducts, and the
+      VAT is not claimed from the debtor. The rule is `ClaimLedgerParty.creditorDeductsInputTax`,
+      used by the cost dialog and by the filling of section IV alike, so that the form never shows
+      a tax the dialog does not propose. Until now both took "not deductible" for every creditor,
+      which claimed VAT from the debtor for a business creditor as well.
+      Because the flag is not always maintained, the result is only a default: with deduction, the
+      VAT line is no longer left out but proposed deselected, so a wrong default is corrected with
+      one click and without computing the tax by hand. The notes of the dialog say which way the
+      default went and why.
 - [ ] 4.6a **Offene Frage: der Gegenstandswert der Vollstreckungsgebühr.** Zurzeit ist es die offene
       Forderung des Kontos - Hauptforderung, Kosten **und** aufgelaufene Zinsen. § 25 Abs. 1 Nr. 1
       RVG meint den Betrag der zu vollstreckenden Forderung, und § 4 Abs. 1 ZPO lässt Zinsen als

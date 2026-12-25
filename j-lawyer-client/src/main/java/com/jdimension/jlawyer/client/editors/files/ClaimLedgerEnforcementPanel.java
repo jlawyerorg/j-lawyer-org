@@ -1137,16 +1137,22 @@ public class ClaimLedgerEnforcementPanel extends javax.swing.JPanel {
         try {
             ClientSettings settings = ClientSettings.getInstance();
             JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            // Umsatzsteuersatz und Vorsteuerabzug entscheidet die Kanzlei; bis das an Kanzlei oder
-            // Konto hinterlegt ist, gilt der Regelsatz und der Regelfall, dass der Gläubiger die
-            // Steuer trägt. Beides bleibt im Dialog änderbar.
-            proposal = locator.lookupEnforcementServiceRemote().proposeCosts(measure.getId(),
-                    new java.math.BigDecimal("19.00"), false, false);
-            for (ClaimLedgerParty party : locator.lookupClaimLedgerServiceRemote()
-                    .getParties(this.ledger.getId())) {
+            List<ClaimLedgerParty> parties = locator.lookupClaimLedgerServiceRemote()
+                    .getParties(this.ledger.getId());
+            for (ClaimLedgerParty party : parties) {
                 if (party.getRole() == com.jdimension.jlawyer.persistence.ClaimPartyRole.DEBTOR) {
                     debtors.add(party);
                 }
+            }
+            // Der Regelsatz nach § 12 Abs. 1 UStG; der Vorsteuerabzug aus dem Adressbuch, mit
+            // derselben Regel wie die Formularbefuellung. Beides ist nur Vorbelegung: die Zeile
+            // Umsatzsteuer steht in jedem Fall im Dialog und laesst sich an- und abwaehlen.
+            boolean deductible = ClaimLedgerParty.creditorDeductsInputTax(parties);
+            proposal = locator.lookupEnforcementServiceRemote().proposeCosts(measure.getId(),
+                    new java.math.BigDecimal("19.00"), deductible, false);
+            if (!deductible) {
+                proposal.getNotes().add("Umsatzsteuer angesetzt: kein Gläubiger ist im Adressbuch "
+                        + "als vorsteuerabzugsberechtigt markiert. Trifft das nicht zu, die Zeile abwählen.");
             }
         } catch (Exception ex) {
             log.error("Unable to propose the costs of enforcement measure " + measure.getId(), ex);

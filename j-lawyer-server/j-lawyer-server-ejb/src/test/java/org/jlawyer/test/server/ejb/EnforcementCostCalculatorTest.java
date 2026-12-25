@@ -805,8 +805,16 @@ public class EnforcementCostCalculatorTest {
 
         EnforcementCostProposal proposal = calculator.propose(r);
 
-        assertNull(positionOf(proposal, "RVG_VV_7008"));
+        // the line stays, but deselected, so that a wrong default can be corrected with one click
+        EnforcementCostPosition vat = positionOf(proposal, "RVG_VV_7008");
+        assertNotNull(vat);
+        assertFalse(vat.isIncluded());
+        assertNotNull(vat.getAmount());
         assertFalse(proposal.getNotes().isEmpty());
+
+        r.setVatDeductible(false);
+        BigDecimal withVat = calculator.propose(r).getTotal();
+        assertEquals(withVat.subtract(vat.getAmount()), proposal.getTotal());
     }
 
     @Test
