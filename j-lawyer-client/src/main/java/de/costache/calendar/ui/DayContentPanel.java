@@ -620,8 +620,13 @@ public class DayContentPanel extends JPanel {
                 if (centeredY < minY) {
                     centeredY = minY;
                 }
-                GraphicsUtil.drawString(graphics2d, eventString, column
-                                * (getWidth() - 4) / maxColumns + 3,
+                int textX = column * (getWidth() - 4) / maxColumns + 3;
+                if (event.hasLinkedDocuments()) {
+                    GraphicsUtil.drawPaperclip(graphics2d, textX, centeredY);
+                    textX += GraphicsUtil.PAPERCLIP_WIDTH;
+                    textWidth -= GraphicsUtil.PAPERCLIP_WIDTH;
+                }
+                GraphicsUtil.drawString(graphics2d, eventString, textX,
                         centeredY, textWidth, eventYEnd - centeredY + ascent);
 
             }
@@ -729,7 +734,13 @@ public class DayContentPanel extends JPanel {
                     graphics2d.setFont(font);
 
                     graphics2d.setColor(!event.isSelected() ? fgColor : Color.white);
-                    GraphicsUtil.drawTrimmedString(graphics2d, eventString, 6, y + (13 / 2 + metrics.getHeight() / 2) - 2, getWidth());
+                    int textX = 6;
+                    int baseline = y + (13 / 2 + metrics.getHeight() / 2) - 2;
+                    if (event.hasLinkedDocuments()) {
+                        GraphicsUtil.drawPaperclip(graphics2d, textX, baseline);
+                        textX += GraphicsUtil.PAPERCLIP_WIDTH;
+                    }
+                    GraphicsUtil.drawTrimmedString(graphics2d, eventString, textX, baseline, getWidth() - (textX - 6));
                 }
                 pos += rowHeight;
             }

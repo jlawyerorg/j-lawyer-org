@@ -154,6 +154,22 @@ const REMINDER_OPTIONS: { value: number; key: string }[] = [
           <textarea rows="3" [ngModel]="description()" (ngModelChange)="description.set($event)"></textarea>
         </label>
 
+        <!-- Linked documents: read-only here (links are managed in the desktop client). -->
+        @if (event()?.documents?.length) {
+          <div class="fld">
+            <span class="lbl">{{ 'kalender.editor.documents' | transloco }}</span>
+            <ul class="docs">
+              @for (d of event()!.documents; track d.id) {
+                <li>
+                  <jl-icon name="paperclip" [size]="13" />
+                  <span class="dname">{{ d.name }}</span>
+                  @if (d.folderName) { <span class="dfolder">{{ d.folderName }}</span> }
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
         <label class="chk">
           <input type="checkbox" [ngModel]="done()" (ngModelChange)="done.set($event)" />
           {{ 'kalender.editor.done' | transloco }}
@@ -234,6 +250,11 @@ const REMINDER_OPTIONS: { value: number; key: string }[] = [
     .conflict-warn ul { margin: 4px 0 0; padding-left: 16px; }
     .conflict-warn li { font-size: .8rem; color: var(--jl-ink-soft); }
     .chk input { width: auto; }
+    .docs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+    .docs li { display: flex; align-items: center; gap: 7px; font-size: .86rem; min-width: 0; }
+    .docs li jl-icon { color: var(--jl-ink-faint); flex: none; }
+    .docs .dname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .docs .dfolder { font-size: .78rem; color: var(--jl-ink-faint); white-space: nowrap; }
     .df { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--jl-line); }
     .spacer { flex: 1; }
     .btn { font: inherit; font-size: .85rem; font-weight: 650; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--jl-line-strong); background: var(--jl-surface); color: var(--jl-ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }

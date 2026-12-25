@@ -780,7 +780,7 @@ public final class ServerToolDefinitions {
         add(new ToolDefinition("get_history_for_case", "Gibt die Änderungshistorie einer Akte zurück.",
                 Arrays.asList(new ToolParameter("caseId", "string", "Interne ID der Akte", true))));
 
-        add(new ToolDefinition("get_events_for_case", "Gibt alle Kalenderereignisse (Wiedervorlagen, Fristen, Termine) einer Akte zurück.",
+        add(new ToolDefinition("get_events_for_case", "Gibt alle Kalenderereignisse (Wiedervorlagen, Fristen, Termine) einer Akte zurück, jeweils mit den verknüpften Dokumenten (documents).",
                 Arrays.asList(new ToolParameter("caseId", "string", "Interne ID der Akte", true))));
 
         add(new ToolDefinition("get_parties_for_case", "Gibt alle Beteiligten einer Akte mit vollständigen Kontaktdaten zurück.",
@@ -835,7 +835,7 @@ public final class ServerToolDefinitions {
                         new ToolParameter("contactIdB", "string", "Interne ID des zweiten Kontakts", true),
                         new ToolParameter("maxDepth", "integer", "Maximale Anzahl Schritte des Pfads, 1 bis 4 (Standard: 3)", false))));
 
-        add(new ToolDefinition("get_open_events", "Gibt alle offenen Kalenderereignisse zurück, mit fromDate und toDate nur die offenen Kalenderereignisse zwischen diesen beiden Daten. Optional nach Typ und/oder Verantwortlichem filterbar.",
+        add(new ToolDefinition("get_open_events", "Gibt alle offenen Kalenderereignisse zurück, mit fromDate und toDate nur die offenen Kalenderereignisse zwischen diesen beiden Daten, jeweils mit den verknüpften Dokumenten (documents). Optional nach Typ und/oder Verantwortlichem filterbar.",
                 Arrays.asList(
                         new ToolParameter("fromDate", "string", "Startdatum im ISO-8601-Format (z.B. 2025-03-01T00:00:00); optional, nur zusammen mit toDate", false),
                         new ToolParameter("toDate", "string", "Enddatum im ISO-8601-Format (z.B. 2025-03-31T23:59:59); optional, nur zusammen mit fromDate", false),
@@ -893,10 +893,11 @@ public final class ServerToolDefinitions {
                         new ToolParameter("assignee", "string", "Benutzername des Verantwortlichen (optional)", false),
                         new ToolParameter("description", "string", "Beschreibung (optional)", false),
                         new ToolParameter("location", "string", "Ort (optional)", false),
-                        new ToolParameter("reminderMinutes", "integer", "Erinnerung in Minuten vor Beginn (optional, nur für Typ 'Termin'; 0 = bei Beginn, max. 1440 = 1 Tag, -1 = keine Erinnerung)", false)),
+                        new ToolParameter("reminderMinutes", "integer", "Erinnerung in Minuten vor Beginn (optional, nur für Typ 'Termin'; 0 = bei Beginn, max. 1440 = 1 Tag, -1 = keine Erinnerung)", false),
+                        new ToolParameter("documentIds", "string", "Kommagetrennte IDs von Dokumenten derselben Akte, die mit dem Ereignis verknüpft werden (optional). Dokumente im Papierkorb sind nicht erlaubt.", false)),
                 ToolDefinition.RISK_MEDIUM));
 
-        add(new ToolDefinition("update_event", "Aktualisiert ein bestehendes Kalenderereignis. Nur summary, beginDate, endDate, assignee, description, location und reminderMinutes können geändert werden.",
+        add(new ToolDefinition("update_event", "Aktualisiert ein bestehendes Kalenderereignis. Nur summary, beginDate, endDate, assignee, description, location, reminderMinutes und die verknüpften Dokumente (documentIds) können geändert werden.",
                 Arrays.asList(
                         new ToolParameter("eventId", "string", "ID des zu ändernden Ereignisses", true),
                         new ToolParameter("summary", "string", "Neue Zusammenfassung/Betreff (optional)", false),
@@ -905,7 +906,8 @@ public final class ServerToolDefinitions {
                         new ToolParameter("assignee", "string", "Neuer Verantwortlicher Benutzername (optional)", false),
                         new ToolParameter("description", "string", "Neue Beschreibung (optional)", false),
                         new ToolParameter("location", "string", "Neuer Ort (optional)", false),
-                        new ToolParameter("reminderMinutes", "integer", "Neue Erinnerung in Minuten vor Beginn (optional, nur für Typ 'Termin'; 0 = bei Beginn, max. 1440 = 1 Tag, -1 = keine Erinnerung)", false)),
+                        new ToolParameter("reminderMinutes", "integer", "Neue Erinnerung in Minuten vor Beginn (optional, nur für Typ 'Termin'; 0 = bei Beginn, max. 1440 = 1 Tag, -1 = keine Erinnerung)", false),
+                        new ToolParameter("documentIds", "string", "Kommagetrennte IDs der Dokumente derselben Akte, die danach mit dem Ereignis verknüpft sein sollen (optional). Ersetzt die bisherigen Verknüpfungen; leerer String entfernt alle; weglassen lässt sie unverändert.", false)),
                 ToolDefinition.RISK_MEDIUM));
 
         add(new ToolDefinition("create_note", "Erstellt eine Aktennotiz als HTML-Dokument in einer Akte.",

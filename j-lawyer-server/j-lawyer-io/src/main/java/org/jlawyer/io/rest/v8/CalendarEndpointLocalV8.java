@@ -18,6 +18,7 @@
  */
 package org.jlawyer.io.rest.v8;
 
+import java.util.List;
 import javax.ejb.Local;
 import javax.ws.rs.core.Response;
 
@@ -32,5 +33,9 @@ public interface CalendarEndpointLocalV8 {
     Response listEvents(String from, String to, String type, String status, int limit);
 
     Response deleteEvent(String id);
+
+    Response getEventDocuments(String id);
+
+    Response setEventDocuments(String id, List<String> documentIds);
 
 }

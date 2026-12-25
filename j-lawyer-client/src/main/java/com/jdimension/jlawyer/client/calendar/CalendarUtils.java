@@ -927,6 +927,21 @@ public class CalendarUtils {
     }
 
     public ArchiveFileReviewsBean storeCalendarEntry(ArchiveFileReviewsBean entry, ArchiveFileBean entryCase, CalendarEntryTemplate template, Window parent) throws Exception {
+        return storeCalendarEntry(entry, entryCase, template, parent, null);
+    }
+
+    /**
+     * Stores a new calendar entry for a case, optionally linked with documents of that case.
+     *
+     * @param entry the entry to store
+     * @param entryCase the case of the entry
+     * @param template template the entry was created from, may be null
+     * @param parent parent window for follow-up dialogs
+     * @param documentIds ids of documents of the case to link with the entry, may be null
+     * @return the stored entry
+     * @throws Exception if storing fails
+     */
+    public ArchiveFileReviewsBean storeCalendarEntry(ArchiveFileReviewsBean entry, ArchiveFileBean entryCase, CalendarEntryTemplate template, Window parent, java.util.Collection<String> documentIds) throws Exception {
         EditorsRegistry.getInstance().updateStatus("Wiedervorlage/Frist wird gespeichert...");
         try {
             ClientSettings settings = ClientSettings.getInstance();
@@ -934,7 +949,11 @@ public class CalendarUtils {
             JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
             CalendarServiceRemote calService = locator.lookupCalendarServiceRemote();
 
-            entry = calService.addReview(entryCase.getId(), entry);
+            if (documentIds != null && !documentIds.isEmpty()) {
+                entry = calService.addReview(entryCase.getId(), entry, documentIds);
+            } else {
+                entry = calService.addReview(entryCase.getId(), entry);
+            }
 
             EventBroker eb = EventBroker.getInstance();
             eb.publishEvent(new ReviewAddedEvent(entry));

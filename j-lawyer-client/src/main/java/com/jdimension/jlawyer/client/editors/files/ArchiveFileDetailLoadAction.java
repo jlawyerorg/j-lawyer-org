@@ -798,6 +798,7 @@ public class ArchiveFileDetailLoadAction extends ProgressableAction {
         List<AddressBean> addressesForCase = null;
         List<ArchiveFileAddressesBean> involvementForCase = null;
         Collection events = null;
+        java.util.Map<String, List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO>> eventDocumentLinks = null;
         Collection tags = null;
         List<Invoice> invoices = null;
         List<ClaimLedger> ledgers = null;
@@ -819,7 +820,7 @@ public class ArchiveFileDetailLoadAction extends ProgressableAction {
         // Create thread pool for parallel execution
         // one thread per independent server call: these are I/O bound, so a pool smaller than
         // the number of calls would serialise them into several waves
-        ExecutorService executor = Executors.newFixedThreadPool(17);
+        ExecutorService executor = Executors.newFixedThreadPool(18);
 
         try {
             this.progress("Lade Akte: Starte parallele Abfragen...");
@@ -851,6 +852,11 @@ public class ArchiveFileDetailLoadAction extends ProgressableAction {
 
             Future<Collection> futureEvents = executor.submit(() ->
                 locator.lookupCalendarServiceRemote().getReviews(this.archiveFileKey)
+            );
+
+            // links between the calendar entries and documents of the case - one call for all entries
+            Future<java.util.Map<String, List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO>>> futureEventDocumentLinks = executor.submit(() ->
+                locator.lookupCalendarServiceRemote().getDocumentLinksForCase(this.archiveFileKey)
             );
 
             Future<List<Invoice>> futureInvoices = executor.submit(() ->
@@ -907,6 +913,7 @@ public class ArchiveFileDetailLoadAction extends ProgressableAction {
             addressesForCase = futureAddresses.get();
             involvementForCase = futureInvolvement.get();
             events = futureEvents.get();
+            eventDocumentLinks = futureEventDocumentLinks.get();
             invoices = futureInvoices.get();
             ledgers = futureLedgers.get();
             payments = futurePayments.get();
@@ -1107,6 +1114,8 @@ public class ArchiveFileDetailLoadAction extends ProgressableAction {
                 model3.addRow(row);
             }
         }
+        // paperclip indicator for entries with linked documents, detail panel below the table
+        this.owner.setEventDocumentLinks(eventDocumentLinks);
         ArrayList list = new ArrayList();
         list.add(new RowSorter.SortKey(ArchiveFileReviewReasonsTableModel.COLUMN_EVENT, SortOrder.DESCENDING));
         rtrs.setSortKeys(list);

@@ -21,6 +21,8 @@ package org.jlawyer.io.rest.v8.pojo;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
 import com.jdimension.jlawyer.persistence.CalendarSetup;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * A single calendar entry (follow-up / deadline / appointment) for the v8 calendar view, with
@@ -54,6 +56,8 @@ public class RestfulCalendarEventV8 {
     private int calendarColor;
     /** Display name of that calendar; empty when none is assigned. */
     private String calendarName;
+    /** Linked documents that are not in the recycle bin; empty when there are none. */
+    private List<RestfulEventDocumentV8> documents = new ArrayList<>();
 
     public RestfulCalendarEventV8() {
     }
@@ -230,5 +234,13 @@ public class RestfulCalendarEventV8 {
 
     public void setCalendarName(String calendarName) {
         this.calendarName = calendarName;
+    }
+
+    public List<RestfulEventDocumentV8> getDocuments() {
+        return documents;
+    }
+
+    public void setDocuments(List<RestfulEventDocumentV8> documents) {
+        this.documents = documents;
     }
 }

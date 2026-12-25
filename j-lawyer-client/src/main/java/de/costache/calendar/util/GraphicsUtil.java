@@ -116,6 +116,21 @@ public class GraphicsUtil {
 		return totalHeight;
 	}
 
+	/** Horizontal space taken by the paperclip of entries with linked documents. */
+	public static final int PAPERCLIP_WIDTH = 14;
+
+	/**
+	 * Draws the paperclip shown for calendar entries with linked documents.
+	 *
+	 * @param g graphics
+	 * @param x left edge
+	 * @param baseline baseline of the text next to the paperclip
+	 */
+	public static void drawPaperclip(Graphics g, int x, int baseline) {
+		javax.swing.ImageIcon icon = com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getPaperclipIcon(12);
+		g.drawImage(icon.getImage(), x, baseline - 11, null);
+	}
+
 	public static void drawTrimmedString(Graphics g, String s, int x, int y, int width) {
 		// FontMetrics gives us information about the width,
 		// height, etc. of the current Graphics object's Font.

@@ -118,8 +118,18 @@ public class ReminderNotificationDialog extends JDialog {
      * @param review the calendar event to show as a reminder
      */
     public void addReminder(ArchiveFileReviewsBean review) {
+        this.addReminder(review, null);
+    }
+
+    /**
+     * Shows a reminder for an event.
+     *
+     * @param review the event
+     * @param linkedDocumentNames names of the documents linked with the event, may be null
+     */
+    public void addReminder(ArchiveFileReviewsBean review, java.util.List<String> linkedDocumentNames) {
         if (!SwingUtilities.isEventDispatchThread()) {
-            SwingUtilities.invokeLater(() -> addReminder(review));
+            SwingUtilities.invokeLater(() -> addReminder(review, linkedDocumentNames));
             return;
         }
 
@@ -128,7 +138,7 @@ public class ReminderNotificationDialog extends JDialog {
             return;
         }
 
-        ReminderEntryPanel entry = new ReminderEntryPanel(review, () -> dismissEntry(reviewId));
+        ReminderEntryPanel entry = new ReminderEntryPanel(review, () -> dismissEntry(reviewId), linkedDocumentNames);
         entryPanels.put(reviewId, entry);
 
         rebuildEntriesPanel();

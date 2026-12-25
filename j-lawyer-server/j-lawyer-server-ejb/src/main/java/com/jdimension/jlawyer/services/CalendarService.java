@@ -669,6 +669,8 @@ import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.AppUserBeanFacadeLocal;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBeanFacadeLocal;
+import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
+import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBeanFacadeLocal;
 import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBeanFacadeLocal;
 import com.jdimension.jlawyer.persistence.CalendarAccess;
@@ -677,6 +679,8 @@ import com.jdimension.jlawyer.persistence.CalendarEntryTemplate;
 import com.jdimension.jlawyer.persistence.CalendarEntryTemplateFacadeLocal;
 import com.jdimension.jlawyer.persistence.CalendarSetup;
 import com.jdimension.jlawyer.persistence.CalendarSetupFacadeLocal;
+import com.jdimension.jlawyer.persistence.CaseEventDocumentBean;
+import com.jdimension.jlawyer.persistence.CaseEventDocumentBeanFacadeLocal;
 import com.jdimension.jlawyer.persistence.EventTypes;
 import com.jdimension.jlawyer.persistence.Group;
 import com.jdimension.jlawyer.persistence.utils.JDBCUtils;
@@ -704,9 +708,11 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import javax.annotation.Resource;
 import javax.annotation.security.PermitAll;
@@ -754,6 +760,10 @@ public class CalendarService implements CalendarServiceRemote, CalendarServiceLo
     private CalendarAccessFacadeLocal calendarAccess;
     @EJB
     private SingletonServiceLocal singletonService;
+    @EJB
+    private CaseEventDocumentBeanFacadeLocal eventDocumentsFacade;
+    @EJB
+    private ArchiveFileDocumentsBeanFacadeLocal documentsFacade;
 
     @Inject
     @JMSConnectionFactory("java:/JmsXA")
@@ -862,6 +872,12 @@ public class CalendarService implements CalendarServiceRemote, CalendarServiceLo
     @Override
     @RolesAllowed({"writeArchiveFileRole"})
     public ArchiveFileReviewsBean addReview(String archiveFileId, ArchiveFileReviewsBean review) throws Exception {
+        return this.addReview(archiveFileId, review, null);
+    }
+
+    @Override
+    @RolesAllowed({"writeArchiveFileRole"})
+    public ArchiveFileReviewsBean addReview(String archiveFileId, ArchiveFileReviewsBean review, Collection<String> documentIds) throws Exception {
 
         this.validateCalendarSetup(review);
 
@@ -882,7 +898,19 @@ public class CalendarService implements CalendarServiceRemote, CalendarServiceLo
             review.setEndDate(endDate);
         }
 
+        // validate before anything is written, so a rejected document leaves no entry behind
+        List<ArchiveFileDocumentsBean> linkDocs = this.resolveLinkableDocuments(aFile, documentIds);
+
         this.archiveFileReviewsFacade.create(review);
+
+        List<String> linkedNames = new ArrayList<>();
+        if (!linkDocs.isEmpty()) {
+            ArchiveFileReviewsBean created = this.archiveFileReviewsFacade.find(revId);
+            for (ArchiveFileDocumentsBean d : linkDocs) {
+                this.createLink(created, d);
+                linkedNames.add(d.getName());
+            }
+        }
 
         if (review.getCalendarSetup() != null && review.getCalendarSetup().getId() != null) {
             if (review.getEventType() == review.getCalendarSetup().getEventType()) {
@@ -904,6 +932,9 @@ public class CalendarService implements CalendarServiceRemote, CalendarServiceLo
         }
 
         this.archiveFileService.addCaseHistory(idGen.getID().toString(), aFile, review.getEventTypeName() + " hinzugefügt: " + review.getSummary() + " (" + review.toString() + ")", context.getCallerPrincipal().getName(), new Date());
+        if (!linkedNames.isEmpty()) {
+            this.addLinkHistory(aFile, review, linkedNames, true);
+        }
 
         if (!ServerStringUtils.isEmpty(review.getAssignee())) {
             // only send notifications if ANOTHER person entered the review
@@ -928,7 +959,7 @@ public class CalendarService implements CalendarServiceRemote, CalendarServiceLo
         }
 
         try {
-            this.calendarSync.eventAdded(aFile, review);
+            this.calendarSync.eventAdded(aFile, review, linkedNames);
         } catch (Throwable ex) {
             log.error("Failed to sync added event to cloud", ex);
         }
@@ -990,9 +1021,34 @@ public class CalendarService implements CalendarServiceRemote, CalendarServiceLo
             truncated = true;
         }
 
+        this.attachDocumentLinks(entries, openOnly, from, to);
         internRepeatedValues(entries);
 
         return new CalendarEntriesResponse(currentVersion, entries, truncated);
+    }
+
+    /**
+     * Attaches the visible document links to the projected entries with a single query over the
+     * same time window, instead of one per entry. Links of entries that are not in the list -
+     * because the caller may not see them or the limit cut them - are dropped here. Only entries
+     * that have links get a non-empty list.
+     *
+     * @param entries the entries to complete in place
+     */
+    private void attachDocumentLinks(List<CalendarEntryDTO> entries, boolean openOnly, Date from, Date to) {
+        if (entries.isEmpty()) {
+            return;
+        }
+        Map<String, CalendarEntryDTO> byId = new HashMap<>();
+        for (CalendarEntryDTO e : entries) {
+            byId.put(e.getId(), e);
+        }
+        for (CalendarDocumentLinkDTO l : this.eventDocumentsFacade.findVisibleLinksInWindow(openOnly, from, to)) {
+            CalendarEntryDTO e = byId.get(l.getEventId());
+            if (e != null) {
+                e.addDocument(l.getDocumentId(), l.getName());
+            }
+        }
     }
 
     /**
@@ -1313,10 +1369,28 @@ public class CalendarService implements CalendarServiceRemote, CalendarServiceLo
     @Override
     @RolesAllowed({"writeArchiveFileRole"})
     public ArchiveFileReviewsBean updateReview(String archiveFileId, ArchiveFileReviewsBean review) throws Exception {
+        return this.updateReview(archiveFileId, review, null);
+    }
+
+    @Override
+    @RolesAllowed({"writeArchiveFileRole"})
+    public ArchiveFileReviewsBean updateReview(String archiveFileId, ArchiveFileReviewsBean review, Collection<String> documentIds) throws Exception {
 
         this.validateCalendarSetup(review);
 
         ArchiveFileReviewsBean oldReview = this.archiveFileReviewsFacade.find(review.getId());
+        if (oldReview == null) {
+            throw new Exception("Kalendereintrag existiert nicht: " + review.getId());
+        }
+
+        if (documentIds != null && sameEventContent(oldReview, review, archiveFileId)) {
+            // only the links changed: no entry update, hence no assignee or creator notification
+            this.setDocumentLinks(review.getId(), documentIds);
+            return this.archiveFileReviewsFacade.find(review.getId());
+        }
+
+        String oldCaseId = oldReview.getArchiveFileKey() == null ? null : oldReview.getArchiveFileKey().getId();
+        boolean caseChanged = oldCaseId != null && !oldCaseId.equals(archiveFileId);
         // capture the previous completion state now: oldReview is a managed entity and the
         // edit() merge below mutates it in place, so reading it afterwards would already
         // reflect the new value
@@ -1341,6 +1415,8 @@ public class CalendarService implements CalendarServiceRemote, CalendarServiceLo
         ArchiveFileBean aFile = this.archiveFileFacade.find(archiveFileId);
         SecurityUtils.checkGroupsForCase(context.getCallerPrincipal().getName(), aFile, this.securityFacade, this.archiveFileService.getAllowedGroups(aFile));
 
+        List<ArchiveFileDocumentsBean> linkDocs = documentIds == null ? null : this.resolveLinkableDocuments(aFile, documentIds);
+
         review.setArchiveFileKey(aFile);
         if (!review.hasEndDateAndTime() && review.getBeginDate() != null) {
             Date endDate = new Date(review.getBeginDate().getTime());
@@ -1350,6 +1426,16 @@ public class CalendarService implements CalendarServiceRemote, CalendarServiceLo
             review.setEndDate(endDate);
         }
         this.archiveFileReviewsFacade.edit(review);
+
+        if (caseChanged) {
+            // links never cross case boundaries: an entry moving to another case loses them
+            for (CaseEventDocumentBean l : this.eventDocumentsFacade.findByEventId(review.getId())) {
+                this.eventDocumentsFacade.remove(l);
+            }
+        }
+        if (linkDocs != null) {
+            this.replaceLinks(this.archiveFileReviewsFacade.find(review.getId()), aFile, linkDocs);
+        }
 
         if (review.getCalendarSetup() != null && review.getCalendarSetup().getId() != null) {
             if (review.getEventType() == review.getCalendarSetup().getEventType()) {
@@ -1381,12 +1467,265 @@ public class CalendarService implements CalendarServiceRemote, CalendarServiceLo
         this.publishAuthorNotification(review, aFile, completed);
 
         try {
-            this.calendarSync.eventUpdated(aFile, review);
+            this.calendarSync.eventUpdated(aFile, review, this.visibleLinkedNames(review.getId()));
         } catch (Throwable ex) {
             log.error("Failed to sync updated event to cloud", ex);
         }
 
         return this.archiveFileReviewsFacade.find(review.getId());
+    }
+
+    /**
+     * Whether the fields a user can edit are the same in both versions of an entry, i.e. a save
+     * would change nothing but possibly its document links.
+     */
+    static boolean sameEventContent(ArchiveFileReviewsBean stored, ArchiveFileReviewsBean edited, String archiveFileId) {
+        String storedCase = stored.getArchiveFileKey() == null ? null : stored.getArchiveFileKey().getId();
+        String storedCal = stored.getCalendarSetup() == null ? null : stored.getCalendarSetup().getId();
+        String editedCal = edited.getCalendarSetup() == null ? null : edited.getCalendarSetup().getId();
+        return Objects.equals(storedCase, archiveFileId)
+                && stored.getEventType() == edited.getEventType()
+                && Objects.equals(ServerStringUtils.nonEmpty(stored.getSummary()), ServerStringUtils.nonEmpty(edited.getSummary()))
+                && Objects.equals(ServerStringUtils.nonEmpty(stored.getDescription()), ServerStringUtils.nonEmpty(edited.getDescription()))
+                && Objects.equals(ServerStringUtils.nonEmpty(stored.getLocation()), ServerStringUtils.nonEmpty(edited.getLocation()))
+                && sameTime(stored.getBeginDate(), edited.getBeginDate())
+                // only appointments have an end of their own; for the other types it is derived
+                && (!edited.hasEndDateAndTime() || sameTime(stored.getEndDate(), edited.getEndDate()))
+                && stored.isDone() == edited.isDone()
+                && Objects.equals(ServerStringUtils.nonEmpty(stored.getAssignee()), ServerStringUtils.nonEmpty(edited.getAssignee()))
+                && Objects.equals(storedCal, editedCal)
+                && stored.getReminderMinutes() == edited.getReminderMinutes();
+    }
+
+    private static boolean sameTime(Date a, Date b) {
+        if (a == null || b == null) {
+            return a == b;
+        }
+        return a.getTime() == b.getTime();
+    }
+
+    /**
+     * Loads the documents to link and checks that each belongs to the given case and is not in
+     * the recycle bin. Duplicate ids are collapsed.
+     */
+    private List<ArchiveFileDocumentsBean> resolveLinkableDocuments(ArchiveFileBean aFile, Collection<String> documentIds) throws Exception {
+        List<ArchiveFileDocumentsBean> docs = new ArrayList<>();
+        if (documentIds == null) {
+            return docs;
+        }
+        for (String docId : new LinkedHashSet<>(documentIds)) {
+            if (ServerStringUtils.isEmpty(docId)) {
+                continue;
+            }
+            ArchiveFileDocumentsBean d = this.documentsFacade.find(docId);
+            if (d == null) {
+                throw new InvalidRequestException("Dokument existiert nicht: " + docId);
+            }
+            if (d.getArchiveFileKey() == null || !d.getArchiveFileKey().getId().equals(aFile.getId())) {
+                throw new InvalidRequestException("Dokument '" + d.getName() + "' gehört nicht zur Akte " + aFile.getFileNumber() + " - Kalendereinträge können nur mit Dokumenten derselben Akte verknüpft werden.");
+            }
+            if (d.isDeleted()) {
+                throw new InvalidRequestException("Dokument '" + d.getName() + "' liegt im Papierkorb und kann nicht verknüpft werden.");
+            }
+            docs.add(d);
+        }
+        return docs;
+    }
+
+    private void createLink(ArchiveFileReviewsBean event, ArchiveFileDocumentsBean doc) {
+        CaseEventDocumentBean link = new CaseEventDocumentBean();
+        link.setId(new StringGenerator().getID().toString());
+        link.setEvent(event);
+        link.setDocument(doc);
+        link.setLinkedBy(context.getCallerPrincipal().getName());
+        link.setLinkedDate(new Date());
+        this.eventDocumentsFacade.create(link);
+    }
+
+    private void addLinkHistory(ArchiveFileBean aFile, ArchiveFileReviewsBean event, List<String> names, boolean added) {
+        if (names.isEmpty()) {
+            return;
+        }
+        String verb = added ? "verknüpft" : "Verknüpfung entfernt";
+        this.archiveFileService.addCaseHistory(new StringGenerator().getID().toString(), aFile,
+                "Dokumente mit " + event.getEventTypeName() + " '" + ServerStringUtils.nonEmpty(event.getSummary()) + "' " + verb + ": " + String.join(", ", names),
+                context.getCallerPrincipal().getName(), new Date());
+    }
+
+    /**
+     * Makes the visible links of an entry equal to the given documents. Links to documents in the
+     * recycle bin are left alone: the caller cannot see them, and they must come back on restore.
+     *
+     * @return true if anything changed
+     */
+    private boolean replaceLinks(ArchiveFileReviewsBean event, ArchiveFileBean aFile, List<ArchiveFileDocumentsBean> wanted) {
+        Map<String, ArchiveFileDocumentsBean> wantedById = new HashMap<>();
+        for (ArchiveFileDocumentsBean d : wanted) {
+            wantedById.put(d.getId(), d);
+        }
+        List<String> removedNames = new ArrayList<>();
+        Set<String> existing = new HashSet<>();
+        for (CaseEventDocumentBean l : this.eventDocumentsFacade.findByEventId(event.getId())) {
+            ArchiveFileDocumentsBean d = l.getDocument();
+            existing.add(d.getId());
+            if (!wantedById.containsKey(d.getId()) && !d.isDeleted()) {
+                this.eventDocumentsFacade.remove(l);
+                removedNames.add(d.getName());
+            }
+        }
+        List<String> addedNames = new ArrayList<>();
+        for (ArchiveFileDocumentsBean d : wanted) {
+            if (!existing.contains(d.getId())) {
+                this.createLink(event, d);
+                addedNames.add(d.getName());
+            }
+        }
+        this.addLinkHistory(aFile, event, addedNames, true);
+        this.addLinkHistory(aFile, event, removedNames, false);
+        return !addedNames.isEmpty() || !removedNames.isEmpty();
+    }
+
+    private List<String> visibleLinkedNames(String eventId) {
+        List<String> names = new ArrayList<>();
+        for (CalendarDocumentLinkDTO l : this.eventDocumentsFacade.findVisibleLinksByEventIds(java.util.Collections.singletonList(eventId))) {
+            names.add(l.getName());
+        }
+        return names;
+    }
+
+    private ArchiveFileReviewsBean findCheckedEvent(String eventId) throws Exception {
+        ArchiveFileReviewsBean event = this.archiveFileReviewsFacade.find(eventId);
+        if (event == null) {
+            throw new ResourceNotFoundException("Kalendereintrag existiert nicht: " + eventId);
+        }
+        ArchiveFileBean aFile = event.getArchiveFileKey();
+        if (aFile == null) {
+            throw new Exception("Kalendereintrag gehört zu keiner Akte: " + eventId);
+        }
+        SecurityUtils.checkGroupsForCase(context.getCallerPrincipal().getName(), aFile, this.securityFacade, this.archiveFileService.getAllowedGroups(aFile));
+        return event;
+    }
+
+    private static Map<String, List<CalendarDocumentLinkDTO>> groupByEvent(List<CalendarDocumentLinkDTO> links) {
+        Map<String, List<CalendarDocumentLinkDTO>> result = new HashMap<>();
+        for (CalendarDocumentLinkDTO l : links) {
+            result.computeIfAbsent(l.getEventId(), k -> new ArrayList<>()).add(l);
+        }
+        return result;
+    }
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
+    public List<CalendarDocumentLinkDTO> getDocumentLinks(String eventId) throws Exception {
+        this.findCheckedEvent(eventId);
+        return this.eventDocumentsFacade.findVisibleLinksByEventIds(java.util.Collections.singletonList(eventId));
+    }
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
+    public Map<String, List<CalendarDocumentLinkDTO>> getDocumentLinks(Collection<String> eventIds) throws Exception {
+        List<CalendarDocumentLinkDTO> links = this.eventDocumentsFacade.findVisibleLinksByEventIds(eventIds);
+        if (links.isEmpty()) {
+            return new HashMap<>();
+        }
+        Set<String> caseIds = new HashSet<>();
+        for (CalendarDocumentLinkDTO l : links) {
+            caseIds.add(l.getCaseId());
+        }
+        Set<String> allowed = new HashSet<>(SecurityUtils.filterAllowedCases(context.getCallerPrincipal().getName(), caseIds, this.securityFacade));
+        List<CalendarDocumentLinkDTO> visible = new ArrayList<>();
+        for (CalendarDocumentLinkDTO l : links) {
+            if (allowed.contains(l.getCaseId())) {
+                visible.add(l);
+            }
+        }
+        return groupByEvent(visible);
+    }
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
+    public Map<String, List<CalendarDocumentLinkDTO>> getDocumentLinksForCase(String caseId) throws Exception {
+        ArchiveFileBean aFile = this.archiveFileFacade.find(caseId);
+        if (aFile == null) {
+            throw new ResourceNotFoundException("Akte existiert nicht: " + caseId);
+        }
+        SecurityUtils.checkGroupsForCase(context.getCallerPrincipal().getName(), aFile, this.securityFacade, this.archiveFileService.getAllowedGroups(aFile));
+        return groupByEvent(this.eventDocumentsFacade.findVisibleLinksByCaseId(caseId));
+    }
+
+    @Override
+    @RolesAllowed({"writeArchiveFileRole"})
+    public void setDocumentLinks(String eventId, Collection<String> documentIds) throws Exception {
+        ArchiveFileReviewsBean event = this.findCheckedEvent(eventId);
+        ArchiveFileBean aFile = event.getArchiveFileKey();
+        List<ArchiveFileDocumentsBean> docs = this.resolveLinkableDocuments(aFile, documentIds == null ? new ArrayList<>() : documentIds);
+        if (this.replaceLinks(event, aFile, docs)) {
+            this.syncLinksChanged(aFile, event);
+        }
+    }
+
+    @Override
+    @RolesAllowed({"writeArchiveFileRole"})
+    public void addDocumentLinks(String eventId, Collection<String> documentIds) throws Exception {
+        ArchiveFileReviewsBean event = this.findCheckedEvent(eventId);
+        ArchiveFileBean aFile = event.getArchiveFileKey();
+        List<ArchiveFileDocumentsBean> docs = this.resolveLinkableDocuments(aFile, documentIds);
+        Set<String> existing = new HashSet<>();
+        for (CaseEventDocumentBean l : this.eventDocumentsFacade.findByEventId(eventId)) {
+            existing.add(l.getDocument().getId());
+        }
+        List<String> addedNames = new ArrayList<>();
+        for (ArchiveFileDocumentsBean d : docs) {
+            if (!existing.contains(d.getId())) {
+                this.createLink(event, d);
+                addedNames.add(d.getName());
+            }
+        }
+        if (!addedNames.isEmpty()) {
+            this.addLinkHistory(aFile, event, addedNames, true);
+            this.syncLinksChanged(aFile, event);
+        }
+    }
+
+    @Override
+    public void removeDocumentLinksForDocuments(Collection<String> documentIds) {
+        List<String> affected = this.eventDocumentsFacade.findEventIdsByDocumentIds(documentIds);
+        if (this.eventDocumentsFacade.removeByDocumentIds(documentIds) == 0) {
+            return;
+        }
+        for (String eventId : affected) {
+            ArchiveFileReviewsBean event = this.archiveFileReviewsFacade.find(eventId);
+            if (event != null && event.getArchiveFileKey() != null) {
+                this.syncLinksChanged(event.getArchiveFileKey(), event);
+            }
+        }
+    }
+
+    @Override
+    public void documentVisibilityChanged(Collection<String> documentIds) {
+        if (documentIds == null || documentIds.isEmpty()) {
+            return;
+        }
+        List<String> affected = this.eventDocumentsFacade.findEventIdsByDocumentIds(documentIds);
+        if (affected.isEmpty()) {
+            return;
+        }
+        // the visible links of these entries changed - cached overviews must reload
+        this.singletonService.bumpCalendarVersion();
+        for (String eventId : affected) {
+            ArchiveFileReviewsBean event = this.archiveFileReviewsFacade.find(eventId);
+            if (event != null && event.getArchiveFileKey() != null) {
+                this.syncLinksChanged(event.getArchiveFileKey(), event);
+            }
+        }
+    }
+
+    private void syncLinksChanged(ArchiveFileBean aFile, ArchiveFileReviewsBean event) {
+        try {
+            this.calendarSync.eventUpdated(aFile, event, this.visibleLinkedNames(event.getId()));
+        } catch (Throwable ex) {
+            log.error("Failed to sync document links of event to cloud", ex);
+        }
     }
 
     /**

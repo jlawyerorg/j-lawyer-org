@@ -4,6 +4,7 @@ import { defer, finalize, map, Observable, tap } from 'rxjs';
 import { API_ROOT } from '../core/api';
 import { CalendarEvent, CalendarEventType, CalendarFilter, CalendarSetup, CalendarView, CaseRef, EventDraft, UserRef } from './calendar.models';
 import { addDays, endOfMonth, isoDay, startOfDay, startOfMonth, startOfWeekMon } from './calendar.dates';
+import { LinkedDocumentDto, toLinkedDocuments } from './linked-documents.util';
 
 const CALENDAR_V8 = `${API_ROOT}/v8/calendar`;
 const CALENDARS_V4 = `${API_ROOT}/v4/calendars`;
@@ -17,6 +18,7 @@ interface CalendarEventDto {
   begin: number; end: number | null; done: boolean; assignee: string; reminderMinutes?: number;
   caseId: string; caseFileNumber: string; caseName: string;
   calendar?: string; calendarColor?: number; calendarName?: string;
+  documents?: LinkedDocumentDto[];
 }
 
 /** Wire shape of GET /v4/calendars/list. */
@@ -321,6 +323,7 @@ function toEvent(dto: CalendarEventDto): CalendarEvent {
     color: dto.calendar ? rgbHex(dto.calendarColor) : '',
     calendarName: dto.calendarName ?? '',
     calendarId: dto.calendar ?? '',
+    documents: toLinkedDocuments(dto.documents),
   };
 }
 

@@ -1528,6 +1528,10 @@
     "edit": "Bearbeiten",
     "markDone": "Als erledigt markieren",
     "markOpen": "Als offen markieren",
+    "docs": {
+      "aria": "{{n}} verknüpfte Dokumente",
+      "more": "… und {{n}} weitere"
+    },
     "editor": {
       "newTitle": "Neuer Kalendereintrag",
       "editTitle": "Eintrag bearbeiten",
@@ -1561,7 +1565,8 @@
         "d1": "1 Tag"
       },
       "toCase": "Zur Akte",
-      "reminderEventOnly": "Erinnerungen sind nur für Termine verfügbar."
+      "reminderEventOnly": "Erinnerungen sind nur für Termine verfügbar.",
+      "documents": "Verknüpfte Dokumente"
     }
   },
   "desktop": {
