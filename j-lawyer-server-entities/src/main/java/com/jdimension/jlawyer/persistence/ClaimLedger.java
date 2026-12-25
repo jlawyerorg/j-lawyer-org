@@ -681,7 +681,10 @@ import javax.xml.bind.annotation.XmlRootElement;
 @NamedQueries({
     @NamedQuery(name = "ClaimLedger.findAll", query = "SELECT a FROM ClaimLedger a"),
     @NamedQuery(name = "ClaimLedger.findById", query = "SELECT a FROM ClaimLedger a WHERE a.id = :id"),
-    @NamedQuery(name = "ClaimLedger.findByArchiveFileKey", query = "SELECT a FROM ClaimLedger a WHERE a.archiveFileKey = :archiveFileKey")})
+    @NamedQuery(name = "ClaimLedger.findByArchiveFileKey", query = "SELECT a FROM ClaimLedger a WHERE a.archiveFileKey = :archiveFileKey"),
+    @NamedQuery(name = "ClaimLedger.findByParentLedgerId", query = "SELECT a FROM ClaimLedger a WHERE a.parentLedger.id = :parentLedgerId ORDER BY a.name, a.id"),
+    @NamedQuery(name = "ClaimLedger.findInCases", query = "SELECT a FROM ClaimLedger a JOIN FETCH a.archiveFileKey c ORDER BY c.fileNumberMain, a.name"),
+    @NamedQuery(name = "ClaimLedger.findInNonArchivedCases", query = "SELECT a FROM ClaimLedger a JOIN FETCH a.archiveFileKey c WHERE c.archived = false ORDER BY c.fileNumberMain, a.name")})
 public class ClaimLedger implements Serializable {
     
 //ClaimLedger = die Hülle

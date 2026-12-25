@@ -738,6 +738,9 @@ import javax.annotation.security.RolesAllowed;
 import javax.ejb.EJB;
 import javax.ejb.SessionContext;
 import javax.ejb.Stateless;
+import javax.persistence.EntityManager;
+import javax.persistence.FlushModeType;
+import javax.persistence.PersistenceContext;
 import org.apache.log4j.Logger;
 
 /**
@@ -770,6 +773,10 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
 
     @Resource
     private SessionContext context;
+
+    // only used to keep read-only overviews from flushing before every query, see getBalanceList
+    @PersistenceContext(unitName = "j-lawyer-server-ejbPU")
+    private EntityManager em;
 
     @EJB
     private ClaimLedgerFacadeLocal claimLedgersFacade;
@@ -822,6 +829,12 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
     private com.jdimension.jlawyer.persistence.EnforcementMeasureFacadeLocal enforcementMeasuresFacade;
     @EJB
     private com.jdimension.jlawyer.persistence.EnforcementMeasureDeadlineFacadeLocal enforcementDeadlinesFacade;
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
+    public ClaimLedger getClaimLedger(String ledgerId) throws Exception {
+        return requireLedger(ledgerId);
+    }
 
     @Override
     @RolesAllowed({"readArchiveFileRole"})
@@ -1483,11 +1496,9 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         if (includeSubLedgers) {
-            for (ClaimLedger candidate : this.claimLedgersFacade.findAll()) {
-                if (candidate.getParentLedger() != null && ledgerId.equals(candidate.getParentLedger().getId())) {
-                    statement.getSubLedgerStatements().add(
-                            assembleClaimStatement(candidate.getId(), effectiveKeyDate, true));
-                }
+            for (ClaimLedger sub : this.claimLedgersFacade.findByParentLedgerId(ledgerId)) {
+                statement.getSubLedgerStatements().add(
+                        assembleClaimStatement(sub.getId(), effectiveKeyDate, true));
             }
         }
 
@@ -1611,6 +1622,20 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
     @Override
     @RolesAllowed({"readArchiveFileRole"})
     public List<ClaimLedgerSummary> getBalanceList(BalanceListFilter filter, Date keyDate) throws Exception {
+        // The list reads every ledger of the firm in one transaction and runs a good number of
+        // queries for each. Flushing before each of them would make Hibernate check every entity
+        // read so far for changes, again and again - the work grows with the square of the list.
+        // Nothing is written here, so there is nothing a query could miss.
+        FlushModeType previous = this.em.getFlushMode();
+        this.em.setFlushMode(FlushModeType.COMMIT);
+        try {
+            return balanceList(filter, keyDate);
+        } finally {
+            this.em.setFlushMode(previous);
+        }
+    }
+
+    private List<ClaimLedgerSummary> balanceList(BalanceListFilter filter, Date keyDate) throws Exception {
 
         BalanceListFilter effectiveFilter = filter == null ? new BalanceListFilter() : filter;
         // Zum Tagesende, wie in calculateClaimLedgerTotals: der Stichtag einer Massnahme kommt
@@ -1628,13 +1653,14 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         }
 
         List<ClaimLedgerSummary> rows = new ArrayList<>();
+        ClaimInterestCalculator calculator = createOverviewCalculator();
 
-        for (ClaimLedger ledger : this.claimLedgersFacade.findAll()) {
+        // archived cases are left out by the query already - they are the larger part of any
+        // installation that has been in use for a while, and each ledger still read costs a
+        // calculation of its totals
+        for (ClaimLedger ledger : this.claimLedgersFacade.findForOverview(effectiveFilter.isIncludeArchivedCases())) {
             ArchiveFileBean caseFile = ledger.getArchiveFileKey();
             if (caseFile == null || !allowedCases.contains(caseFile.getId())) {
-                continue;
-            }
-            if (caseFile.isArchived() && !effectiveFilter.isIncludeArchivedCases()) {
                 continue;
             }
             if (!matches(effectiveFilter.getResponsibleLawyer(), caseFile.getLawyer())) {
@@ -1660,10 +1686,20 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
                 continue;
             }
 
-            ClaimLedgerTotals totals = this.calculateClaimLedgerTotals(ledger.getId(), effectiveKeyDate);
+            ClaimLedgerTotals totals = sumUp(ledger, effectiveKeyDate, calculator);
 
             if (effectiveFilter.getMinimumOpenAmount() != null
                     && totals.getOpenClaim().compareTo(effectiveFilter.getMinimumOpenAmount()) < 0) {
+                continue;
+            }
+
+            // the stage is the one shown on the ledger card, and it is determined as of today
+            // whatever the key date of the list: it says where the matter stands now
+            com.jdimension.jlawyer.pojo.ClaimProcessStatus process = assembleProcessStatus(ledger,
+                    ClaimLedgerKeyDate.isToday(keyDate) ? totals.getOpenClaim()
+                    : sumUp(ledger, ClaimLedgerKeyDate.endOfDay(new Date()), calculator).getOpenClaim());
+            if (effectiveFilter.getProcessStage() != null
+                    && effectiveFilter.getProcessStage() != process.getCurrentStage()) {
                 continue;
             }
 
@@ -1693,6 +1729,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
                 }
             }
             row.setLimitationDate(earliestLimitation);
+            row.setProcessStage(process.getCurrentStage());
 
             rows.add(row);
         }
@@ -1705,7 +1742,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
     public String exportBalanceListAsCsv(List<ClaimLedgerSummary> rows) throws Exception {
 
         StringBuilder sb = new StringBuilder();
-        sb.append("Akte;Bezeichnung;Forderungskonto;Gläubiger;Schuldner;Anwalt;Hauptforderung;Zinsen;Kosten;Offen gesamt;Tituliert;Verjährung\n");
+        sb.append("Akte;Bezeichnung;Forderungskonto;Gläubiger;Schuldner;Anwalt;Stand;Hauptforderung;Zinsen;Kosten;Offen gesamt;Tituliert;Verjährung\n");
 
         BigDecimal sumMain = BigDecimal.ZERO;
         BigDecimal sumInterest = BigDecimal.ZERO;
@@ -1720,6 +1757,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
                 sb.append(csv(r.getCreditors())).append(";");
                 sb.append(csv(r.getDebtors())).append(";");
                 sb.append(csv(r.getResponsibleLawyer())).append(";");
+                sb.append(csv(r.getProcessStage() == null ? null : r.getProcessStage().getLabel())).append(";");
                 sb.append(amount(r.getOpenMainClaim())).append(";");
                 sb.append(amount(r.getAccruedInterest())).append(";");
                 sb.append(amount(r.getOpenCosts())).append(";");
@@ -1734,7 +1772,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
             }
         }
 
-        sb.append("Summe;;;;;;");
+        sb.append("Summe;;;;;;;");
         sb.append(amount(sumMain)).append(";");
         sb.append(amount(sumInterest)).append(";");
         sb.append(amount(sumCosts)).append(";");
@@ -2219,9 +2257,9 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
     }
 
     private ClaimLedger requireLedger(String ledgerId) throws Exception {
-        ClaimLedger ledger = this.claimLedgersFacade.find(ledgerId);
+        ClaimLedger ledger = ledgerId == null ? null : this.claimLedgersFacade.find(ledgerId);
         if (ledger == null) {
-            throw new Exception("Forderungskonto mit ID " + ledgerId + " existiert nicht!");
+            throw new ResourceNotFoundException("Forderungskonto mit ID " + ledgerId + " existiert nicht!");
         }
         if (!mayAccess(ledger.getArchiveFileKey())) {
             throw new CaseAccessDeniedException("Forderungskonto darf von diesem Nutzer nicht bearbeitet werden!");
@@ -3086,7 +3124,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         ClaimLedger ledger = this.claimLedgersFacade.find(proposal.getLedger().getId());
         if (ledger == null) {
             log.error("Claim ledger with id " + proposal.getLedger().getId() + " not found");
-            throw new Exception("Forderungskonto mit ID " + proposal.getLedger().getId() + " existiert nicht!");
+            throw new ResourceNotFoundException("Forderungskonto mit ID " + proposal.getLedger().getId() + " existiert nicht!");
         }
 
         // Check permissions
@@ -3246,8 +3284,24 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
                 this.securityFacade.getGroupsForUser(context.getCallerPrincipal().getName()),
                 ledger.getArchiveFileKey(), this.caseGroupsFacade);
 
+        return assembleProcessStatus(ledger, calculateClaimLedgerTotals(ledgerId, new Date()).getOpenClaim());
+    }
+
+    /**
+     * Assembles where a ledger stands in the recovery process, as of today.
+     *
+     * Access is not checked here; the callers have done that. The open amount is passed in because
+     * both callers have just calculated it, and the calculation is the expensive part.
+     *
+     * @param ledger the ledger
+     * @param openAmount the open total of the ledger as of today
+     * @return the status, never null
+     */
+    private com.jdimension.jlawyer.pojo.ClaimProcessStatus assembleProcessStatus(ClaimLedger ledger,
+            BigDecimal openAmount) {
+
         ClaimProcessStatusAssembler.Input input = new ClaimProcessStatusAssembler.Input();
-        input.setOpenAmount(calculateClaimLedgerTotals(ledgerId, new Date()).getOpenClaim());
+        input.setOpenAmount(openAmount);
         input.setClaimDueSince(firstBookingOf(ledger));
         input.setStageEvents(this.dunningStageEventsFacade.findByLedger(ledger));
         input.setDunningCases(this.dunningCasesFacade.findByLedger(ledger));
@@ -3328,7 +3382,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         ClaimLedger ledger = this.claimLedgersFacade.find(ledgerId);
         if (ledger == null) {
             log.error("Claim ledger with id " + ledgerId + " not found");
-            throw new Exception("Forderungskonto mit ID " + ledgerId + " existiert nicht!");
+            throw new ResourceNotFoundException("Forderungskonto mit ID " + ledgerId + " existiert nicht!");
         }
 
         ArchiveFileBean aFile = ledger.getArchiveFileKey();
@@ -3427,6 +3481,31 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
 //        totalInterestCosts = totalInterestCosts.setScale(2, RoundingMode.HALF_UP);
 //        totalPayments = totalPayments.setScale(2, RoundingMode.HALF_UP);
 //        openClaim = openClaim.setScale(2, RoundingMode.HALF_UP);
+        ClaimLedgerTotals totals = sumUp(ledger, endOfKeyDate, claimInterestCalculator());
+
+        // Calculate component balances
+        for (ClaimComponent cmp : this.claimComponentsFacade.findByLedger(ledger)) {
+            ClaimComponentBalance balance = calculateComponentBalance(cmp, forDate);
+            totals.addComponentBalance(balance);
+        }
+
+        addDebtorBalances(totals, ledger, forDate);
+        addContinuingInterest(totals, ledger, forDate);
+
+        return totals;
+    }
+
+    /**
+     * Sums up the bookings of a ledger and the interest accrued since, up to the key date: main
+     * claim, costs, interest on each, payments and the open claim. Leaves out the balances per
+     * component and per debtor and the continuing interest, which only the ledger card shows.
+     *
+     * @param ledger the ledger
+     * @param endOfKeyDate the end of the key date
+     * @param calculator the interest calculator to compute with
+     * @return the totals, without component and debtor balances
+     */
+    private ClaimLedgerTotals sumUp(ClaimLedger ledger, Date endOfKeyDate, ClaimInterestCalculator calculator) {
         BigDecimal totalMain = BigDecimal.ZERO;
         BigDecimal totalCosts = BigDecimal.ZERO;
         BigDecimal totalInterestMain = BigDecimal.ZERO;
@@ -3476,7 +3555,7 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
                 continue;
             }
 
-            BigDecimal accruedInterest = claimInterestCalculator().calculateAccruedInterest(cmp, endOfKeyDate);
+            BigDecimal accruedInterest = calculator.calculateAccruedInterest(cmp, endOfKeyDate);
 
             if (cmp.getType() != null && cmp.getType().isMainClaim()) {
                 totalInterestMain = totalInterestMain.add(accruedInterest);
@@ -3508,16 +3587,17 @@ public class ClaimLedgerService implements ClaimLedgerServiceRemote, ClaimLedger
         totals.setTotalMain(totalMain);
         totals.setTotalPayments(totalPayments);
 
-        // Calculate component balances
-        for (ClaimComponent cmp : this.claimComponentsFacade.findByLedger(ledger)) {
-            ClaimComponentBalance balance = calculateComponentBalance(cmp, forDate);
-            totals.addComponentBalance(balance);
-        }
-
-        addDebtorBalances(totals, ledger, forDate);
-        addContinuingInterest(totals, ledger, forDate);
-
         return totals;
+    }
+
+    @Override
+    public ClaimInterestCalculator createOverviewCalculator() {
+        return ClaimInterestCalculator.forReadOnlyBatch(this.baseInterestFacade, this.claimLedgerEntriesFacade);
+    }
+
+    @Override
+    public ClaimLedgerTotals calculateOpenClaimForOverview(ClaimLedger ledger, Date forDate, ClaimInterestCalculator calculator) {
+        return sumUp(ledger, ClaimLedgerKeyDate.endOfDay(forDate), calculator);
     }
 
     /**

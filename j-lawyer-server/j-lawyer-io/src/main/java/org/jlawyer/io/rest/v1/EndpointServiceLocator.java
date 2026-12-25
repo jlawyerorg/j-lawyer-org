@@ -731,6 +731,7 @@ public class EndpointServiceLocator extends Application
         s.add(InvoicesEndpointV7.class);
         s.add(ReportsEndpointV7.class);
         s.add(EmailEndpointV7.class);
+        s.add(org.jlawyer.io.rest.v7.DunningEndpointV7.class);
         s.add(org.jlawyer.io.rest.tools.RestExceptionMapper.class);
         s.add(AssistantEndpointV8.class);
         s.add(DocumentsBinEndpointV8.class);
@@ -747,6 +748,8 @@ public class EndpointServiceLocator extends Application
         s.add(ProfileEndpointV8.class);
         s.add(SearchEndpointV8.class);
         s.add(TimesheetsEndpointV8.class);
+        s.add(org.jlawyer.io.rest.v8.EnforcementEndpointV8.class);
+        s.add(org.jlawyer.io.rest.v8.ClaimLedgerEndpointV8.class);
         return s;
     }
 }

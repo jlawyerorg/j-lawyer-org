@@ -834,6 +834,50 @@ public interface EnforcementServiceRemote {
     List<EnforcementMeasure> getMeasures(String ledgerId) throws Exception;
 
     /**
+     * Returns the enforcement measures across all claim ledgers of the cases the user may access,
+     * narrowed by the given filter, the most recent first.
+     *
+     * Each row carries the open total of its ledger as of today. Measures in archived cases are left
+     * out unless the filter asks for them.
+     *
+     * @param filter the criteria to apply; all measures of accessible, non-archived cases if null
+     * @return one row per matching measure, never null
+     * @throws Exception if the cases of the user cannot be determined or a total cannot be computed
+     */
+    List<com.jdimension.jlawyer.pojo.EnforcementMeasureListRow> getMeasureList(
+            com.jdimension.jlawyer.pojo.EnforcementMeasureListFilter filter) throws Exception;
+
+    /**
+     * Renders a list of enforcement measures as CSV.
+     *
+     * @param rows the rows to render
+     * @return the list as semicolon separated text with a heading row, never null
+     * @throws Exception if the list cannot be rendered
+     */
+    String exportMeasureListAsCsv(List<com.jdimension.jlawyer.pojo.EnforcementMeasureListRow> rows) throws Exception;
+
+    /**
+     * Returns the enforcement titles across all claim ledgers of the cases the user may access,
+     * each with its last measure, its limitation date and the open total of its ledger, narrowed by
+     * the given filter. The titles whose limitation runs out soonest come first.
+     *
+     * @param filter the criteria to apply; all titles of accessible, non-archived cases if null
+     * @return one row per matching title, never null
+     * @throws Exception if the cases of the user cannot be determined or a total cannot be computed
+     */
+    List<com.jdimension.jlawyer.pojo.EnforcementTitleListRow> getTitleList(
+            com.jdimension.jlawyer.pojo.EnforcementTitleListFilter filter) throws Exception;
+
+    /**
+     * Renders a title overview as CSV.
+     *
+     * @param rows the rows to render
+     * @return the overview as semicolon separated text with a heading row, never null
+     * @throws Exception if the overview cannot be rendered
+     */
+    String exportTitleListAsCsv(List<com.jdimension.jlawyer.pojo.EnforcementTitleListRow> rows) throws Exception;
+
+    /**
      * Judges every kind of measure against the title at hand and says what stands in the way.
      *
      * Kinds that cannot be taken are returned with their reason rather than left out. A dialog that

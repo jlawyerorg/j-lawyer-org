@@ -662,6 +662,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.pojo;
 
+import com.jdimension.jlawyer.persistence.ClaimProcessStage;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.Date;
@@ -694,6 +695,11 @@ public class ClaimLedgerSummary implements Serializable {
 
     private boolean titled;
     private Date limitationDate;
+
+    /**
+     * The stage of the recovery process the ledger currently stands at.
+     */
+    private ClaimProcessStage processStage;
 
     public String getLedgerId() {
         return ledgerId;
@@ -819,6 +825,14 @@ public class ClaimLedgerSummary implements Serializable {
 
     public void setLimitationDate(Date limitationDate) {
         this.limitationDate = limitationDate;
+    }
+
+    public ClaimProcessStage getProcessStage() {
+        return processStage;
+    }
+
+    public void setProcessStage(ClaimProcessStage processStage) {
+        this.processStage = processStage;
     }
 
 }

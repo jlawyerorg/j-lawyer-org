@@ -792,6 +792,31 @@ public class ClaimLedgerParty implements Serializable {
     }
 
     /**
+     * Whether the creditors of a ledger can deduct input tax, as the address book says.
+     *
+     * The contact record has a flag "vorsteuerabzugsberechtigt". A creditor who deducts input tax
+     * has not borne the VAT on the lawyer's fees, so it must not be claimed from the debtor. The
+     * flag of any one creditor decides; without a creditor, or without a marked one, the VAT is
+     * taken to be borne by the creditor. This is a default for a proposal, never a final answer -
+     * the flag is not always maintained.
+     *
+     * @param parties the parties of the ledger
+     * @return true if at least one creditor is marked as entitled to deduct input tax
+     */
+    public static boolean creditorDeductsInputTax(List<ClaimLedgerParty> parties) {
+        if (parties == null) {
+            return false;
+        }
+        for (ClaimLedgerParty party : parties) {
+            if (party != null && party.getRole() == ClaimPartyRole.CREDITOR
+                    && party.getContact() != null && party.getContact().isTaxDeduction()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * The designation to use in a document. Returns the snapshot once one was taken, so a document
      * reproducing an earlier state stays reconstructable, and the current contact's designation
      * otherwise.

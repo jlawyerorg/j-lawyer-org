@@ -662,6 +662,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.pojo;
 
+import com.jdimension.jlawyer.persistence.ClaimProcessStage;
 import java.io.Serializable;
 import java.math.BigDecimal;
 
@@ -707,6 +708,12 @@ public class BalanceListFilter implements Serializable {
      * Only ledgers that rest on an enforcement title.
      */
     private boolean titledOnly = false;
+
+    /**
+     * Only ledgers that currently stand at this stage of the recovery process (open, dunned, in the
+     * court dunning procedure, titled, in enforcement, settled).
+     */
+    private ClaimProcessStage processStage;
 
     public String getCreditor() {
         return creditor;
@@ -762,6 +769,14 @@ public class BalanceListFilter implements Serializable {
 
     public void setTitledOnly(boolean titledOnly) {
         this.titledOnly = titledOnly;
+    }
+
+    public ClaimProcessStage getProcessStage() {
+        return processStage;
+    }
+
+    public void setProcessStage(ClaimProcessStage processStage) {
+        this.processStage = processStage;
     }
 
 }

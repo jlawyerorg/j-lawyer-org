@@ -696,6 +696,17 @@ import javax.ejb.Local;
 public interface ClaimLedgerServiceLocal {
 
     /**
+     * Returns a claim ledger by its id.
+     *
+     * @param ledgerId id of the claim ledger
+     * @return the ledger
+     * @throws ResourceNotFoundException if the ledger does not exist
+     * @throws CaseAccessDeniedException if the user may not access its case
+     * @throws Exception if the ledger cannot be read
+     */
+    ClaimLedger getClaimLedger(String ledgerId) throws Exception;
+
+    /**
      * Returns the creditors and debtors of a claim ledger, ordered by role and sequence number.
      *
      * @param ledgerId id of the claim ledger
@@ -1061,6 +1072,23 @@ public interface ClaimLedgerServiceLocal {
     List<ClaimLedgerEntry> createPaymentSplit(PaymentSplitProposal proposal) throws Exception;
 
     /**
+     * Calculates how a payment would be distributed over the positions of the ledger, without
+     * booking anything. The distribution follows the payment allocation mode configured for the
+     * ledger and can be passed to {@link #createPaymentSplit(PaymentSplitProposal)} once approved.
+     *
+     * @param ledgerId the id of the claim ledger
+     * @param amount the payment amount, must be greater than zero
+     * @param componentId the id of the position the payment was entered on, or null
+     * @param paymentDate the date of the payment; open interest is calculated up to that day
+     * @return the proposed distribution, including any surplus and a warning where the mode
+     * deviates from the statutory order
+     * @throws Exception if the ledger does not exist, the user may not access its case or the
+     * amount is not positive
+     */
+    PaymentSplitProposal calculatePaymentSplit(String ledgerId, java.math.BigDecimal amount,
+            String componentId, Date paymentDate) throws Exception;
+
+    /**
      * Removes a booking from a claim ledger.
      *
      * @param entryId id of the booking
@@ -1078,6 +1106,28 @@ public interface ClaimLedgerServiceLocal {
      * @throws Exception if the ledger does not exist or the user may not access its case
      */
     ClaimLedgerTotals calculateClaimLedgerTotals(String ledgerId, Date forDate) throws Exception;
+
+    /**
+     * Creates the interest calculator for an overview over many ledgers: it reads the base rates
+     * once and the bookings of each component once. Nothing may be booked while it is in use.
+     *
+     * @return the calculator, to be passed to {@link #calculateOpenClaimForOverview}
+     */
+    ClaimInterestCalculator createOverviewCalculator();
+
+    /**
+     * Computes what an overview shows of a ledger: main claim, costs, the interest accrued on each,
+     * payments and the open claim. Unlike {@link #calculateClaimLedgerTotals(String, Date)} it
+     * leaves out the balances per component and per debtor and the continuing interest, and it
+     * does not check access: the caller has already restricted the ledgers to the cases the user
+     * may see.
+     *
+     * @param ledger the ledger
+     * @param forDate the key date
+     * @param calculator a calculator from {@link #createOverviewCalculator()}
+     * @return the totals, without component and debtor balances
+     */
+    ClaimLedgerTotals calculateOpenClaimForOverview(ClaimLedger ledger, Date forDate, ClaimInterestCalculator calculator);
 
 
     /**

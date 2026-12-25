@@ -824,6 +824,28 @@ public class ClaimLedgerTitlesPanel extends javax.swing.JPanel {
      *
      * @return the selected title, or null if nothing is selected
      */
+    /**
+     * Selects a title in the table, as when the ledger is opened from the cross-case title
+     * overview. An unknown id leaves the selection as it is.
+     *
+     * @param titleId the id of the title
+     */
+    public void selectTitle(String titleId) {
+        if (titleId == null) {
+            return;
+        }
+        for (int i = 0; i < this.titles.size(); i++) {
+            if (titleId.equals(this.titles.get(i).getId())) {
+                int viewRow = this.tblTitles.convertRowIndexToView(i);
+                if (viewRow >= 0) {
+                    this.tblTitles.setRowSelectionInterval(viewRow, viewRow);
+                    this.tblTitles.scrollRectToVisible(this.tblTitles.getCellRect(viewRow, 0, true));
+                }
+                return;
+            }
+        }
+    }
+
     private EnforcementTitle selectedTitle() {
         int row = this.tblTitles.getSelectedRow();
         if (row < 0) {

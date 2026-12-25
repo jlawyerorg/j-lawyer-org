@@ -717,6 +717,10 @@ import com.jdimension.jlawyer.pojo.EnforcementItemisation;
 import com.jdimension.jlawyer.pojo.ProceduralCostBooking;
 import com.jdimension.jlawyer.pojo.EnforcementItemisationRow;
 import com.jdimension.jlawyer.pojo.EnforcementMeasureOption;
+import com.jdimension.jlawyer.pojo.EnforcementMeasureListFilter;
+import com.jdimension.jlawyer.pojo.EnforcementMeasureListRow;
+import com.jdimension.jlawyer.pojo.EnforcementTitleListFilter;
+import com.jdimension.jlawyer.pojo.EnforcementTitleListRow;
 import com.jdimension.jlawyer.server.utils.SecurityUtils;
 import com.jdimension.jlawyer.persistence.EnforcementFormFieldMapping;
 import com.jdimension.jlawyer.persistence.EnforcementFormFieldMappingFacadeLocal;
@@ -739,6 +743,9 @@ import javax.annotation.security.RolesAllowed;
 import javax.ejb.EJB;
 import javax.ejb.SessionContext;
 import javax.ejb.Stateless;
+import javax.persistence.EntityManager;
+import javax.persistence.FlushModeType;
+import javax.persistence.PersistenceContext;
 import org.apache.log4j.Logger;
 
 /**
@@ -810,10 +817,16 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
     @Resource
     private SessionContext context;
 
+    // only used to keep the read-only portfolio lists from flushing before every query
+    @PersistenceContext(unitName = "j-lawyer-server-ejbPU")
+    private EntityManager em;
+
     private final EnforcementFormPackage formPackage = new EnforcementFormPackage();
     private final EnforcementFormTemplateSelector templateSelector = new EnforcementFormTemplateSelector();
     private final EnforcementMeasurePlanner measurePlanner = new EnforcementMeasurePlanner();
     private final EnforcementItemisationBuilder itemisationBuilder = new EnforcementItemisationBuilder();
+
+    private final EnforcementPortfolioSelector portfolio = new EnforcementPortfolioSelector();
     private final EnforcementFormDataSource formData = new EnforcementFormDataSource();
     private final EnforcementFormPreparation formPreparation = new EnforcementFormPreparation();
     private final AcroFormFiller filler = new AcroFormFiller();
@@ -1279,6 +1292,237 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
         }
         type.setForms(new ArrayList<>(this.measureTypeFormsFacade.findByMeasureType(type)));
         return type;
+    }
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
+    public List<EnforcementMeasureListRow> getMeasureList(EnforcementMeasureListFilter filter)
+            throws Exception {
+        // see ClaimLedgerService.getBalanceList: nothing is written, so there is no need to flush
+        // before each of the many queries over all ledgers
+        FlushModeType previous = this.em.getFlushMode();
+        this.em.setFlushMode(FlushModeType.COMMIT);
+        try {
+            return measureList(filter);
+        } finally {
+            this.em.setFlushMode(previous);
+        }
+    }
+
+    private List<EnforcementMeasureListRow> measureList(EnforcementMeasureListFilter filter) throws Exception {
+
+        EnforcementMeasureListFilter f = filter == null ? new EnforcementMeasureListFilter() : filter;
+        Set<String> allowedCases = allowedCasesOfCaller();
+        Date today = new Date();
+        List<EnforcementMeasureListRow> rows = new ArrayList<>();
+        ClaimInterestCalculator calculator = this.claimLedgerService.createOverviewCalculator();
+
+        for (ClaimLedger ledger : this.claimLedgersFacade.findForOverview(f.isIncludeArchivedCases())) {
+            ArchiveFileBean caseFile = ledger.getArchiveFileKey();
+            if (caseFile == null || !allowedCases.contains(caseFile.getId())) {
+                continue;
+            }
+            if (!this.portfolio.contains(f.getResponsibleLawyer(), caseFile.getLawyer())) {
+                continue;
+            }
+            List<EnforcementMeasure> measures = this.measuresFacade.findByLedger(ledger);
+            if (measures.isEmpty()) {
+                continue;
+            }
+
+            String ledgerDebtors = null;
+            BigDecimal openAmount = null;
+            for (EnforcementMeasure measure : measures) {
+                if (!this.portfolio.matches(measure, f)) {
+                    continue;
+                }
+                String debtors = this.portfolio.designations(measure.getDebtors());
+                if (debtors.isEmpty()) {
+                    if (ledgerDebtors == null) {
+                        ledgerDebtors = this.portfolio.designations(ledger.getParties(ClaimPartyRole.DEBTOR));
+                    }
+                    debtors = ledgerDebtors;
+                }
+                if (!this.portfolio.contains(f.getDebtor(), debtors)) {
+                    continue;
+                }
+                // once per ledger and only for a ledger that has a row to show: the totals are
+                // the expensive part of the list
+                if (openAmount == null) {
+                    openAmount = this.claimLedgerService.calculateOpenClaimForOverview(ledger, today, calculator).getOpenClaim();
+                }
+
+                EnforcementMeasureListRow row = new EnforcementMeasureListRow();
+                row.setMeasureId(measure.getId());
+                row.setLedgerId(ledger.getId());
+                row.setLedgerName(ledger.getName());
+                row.setCaseId(caseFile.getId());
+                row.setCaseFileNumber(caseFile.getFileNumber());
+                row.setCaseName(caseFile.getName());
+                row.setResponsibleLawyer(caseFile.getLawyer());
+                row.setDebtors(debtors);
+                if (measure.getTitle() != null) {
+                    row.setTitleId(measure.getTitle().getId());
+                    row.setTitle(this.portfolio.describe(measure.getTitle()));
+                }
+                if (measure.getMeasureType() != null) {
+                    row.setMeasureTypeId(measure.getMeasureType().getId());
+                    row.setMeasureType(measure.getMeasureType().getName());
+                }
+                row.setOrderedDate(measure.getOrderedDate());
+                row.setDispatchedDate(measure.getDispatchedDate());
+                row.setStatus(this.portfolio.statusOf(measure));
+                row.setOutcome(measure.getOutcome());
+                row.setOutcomeDate(measure.getOutcomeDate());
+                row.setOpenAmount(openAmount);
+                rows.add(row);
+            }
+        }
+
+        // the most recent first; a measure without an order date at the end
+        rows.sort((a, b) -> {
+            if (a.getOrderedDate() == null && b.getOrderedDate() == null) {
+                return 0;
+            }
+            if (a.getOrderedDate() == null) {
+                return 1;
+            }
+            if (b.getOrderedDate() == null) {
+                return -1;
+            }
+            return b.getOrderedDate().compareTo(a.getOrderedDate());
+        });
+        return rows;
+    }
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
+    public String exportMeasureListAsCsv(List<EnforcementMeasureListRow> rows) throws Exception {
+        return this.portfolio.measuresToCsv(rows);
+    }
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
+    public List<EnforcementTitleListRow> getTitleList(EnforcementTitleListFilter filter) throws Exception {
+        FlushModeType previous = this.em.getFlushMode();
+        this.em.setFlushMode(FlushModeType.COMMIT);
+        try {
+            return titleList(filter);
+        } finally {
+            this.em.setFlushMode(previous);
+        }
+    }
+
+    private List<EnforcementTitleListRow> titleList(EnforcementTitleListFilter filter) throws Exception {
+
+        EnforcementTitleListFilter f = filter == null ? new EnforcementTitleListFilter() : filter;
+        Set<String> allowedCases = allowedCasesOfCaller();
+        Date today = new Date();
+        List<EnforcementTitleListRow> rows = new ArrayList<>();
+        ClaimInterestCalculator calculator = this.claimLedgerService.createOverviewCalculator();
+
+        for (ClaimLedger ledger : this.claimLedgersFacade.findForOverview(f.isIncludeArchivedCases())) {
+            ArchiveFileBean caseFile = ledger.getArchiveFileKey();
+            if (caseFile == null || !allowedCases.contains(caseFile.getId())) {
+                continue;
+            }
+            if (!this.portfolio.contains(f.getResponsibleLawyer(), caseFile.getLawyer())) {
+                continue;
+            }
+            List<EnforcementTitle> titles = this.titlesFacade.findByLedger(ledger);
+            if (titles.isEmpty()) {
+                continue;
+            }
+
+            // the measures of the ledger once, sorted to their titles here, rather than one query
+            // per title
+            Map<String, List<EnforcementMeasure>> measuresByTitle = new LinkedHashMap<>();
+            for (EnforcementMeasure m : this.measuresFacade.findByLedger(ledger)) {
+                if (m.getTitle() != null) {
+                    measuresByTitle.computeIfAbsent(m.getTitle().getId(), k -> new ArrayList<>()).add(m);
+                }
+            }
+
+            String ledgerDebtors = null;
+            BigDecimal openAmount = null;
+            for (EnforcementTitle title : titles) {
+                String debtors = this.portfolio.designations(title.getDebtors());
+                if (debtors.isEmpty()) {
+                    if (ledgerDebtors == null) {
+                        ledgerDebtors = this.portfolio.designations(ledger.getParties(ClaimPartyRole.DEBTOR));
+                    }
+                    debtors = ledgerDebtors;
+                }
+                if (!this.portfolio.contains(f.getDebtor(), debtors)) {
+                    continue;
+                }
+                if (openAmount == null) {
+                    openAmount = this.claimLedgerService.calculateOpenClaimForOverview(ledger, today, calculator).getOpenClaim();
+                }
+
+                List<EnforcementMeasure> titleMeasures = measuresByTitle.get(title.getId());
+                EnforcementMeasure last = this.portfolio.lastMeasure(titleMeasures);
+
+                EnforcementTitleListRow row = new EnforcementTitleListRow();
+                row.setTitleId(title.getId());
+                row.setLedgerId(ledger.getId());
+                row.setLedgerName(ledger.getName());
+                row.setCaseId(caseFile.getId());
+                row.setCaseFileNumber(caseFile.getFileNumber());
+                row.setCaseName(caseFile.getName());
+                row.setResponsibleLawyer(caseFile.getLawyer());
+                row.setDebtors(debtors);
+                row.setTitle(this.portfolio.describe(title));
+                row.setIssueDate(title.getIssueDate());
+                row.setEnforceable(title.isEnforceable());
+                row.setLimitationDate(title.getLimitationDate());
+                row.setMeasureCount(titleMeasures == null ? 0 : titleMeasures.size());
+                if (last != null) {
+                    row.setLastMeasureDate(last.getOrderedDate());
+                    row.setLastMeasureType(last.getMeasureType() == null ? null : last.getMeasureType().getName());
+                }
+                row.setOpenAmount(openAmount);
+
+                if (this.portfolio.matches(row, f)) {
+                    rows.add(row);
+                }
+            }
+        }
+
+        // the most urgent first: the limitation running out soonest, titles without a limitation
+        // date at the end
+        rows.sort((a, b) -> {
+            if (a.getLimitationDate() == null && b.getLimitationDate() == null) {
+                return 0;
+            }
+            if (a.getLimitationDate() == null) {
+                return 1;
+            }
+            if (b.getLimitationDate() == null) {
+                return -1;
+            }
+            return a.getLimitationDate().compareTo(b.getLimitationDate());
+        });
+        return rows;
+    }
+
+    @Override
+    @RolesAllowed({"readArchiveFileRole"})
+    public String exportTitleListAsCsv(List<EnforcementTitleListRow> rows) throws Exception {
+        return this.portfolio.titlesToCsv(rows);
+    }
+
+    /**
+     * The ids of the cases the caller may open.
+     */
+    private Set<String> allowedCasesOfCaller() throws Exception {
+        String principalId = this.context.getCallerPrincipal().getName();
+        try {
+            return SecurityUtils.getAllowedCasesForUser(principalId, this.securityFacade);
+        } catch (Exception ex) {
+            log.error("Unable to determine allowed cases for user " + principalId, ex);
+            throw new Exception("Akten des Nutzers konnten nicht ermittelt werden!", ex);
+        }
     }
 
     @Override
@@ -2266,7 +2510,11 @@ public class EnforcementService implements EnforcementServiceRemote, Enforcement
         EnforcementCostProposal proposal = null;
         if (booked.isEmpty()) {
             try {
-                proposal = proposeCosts(measure.getId(), new java.math.BigDecimal("19.00"), false, false);
+                // Regelsatz, und der Vorsteuerabzug wie im Kostendialog aus dem Adressbuch - sonst
+                // zeigte das Formular eine Steuer, die der Dialog nicht vorschlaegt
+                boolean deductible = ClaimLedgerParty.creditorDeductsInputTax(
+                        this.claimLedgerService.getParties(ledger.getId()));
+                proposal = proposeCosts(measure.getId(), new java.math.BigDecimal("19.00"), deductible, false);
             } catch (Exception ex) {
                 // Ohne Gebuehrentabelle bleibt der Abschnitt leer - das Formular deshalb nicht zu
                 // erzeugen, waere unverhaeltnismaessig.

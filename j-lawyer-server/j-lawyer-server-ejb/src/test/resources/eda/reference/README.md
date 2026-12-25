@@ -233,6 +233,12 @@ Antragsteller auf Reiter **Firma**: Rechtsform `GmbH`, Name `Beispiel Handels Gm
 leerem Rechtsformfeld, die andere gar keinen Schlüssel und trägt ihre Rechtsform.*
 **Bitte zwei Dateien.**
 
+> **Nachtrag 26.12.2026.** Der Assistent schreibt für die GmbH & Co KG in `03` keinen Schlüssel und
+> die Rechtsform als Text; wir schreiben Schlüssel 4 bei leerer Rechtsform. Beides ist zulässig: Die
+> Satzbeschreibung (C02/C13) lässt Anredeschlüssel und Rechtsform „nur alternativ“ zu, und ihr
+> Musterbeispiel 01 nimmt Schlüssel 4 mit „Feld bleibt leer“. `EdaConformanceTest` prüft `03` deshalb
+> gegen diese Regel und nicht Feld für Feld gegen unsere Datei.
+
 Antragsgegner auf Reiter **Firma**:
 
 | | `03` | `03b` |

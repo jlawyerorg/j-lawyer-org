@@ -703,6 +703,7 @@ public class ClaimInterestCalculatorTest {
     private static class BaseRates implements BaseInterestFacadeLocal {
 
         private final List<BaseInterest> rates = new ArrayList<>();
+        int queries;
 
         void add(Date validFrom, String rate) {
             BaseInterest bi = new BaseInterest();
@@ -714,6 +715,7 @@ public class ClaimInterestCalculatorTest {
 
         @Override
         public BigDecimal findRateByDate(Date date) {
+            queries++;
             BigDecimal result = null;
             for (BaseInterest bi : rates) {
                 if (!bi.getValidFrom().after(date)) {
@@ -725,6 +727,7 @@ public class ClaimInterestCalculatorTest {
 
         @Override
         public List<BaseInterest> findByDateRange(Date fromDate, Date toDate) {
+            queries++;
             List<BaseInterest> result = new ArrayList<>();
             for (BaseInterest bi : rates) {
                 if (!bi.getValidFrom().before(fromDate) && !bi.getValidFrom().after(toDate)) {
@@ -753,6 +756,7 @@ public class ClaimInterestCalculatorTest {
 
         @Override
         public List<BaseInterest> findAll() {
+            queries++;
             return rates;
         }
 
@@ -778,6 +782,7 @@ public class ClaimInterestCalculatorTest {
     private static class Entries implements ClaimLedgerEntryFacadeLocal {
 
         private final List<ClaimLedgerEntry> entries = new ArrayList<>();
+        int queries;
 
         void add(LedgerEntryType type, Date when, String amount) {
             ClaimLedgerEntry e = new ClaimLedgerEntry();
@@ -790,11 +795,13 @@ public class ClaimInterestCalculatorTest {
 
         @Override
         public List<ClaimLedgerEntry> findByComponent(ClaimComponent component) {
+            queries++;
             return entries;
         }
 
         @Override
         public ClaimLedgerEntry findLatestInterestEntry(ClaimComponent component) {
+            queries++;
             ClaimLedgerEntry latest = null;
             for (ClaimLedgerEntry e : entries) {
                 if (e.getType() == LedgerEntryType.INTEREST) {
@@ -1052,6 +1059,54 @@ public class ClaimInterestCalculatorTest {
 
         assertTrue("the statement and the itemisation must not be able to disagree",
                 fromPeriods.compareTo(calc.calculateAccruedInterest(cmp, date(2026, 1, 1))) == 0);
+    }
+
+    @Test
+    public void readOnlyBatchComputesTheSameWithOneQueryPerComponent() {
+        Entries entries = new Entries();
+        entries.add(LedgerEntryType.MAIN_CLAIM, date(2021, 3, 1), "5000.00");
+        entries.add(LedgerEntryType.PAYMENT, date(2022, 4, 15), "1500.00");
+        entries.add(LedgerEntryType.INTEREST, date(2023, 1, 1), "612.40");
+        entries.add(LedgerEntryType.PAYMENT, date(2024, 9, 30), "800.00");
+
+        BaseRates rates = new BaseRates();
+        rates.add(date(2020, 7, 1), "-0.88");
+        rates.add(date(2023, 1, 1), "1.62");
+        rates.add(date(2023, 7, 1), "3.12");
+        rates.add(date(2024, 1, 1), "3.62");
+        rates.add(date(2024, 7, 1), "3.37");
+        rates.add(date(2025, 1, 1), "2.27");
+        rates.add(date(2025, 7, 1), "1.27");
+
+        ClaimComponent cmp = componentWithRule(InterestType.BASIS_RELATED, "9.00", date(2021, 3, 1));
+        Date[] keyDates = {date(2022, 4, 15), date(2023, 1, 1), date(2024, 7, 1), date(2026, 1, 1)};
+
+        ClaimInterestCalculator plain = new ClaimInterestCalculator(rates, entries);
+        List<List<ClaimInterestCalculator.ClaimInterestPeriod>> expected = new ArrayList<>();
+        for (Date keyDate : keyDates) {
+            expected.add(plain.calculateInterestPeriods(cmp, keyDate));
+        }
+        int plainQueries = rates.queries + entries.queries;
+
+        rates.queries = 0;
+        entries.queries = 0;
+        ClaimInterestCalculator batch = ClaimInterestCalculator.forReadOnlyBatch(rates, entries);
+        for (int i = 0; i < keyDates.length; i++) {
+            List<ClaimInterestCalculator.ClaimInterestPeriod> actual = batch.calculateInterestPeriods(cmp, keyDates[i]);
+            List<ClaimInterestCalculator.ClaimInterestPeriod> wanted = expected.get(i);
+            assertEquals(wanted.size(), actual.size());
+            for (int j = 0; j < wanted.size(); j++) {
+                assertEquals(wanted.get(j).getStart(), actual.get(j).getStart());
+                assertEquals(wanted.get(j).getEnd(), actual.get(j).getEnd());
+                assertEquals(wanted.get(j).getRate(), actual.get(j).getRate());
+                assertEquals(wanted.get(j).getPrincipal(), actual.get(j).getPrincipal());
+                assertEquals(wanted.get(j).getAmount(), actual.get(j).getAmount());
+            }
+        }
+
+        assertEquals("the bookings are read once", 1, entries.queries);
+        assertEquals("the base rates are read once", 1, rates.queries);
+        assertTrue("the plain calculator queries per period", plainQueries > 20);
     }
 
 }
