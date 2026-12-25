@@ -1000,6 +1000,11 @@ Mahnbescheid als Zahlungskonto genannt wird.</p>
 (gültig ab 1. Juni 2025), dazu die Gebühren der Zwangsvollstreckung (Nr. 3309, 3310 VV RVG,
 Nr. 2111 KV GKG). Sie werden über Datenbankmigrationen gepflegt; eine Oberfläche dafür gibt es
 derzeit nicht. Das Kostenverzeichnis des Gerichtsvollziehers (GvKostG) ist nicht hinterlegt.</p>
+<p>Ältere Fassungen sind nicht hinterlegt: Die Gebührenvorschläge rechnen immer nach den heute
+geltenden Tabellen. Für Mandate, die vor dem 1. Juni 2025 erteilt wurden, gilt nach § 60 RVG noch
+das alte Recht &ndash; dort fallen die vorgeschlagenen Anwaltsgebühren zu hoch aus und sind von Hand
+zu korrigieren. Die Gerichtsgebühr ist davon nicht betroffen; sie richtet sich nach dem Tag der
+Einreichung.</p>
 
 <h3>Schnittstelle</h3>
 <p>Über REST stehen die Prüfung eines Antrags und der Nachrichtenimport bereit:
@@ -1032,8 +1037,9 @@ Swagger-Oberfläche unter <code>/j-lawyer-io/swagger-ui/</code>.</p>
 <ul>
   <li><strong>Zwangsvollstreckung, im Einzelnen:</strong>
     <ul>
-      <li>Die <strong>Kosten des Gerichtsvollziehers</strong> werden nicht vorgeschlagen, weil das
-      GvKostG nicht hinterlegt ist; sie sind von Hand einzutragen.</li>
+      <li>Die <strong>Kosten des Gerichtsvollziehers</strong> werden nicht vorgeschlagen. Sie
+      hängen von seinen Amtshandlungen und Wegstrecken ab, nicht vom Wert; einzutragen ist, was er
+      tatsächlich abrechnet.</li>
       <li>Die Terminsgebühr Nr. 3310 VV RVG wird nicht vorgeschlagen.</li>
       <li>Ein Titel lässt sich nicht auf einzelne Positionen beschränken; er gilt für alle.</li>
       <li>Eine Feldzuordnung lässt sich in der Oberfläche nicht von Hand bearbeiten.</li>
@@ -1044,6 +1050,8 @@ Swagger-Oberfläche unter <code>/j-lawyer-io/swagger-ui/</code>.</p>
   <li><strong>Hinweis auf überfällige Fristen am Desktop.</strong> Ein eigenes Desktop-Widget für
   die Fristen aus Mahnverfahren und Vollstreckung gibt es nicht; die Fristen erscheinen als
   Wiedervorlagen der Akte und damit in der vorhandenen Übersicht der fälligen Wiedervorlagen.</li>
+  <li><strong>Mandate vor dem 1. Juni 2025.</strong> Die Gebührenvorschläge rechnen nach dem
+  heute geltenden RVG; die Fassung vor dem KostBRÄG 2025 (§ 60 RVG) wird nicht unterstützt.</li>
   <li><strong>Ratenpläne und Zahlungsvereinbarungen</strong> (§ 802b ZPO) einschließlich Stundung
   und Wiederaufnahme bei Verstoß &ndash; geplant für Version 3.6 (Ticket #3887).</li>
   <li><strong>EDA-Teilnahme.</strong> Eine eigene Kennziffer und ein mit dem Mahngericht

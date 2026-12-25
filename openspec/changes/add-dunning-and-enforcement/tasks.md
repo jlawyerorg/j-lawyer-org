@@ -15,7 +15,7 @@
       states, which is a list rather than a map because North Rhine-Westphalia is divided between
       two courts. Carried in code for now rather than seeded into the court master data — that
       decision is revisited in 5.7 and acted on in 5.8
-- [ ] 0.3 Decide source and storage format of the fee tables (RVG value table, Nr. 1100 KV GKG,
+- [x] 0.3 Decide source and storage format of the fee tables (RVG value table, Nr. 1100 KV GKG,
       GvKostG positions), then ship them as maintainable data; consumed by 3.5 and 4.6.
       *Decided and shipped for the value scales:* § 13 Abs. 1 RVG and § 34 Abs. 1 GKG are not tables
       but one algorithm with different numbers, and the printed Anlage 2 of each act is only a
@@ -28,6 +28,18 @@
       and Nr. 1100 KV GKG, all taken from the official Vergütungs- and Kostenverzeichnis. *Still
       open:* the GvKostG positions for 4.6, and the pre-2025 scale and items, which an installation
       needs for matters commissioned before 1 June 2025 (§ 60 RVG)
+      *Closed on 23.12.2026 by decision, without the two remainders:*
+      - **Matters commissioned before 1 June 2025 are not supported.** The fee proposals of the
+        dunning procedure and of enforcement always use the scale valid today
+        (`DunningService` calls `proposeFees` with `at = null`); the day of instruction asked for in
+        the export step (C10) is passed to the court, not to the fee calculation. A pre-2025 scale
+        alone would therefore change nothing, and wiring the day of instruction through is not worth
+        it for a shrinking number of old matters. The court fee is unaffected: it follows the day
+        of filing, for which today's table is right.
+      - **The GvKostG is not tabled.** The bailiff's costs follow from his acts, the number of
+        services and the distances travelled, not from the value, so any figure proposed in
+        advance would be an estimate replaced by his actual bill. The cost dialog keeps its
+        position without an amount, to be filled from that bill (see 4.6).
 - [x] 0.4 The official ZVFV forms are in, and their field names are recorded. All eight annexes of
       the ZVFV 2022, version of 01.09.2024, obtained from the BMJ — they were not findable under
       justiz.de — and kept under `j-lawyer-server/j-lawyer-server-ejb/src/test/resources/zvfv/`
@@ -1246,8 +1258,28 @@
       Fifteen tests, four mutations killed: a later station no longer implying the earlier ones, the
       first dunning procedure describing the ledger instead of the furthest, an expired § 802d wait
       still counting as a deviation, and closed deadlines being proposed as the next one.
-- [ ] 4.10 Tests: form field mapping per annex incl. check-box on-states, itemisation vs. statement
+- [x] 4.10 Tests: form field mapping per annex incl. check-box on-states, itemisation vs. statement
       equality, cost bookings, follow-up lifecycle
+      *Closed on 26.12.2026.* The tests had grown with the tasks they belong to; this one only
+      records where they are. Run on that day: 223 tests in 21 classes, all green.
+      - Form field mapping: `ZvfvMappingProfileTest` over every profile of both form versions
+        (2024-09-01, 2026-10-01; Anlage 1-8) - field exists, label unchanged, no text key in a check
+        box, every form fills without a rejection; `AcroFormFillerTest` for the on-state the form
+        names itself; `ZvfvFormFieldIndexTest`, `Anlage1MappingTest`.
+      - Itemisation vs. statement: `EnforcementItemisationBuilderTest`
+        (`theTotalsAgreeWithTheStatementTheyComeFrom`, payments and reversals not deducted twice,
+        rate taken from the statement), `EnforcementItemisationSlotsTest`.
+      - Cost bookings: `EnforcementCostCalculatorTest`, `EnforcementCostViewTest` (booked wins over
+        proposed, section IV), `ProceduralCostBookingTest` (joint or single debtor, advanced,
+        reversible).
+      - Follow-up lifecycle: `EnforcementDeadlineCalculatorTest` (report deadline from dispatch,
+        ended by an outcome, § 802d ZPO block of two years, weekends and holidays),
+        `EnforcementMeasurePlannerTest`, `ThirdPartyDeclarationDeadlineTest`,
+        `FollowUpCalendarSelectorTest`.
+      Not covered automatically: what `EnforcementService` writes to the database - the booking
+      itself and the calendar entries it opens and closes. That needs a container and a database,
+      for which the project has no test infrastructure; it was tested by hand and belongs to the
+      end-to-end test 5.6.
 
 ## 5. Phase 5 — Plans, portfolio, polish
 
@@ -1679,6 +1711,11 @@
         `EnforcementEndpointV8` (4.8) nor `DunningEndpointV7` (3.9, 3.15). Without resource
         scanning in `web.xml`, only the listed classes are deployed, so both were documented in
         swagger but not reachable. Both are registered now, together with the new endpoint.
+      - *Tested on the server on 23.12.2026.* The first call failed with a
+        `LazyInitializationException`: the positions reach the endpoint detached, and the mapper
+        read their lazy `interestRules`. The rules are now loaded through
+        `getClaimComponentInterestRules`, as the desktop client does, and handed to the mapper
+        (`dc4fcbeba`). After that the API was tested successfully.
 - [x] 5.5 Documentation: user-facing description of the workflow, admin guide for court table, fee
       tables, reminder stages and form templates
       `doc/forderungskonto-und-mahnverfahren.html`. Updated on 20.12.2026: a chapter on enforcement
