@@ -3567,6 +3567,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         mnuNewEventWithDocuments = new javax.swing.JMenuItem();
         mnuLinkDocumentsToEvent = new javax.swing.JMenuItem();
         mnuRemoveDocument = new javax.swing.JMenuItem();
+        jSeparatorCalendarEvents = new javax.swing.JPopupMenu.Separator();
         jSeparator11 = new javax.swing.JPopupMenu.Separator();
         mnuPdfAndConvertActions = new javax.swing.JMenu();
         mnuOcr = new javax.swing.JMenuItem();
@@ -4024,6 +4025,16 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         });
         documentsPopup.add(mnuSendMessageForDocument);
 
+        mnuRemoveDocument.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/editdelete.png"))); // NOI18N
+        mnuRemoveDocument.setText("löschen");
+        mnuRemoveDocument.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                mnuRemoveDocumentActionPerformed(evt);
+            }
+        });
+        documentsPopup.add(mnuRemoveDocument);
+        documentsPopup.add(jSeparatorCalendarEvents);
+
         mnuNewEventWithDocuments.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/schedule.png"))); // NOI18N
         mnuNewEventWithDocuments.setText("Neuer Kalendereintrag…");
         mnuNewEventWithDocuments.setToolTipText("neuen Kalendereintrag anlegen, der mit den ausgewählten Dokumenten verknüpft ist");
@@ -4043,15 +4054,6 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         });
         documentsPopup.add(mnuLinkDocumentsToEvent);
-
-        mnuRemoveDocument.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/editdelete.png"))); // NOI18N
-        mnuRemoveDocument.setText("löschen");
-        mnuRemoveDocument.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                mnuRemoveDocumentActionPerformed(evt);
-            }
-        });
-        documentsPopup.add(mnuRemoveDocument);
         documentsPopup.add(jSeparator11);
 
         mnuPdfAndConvertActions.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/pdf.png"))); // NOI18N
@@ -12418,6 +12420,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JPopupMenu.Separator jSeparator1;
     private javax.swing.JPopupMenu.Separator jSeparator10;
     private javax.swing.JPopupMenu.Separator jSeparator11;
+    private javax.swing.JPopupMenu.Separator jSeparatorCalendarEvents;
     private javax.swing.JPopupMenu.Separator jSeparator2;
     private javax.swing.JPopupMenu.Separator jSeparator3;
     private javax.swing.JPopupMenu.Separator jSeparator4;

@@ -1123,12 +1123,11 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         java.awt.GridBagConstraints gridBagConstraints;
 
         pnlEdit = new javax.swing.JPanel();
+        pnlTitle = new javax.swing.JPanel();
+        calendarSelectionButton = new com.jdimension.jlawyer.client.calendar.CalendarSelectionButton();
         lblTitle = new javax.swing.JLabel();
-        chkDone = new javax.swing.JCheckBox();
         lblSummaryCaption = new javax.swing.JLabel();
         cmbSummary = new javax.swing.JComboBox();
-        lblCalendarCaption = new javax.swing.JLabel();
-        calendarSelectionButton = new com.jdimension.jlawyer.client.calendar.CalendarSelectionButton();
         lblBeginCaption = new javax.swing.JLabel();
         pnlDates = new javax.swing.JPanel();
         txtBeginDate = new javax.swing.JTextField();
@@ -1139,10 +1138,12 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         cmdEndDate = new javax.swing.JButton();
         cmbEndTime = new javax.swing.JComboBox<>();
         cmdReminder = new javax.swing.JButton();
+        lblAssigneeCaption = new javax.swing.JLabel();
+        pnlAssignee = new javax.swing.JPanel();
+        cmbAssignee = new javax.swing.JComboBox();
+        chkDone = new javax.swing.JCheckBox();
         lblLocationCaption = new javax.swing.JLabel();
         txtLocation = new javax.swing.JTextField();
-        lblAssigneeCaption = new javax.swing.JLabel();
-        cmbAssignee = new javax.swing.JComboBox();
         lblDescriptionCaption = new javax.swing.JLabel();
         scrollDescription = new javax.swing.JScrollPane();
         taDescription = new javax.swing.JTextArea();
@@ -1164,26 +1165,24 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         pnlEdit.setOpaque(false);
         pnlEdit.setLayout(new java.awt.GridBagLayout());
 
+        pnlTitle.setOpaque(false);
+        pnlTitle.setLayout(new java.awt.BorderLayout(6, 0));
+
+        pnlTitle.add(calendarSelectionButton, java.awt.BorderLayout.WEST);
+
         lblTitle.setFont(lblTitle.getFont().deriveFont(lblTitle.getFont().getStyle() | java.awt.Font.BOLD));
         lblTitle.setText("kein Kalendereintrag ausgewählt");
+        pnlTitle.add(lblTitle, java.awt.BorderLayout.CENTER);
+
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 0;
-        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.gridwidth = 4;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
-        pnlEdit.add(lblTitle, gridBagConstraints);
-
-        chkDone.setText("erledigt");
-        chkDone.setOpaque(false);
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 3;
-        gridBagConstraints.gridy = 0;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
-        pnlEdit.add(chkDone, gridBagConstraints);
+        pnlEdit.add(pnlTitle, gridBagConstraints);
 
         lblSummaryCaption.setText("Grund:");
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -1197,26 +1196,12 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 1;
         gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = 3;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
         pnlEdit.add(cmbSummary, gridBagConstraints);
-
-        lblCalendarCaption.setText("Kalender:");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 2;
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
-        pnlEdit.add(lblCalendarCaption, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 3;
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
-        pnlEdit.add(calendarSelectionButton, gridBagConstraints);
 
         lblBeginCaption.setText("von:");
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -1275,42 +1260,52 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         pnlEdit.add(pnlDates, gridBagConstraints);
 
-        lblLocationCaption.setText("Ort:");
+        lblAssigneeCaption.setText("verantwortlich:");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 3;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(lblAssigneeCaption, gridBagConstraints);
+
+        pnlAssignee.setOpaque(false);
+        pnlAssignee.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+
+        pnlAssignee.add(cmbAssignee);
+
+        chkDone.setText("erledigt");
+        chkDone.setOpaque(false);
+        pnlAssignee.add(chkDone);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        pnlEdit.add(pnlAssignee, gridBagConstraints);
+
+        lblLocationCaption.setText("Ort:");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 4;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
         pnlEdit.add(lblLocationCaption, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridy = 4;
+        gridBagConstraints.gridwidth = 3;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
         pnlEdit.add(txtLocation, gridBagConstraints);
 
-        lblAssigneeCaption.setText("verantwortlich:");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 2;
-        gridBagConstraints.gridy = 3;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
-        pnlEdit.add(lblAssigneeCaption, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 3;
-        gridBagConstraints.gridy = 3;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
-        pnlEdit.add(cmbAssignee, gridBagConstraints);
-
         lblDescriptionCaption.setText("Beschreibung:");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 4;
+        gridBagConstraints.gridy = 5;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
         pnlEdit.add(lblDescriptionCaption, gridBagConstraints);
@@ -1323,7 +1318,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 4;
+        gridBagConstraints.gridy = 5;
         gridBagConstraints.gridwidth = 3;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
@@ -1334,7 +1329,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         lblInfo.setText(" ");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 5;
+        gridBagConstraints.gridy = 6;
         gridBagConstraints.gridwidth = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
@@ -1367,7 +1362,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 2;
-        gridBagConstraints.gridy = 5;
+        gridBagConstraints.gridy = 6;
         gridBagConstraints.gridwidth = 2;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
         pnlEdit.add(pnlEditActions, gridBagConstraints);
@@ -1500,7 +1495,6 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
     private javax.swing.JButton cmdShowInCase;
     private javax.swing.JLabel lblAssigneeCaption;
     private javax.swing.JLabel lblBeginCaption;
-    private javax.swing.JLabel lblCalendarCaption;
     private javax.swing.JLabel lblDescriptionCaption;
     private javax.swing.JLabel lblDocuments;
     private javax.swing.JLabel lblEndCaption;
@@ -1509,11 +1503,13 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
     private javax.swing.JLabel lblSummaryCaption;
     private javax.swing.JLabel lblTitle;
     private javax.swing.JList<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO> lstDocuments;
+    private javax.swing.JPanel pnlAssignee;
     private javax.swing.JPanel pnlDates;
     private javax.swing.JPanel pnlDocumentActions;
     private javax.swing.JPanel pnlDocuments;
     private javax.swing.JPanel pnlEdit;
     private javax.swing.JPanel pnlEditActions;
+    private javax.swing.JPanel pnlTitle;
     private javax.swing.JScrollPane scrollDescription;
     private javax.swing.JScrollPane scrollDocuments;
     private javax.swing.JTextArea taDescription;
