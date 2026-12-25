@@ -122,7 +122,7 @@
 - [x] 10.4 Web client unit tests for the mapping and indicator
 - [x] 10.5 Client tests for the filter logic in `CaseFolderPanel` (incl. child documents) and the
       tooltip formatting
-- [ ] 10.6 Payload check: responses of existing EJB document and calendar calls are unchanged.
+- [x] 10.6 Payload check: responses of existing EJB document and calendar calls are unchanged.
       `CalendarEntryDTO` carries only document ids and names, and nothing for entries without
       links. Measure with `scripts/ejb-payload-probe.sh` (`EjbPayloadProbe`) against a master and
       a branch server on the same database and compare; only `getCalendarEntries` may grow.
