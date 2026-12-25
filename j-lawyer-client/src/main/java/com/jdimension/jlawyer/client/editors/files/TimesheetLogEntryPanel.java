@@ -1096,7 +1096,14 @@ public class TimesheetLogEntryPanel extends com.jdimension.jlawyer.client.ui.the
         );
     }// </editor-fold>//GEN-END:initComponents
 
-    public void startStop() {
+    /**
+     * Starts or stops this entry, depending on its current state. Unsaved changes of a stopped entry are saved
+     * before it is started again.
+     *
+     * @return false if the entry was not started again because its unsaved changes could not be saved (the user
+     * has already been notified), true otherwise
+     */
+    public boolean startStop() {
         ClientSettings settings = ClientSettings.getInstance();
         if (this.entry.getStarted() == null) {
             // new entry
@@ -1145,6 +1152,12 @@ public class TimesheetLogEntryPanel extends com.jdimension.jlawyer.client.ui.the
             } else {
                 // already closed
 
+                // the new position is created from this.entry, and setEntry overwrites the input fields - without
+                // saving first, pending changes (e.g. another activity) would be lost for both positions
+                if (this.isDirty() && !this.saveEntry()) {
+                    return false;
+                }
+
                 this.containingParent.checkMultipleEntriesForCase(this.entryCase.getId(), this.entry.getId());
                 boolean warnOnParallelAcrossCases = ServerSettings.getInstance().getSettingAsBoolean(ServerSettings.SERVERCONF_TIMESHEET_PARALLELLOGS_WARNING, false);
                 if (warnOnParallelAcrossCases) {
@@ -1166,12 +1179,14 @@ public class TimesheetLogEntryPanel extends com.jdimension.jlawyer.client.ui.the
         }
         this.containingParent.entryStartedOrStopped();
         this.containingParent.updatePercentageDone(entrySheet);
+        return true;
     }
 
     private void cmdStartStopActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdStartStopActionPerformed
 
-        this.startStop();
-        this.cmdSaveActionPerformed(evt);
+        if (this.startStop()) {
+            this.cmdSaveActionPerformed(evt);
+        }
 
     }//GEN-LAST:event_cmdStartStopActionPerformed
 
@@ -1273,7 +1288,12 @@ public class TimesheetLogEntryPanel extends com.jdimension.jlawyer.client.ui.the
 
     }
 
-    private void cmdSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSaveActionPerformed
+    /**
+     * Saves the entry with the values from the input fields. The user is notified about invalid input and errors.
+     *
+     * @return true if the entry has been saved
+     */
+    private boolean saveEntry() {
         ClientSettings settings = ClientSettings.getInstance();
 
         this.entry.setDescription(this.taDescription.getText());
@@ -1294,14 +1314,14 @@ public class TimesheetLogEntryPanel extends com.jdimension.jlawyer.client.ui.the
 
         if (!this.txtStart.isValidInput() || !this.txtEnd.isValidInput()) {
             JOptionPane.showMessageDialog(this, "Ungültiges Datum für Beginn oder Ende.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_WARNING, JOptionPane.WARNING_MESSAGE);
-            return;
+            return false;
         }
         Date dStart = this.txtStart.getDate();
         Date dEnd = this.txtEnd.getDate();
         if (dStart != null && dEnd != null) {
             if (!dEnd.after(dStart)) {
                 JOptionPane.showMessageDialog(this, "Das Ende muss nach dem Beginn liegen.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_WARNING, JOptionPane.WARNING_MESSAGE);
-                return;
+                return false;
             }
             this.entry.setStarted(dStart);
             this.entry.setStopped(dEnd);
@@ -1309,7 +1329,7 @@ public class TimesheetLogEntryPanel extends com.jdimension.jlawyer.client.ui.the
 
         if (this.entry.getId() == null && this.entry.getStarted() == null) {
             // entry has never been started or captured - nothing to persist
-            return;
+            return false;
         }
 
         try {
@@ -1331,17 +1351,39 @@ public class TimesheetLogEntryPanel extends com.jdimension.jlawyer.client.ui.the
             } else {
                 this.setStatusColor(DefaultColorTheme.COLOR_LOGO_GREEN);
             }
+            return true;
         } catch (Exception ex) {
             log.error("Error updating timesheet position", ex);
             JOptionPane.showMessageDialog(this, "Fehler beim Speichern des Zeiterfassungseintrages: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+            return false;
         }
+    }
 
-
+    private void cmdSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSaveActionPerformed
+        this.saveEntry();
     }//GEN-LAST:event_cmdSaveActionPerformed
 
+    /**
+     * Checks whether the description may be replaced by the text of another template, i.e. it is empty or still the
+     * unmodified text of a template. Text entered by the user must be kept.
+     */
+    private boolean isDescriptionReplaceable() {
+        String description = this.taDescription.getText();
+        if (description.trim().isEmpty()) {
+            return true;
+        }
+        for (TimesheetPositionTemplate t : this.templates.values()) {
+            if (description.equals(t.getDescription())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void cmbTemplateActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmbTemplateActionPerformed
-        if (this.templates.containsKey(this.cmbTemplate.getEditor().getItem().toString())) {
-            this.taDescription.setText(this.templates.get(this.cmbTemplate.getEditor().getItem().toString()).getDescription());
+        TimesheetPositionTemplate selected = this.templates.get(this.cmbTemplate.getEditor().getItem().toString());
+        if (selected != null && this.isDescriptionReplaceable()) {
+            this.taDescription.setText(selected.getDescription());
         }
         this.updateStatusBorder();
     }//GEN-LAST:event_cmbTemplateActionPerformed
