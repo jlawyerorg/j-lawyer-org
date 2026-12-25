@@ -4024,7 +4024,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         });
         documentsPopup.add(mnuSendMessageForDocument);
 
-        mnuNewEventWithDocuments.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/calendar_day.png"))); // NOI18N
+        mnuNewEventWithDocuments.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/schedule.png"))); // NOI18N
         mnuNewEventWithDocuments.setText("Neuer Kalendereintrag…");
         mnuNewEventWithDocuments.setToolTipText("neuen Kalendereintrag anlegen, der mit den ausgewählten Dokumenten verknüpft ist");
         mnuNewEventWithDocuments.addActionListener(new java.awt.event.ActionListener() {
@@ -4034,6 +4034,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         });
         documentsPopup.add(mnuNewEventWithDocuments);
 
+        mnuLinkDocumentsToEvent.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/schedule.png"))); // NOI18N
         mnuLinkDocumentsToEvent.setText("Mit Kalendereintrag verknüpfen…");
         mnuLinkDocumentsToEvent.setToolTipText("ausgewählte Dokumente mit einem offenen Kalendereintrag dieser Akte verknüpfen");
         mnuLinkDocumentsToEvent.addActionListener(new java.awt.event.ActionListener() {
@@ -10096,12 +10097,26 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         if (selectedDocs.isEmpty()) {
             return;
         }
-        List<ArchiveFileReviewsBean> openEvents = this.getOpenCaseEvents();
+        // load the entries from the server - the calendar table may be outdated, e.g. if an entry
+        // has been marked as done elsewhere
+        List<ArchiveFileReviewsBean> openEvents = new ArrayList<>();
+        try {
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+            for (ArchiveFileReviewsBean ev : locator.lookupCalendarServiceRemote().getReviews(this.dto.getId())) {
+                if (!ev.isDone()) {
+                    openEvents.add(ev);
+                }
+            }
+        } catch (Exception ex) {
+            log.error("Error loading calendar entries of case " + this.dto.getId(), ex);
+            openEvents = this.getOpenCaseEvents();
+        }
         if (openEvents.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Die Akte hat keine offenen Kalendereinträge.", "Hinweis", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        openEvents.sort(Comparator.comparing(ArchiveFileReviewsBean::getBeginDate, Comparator.nullsLast(Comparator.naturalOrder())));
+        // latest due date first
+        openEvents.sort(Comparator.comparing(ArchiveFileReviewsBean::getBeginDate, Comparator.nullsLast(Comparator.reverseOrder())));
         javax.swing.JComboBox<ArchiveFileReviewsBean> cmb = new javax.swing.JComboBox<>(openEvents.toArray(new ArchiveFileReviewsBean[0]));
         cmb.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override
@@ -11641,6 +11656,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             this.tblReviewReasons.repaint();
             this.updateCalendarEntryDetail();
             this.updateCalendarFilterButton();
+            this.pnlDocumentDetails.refreshCalendarEntries();
             if (!this.calendarFilterEventIds.isEmpty()) {
                 // linked documents may have changed - keep the filtered list in sync
                 this.caseFolderPanel1.setAllowedDocumentIds(this.calendarFilterDocumentIds());
@@ -11739,6 +11755,25 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.cmdCalendarEntryFilter.setToolTipText(active
                 ? "Filter aktiv: Dokumente von " + (this.calendarFilterEventIds.size() == 1 ? "einem Kalendereintrag" : this.calendarFilterEventIds.size() + " Kalendereinträgen")
                 : "Dokumente nach verknüpftem Kalendereintrag filtern");
+    }
+
+    /**
+     * @param documentId a document of the case
+     * @return the calendar entries of the case linked with the document, latest due date first;
+     * uses the links loaded with the case, no server call
+     */
+    public List<ArchiveFileReviewsBean> getCalendarEntriesLinkedToDocument(String documentId) {
+        List<ArchiveFileReviewsBean> result = new ArrayList<>();
+        if (documentId == null) {
+            return result;
+        }
+        for (ArchiveFileReviewsBean ev : this.getCaseEvents()) {
+            if (this.linkedDocumentIds(ev.getId()).contains(documentId)) {
+                result.add(ev);
+            }
+        }
+        result.sort(Comparator.comparing(ArchiveFileReviewsBean::getBeginDate, Comparator.nullsLast(Comparator.reverseOrder())));
+        return result;
     }
 
     /**

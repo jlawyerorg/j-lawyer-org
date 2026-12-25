@@ -303,7 +303,7 @@
         <MenuItem class="javax.swing.JMenuItem" name="mnuNewEventWithDocuments">
           <Properties>
             <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
-              <Image iconType="3" name="/icons16/calendar_day.png"/>
+              <Image iconType="3" name="/icons/schedule.png"/>
             </Property>
             <Property name="text" type="java.lang.String" value="Neuer Kalendereintrag&#x2026;"/>
             <Property name="toolTipText" type="java.lang.String" value="neuen Kalendereintrag anlegen, der mit den ausgew&#xe4;hlten Dokumenten verkn&#xfc;pft ist"/>
@@ -314,6 +314,9 @@
         </MenuItem>
         <MenuItem class="javax.swing.JMenuItem" name="mnuLinkDocumentsToEvent">
           <Properties>
+            <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+              <Image iconType="3" name="/icons/schedule.png"/>
+            </Property>
             <Property name="text" type="java.lang.String" value="Mit Kalendereintrag verkn&#xfc;pfen&#x2026;"/>
             <Property name="toolTipText" type="java.lang.String" value="ausgew&#xe4;hlte Dokumente mit einem offenen Kalendereintrag dieser Akte verkn&#xfc;pfen"/>
           </Properties>

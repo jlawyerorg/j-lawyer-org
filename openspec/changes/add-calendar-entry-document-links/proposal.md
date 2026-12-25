@@ -41,6 +41,8 @@ as sending the wrong draft.
   filter set and the linked documents preselected. All document actions, such as beA or
   e-mail in original format or as PDF, fax and print, then run unchanged from the regular
   document list. The detail panel only adds and removes links.
+- **The document details tab lists the linked calendar entries** below the tags; a click
+  opens the entry in the case calendar tab.
 - **A paperclip indicator everywhere entries appear:** case calendar table, desktop panels for
   due entries, cross-case calendar overview and reminder notification dialog. Its tooltip
   names the documents. Outside the case, clicking it opens the case on the calendar tab with
@@ -86,8 +88,8 @@ as sending the wrong draft.
   and beA messages that are not stored as case documents.
 - Automatic links when e-mails or beA messages are sent with a follow-up entry, and when the
   mailbox scanner, Dropscan or REST create documents.
-- Showing at the document which entries it is linked to, by an icon in the document list or
-  in the document details panel (possible follow-up).
+- Showing at the document which entries it is linked to by an icon in the document list
+  (possible follow-up). The document details tab does list them, see below.
 - Creator notifications for link-only changes. These are recorded in the case history only.
 - Creating or removing links in the web client (possible follow-up).
 - Changing an entry's status on send.

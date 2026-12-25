@@ -68,12 +68,27 @@ The context menu of the case document list SHALL offer "Neuer Kalendereintrag…
 
 #### Scenario: Add documents to an existing entry
 - **WHEN** a user selects documents and chooses "Mit Kalendereintrag verknüpfen…"
-- **THEN** a selection of the case's open entries is shown
+- **THEN** a selection of the case's open entries is shown, loaded from the server and sorted by due date, latest first
 - **AND** confirming adds the documents to the chosen entry and keeps its existing links
 
 #### Scenario: Case without open entries
 - **WHEN** the case has no open calendar entries
 - **THEN** "Mit Kalendereintrag verknüpfen…" is disabled
+
+### Requirement: Linked Calendar Entries in the Document Details
+The "Details" tab of a single selected case document SHALL list, below the tags, the calendar entries of the case the document is linked with, sorted by due date with the latest first. Done entries SHALL be shown as done. Clicking an entry SHALL switch to the calendar tab of the case and select the entry. The list SHALL use the links loaded with the case and SHALL NOT need an additional server call.
+
+#### Scenario: Document with linked entries
+- **WHEN** a user selects a document that is linked with two calendar entries
+- **THEN** the details tab lists both entries below the tags
+
+#### Scenario: Open an entry from the document details
+- **WHEN** the user clicks one of the listed entries
+- **THEN** the calendar tab of the case opens with that entry selected
+
+#### Scenario: Document without links
+- **WHEN** a user selects a document that is not linked with any calendar entry
+- **THEN** the section shows that there are no linked entries
 
 ### Requirement: Automatic Link When Creating a Document From a Template
 When a document is created from a template and a follow-up or deadline is created in the same dialog, the created entry SHALL be linked to the new document.

@@ -69,7 +69,10 @@
 - [x] 6.2 `NewEventPanel` (+ `.form`) and `EditOrDuplicateEventDialog` (+ `.form`): document
       selection. Duplicating preselects the existing links.
 - [x] 6.3 Document context menu in `ArchiveFilePanel` (+ `.form`): "Neuer Kalendereintrag…"
-      and "Mit Kalendereintrag verknüpfen…"
+      and "Mit Kalendereintrag verknüpfen…" (calendar icons; open entries loaded from the
+      server, latest due date first)
+- [x] 6.5 `DocumentDetailsPanel`: list the linked calendar entries below the tags, a click
+      selects the entry in the calendar tab
 - [x] 6.4 `AddDocumentFromTemplateDialog`: link the created follow-up or deadline to the new
       document
 
