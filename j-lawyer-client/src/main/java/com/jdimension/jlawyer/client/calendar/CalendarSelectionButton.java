@@ -822,9 +822,16 @@ public class CalendarSelectionButton extends javax.swing.JPanel {
         }
     }
     
+    /**
+     * Name of the bound property fired when the selected calendar changes.
+     */
+    public static final String PROPERTY_SELECTED_SETUP = "selectedSetup";
+
     private void updateSelection(CalendarSetup cs) {
         if (cs != null) {
+            CalendarSetup old = this.selectedSetup;
             this.selectedSetup = cs;
+            this.firePropertyChange(PROPERTY_SELECTED_SETUP, old, cs);
             this.cmdSelectCalendarSetup.setBackground(new Color(cs.getBackground()));
             this.cmdSelectCalendarSetup.setToolTipText(cs.getDisplayName());
         }

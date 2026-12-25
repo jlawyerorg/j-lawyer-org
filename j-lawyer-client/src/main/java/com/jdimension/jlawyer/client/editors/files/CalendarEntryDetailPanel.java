@@ -664,35 +664,58 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 package com.jdimension.jlawyer.client.editors.files;
 
 import com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils;
+import com.jdimension.jlawyer.client.calendar.CalendarUtils;
+import com.jdimension.jlawyer.client.components.MultiCalDialog;
+import com.jdimension.jlawyer.client.configuration.UserListCellRenderer;
+import com.jdimension.jlawyer.client.editors.EditorsRegistry;
+import com.jdimension.jlawyer.client.events.CasesChangedEvent;
+import com.jdimension.jlawyer.client.events.EventBroker;
+import com.jdimension.jlawyer.client.events.ReviewUpdatedEvent;
+import com.jdimension.jlawyer.client.settings.ClientSettings;
+import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.utils.FileUtils;
+import com.jdimension.jlawyer.persistence.AppUserBean;
+import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
 import com.jdimension.jlawyer.services.CalendarDocumentLinkDTO;
+import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import java.awt.Component;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import org.apache.log4j.Logger;
 
 /**
- * Detail view of the calendar entry selected in the calendar tab of a case: all fields of the
- * entry, including its complete multi-line description, and the documents linked to it.
- *
- * The panel deliberately offers no actions on the documents themselves. "In Akte zeigen" switches
- * to the document list of the case, filtered to this entry and with the documents preselected, so
- * that every regular document action is available there unchanged. The panel only manages the
- * links.
- *
- * @author jens
+ * Detail view of the selected calendar entry of a case: edits all attributes of the entry and
+ * manages its linked documents.
  */
 public class CalendarEntryDetailPanel extends javax.swing.JPanel {
+
+    private static final Logger log = Logger.getLogger(CalendarEntryDetailPanel.class.getName());
+
+    private static final int[] REMINDER_VALUES = {0, 5, 10, 15, 30, 60, 120, 1440};
+    private static final String[] REMINDER_LABELS = {"Bei Beginn", "5 Min.", "10 Min.", "15 Min.", "30 Min.", "1 Std.", "2 Std.", "1 Tag"};
 
     /**
      * Receives the user's requests from the detail panel; implemented by the case editor.
      */
     public interface Listener {
+
+        /**
+         * @return the case the entries belong to
+         */
+        ArchiveFileBean getCase();
 
         /**
          * Switch to the document list of the case, filtered to the entry.
@@ -718,9 +741,18 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         void removeDocumentLinks(ArchiveFileReviewsBean event, List<String> documentIds);
     }
 
+    private final SimpleDateFormat dateFormat = new SimpleDateFormat("dd.MM.yyyy");
+    private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm");
+
     private ArchiveFileReviewsBean event;
     private Listener listener;
     private boolean readOnly = false;
+    // true while the fields are filled programmatically - suppresses change tracking
+    private boolean loading = false;
+    private boolean dirty = false;
+    private boolean calendarSetupsLoaded = false;
+    private int reminderMinutes = -1;
+    private javax.swing.JPopupMenu reminderPopup = null;
 
     /**
      * Creates new form CalendarEntryDetailPanel
@@ -745,7 +777,96 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         // long titles or info lines must not widen the calendar tab - they are cut and shown as tooltip
         this.lblTitle.setMinimumSize(new java.awt.Dimension(10, this.lblTitle.getPreferredSize().height));
         this.lblInfo.setMinimumSize(new java.awt.Dimension(10, this.lblInfo.getPreferredSize().height));
+
+        DefaultComboBoxModel<String> beginTimes = new DefaultComboBoxModel<>();
+        DefaultComboBoxModel<String> endTimes = new DefaultComboBoxModel<>();
+        for (int h = 0; h < 24; h++) {
+            for (int m = 0; m < 60; m += 30) {
+                String t = String.format("%02d:%02d", h, m);
+                beginTimes.addElement(t);
+                endTimes.addElement(t);
+            }
+        }
+        this.cmbBeginTime.setModel(beginTimes);
+        this.cmbEndTime.setModel(endTimes);
+        this.initReminderButton();
+        this.initChangeTracking();
         this.setEntry(null, null);
+    }
+
+    private void initReminderButton() {
+        this.reminderPopup = new javax.swing.JPopupMenu();
+        for (int i = 0; i < REMINDER_VALUES.length; i++) {
+            final int val = REMINDER_VALUES[i];
+            javax.swing.JCheckBoxMenuItem item = new javax.swing.JCheckBoxMenuItem(REMINDER_LABELS[i]);
+            item.addActionListener(e -> this.setReminderMinutes(val, true));
+            this.reminderPopup.add(item);
+        }
+        this.reminderPopup.addSeparator();
+        javax.swing.JCheckBoxMenuItem deactivateItem = new javax.swing.JCheckBoxMenuItem("Keine Erinnerung");
+        deactivateItem.addActionListener(e -> this.setReminderMinutes(-1, true));
+        this.reminderPopup.add(deactivateItem);
+        this.cmdReminder.addActionListener(e -> {
+            for (int i = 0; i < REMINDER_VALUES.length; i++) {
+                ((javax.swing.JCheckBoxMenuItem) this.reminderPopup.getComponent(i)).setSelected(this.reminderMinutes == REMINDER_VALUES[i]);
+            }
+            deactivateItem.setSelected(this.reminderMinutes < 0);
+            this.reminderPopup.show(this.cmdReminder, 0, this.cmdReminder.getHeight());
+        });
+        this.setReminderMinutes(-1, false);
+    }
+
+    private void setReminderMinutes(int minutes, boolean byUser) {
+        this.reminderMinutes = minutes;
+        if (minutes >= 0) {
+            this.cmdReminder.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/notifications_active.png")));
+        } else {
+            this.cmdReminder.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/notifications_off.png")));
+        }
+        if (byUser) {
+            this.markDirty();
+        }
+    }
+
+    private void initChangeTracking() {
+        DocumentListener dl = new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                markDirty();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                markDirty();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                markDirty();
+            }
+        };
+        this.txtBeginDate.getDocument().addDocumentListener(dl);
+        this.txtEndDate.getDocument().addDocumentListener(dl);
+        this.txtLocation.getDocument().addDocumentListener(dl);
+        this.taDescription.getDocument().addDocumentListener(dl);
+        for (javax.swing.JComboBox<?> cmb : new javax.swing.JComboBox<?>[]{this.cmbSummary, this.cmbBeginTime, this.cmbEndTime}) {
+            Component editor = cmb.getEditor().getEditorComponent();
+            if (editor instanceof javax.swing.text.JTextComponent) {
+                ((javax.swing.text.JTextComponent) editor).getDocument().addDocumentListener(dl);
+            }
+            cmb.addActionListener(e -> markDirty());
+        }
+        this.cmbAssignee.addActionListener(e -> markDirty());
+        this.chkDone.addActionListener(e -> markDirty());
+        this.calendarSelectionButton.addPropertyChangeListener(com.jdimension.jlawyer.client.calendar.CalendarSelectionButton.PROPERTY_SELECTED_SETUP, e -> markDirty());
+    }
+
+    private void markDirty() {
+        if (this.loading || this.event == null || this.dirty) {
+            return;
+        }
+        this.dirty = true;
+        this.updateButtons();
     }
 
     /**
@@ -756,7 +877,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
     }
 
     /**
-     * @param readOnly true if the user may not change the case, which disables link management
+     * @param readOnly true if the user may not change the case, which disables editing
      */
     public void setReadOnly(boolean readOnly) {
         this.readOnly = readOnly;
@@ -771,57 +892,213 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
     }
 
     /**
-     * Shows an entry, or clears the panel.
+     * @return true if the user changed the shown entry without saving
+     */
+    public boolean isDirty() {
+        return this.dirty;
+    }
+
+    /**
+     * Shows an entry, or clears the panel. If the same entry is shown with unsaved changes, only
+     * the linked documents are refreshed so the user's input is kept.
      *
      * @param event the entry, or null to clear the panel
      * @param links the visible document links of the entry, may be null
      */
     public void setEntry(ArchiveFileReviewsBean event, List<CalendarDocumentLinkDTO> links) {
-        this.event = event;
+        boolean keepInput = this.dirty && event != null && this.event != null && event.getId() != null && event.getId().equals(this.event.getId());
+        if (!keepInput) {
+            this.event = event;
+            this.dirty = false;
+            this.loadFields();
+        }
         DefaultListModel<CalendarDocumentLinkDTO> m = new DefaultListModel<>();
-        if (event == null) {
-            this.lblTitle.setText("kein Kalendereintrag ausgewählt");
-            this.lblInfo.setText(" ");
-            this.taDescription.setText("");
-        } else {
-            this.lblTitle.setText(event.getEventTypeName() + ": " + nonNull(event.getSummary()));
-            StringBuilder info = new StringBuilder();
-            info.append(event.toString());
-            if (event.getLocation() != null && !event.getLocation().isBlank()) {
-                info.append("  |  Ort: ").append(event.getLocation());
-            }
-            if (event.getCalendarSetup() != null) {
-                info.append("  |  Kalender: ").append(nonNull(event.getCalendarSetup().getDisplayName()));
-            }
-            info.append("  |  verantwortlich: ").append(nonNull(event.getAssignee()));
-            if (event.getCreatedBy() != null) {
-                info.append("  |  erstellt von: ").append(event.getCreatedBy());
-            }
-            info.append("  |  ").append(event.isDone() ? "erledigt" : "offen");
-            this.lblInfo.setText(info.toString());
-            this.taDescription.setText(nonNull(event.getDescription()));
-            this.taDescription.setCaretPosition(0);
+        if (event != null) {
             List<CalendarDocumentLinkDTO> sorted = links == null ? new ArrayList<>() : new ArrayList<>(links);
             Collections.sort(sorted, (a, b) -> nonNull(a.getName()).compareToIgnoreCase(nonNull(b.getName())));
             for (CalendarDocumentLinkDTO l : sorted) {
                 m.addElement(l);
             }
         }
-        this.lblTitle.setToolTipText(event == null ? null : this.lblTitle.getText());
-        this.lblInfo.setToolTipText(event == null ? null : this.lblInfo.getText());
-        this.scrollDescription.setVisible(!this.taDescription.getText().isBlank());
-        this.revalidate();
         this.lstDocuments.setModel(m);
         this.lblDocuments.setText(m.isEmpty() ? "Verknüpfte Dokumente: keine" : "Verknüpfte Dokumente (" + m.size() + ")");
         this.updateButtons();
     }
 
+    private void loadFields() {
+        this.loading = true;
+        try {
+            ArchiveFileReviewsBean ev = this.event;
+            if (ev == null) {
+                this.lblTitle.setText("kein Kalendereintrag ausgewählt");
+                this.lblInfo.setText(" ");
+                this.cmbSummary.setSelectedItem("");
+                this.txtBeginDate.setText("");
+                this.txtEndDate.setText("");
+                this.txtLocation.setText("");
+                this.taDescription.setText("");
+                this.chkDone.setSelected(false);
+                this.setReminderMinutes(-1, false);
+                this.lblTitle.setToolTipText(null);
+                this.lblInfo.setToolTipText(null);
+                return;
+            }
+            if (!this.calendarSetupsLoaded) {
+                // needs the server - done when the first entry is shown, not when the case editor is built
+                this.calendarSetupsLoaded = true;
+                this.calendarSelectionButton.refreshCalendarSetups();
+                CalendarUtils.populateCalendarEntryTemplatesDropdown(this.cmbSummary, true);
+                List<AppUserBean> allUsers = UserSettings.getInstance().getLoginEnabledUsers();
+                Object[] allUserItems = new Object[allUsers.size() + 1];
+                allUserItems[0] = "";
+                for (int i = 0; i < allUsers.size(); i++) {
+                    allUserItems[i + 1] = allUsers.get(i).getPrincipalId();
+                }
+                this.cmbAssignee.setModel(new OptionsComboBoxModel(allUserItems));
+                this.cmbAssignee.setRenderer(new UserListCellRenderer());
+            }
+            this.lblTitle.setText(ev.getEventTypeName() + ": " + nonNull(ev.getSummary()));
+            this.lblTitle.setToolTipText(this.lblTitle.getText());
+            this.lblInfo.setText(ev.getCreatedBy() == null ? " " : "erstellt von " + ev.getCreatedBy());
+            this.lblInfo.setToolTipText(ev.getCreatedBy() == null ? null : this.lblInfo.getText());
+            this.cmbSummary.setSelectedItem(nonNull(ev.getSummary()));
+            this.txtBeginDate.setText(ev.getBeginDate() == null ? "" : this.dateFormat.format(ev.getBeginDate()));
+            if (ev.getBeginDate() != null) {
+                this.cmbBeginTime.setSelectedItem(this.timeFormat.format(ev.getBeginDate()));
+            }
+            this.txtEndDate.setText(ev.getEndDate() == null ? "" : this.dateFormat.format(ev.getEndDate()));
+            if (ev.getEndDate() != null) {
+                this.cmbEndTime.setSelectedItem(this.timeFormat.format(ev.getEndDate()));
+            }
+            this.txtLocation.setText(nonNull(ev.getLocation()));
+            this.cmbAssignee.setSelectedItem(ev.getAssignee() == null ? "" : ev.getAssignee());
+            this.taDescription.setText(nonNull(ev.getDescription()));
+            this.taDescription.setCaretPosition(0);
+            this.chkDone.setSelected(ev.isDone());
+            this.calendarSelectionButton.restrictToType(ev.getEventType(), ev.getCalendarSetup(), this.listener == null ? null : this.listener.getCase(), true);
+            this.setReminderMinutes(ev.hasEndDateAndTime() ? ev.getReminderMinutes() : -1, false);
+        } finally {
+            this.loading = false;
+        }
+    }
+
     private void updateButtons() {
         boolean hasEntry = this.event != null;
+        boolean editable = hasEntry && !this.readOnly;
+        boolean isEvent = hasEntry && this.event.hasEndDateAndTime();
+        this.cmbSummary.setEnabled(editable);
+        this.txtBeginDate.setEnabled(editable);
+        this.cmdBeginDate.setEnabled(editable);
+        this.cmbBeginTime.setEnabled(editable && isEvent);
+        this.txtEndDate.setEnabled(editable && isEvent);
+        this.cmdEndDate.setEnabled(editable && isEvent);
+        this.cmbEndTime.setEnabled(editable && isEvent);
+        this.cmdReminder.setEnabled(editable && isEvent);
+        this.txtLocation.setEnabled(editable && isEvent);
+        this.cmbAssignee.setEnabled(editable);
+        this.calendarSelectionButton.setEnabled(editable);
+        this.taDescription.setEditable(editable);
+        this.chkDone.setEnabled(editable);
+        this.cmdSave.setEnabled(editable && this.dirty);
+        this.cmdDiscard.setEnabled(hasEntry && this.dirty);
+
         boolean hasDocs = this.lstDocuments.getModel().getSize() > 0;
         this.cmdShowInCase.setEnabled(hasEntry && hasDocs);
-        this.cmdLinkDocuments.setEnabled(hasEntry && !this.readOnly);
-        this.cmdRemoveLinks.setEnabled(hasEntry && hasDocs && !this.readOnly);
+        this.cmdLinkDocuments.setEnabled(editable);
+        this.cmdRemoveLinks.setEnabled(editable && hasDocs);
+    }
+
+    /**
+     * Stores the changes of the shown entry. Shows an error message if the input is invalid or the
+     * entry could not be saved.
+     *
+     * @return true if the entry has been saved or there was nothing to save
+     */
+    public boolean save() {
+        if (this.event == null || !this.dirty) {
+            return true;
+        }
+        if (this.readOnly) {
+            return false;
+        }
+        ArchiveFileBean caseDto = this.listener == null ? null : this.listener.getCase();
+        if (caseDto == null || caseDto.getId() == null) {
+            return false;
+        }
+        boolean isEvent = this.event.hasEndDateAndTime();
+        SimpleDateFormat dformat = new SimpleDateFormat("dd.MM.yyyy HH:mm");
+        dformat.setLenient(false);
+        Date beginDate;
+        try {
+            beginDate = dformat.parse(this.txtBeginDate.getText().trim() + " " + (isEvent ? this.cmbBeginTime.getEditor().getItem().toString().trim() : "00:00"));
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Ungültiges Beginndatum / Zeit", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+        Date endDate;
+        try {
+            if (isEvent) {
+                String endDateText = this.txtEndDate.getText().trim().isEmpty() ? this.txtBeginDate.getText().trim() : this.txtEndDate.getText().trim();
+                endDate = dformat.parse(endDateText + " " + this.cmbEndTime.getEditor().getItem().toString().trim());
+            } else {
+                endDate = dformat.parse(this.txtBeginDate.getText().trim() + " 23:59");
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Ungültiges Enddatum / Zeit", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+        if (endDate.getTime() - beginDate.getTime() <= 0) {
+            JOptionPane.showMessageDialog(this, "Angaben ungültig - Eintrag endet vor Start oder Termin dauert 0 Minuten?", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+            return false;
+        }
+
+        Date oldBegin = this.event.getBeginDate();
+        Date oldEnd = this.event.getEndDate();
+        ArchiveFileReviewsBean target = new ArchiveFileReviewsBean();
+        target.setId(this.event.getId());
+        target.setArchiveFileKey(this.event.getArchiveFileKey());
+        target.setEventType(this.event.getEventType());
+        target.setDone(this.chkDone.isSelected());
+        target.setBeginDate(beginDate);
+        target.setEndDate(endDate);
+        target.setSummary(nonNull(this.cmbSummary.getEditor().getItem() == null ? null : this.cmbSummary.getEditor().getItem().toString()));
+        target.setDescription(this.taDescription.getText());
+        target.setLocation(isEvent ? this.txtLocation.getText() : this.event.getLocation());
+        target.setAssignee(this.cmbAssignee.getSelectedItem() == null ? "" : this.cmbAssignee.getSelectedItem().toString());
+        target.setCalendarSetup(this.calendarSelectionButton.getSelectedSetup() != null ? this.calendarSelectionButton.getSelectedSetup() : this.event.getCalendarSetup());
+        target.setReminderMinutes(isEvent ? this.reminderMinutes : -1);
+
+        if (!CalendarUtils.checkForConflicts(SwingUtilities.getWindowAncestor(this), target)) {
+            return false;
+        }
+        try {
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+            ArchiveFileReviewsBean saved = locator.lookupCalendarServiceRemote().updateReview(caseDto.getId(), target);
+            this.dirty = false;
+            List<CalendarDocumentLinkDTO> links = new ArrayList<>();
+            for (int i = 0; i < this.lstDocuments.getModel().getSize(); i++) {
+                links.add(this.lstDocuments.getModel().getElementAt(i));
+            }
+            this.setEntry(saved, links);
+            EventBroker eb = EventBroker.getInstance();
+            eb.publishEvent(new ReviewUpdatedEvent(oldBegin, oldEnd, saved));
+            eb.publishEvent(new CasesChangedEvent());
+            return true;
+        } catch (Exception ex) {
+            log.error("Error updating calendar entry " + this.event.getId(), ex);
+            JOptionPane.showMessageDialog(this, "Fehler beim Speichern: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+            EditorsRegistry.getInstance().clearStatus();
+            return false;
+        }
+    }
+
+    /**
+     * Drops unsaved changes and shows the stored values of the entry again.
+     */
+    public void discardChanges() {
+        this.dirty = false;
+        this.loadFields();
+        this.updateButtons();
     }
 
     private List<String> selectedDocumentIds() {
@@ -843,12 +1120,37 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
     @SuppressWarnings("unchecked")
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
+        java.awt.GridBagConstraints gridBagConstraints;
 
-        pnlHeader = new javax.swing.JPanel();
+        pnlEdit = new javax.swing.JPanel();
         lblTitle = new javax.swing.JLabel();
+        chkDone = new javax.swing.JCheckBox();
+        lblSummaryCaption = new javax.swing.JLabel();
+        cmbSummary = new javax.swing.JComboBox();
+        lblBeginCaption = new javax.swing.JLabel();
+        pnlBegin = new javax.swing.JPanel();
+        txtBeginDate = new javax.swing.JTextField();
+        cmdBeginDate = new javax.swing.JButton();
+        cmbBeginTime = new javax.swing.JComboBox<>();
+        lblEndCaption = new javax.swing.JLabel();
+        pnlEnd = new javax.swing.JPanel();
+        txtEndDate = new javax.swing.JTextField();
+        cmdEndDate = new javax.swing.JButton();
+        cmbEndTime = new javax.swing.JComboBox<>();
+        cmdReminder = new javax.swing.JButton();
+        lblLocationCaption = new javax.swing.JLabel();
+        txtLocation = new javax.swing.JTextField();
+        lblAssigneeCaption = new javax.swing.JLabel();
+        cmbAssignee = new javax.swing.JComboBox();
+        lblCalendarCaption = new javax.swing.JLabel();
+        calendarSelectionButton = new com.jdimension.jlawyer.client.calendar.CalendarSelectionButton();
         lblInfo = new javax.swing.JLabel();
+        lblDescriptionCaption = new javax.swing.JLabel();
         scrollDescription = new javax.swing.JScrollPane();
         taDescription = new javax.swing.JTextArea();
+        pnlEditActions = new javax.swing.JPanel();
+        cmdDiscard = new javax.swing.JButton();
+        cmdSave = new javax.swing.JButton();
         pnlDocuments = new javax.swing.JPanel();
         lblDocuments = new javax.swing.JLabel();
         scrollDocuments = new javax.swing.JScrollPane();
@@ -860,26 +1162,234 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
 
         setLayout(new java.awt.BorderLayout(0, 6));
 
-        pnlHeader.setOpaque(false);
-        pnlHeader.setLayout(new java.awt.BorderLayout(0, 2));
+        pnlEdit.setOpaque(false);
+        pnlEdit.setLayout(new java.awt.GridBagLayout());
 
         lblTitle.setFont(lblTitle.getFont().deriveFont(lblTitle.getFont().getStyle() | java.awt.Font.BOLD));
         lblTitle.setText("kein Kalendereintrag ausgewählt");
-        pnlHeader.add(lblTitle, java.awt.BorderLayout.NORTH);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(lblTitle, gridBagConstraints);
+
+        chkDone.setText("erledigt");
+        chkDone.setOpaque(false);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(chkDone, gridBagConstraints);
+
+        lblSummaryCaption.setText("Grund:");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(lblSummaryCaption, gridBagConstraints);
+
+        cmbSummary.setEditable(true);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(cmbSummary, gridBagConstraints);
+
+        lblBeginCaption.setText("von:");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(lblBeginCaption, gridBagConstraints);
+
+        pnlBegin.setOpaque(false);
+        pnlBegin.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+
+        txtBeginDate.setColumns(8);
+        pnlBegin.add(txtBeginDate);
+
+        cmdBeginDate.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/schedule.png"))); // NOI18N
+        cmdBeginDate.setToolTipText("Datum auswählen");
+        cmdBeginDate.setMargin(new java.awt.Insets(2, 4, 2, 4));
+        cmdBeginDate.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdBeginDateActionPerformed(evt);
+            }
+        });
+        pnlBegin.add(cmdBeginDate);
+
+        cmbBeginTime.setEditable(true);
+        pnlBegin.add(cmbBeginTime);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        pnlEdit.add(pnlBegin, gridBagConstraints);
+
+        lblEndCaption.setText("bis:");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(lblEndCaption, gridBagConstraints);
+
+        pnlEnd.setOpaque(false);
+        pnlEnd.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+
+        txtEndDate.setColumns(8);
+        pnlEnd.add(txtEndDate);
+
+        cmdEndDate.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/schedule.png"))); // NOI18N
+        cmdEndDate.setToolTipText("Datum auswählen");
+        cmdEndDate.setMargin(new java.awt.Insets(2, 4, 2, 4));
+        cmdEndDate.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdEndDateActionPerformed(evt);
+            }
+        });
+        pnlEnd.add(cmdEndDate);
+
+        cmbEndTime.setEditable(true);
+        pnlEnd.add(cmbEndTime);
+
+        cmdReminder.setToolTipText("Erinnerung");
+        cmdReminder.setMargin(new java.awt.Insets(2, 4, 2, 4));
+        pnlEnd.add(cmdReminder);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        pnlEdit.add(pnlEnd, gridBagConstraints);
+
+        lblLocationCaption.setText("Ort:");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(lblLocationCaption, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 0.5;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(txtLocation, gridBagConstraints);
+
+        lblAssigneeCaption.setText("verantwortlich:");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(lblAssigneeCaption, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 0.5;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(cmbAssignee, gridBagConstraints);
+
+        lblCalendarCaption.setText("Kalender:");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 4;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(lblCalendarCaption, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 4;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(calendarSelectionButton, gridBagConstraints);
 
         lblInfo.setText(" ");
-        pnlHeader.add(lblInfo, java.awt.BorderLayout.CENTER);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 4;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(lblInfo, gridBagConstraints);
 
-        taDescription.setEditable(false);
+        lblDescriptionCaption.setText("Beschreibung:");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 5;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(lblDescriptionCaption, gridBagConstraints);
+
         taDescription.setColumns(20);
         taDescription.setLineWrap(true);
         taDescription.setRows(3);
         taDescription.setWrapStyleWord(true);
         scrollDescription.setViewportView(taDescription);
 
-        pnlHeader.add(scrollDescription, java.awt.BorderLayout.SOUTH);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 5;
+        gridBagConstraints.gridwidth = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEdit.add(scrollDescription, gridBagConstraints);
 
-        add(pnlHeader, java.awt.BorderLayout.NORTH);
+        pnlEditActions.setOpaque(false);
+        pnlEditActions.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 4, 0));
+
+        cmdDiscard.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/cancel.png"))); // NOI18N
+        cmdDiscard.setText("Verwerfen");
+        cmdDiscard.setToolTipText("Änderungen am Kalendereintrag verwerfen");
+        cmdDiscard.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdDiscardActionPerformed(evt);
+            }
+        });
+        pnlEditActions.add(cmdDiscard);
+
+        cmdSave.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/agt_action_success.png"))); // NOI18N
+        cmdSave.setText("Speichern");
+        cmdSave.setToolTipText("Änderungen am Kalendereintrag speichern");
+        cmdSave.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdSaveActionPerformed(evt);
+            }
+        });
+        pnlEditActions.add(cmdSave);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 6;
+        gridBagConstraints.gridwidth = 4;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        pnlEdit.add(pnlEditActions, gridBagConstraints);
+
+        add(pnlEdit, java.awt.BorderLayout.NORTH);
 
         pnlDocuments.setOpaque(false);
         pnlDocuments.setLayout(new java.awt.BorderLayout(0, 4));
@@ -950,7 +1460,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         }
         List<String> ids = this.selectedDocumentIds();
         if (ids.isEmpty()) {
-            javax.swing.JOptionPane.showMessageDialog(this, "Bitte zuerst die Dokumente auswählen, deren Verknüpfung entfernt werden soll.", "Hinweis", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Bitte zuerst die Dokumente auswählen, deren Verknüpfung entfernt werden soll.", "Hinweis", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         this.listener.removeDocumentLinks(this.event, ids);
@@ -967,19 +1477,66 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         }
     }//GEN-LAST:event_lstDocumentsMouseClicked
 
+    private void cmdBeginDateActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdBeginDateActionPerformed
+        String before = this.txtBeginDate.getText();
+        MultiCalDialog dlg = new MultiCalDialog(this.txtBeginDate, EditorsRegistry.getInstance().getMainWindow(), true);
+        dlg.setVisible(true);
+        // the end follows the begin as long as both were on the same day
+        if (this.txtEndDate.getText().isEmpty() || this.txtEndDate.getText().equals(before)) {
+            this.txtEndDate.setText(this.txtBeginDate.getText());
+        }
+    }//GEN-LAST:event_cmdBeginDateActionPerformed
+
+    private void cmdEndDateActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdEndDateActionPerformed
+        MultiCalDialog dlg = new MultiCalDialog(this.txtEndDate, EditorsRegistry.getInstance().getMainWindow(), true);
+        dlg.setVisible(true);
+    }//GEN-LAST:event_cmdEndDateActionPerformed
+
+    private void cmdSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSaveActionPerformed
+        this.save();
+    }//GEN-LAST:event_cmdSaveActionPerformed
+
+    private void cmdDiscardActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdDiscardActionPerformed
+        this.discardChanges();
+    }//GEN-LAST:event_cmdDiscardActionPerformed
+
     // Variables declaration - do not modify//GEN-BEGIN:variables
+    private com.jdimension.jlawyer.client.calendar.CalendarSelectionButton calendarSelectionButton;
+    private javax.swing.JCheckBox chkDone;
+    private javax.swing.JComboBox cmbAssignee;
+    private javax.swing.JComboBox<String> cmbBeginTime;
+    private javax.swing.JComboBox<String> cmbEndTime;
+    private javax.swing.JComboBox cmbSummary;
+    private javax.swing.JButton cmdBeginDate;
+    private javax.swing.JButton cmdDiscard;
+    private javax.swing.JButton cmdEndDate;
     private javax.swing.JButton cmdLinkDocuments;
+    private javax.swing.JButton cmdReminder;
     private javax.swing.JButton cmdRemoveLinks;
+    private javax.swing.JButton cmdSave;
     private javax.swing.JButton cmdShowInCase;
+    private javax.swing.JLabel lblAssigneeCaption;
+    private javax.swing.JLabel lblBeginCaption;
+    private javax.swing.JLabel lblCalendarCaption;
+    private javax.swing.JLabel lblDescriptionCaption;
     private javax.swing.JLabel lblDocuments;
+    private javax.swing.JLabel lblEndCaption;
     private javax.swing.JLabel lblInfo;
+    private javax.swing.JLabel lblLocationCaption;
+    private javax.swing.JLabel lblSummaryCaption;
     private javax.swing.JLabel lblTitle;
     private javax.swing.JList<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO> lstDocuments;
+    private javax.swing.JPanel pnlBegin;
     private javax.swing.JPanel pnlDocumentActions;
     private javax.swing.JPanel pnlDocuments;
-    private javax.swing.JPanel pnlHeader;
+    private javax.swing.JPanel pnlEdit;
+    private javax.swing.JPanel pnlEditActions;
+    private javax.swing.JPanel pnlEnd;
     private javax.swing.JScrollPane scrollDescription;
     private javax.swing.JScrollPane scrollDocuments;
     private javax.swing.JTextArea taDescription;
+    private javax.swing.JTextField txtBeginDate;
+    private javax.swing.JTextField txtEndDate;
+    private javax.swing.JTextField txtLocation;
     // End of variables declaration//GEN-END:variables
 }

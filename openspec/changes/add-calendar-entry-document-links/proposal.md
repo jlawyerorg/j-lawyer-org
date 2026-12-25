@@ -35,7 +35,8 @@ as sending the wrong draft.
     after a warning.
 - **Case calendar tab becomes a master-detail view.** The entry table stays on top. Below it a
   detail panel shows the selected entry in full, including its multi-line description, which
-  the table cannot display, and the list of linked documents. It offers no actions on the
+  the table cannot display, lets the user edit all attributes of the entry inline, and lists
+  the linked documents. It offers no actions on the
   documents themselves. "In Akte zeigen" switches to the document tab with the calendar entry
   filter set and the linked documents preselected. All document actions, such as beA or
   e-mail in original format or as PDF, fax and print, then run unchanged from the regular

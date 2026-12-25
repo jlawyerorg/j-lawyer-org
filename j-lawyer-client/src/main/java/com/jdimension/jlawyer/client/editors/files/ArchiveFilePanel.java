@@ -11598,6 +11598,11 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         });
         this.calendarEntryDetailPanel.setListener(new CalendarEntryDetailPanel.Listener() {
             @Override
+            public ArchiveFileBean getCase() {
+                return dto;
+            }
+
+            @Override
             public void showLinkedDocumentsInCase(ArchiveFileReviewsBean event, List<String> selectedDocumentIds) {
                 showDocumentsOfCalendarEntry(event, selectedDocumentIds);
             }
@@ -11771,17 +11776,27 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     }
 
     private void updateCalendarEntryDetail() {
+        ArchiveFileReviewsBean selected = null;
         int row = this.tblReviewReasons.getSelectedRow();
-        if (row < 0 || this.tblReviewReasons.getSelectedRowCount() != 1) {
-            this.calendarEntryDetailPanel.setEntry(null, null);
-            return;
+        if (row >= 0 && this.tblReviewReasons.getSelectedRowCount() == 1) {
+            Object cell = this.tblReviewReasons.getValueAt(row, ArchiveFileReviewReasonsTableModel.COLUMN_EVENT);
+            if (cell instanceof ArchiveFileReviewsBean) {
+                selected = (ArchiveFileReviewsBean) cell;
+            }
         }
-        Object cell = this.tblReviewReasons.getValueAt(row, ArchiveFileReviewReasonsTableModel.COLUMN_EVENT);
-        if (cell instanceof ArchiveFileReviewsBean) {
-            ArchiveFileReviewsBean ev = (ArchiveFileReviewsBean) cell;
-            this.calendarEntryDetailPanel.setEntry(ev, this.eventDocumentLinks.get(ev.getId()));
-        } else {
+        ArchiveFileReviewsBean shown = this.calendarEntryDetailPanel.getEntry();
+        boolean otherEntry = shown == null || selected == null || shown.getId() == null || !shown.getId().equals(selected.getId());
+        if (otherEntry && this.calendarEntryDetailPanel.isDirty()) {
+            int answer = JOptionPane.showConfirmDialog(this, "Die Änderungen am Kalendereintrag \"" + StringUtils.nonNull(shown.getSummary()) + "\" wurden noch nicht gespeichert. Jetzt speichern?", "Kalendereintrag", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (answer == JOptionPane.YES_OPTION) {
+                this.calendarEntryDetailPanel.save();
+            }
+            this.calendarEntryDetailPanel.discardChanges();
+        }
+        if (selected == null) {
             this.calendarEntryDetailPanel.setEntry(null, null);
+        } else {
+            this.calendarEntryDetailPanel.setEntry(selected, this.eventDocumentLinks.get(selected.getId()));
         }
     }
 

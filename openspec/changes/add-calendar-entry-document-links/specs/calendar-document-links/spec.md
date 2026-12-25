@@ -139,12 +139,25 @@ Deleting a calendar entry SHALL delete the entry and its links but never the doc
 - **THEN** its links are kept and still shown
 
 ### Requirement: Case Calendar Master-Detail View
-The calendar tab of a case SHALL present the entry table as the master and a detail panel for the selected entry below it. The detail panel SHALL show all fields of the entry, including the complete multi-line description, and the list of linked documents. The divider position SHALL be persisted per user.
+The calendar tab of a case SHALL present the entry table as the master and a detail panel for the selected entry below it. The detail panel SHALL show all fields of the entry, including the complete multi-line description, and the list of linked documents. It SHALL allow editing all attributes that the edit dialog allows editing, and SHALL store them only on explicit save. The divider position SHALL be persisted per user.
 
 #### Scenario: Selecting an entry
 - **WHEN** a user selects an entry in the calendar table of a case
 - **THEN** the detail panel shows its type, summary, dates, location, calendar, assignee, creator, status and the full description with line breaks
 - **AND** it lists the linked documents that are not in the recycle bin
+
+#### Scenario: Editing an entry in the detail panel
+- **WHEN** a user changes summary, dates, times, location, assignee, calendar, reminder, description or status in the detail panel and clicks "Speichern"
+- **THEN** the entry is stored with the same validation and conflict check as in the edit dialog
+- **AND** the calendar table and all other views show the changed entry
+
+#### Scenario: Unsaved changes when selecting another entry
+- **WHEN** a user has unsaved changes in the detail panel and selects another entry
+- **THEN** the client asks whether to save the changes, and saves or discards them according to the answer
+
+#### Scenario: Read-only case
+- **WHEN** the case is read-only or archived
+- **THEN** the fields of the detail panel cannot be edited and links cannot be changed
 
 #### Scenario: No selection
 - **WHEN** no entry is selected

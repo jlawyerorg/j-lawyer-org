@@ -52,9 +52,10 @@
 
 - [x] 5.1 Rework the calendar tab in `ArchiveFilePanel` (+ `.form`) into a vertical split pane
       (table above, detail below), and persist the divider in `ClientSettings`
-- [x] 5.2 New `CalendarEntryDetailPanel` (+ `.form`): entry fields, wrapping read-only
-      description, read-only linked document list, buttons "In Akte zeigen", "Verknüpfen…",
-      "Entfernen" (no document actions, D5)
+- [x] 5.2 New `CalendarEntryDetailPanel` (+ `.form`): inline editing of all entry attributes
+      with "Speichern"/"Verwerfen" and a save prompt on selection change, read-only linked
+      document list, buttons "In Akte zeigen", "Verknüpfen…", "Entfernen" (no document
+      actions, D5)
 - [x] 5.3 Load links once per case via `getDocumentLinksForCase` in
       `ArchiveFileDetailLoadAction`, and show a paperclip column or icon in the case calendar
       table

@@ -99,10 +99,14 @@ existing notification is sent as today.
 ### D5 Client: master-detail in the case calendar tab, no own document actions
 The calendar tab becomes a vertical `JSplitPane`: the existing table is the master on top,
 and a new `CalendarEntryDetailPanel` (own `.form`) is the detail below. The divider
-position is persisted in `ClientSettings` like other split panes. The detail panel shows
-type, summary, dates, location, calendar, assignee, creator and status, the description
-in a read-only, wrapping, scrollable text area, and a read-only list of the linked documents
-with icons, names and folders.
+position is persisted in `ClientSettings` like other split panes. The detail panel is an
+inline editor for the entry: summary, begin and end (date and time), location, assignee,
+calendar, reminder, description and status can be changed and are stored with
+"Speichern" (same validation and conflict check as `EditOrDuplicateEventDialog`, then
+`updateReview` without link changes); "Verwerfen" restores the stored values. Type and
+creator are shown read-only. Selecting another entry with unsaved changes asks whether to
+save them. Below the fields it shows a read-only list of the linked documents with icons,
+names and folders.
 
 The detail panel deliberately offers **no actions on the documents themselves**. Its only
 document-related controls are:
