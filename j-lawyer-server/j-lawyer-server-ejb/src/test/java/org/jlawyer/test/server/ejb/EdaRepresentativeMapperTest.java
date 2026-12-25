@@ -832,6 +832,19 @@ public class EdaRepresentativeMapperTest {
     }
 
     @Test
+    public void zeroDisbursementsAreNeverWrittenBecauseTheyWouldWaiveTheFlatRate() throws Exception {
+        // Satzbeschreibung C10, Fussnote 2: "Eintragung 0,00 bedeutet hier Verzicht auf Auslagen
+        // (7001 und 7002 VV RVG)!" - leer laesst die Pauschale dem Gericht
+        EdaProcessRepresentative rep = firm();
+        rep.setDisbursements(BigDecimal.ZERO);
+        rep.setOrderDate(new java.util.Date());
+
+        EdaRecord c10 = recordOf(mapper.map(rep, true), "C10");
+
+        assertNull(c10.get("ASPVMBAUSL"));
+    }
+
+    @Test
     public void theRvgFieldsStayEmptyForSomebodyNotPaidUnderTheRvg() throws Exception {
         EdaProcessRepresentative collector = firm();
         collector.setSalutation(EdaProcessRepresentative.Salutation.INKASSODIENSTLEISTER);
@@ -844,7 +857,7 @@ public class EdaRepresentativeMapperTest {
         assertNull("a collection service is not paid under the RVG", c10.get("ASPVMBAUSL"));
         assertNull("and has nothing to set off against a fee it does not earn",
                 c10.get("VV2300MBET"));
-        assertEquals("the recoverable amount under § 13b Abs. 1 RDG is its own field",
+        assertEquals("the recoverable amount under § 13e RDG is its own field",
                 "28000", c10.get("IKUBET"));
     }
 

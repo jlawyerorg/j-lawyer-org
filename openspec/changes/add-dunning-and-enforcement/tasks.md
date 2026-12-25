@@ -278,7 +278,7 @@
       correspond to them one for one, which makes the mapping a lookup rather than a judgement — and
       a necessary one, since a court decides differently on a reminder charge than on collection
       costs. No record area of Satzart 01 is left unmapped
-- [ ] 3.12a **Offene Frage: der Auslagenbetrag des Prozessbevollmächtigten (`ASPVMBAUSL`, Satz
+- [x] 3.12a **Offene Frage: der Auslagenbetrag des Prozessbevollmächtigten (`ASPVMBAUSL`, Satz
       C10).** Das Feld wird von uns nie gefüllt. Der Erzeuger könnte es — `EdaRepresentativeMapper`
       schreibt es aus `EdaProcessRepresentative.disbursements`, richtig beschränkt auf Fälle, in
       denen das RVG gilt —, aber nichts setzt diesen Wert: `DunningService.representativeOf()` lässt
@@ -305,6 +305,21 @@
       *Gefunden* beim Gegenlesen der Testdatei vom 02.10.2026 — durch einen satzartweisen Vergleich
       gegen die Referenzdateien, der zugleich zeigte, dass genau dieser Vergleich im Build fehlt
       (siehe `eda/reference/README.md`, Abschnitt „Was damit gebaut wird")
+      *Geklärt am 26.12.2026 aus der Satzbeschreibung* (EDA-SB Satzart 01, Format 4.0.00, C10 Feld 6,
+      Stand 27.10.2026), ohne Rückfrage beim Gericht (Ticket #3892 geschlossen): „Auslagenbetrag -
+      nur wenn abweichend von Pauschale nach Nr. 7002 VV RVG", zulässig nur bei Anrede 1, 2, 3, 5, 6,
+      7, und Fußnote 2: „Achtung: Eintragung 0,00 bedeutet hier Verzicht auf Auslagen (7001 und
+      7002 VV RVG)!" Leer heißt also: das Gericht setzt die Pauschale selbst an. Die Datenübersicht
+      des Online-Mahnantrags beschriftet das Feld genauso („Abweichende Auslagen von Nr. 7002 VV
+      RVG"); die 12,00 € der Referenzdateien 01-09 sind eine Testeingabe in diesem Feld, nicht die
+      Pauschale, und deshalb kein Widerspruch zu „Auslagen/Nebenforderungen: keine".
+      *Entscheidung:* keine Eingabe dafür. Leer ist der Regelfall und richtig; konkrete Auslagen
+      über 20 € im Mahnverfahren kommen praktisch nicht vor. Festgeschrieben ist dagegen der Schutz
+      vor dem versehentlichen Verzicht: `EdaRepresentativeMapper` schreibt `ASPVMBAUSL` nur bei einem
+      Betrag über null (`zeroDisbursementsAreNeverWrittenBecauseTheyWouldWaiveTheFlatRate`). Die
+      Beschriftung im EDA-Viewer heißt jetzt „Abweichende Auslagen (statt Pauschale Nr. 7002 VV
+      RVG)". Nebenbei: C10 steht in der Satzbeschreibung jetzt auf 27.10.2026; geändert wurde nur der
+      Verweis in Feld 9 (§ 13b → § 13e RDG), der Satzaufbau nicht - im Code nachgezogen.
 - [x] 3.13 Structural verifier (record length, framing, record order, per-area frequency, trailer
       counts, character set) with violations reported per record and field
 - [x] 3.14 `AppUserBean` lawyer identification number (Kennziffer) with migration and the user
@@ -1554,7 +1569,7 @@
       every save, so anyone working on the third had to find it again each time; the shown procedure
       now survives a reload. And a newly created procedure was not the one shown afterwards — it is
       now.
-- [ ] 5.3c The salutation key for a GmbH & Co. KG / UG & Co. KG — the official sources disagree.
+- [x] 5.3c The salutation key for a GmbH & Co. KG / UG & Co. KG — the official sources disagree.
       `EdaPartyMapper.salutationKey` derives the key itself: 1/2/0 from the contact's form of
       address, key 4 when the legal form reads like `GmbH & Co…` or `UG & Co…` (`isGmbHCoKg`),
       otherwise no key and the legal form in its own field. For key 4 the legal form field is left
@@ -1577,6 +1592,15 @@
       code stays as it is. It follows the format description literally, and whether the
       replacement would be safer is unknown. Only applications for or against a GmbH & Co. KG or
       UG & Co. KG are affected.
+      *Closed on 26.12.2026, and settled the same day from the Satzbeschreibung itself* (EDA-SB
+      Satzart 01, format 4.0.00, C02/C13 and worked example 01): `ASANR` "Außer bei «B» nur
+      alternativ zum Feld ASRF", `ASRF` "nur alternativ zu Feld ASANR belegen", and the worked
+      example for a GmbH & Co KG has `AGANR` 4 and `AGRF` "Feld bleibt leer". Both forms are
+      admissible - exactly one of key and legal form - and ours is the one of the worked example;
+      the courts' wizard uses the other. No question to the court is needed; issue #3892 is closed.
+      The ignored test became `aGmbHCoKgTakesOneOfTheTwoFormsTheSatzbeschreibungAllows`: it checks
+      reference file `03` and our file against the rule (one of the two, never both, key B
+      excepted) and ours in addition against the worked example. The code is unchanged.
 - [x] 3.21 Conformance against real files of the dunning courts. Twelve applications were produced
       through the Online-Mahnantrag under a real Kennziffer and are kept in
       `src/test/resources/eda/reference` with the instructions that made them

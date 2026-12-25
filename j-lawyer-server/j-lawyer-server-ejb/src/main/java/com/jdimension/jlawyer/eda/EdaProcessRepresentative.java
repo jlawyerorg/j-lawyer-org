@@ -951,8 +951,9 @@ public class EdaProcessRepresentative {
     }
 
     /**
-     * Disbursements, stated only where they differ from the flat rate of Nr. 7002 VV RVG. An
-     * explicit 0,00 is not "nothing to declare" but a waiver of disbursements.
+     * Disbursements, stated only where they differ from the flat rate of Nr. 7002 VV RVG. In the
+     * format an explicit 0,00 is not "nothing to declare" but a waiver of disbursements; the
+     * mapper therefore writes only an amount above zero.
      *
      * @return the disbursements, or null to leave the flat rate to the court
      */
@@ -1001,7 +1002,7 @@ public class EdaProcessRepresentative {
 
     /**
      * A fee that departs from the statutory one: for a collection service the recoverable amount
-     * under § 13b Abs. 1 RDG, for a lawyer a lower agreed fee under § 4 Abs. 2 RVG. Zero means the
+     * under § 13e RDG, for a lawyer a lower agreed fee under § 4 Abs. 2 RVG. Zero means the
      * fee is waived, which is why it is not the same as leaving the field empty.
      *
      * @return the departing fee, or null for the statutory one
