@@ -674,7 +674,9 @@ import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.Invoice;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import java.io.File;
-import java.io.FileWriter;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -886,6 +888,23 @@ public class FileConverter {
         return url;
     }
     
+    /**
+     * Writes intermediate HTML to a temporary file, always encoded as UTF-8.
+     * The platform default must not be used: with Java 17 it is Cp1252 on
+     * Windows, which turns umlauts into placeholders during PDF conversion.
+     *
+     * @param prefix prefix of the temporary file's name
+     * @param html the HTML to write
+     * @return the temporary file, deleted when the client exits
+     * @throws IOException if the file cannot be written
+     */
+    static File createHtmlTempFile(String prefix, String html) throws IOException {
+        File htmlFile = File.createTempFile(prefix, ".html");
+        htmlFile.deleteOnExit();
+        Files.write(htmlFile.toPath(), html.getBytes(StandardCharsets.UTF_8));
+        return htmlFile;
+    }
+
     protected String md2pdf(String url) throws Exception {
         if (url.toLowerCase().endsWith(".md")) {
 
@@ -899,10 +918,7 @@ public class FileConverter {
             String html = parser.getHTML();
             html=html.replace("�", "");
             if (html != null) {
-                File outputFile = File.createTempFile(url.substring(0, url.toLowerCase().lastIndexOf(".md")), ".html");
-                FileWriter fw=new FileWriter(outputFile);
-                fw.write(html);
-                fw.close();
+                File outputFile = createHtmlTempFile(url.substring(0, url.toLowerCase().lastIndexOf(".md")), html);
                 return convertToPDF(outputFile.getAbsolutePath());
             }
             

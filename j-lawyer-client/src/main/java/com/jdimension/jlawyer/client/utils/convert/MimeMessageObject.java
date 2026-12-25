@@ -110,7 +110,16 @@ class MimeMessageObject {
     }
 
     public Charset getCharset() {
-        return Charset.forName(this.contentType.getParameter(CHARSET));
+        String charset = this.contentType.getParameter(CHARSET);
+        if (isBlank(charset)) {
+            return UTF_8;
+        }
+        try {
+            return Charset.forName(charset);
+        } catch (IllegalArgumentException e) {
+            log.warn("mail declares unknown charset '" + charset + "' - using UTF-8");
+            return UTF_8;
+        }
     }
 
     private String createHtmlBody(Part part) throws Exception {

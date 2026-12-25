@@ -9,6 +9,7 @@ import org.jsoup.nodes.Element;
 import javax.mail.MessagingException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
@@ -145,6 +146,10 @@ public class ParserUtil {
         }
 
         
+        // the result is always written as UTF-8, regardless of the charset of the mail
+        document.select("meta[http-equiv=Content-Type], meta[charset]").remove();
+        document.charset(StandardCharsets.UTF_8);
+
         //renderer.setDocumentFromString(document.html());
         return document.html();
     }

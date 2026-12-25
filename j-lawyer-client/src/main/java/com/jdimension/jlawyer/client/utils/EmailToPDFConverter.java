@@ -718,7 +718,14 @@ public class EmailToPDFConverter {
         return attachmentsAsPdf;
     }
     
-    public static String convertToPdf(String emlFile) throws Exception {
+    /**
+     * Renders a mail to the intermediate HTML file that is then converted to PDF.
+     *
+     * @param emlFile path of the .eml file
+     * @return temporary HTML file, UTF-8 encoded and declared as such
+     * @throws Exception if the mail cannot be parsed or the file cannot be written
+     */
+    public static File convertToHtmlFile(String emlFile) throws Exception {
         
         File file = new File(emlFile);
         byte[] content=FileUtils.readFile(file);
@@ -727,9 +734,12 @@ public class EmailToPDFConverter {
         List<String> attachmentNames=EmailUtils.getAttachmentNames(message.getContent());
         
         String html=new ParserUtil(emlFile, true, true).convertToFullHtml(attachmentNames);
-        File htmlTemp=File.createTempFile(emlFile, ".html");
-        htmlTemp.deleteOnExit();
-        FileUtils.writeFile(htmlTemp, html.getBytes());
+        return FileConverter.createHtmlTempFile(emlFile, html);
+    }
+    
+    public static String convertToPdf(String emlFile) throws Exception {
+        
+        File htmlTemp=convertToHtmlFile(emlFile);
         FileConverter conv=FileConverter.getInstance();
         String fileOutUrl= conv.convertToPDF(htmlTemp.getAbsolutePath());
         File fileOut=new File(fileOutUrl);
