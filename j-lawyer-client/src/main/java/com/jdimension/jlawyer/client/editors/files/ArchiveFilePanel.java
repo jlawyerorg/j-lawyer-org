@@ -877,6 +877,14 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     private boolean readOnly = false;
 
+    // links between calendar entries of this case and its documents: event id -> linked documents
+    private volatile Map<String, List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO>> eventDocumentLinks = new HashMap<>();
+    // calendar entries the document list is currently filtered on, empty if the filter is inactive
+    private final Set<String> calendarFilterEventIds = new LinkedHashSet<>();
+    // documents to select once the running document search has finished
+    private List<String> pendingDocumentSelection = null;
+    private javax.swing.Timer eventLinksRefreshTimer = null;
+
     // if ENTER is used to confirm a dialog / JOptionPane, the ENTER is routed to the checkbox of this panel again, causing the document to be opened
     // workaround: remember when last popup has been closed and compare timestamps to decide whether or not to open the document
     private long lastPopupClosed = 0;
@@ -1159,6 +1167,11 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.splitNotes.setDividerLocation(170);
         ComponentUtils.restoreSplitPane(splitNotes, this.getClass(), "splitNotes");
         ComponentUtils.persistSplitPane(splitNotes, this.getClass(), "splitNotes");
+
+        this.splitReviews.setDividerLocation(0.6d);
+        ComponentUtils.restoreSplitPane(splitReviews, this.getClass(), "splitReviews");
+        ComponentUtils.persistSplitPane(splitReviews, this.getClass(), "splitReviews");
+        this.initCalendarEntryDetails();
 
         BoxLayout boxLayout = new BoxLayout(this.pnlInvoices, BoxLayout.Y_AXIS);
         this.pnlInvoices.setLayout(boxLayout);
@@ -2510,6 +2523,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.mnuToggleFavorite.setEnabled(!readOnly && !archived);
         this.tblHistory.setEnabled(!readOnly && !archived);
         this.tblReviewReasons.setEnabled(!readOnly && !archived);
+        this.calendarEntryDetailPanel.setReadOnly(readOnly || archived);
         this.txtClaimNumber.setEnabled(!readOnly && !archived);
         this.txtClaimValue.setEnabled(!readOnly && !archived);
         // the server calculates this
@@ -3480,6 +3494,32 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     public void selectEvent(String eventId) {
         this.tabPaneArchiveFile.setSelectedIndex(4);
+        if (eventId != null) {
+            this.selectCalendarEntry(eventId, 20);
+        }
+    }
+
+    /**
+     * Selects a calendar entry in the calendar tab. The case is loaded in the background, so the
+     * entry may not be in the table yet - then this retries a few times.
+     */
+    private void selectCalendarEntry(String eventId, int attemptsLeft) {
+        SwingUtilities.invokeLater(() -> {
+            for (int i = 0; i < this.tblReviewReasons.getRowCount(); i++) {
+                Object cell = this.tblReviewReasons.getValueAt(i, ArchiveFileReviewReasonsTableModel.COLUMN_EVENT);
+                if (cell instanceof ArchiveFileReviewsBean && eventId.equals(((ArchiveFileReviewsBean) cell).getId())) {
+                    this.tblReviewReasons.setRowSelectionInterval(i, i);
+                    this.tblReviewReasons.scrollRectToVisible(this.tblReviewReasons.getCellRect(i, 0, true));
+                    this.updateCalendarEntryDetail();
+                    return;
+                }
+            }
+            if (attemptsLeft > 0) {
+                javax.swing.Timer t = new javax.swing.Timer(250, ae -> this.selectCalendarEntry(eventId, attemptsLeft - 1));
+                t.setRepeats(false);
+                t.start();
+            }
+        });
     }
 
     public void selectFinance() {
@@ -3524,6 +3564,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         mnuDocumentHighlight2 = new javax.swing.JMenuItem();
         mnuToggleFavorite = new javax.swing.JMenuItem();
         mnuSendMessageForDocument = new javax.swing.JMenuItem();
+        mnuNewEventWithDocuments = new javax.swing.JMenuItem();
+        mnuLinkDocumentsToEvent = new javax.swing.JMenuItem();
         mnuRemoveDocument = new javax.swing.JMenuItem();
         jSeparator11 = new javax.swing.JPopupMenu.Separator();
         mnuPdfAndConvertActions = new javax.swing.JMenu();
@@ -3622,6 +3664,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         cmdClearSearch = new javax.swing.JButton();
         cmdAddNote = new javax.swing.JButton();
         cmdDocumentTagFilter = new javax.swing.JButton();
+        cmdCalendarEntryFilter = new javax.swing.JButton();
         splitDocumentsMain = new javax.swing.JSplitPane();
         tabsDocumentSide = new javax.swing.JTabbedPane();
         jScrollPane7 = new javax.swing.JScrollPane();
@@ -3694,8 +3737,10 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         cmdNewRvg = new javax.swing.JButton();
         tabReviews = new javax.swing.JPanel();
         jPanel9 = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
+        splitReviews = new javax.swing.JSplitPane();
         tblReviewReasonsPane = new javax.swing.JScrollPane();
         tblReviewReasons = new javax.swing.JTable();
+        calendarEntryDetailPanel = new com.jdimension.jlawyer.client.editors.files.CalendarEntryDetailPanel();
         newEventPanel = new com.jdimension.jlawyer.client.editors.files.NewEventPanel();
         tabTimesheets = new com.jdimension.jlawyer.client.ui.theme.SectionCardPanel();
         jLabel22 = new javax.swing.JLabel();
@@ -3978,6 +4023,25 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         });
         documentsPopup.add(mnuSendMessageForDocument);
+
+        mnuNewEventWithDocuments.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/calendar_day.png"))); // NOI18N
+        mnuNewEventWithDocuments.setText("Neuer Kalendereintrag…");
+        mnuNewEventWithDocuments.setToolTipText("neuen Kalendereintrag anlegen, der mit den ausgewählten Dokumenten verknüpft ist");
+        mnuNewEventWithDocuments.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                mnuNewEventWithDocumentsActionPerformed(evt);
+            }
+        });
+        documentsPopup.add(mnuNewEventWithDocuments);
+
+        mnuLinkDocumentsToEvent.setText("Mit Kalendereintrag verknüpfen…");
+        mnuLinkDocumentsToEvent.setToolTipText("ausgewählte Dokumente mit einem offenen Kalendereintrag dieser Akte verknüpfen");
+        mnuLinkDocumentsToEvent.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                mnuLinkDocumentsToEventActionPerformed(evt);
+            }
+        });
+        documentsPopup.add(mnuLinkDocumentsToEvent);
 
         mnuRemoveDocument.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/editdelete.png"))); // NOI18N
         mnuRemoveDocument.setText("löschen");
@@ -4722,6 +4786,14 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         });
 
+        cmdCalendarEntryFilter.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/calendar_day.png"))); // NOI18N
+        cmdCalendarEntryFilter.setToolTipText("Dokumente nach verknüpftem Kalendereintrag filtern");
+        cmdCalendarEntryFilter.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mousePressed(java.awt.event.MouseEvent evt) {
+                cmdCalendarEntryFilterMousePressed(evt);
+            }
+        });
+
         splitDocumentsMain.setDividerLocation(500);
 
         jScrollPane7.setHorizontalScrollBarPolicy(javax.swing.ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -4784,6 +4856,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(cmdDocumentTagFilter)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
+                        .add(cmdCalendarEntryFilter)
+                        .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(cmdClearSearch)
                         .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
                         .add(lblDocumentHits)
@@ -4815,7 +4889,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                         .add(cmdAddVoiceMemo)
                         .add(cmdAssistantGenerate)
                         .add(cmdReloadDocuments))
-                    .add(cmdDocumentTagFilter))
+                    .add(cmdDocumentTagFilter)
+                    .add(cmdCalendarEntryFilter))
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.UNRELATED)
                 .add(splitDocumentsMain, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, 768, Short.MAX_VALUE)
                 .addContainerGap())
@@ -5402,6 +5477,12 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         });
         tblReviewReasonsPane.setViewportView(tblReviewReasons);
 
+        splitReviews.setDividerLocation(400);
+        splitReviews.setOrientation(javax.swing.JSplitPane.VERTICAL_SPLIT);
+        splitReviews.setResizeWeight(0.6);
+        splitReviews.setLeftComponent(tblReviewReasonsPane);
+        splitReviews.setRightComponent(calendarEntryDetailPanel);
+
         org.jdesktop.layout.GroupLayout jPanel9Layout = new org.jdesktop.layout.GroupLayout(jPanel9);
         jPanel9.setLayout(jPanel9Layout);
         jPanel9Layout.setHorizontalGroup(
@@ -5410,14 +5491,14 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 .addContainerGap()
                 .add(newEventPanel, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.PREFERRED_SIZE)
                 .addPreferredGap(org.jdesktop.layout.LayoutStyle.RELATED)
-                .add(tblReviewReasonsPane, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, 706, Short.MAX_VALUE)
+                .add(splitReviews, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, 706, Short.MAX_VALUE)
                 .addContainerGap())
         );
         jPanel9Layout.setVerticalGroup(
             jPanel9Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
             .add(jPanel9Layout.createSequentialGroup()
                 .add(jPanel9Layout.createParallelGroup(org.jdesktop.layout.GroupLayout.LEADING)
-                    .add(tblReviewReasonsPane, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, 802, Short.MAX_VALUE)
+                    .add(splitReviews, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, 802, Short.MAX_VALUE)
                     .add(newEventPanel, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, org.jdesktop.layout.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap())
         );
@@ -6919,6 +7000,10 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.rebuildAddressCopyMoveItems();
         this.rebuildPrintMenu();
 
+        boolean mayLink = !this.readOnly && this.dto != null && this.dto.getId() != null && !this.dto.isArchived() && !selectedDocs.isEmpty();
+        this.mnuNewEventWithDocuments.setEnabled(mayLink);
+        this.mnuLinkDocumentsToEvent.setEnabled(mayLink && !this.getOpenCaseEvents().isEmpty());
+
         this.documentsPopup.show(evt.getComponent(), evt.getX(), evt.getY());
 
     }
@@ -7085,6 +7170,16 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     @Override
     public void addReview(CalendarEntryTemplate template, int eventType, String reason, String description, Date beginDate, Date endDate, String assignee, String location, CalendarSetup calSetup, int reminderMinutes) throws Exception {
+        this.addReview(template, eventType, reason, description, beginDate, endDate, assignee, location, calSetup, reminderMinutes, null);
+    }
+
+    @Override
+    public boolean supportsDocumentLinks() {
+        return this.dto != null && this.dto.getId() != null;
+    }
+
+    @Override
+    public void addReview(CalendarEntryTemplate template, int eventType, String reason, String description, Date beginDate, Date endDate, String assignee, String location, CalendarSetup calSetup, int reminderMinutes, java.util.Collection<String> documentIds) throws Exception {
         ArchiveFileReviewsBean reviewDto = new ArchiveFileReviewsBean();
         reviewDto.setEventType(eventType);
         reviewDto.setDone(false);
@@ -7097,7 +7192,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         reviewDto.setCalendarSetup(calSetup);
         reviewDto.setReminderMinutes(reminderMinutes);
 
-        reviewDto = CalendarUtils.getInstance().storeCalendarEntry(reviewDto, this.dto, template, EditorsRegistry.getInstance().getMainWindow());
+        reviewDto = CalendarUtils.getInstance().storeCalendarEntry(reviewDto, this.dto, template, EditorsRegistry.getInstance().getMainWindow(), documentIds);
 
         if (this.chkArchived.isSelected()) {
             this.chkArchived.setSelected(false);
@@ -8902,6 +8997,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.txtSearchDocumentNames.setText("");
         ComponentUtils.unSelectMenuItems(this.popDocumentTagFilter);
         this.cmdDocumentTagFilter.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/favorites.png")));
+        this.calendarFilterEventIds.clear();
+        this.updateCalendarFilterButton();
         this.searchInputChanged(true);
     }//GEN-LAST:event_cmdClearSearchActionPerformed
 
@@ -9060,8 +9157,13 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.lastSearchTags = selectedTags;
         this.searchCount++;
 
+        // the calendar entry filter: documents linked with one of the chosen entries
+        this.caseFolderPanel1.setAllowedDocumentIds(this.calendarFilterDocumentIds());
+        final List<String> selectAfterSearch = this.pendingDocumentSelection;
+        this.pendingDocumentSelection = null;
+
         // Update button state immediately for responsive UI
-        if (searchText.length() > 0 || selectedTags.length > 0) {
+        if (searchText.length() > 0 || selectedTags.length > 0 || !this.calendarFilterEventIds.isEmpty()) {
             this.cmdClearSearch.setEnabled(true);
         } else {
             this.cmdClearSearch.setEnabled(false);
@@ -9135,6 +9237,9 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                         JOptionPane.ERROR_MESSAGE);
                 } else {
                     lblDocumentHits.setText(matches + " Treffer");
+                }
+                if (selectAfterSearch != null && !selectAfterSearch.isEmpty()) {
+                    caseFolderPanel1.selectDocumentsById(selectAfterSearch);
                 }
             }
         };
@@ -9292,6 +9397,44 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private void cmdDocumentTagFilterActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdDocumentTagFilterActionPerformed
         // TODO add your handling code here:
     }//GEN-LAST:event_cmdDocumentTagFilterActionPerformed
+
+    private void cmdCalendarEntryFilterMousePressed(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_cmdCalendarEntryFilterMousePressed
+        javax.swing.JPopupMenu pop = new javax.swing.JPopupMenu();
+        Map<String, List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO>> links = this.eventDocumentLinks;
+        List<ArchiveFileReviewsBean> candidates = new ArrayList<>();
+        for (ArchiveFileReviewsBean ev : this.getCaseEvents()) {
+            boolean linked = links.containsKey(ev.getId()) && !links.get(ev.getId()).isEmpty();
+            // open entries with links - plus entries already in the filter, e.g. a done one preset from the calendar tab
+            if ((linked && !ev.isDone()) || this.calendarFilterEventIds.contains(ev.getId())) {
+                candidates.add(ev);
+            }
+        }
+        candidates.sort(Comparator.comparing(ArchiveFileReviewsBean::getBeginDate, Comparator.nullsLast(Comparator.naturalOrder())));
+        if (candidates.isEmpty()) {
+            JMenuItem none = new JMenuItem("keine offenen Kalendereinträge mit verknüpften Dokumenten");
+            none.setEnabled(false);
+            pop.add(none);
+        }
+        for (ArchiveFileReviewsBean ev : candidates) {
+            List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO> evLinks = links.getOrDefault(ev.getId(), new ArrayList<>());
+            javax.swing.JCheckBoxMenuItem item = new javax.swing.JCheckBoxMenuItem(describeEvent(ev) + " (" + evLinks.size() + ")");
+            item.setSelected(this.calendarFilterEventIds.contains(ev.getId()));
+            item.setToolTipText(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getTooltip(evLinks));
+            // allows picking several entries without reopening the menu
+            item.putClientProperty("CheckBoxMenuItem.doNotCloseOnMouseClick", Boolean.TRUE);
+            item.addActionListener(e -> {
+                if (item.isSelected()) {
+                    this.calendarFilterEventIds.add(ev.getId());
+                } else {
+                    this.calendarFilterEventIds.remove(ev.getId());
+                }
+                this.updateCalendarFilterButton();
+                this.searchInputChanged(false);
+            });
+            pop.add(item);
+        }
+        pop.show(this.cmdCalendarEntryFilter, evt.getX(), evt.getY());
+    }//GEN-LAST:event_cmdCalendarEntryFilterMousePressed
 
     private void cmdReloadDocumentsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdReloadDocumentsActionPerformed
         this.reloadDocuments();
@@ -9930,6 +10073,65 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
 
     }//GEN-LAST:event_mnuSendMessageForDocumentActionPerformed
+
+    private void mnuNewEventWithDocumentsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuNewEventWithDocumentsActionPerformed
+        ArrayList<ArchiveFileDocumentsBean> selectedDocs = this.caseFolderPanel1.getSelectedDocuments();
+        if (selectedDocs.isEmpty() || this.dto == null || this.dto.getId() == null) {
+            return;
+        }
+        List<String> ids = new ArrayList<>();
+        for (ArchiveFileDocumentsBean d : selectedDocs) {
+            ids.add(d.getId());
+        }
+        de.costache.calendar.NewEventEntryDialog dlg = new de.costache.calendar.NewEventEntryDialog(null, EditorsRegistry.getInstance().getMainWindow(), java.awt.Dialog.ModalityType.APPLICATION_MODAL, this.dto, false);
+        dlg.setTitle("Neuer Kalendereintrag");
+        dlg.setReviewAssignees(this.dto.getAssistant(), this.dto.getLawyer());
+        dlg.setLinkedDocumentIds(ids);
+        FrameUtils.centerDialog(dlg, EditorsRegistry.getInstance().getMainWindow());
+        dlg.setVisible(true);
+    }//GEN-LAST:event_mnuNewEventWithDocumentsActionPerformed
+
+    private void mnuLinkDocumentsToEventActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuLinkDocumentsToEventActionPerformed
+        ArrayList<ArchiveFileDocumentsBean> selectedDocs = this.caseFolderPanel1.getSelectedDocuments();
+        if (selectedDocs.isEmpty()) {
+            return;
+        }
+        List<ArchiveFileReviewsBean> openEvents = this.getOpenCaseEvents();
+        if (openEvents.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Die Akte hat keine offenen Kalendereinträge.", "Hinweis", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        openEvents.sort(Comparator.comparing(ArchiveFileReviewsBean::getBeginDate, Comparator.nullsLast(Comparator.naturalOrder())));
+        javax.swing.JComboBox<ArchiveFileReviewsBean> cmb = new javax.swing.JComboBox<>(openEvents.toArray(new ArchiveFileReviewsBean[0]));
+        cmb.setRenderer(new javax.swing.DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                JLabel l = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                if (value instanceof ArchiveFileReviewsBean) {
+                    l.setText(describeEvent((ArchiveFileReviewsBean) value));
+                }
+                return l;
+            }
+        });
+        int answer = JOptionPane.showConfirmDialog(this, new Object[]{selectedDocs.size() == 1 ? "Dokument verknüpfen mit:" : selectedDocs.size() + " Dokumente verknüpfen mit:", cmb}, "Mit Kalendereintrag verknüpfen", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (answer != JOptionPane.OK_OPTION || cmb.getSelectedItem() == null) {
+            return;
+        }
+        ArchiveFileReviewsBean target = (ArchiveFileReviewsBean) cmb.getSelectedItem();
+        List<String> ids = new ArrayList<>();
+        for (ArchiveFileDocumentsBean d : selectedDocs) {
+            ids.add(d.getId());
+        }
+        try {
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+            locator.lookupCalendarServiceRemote().addDocumentLinks(target.getId(), ids);
+            EditorsRegistry.getInstance().updateStatus("Dokumente mit Kalendereintrag verknüpft.", 3000);
+        } catch (Exception ex) {
+            log.error("Error linking documents to event " + target.getId(), ex);
+            JOptionPane.showMessageDialog(this, "Fehler beim Verknüpfen: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+        }
+        this.refreshEventDocumentLinks();
+    }//GEN-LAST:event_mnuLinkDocumentsToEventActionPerformed
 
     private void cmdSendInstantMessageActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSendInstantMessageActionPerformed
         SendInstantMessageDialog dlg = new SendInstantMessageDialog(EditorsRegistry.getInstance().getMainWindow(), true, this.dto, null, this);
@@ -10978,6 +11180,21 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             return;
         }
 
+        int withLinks = 0;
+        for (int row : selectedRows) {
+            ArchiveFileReviewsBean ev = (ArchiveFileReviewsBean) this.tblReviewReasons.getValueAt(row, ArchiveFileReviewReasonsTableModel.COLUMN_EVENT);
+            if (this.hasDocumentLinks(ev.getId())) {
+                withLinks++;
+            }
+        }
+        if (withLinks > 0) {
+            String msg = (withLinks == 1 ? "Ein Kalendereintrag ist" : withLinks + " Kalendereinträge sind")
+                    + " mit Dokumenten dieser Akte verknüpft. Beim Verschieben in eine andere Akte werden diese Verknüpfungen entfernt - die Dokumente selbst bleiben erhalten. Fortfahren?";
+            if (JOptionPane.showConfirmDialog(this, msg, "Verknüpfte Dokumente", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
+
         ClientSettings settings = ClientSettings.getInstance();
         CalendarServiceRemote calService;
         try {
@@ -11297,6 +11514,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     ArchiveFileDocumentsBean eventDoc = ((DocumentRemovedEvent) e).getDocument();
                     if (this.dto.getId().equals(eventDoc.getArchiveFileKey().getId())) {
                         caseFolderPanel1.removeDocument(eventDoc);
+                        // links of documents in the recycle bin are hidden, removed ones are gone
+                        this.refreshEventDocumentLinks();
                     }
                 }
             }
@@ -11306,6 +11525,10 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     ArchiveFileDocumentsBean eventDoc = ((DocumentUpdatedEvent) e).getDocument();
                     if (this.dto.getId().equals(eventDoc.getArchiveFileKey().getId())) {
                         caseFolderPanel1.updateDocument(eventDoc);
+                        if (this.isDocumentLinked(eventDoc.getId())) {
+                            // e.g. a renamed linked document
+                            this.refreshEventDocumentLinks();
+                        }
                         if (eventDoc.getId().equals(lastPreviewDocId)) {
                             updateDocumentPreview(true);
                         }
@@ -11329,8 +11552,10 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             }
         } else if (e instanceof ReviewAddedEvent) {
             applyReviewToTable(((ReviewAddedEvent) e).getReview(), true);
+            this.refreshEventDocumentLinksIfOwnCase(((ReviewAddedEvent) e).getReview());
         } else if (e instanceof ReviewUpdatedEvent) {
             applyReviewToTable(((ReviewUpdatedEvent) e).getReview(), false);
+            this.refreshEventDocumentLinksIfOwnCase(((ReviewUpdatedEvent) e).getReview());
         } else if (e instanceof InstantMessageDeletedEvent) {
 
             boolean removed = false;
@@ -11359,6 +11584,284 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     }
                 }
             });
+        }
+    }
+
+    /**
+     * Wires the detail panel below the calendar table of the case.
+     */
+    private void initCalendarEntryDetails() {
+        this.tblReviewReasons.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                this.updateCalendarEntryDetail();
+            }
+        });
+        this.calendarEntryDetailPanel.setListener(new CalendarEntryDetailPanel.Listener() {
+            @Override
+            public void showLinkedDocumentsInCase(ArchiveFileReviewsBean event, List<String> selectedDocumentIds) {
+                showDocumentsOfCalendarEntry(event, selectedDocumentIds);
+            }
+
+            @Override
+            public void linkDocuments(ArchiveFileReviewsBean event) {
+                linkDocumentsWithEvent(event);
+            }
+
+            @Override
+            public void removeDocumentLinks(ArchiveFileReviewsBean event, List<String> documentIds) {
+                removeDocumentLinksFromEvent(event, documentIds);
+            }
+        });
+        this.eventLinksRefreshTimer = new javax.swing.Timer(400, e -> this.loadEventDocumentLinks());
+        this.eventLinksRefreshTimer.setRepeats(false);
+        this.updateCalendarFilterButton();
+    }
+
+    /**
+     * Sets the links between calendar entries and documents of the open case, e.g. when the case
+     * is loaded. Installs the paperclip renderer on the calendar table and refreshes the detail
+     * panel. May be called from a background thread.
+     *
+     * @param links event id to its linked documents; null is treated as no links
+     */
+    public void setEventDocumentLinks(Map<String, List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO>> links) {
+        this.eventDocumentLinks = links == null ? new HashMap<>() : new HashMap<>(links);
+        SwingUtilities.invokeLater(() -> {
+            if (this.tblReviewReasons.getColumnModel().getColumnCount() > ArchiveFileReviewReasonsTableModel.COLUMN_SUMMARY) {
+                javax.swing.table.TableColumn col = this.tblReviewReasons.getColumnModel().getColumn(ArchiveFileReviewReasonsTableModel.COLUMN_SUMMARY);
+                if (!(col.getCellRenderer() instanceof LinkedDocumentsSummaryRenderer)) {
+                    col.setCellRenderer(new LinkedDocumentsSummaryRenderer());
+                }
+            }
+            this.tblReviewReasons.repaint();
+            this.updateCalendarEntryDetail();
+            this.updateCalendarFilterButton();
+            if (!this.calendarFilterEventIds.isEmpty()) {
+                // linked documents may have changed - keep the filtered list in sync
+                this.caseFolderPanel1.setAllowedDocumentIds(this.calendarFilterDocumentIds());
+                this.searchInputChanged(false);
+            }
+        });
+    }
+
+    /**
+     * Reloads the links of this case shortly after the call; several calls in a row lead to one
+     * server call.
+     */
+    private void refreshEventDocumentLinks() {
+        if (this.eventLinksRefreshTimer == null || this.dto == null || this.dto.getId() == null) {
+            return;
+        }
+        SwingUtilities.invokeLater(() -> this.eventLinksRefreshTimer.restart());
+    }
+
+    private void refreshEventDocumentLinksIfOwnCase(ArchiveFileReviewsBean review) {
+        if (review != null && review.getArchiveFileKey() != null && this.dto != null && this.dto.getId() != null
+                && this.dto.getId().equals(review.getArchiveFileKey().getId())) {
+            this.refreshEventDocumentLinks();
+        }
+    }
+
+    private void loadEventDocumentLinks() {
+        if (this.dto == null || this.dto.getId() == null) {
+            return;
+        }
+        final String caseId = this.dto.getId();
+        new javax.swing.SwingWorker<Map<String, List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO>>, Void>() {
+            @Override
+            protected Map<String, List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO>> doInBackground() throws Exception {
+                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+                return locator.lookupCalendarServiceRemote().getDocumentLinksForCase(caseId);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    Map<String, List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO>> links = get();
+                    // the user may have opened another case in the meantime
+                    if (dto != null && caseId.equals(dto.getId())) {
+                        setEventDocumentLinks(links);
+                    }
+                } catch (Exception ex) {
+                    log.warn("Could not reload document links of calendar entries for case " + caseId, ex);
+                }
+            }
+        }.execute();
+    }
+
+    private boolean hasDocumentLinks(String eventId) {
+        List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO> l = this.eventDocumentLinks.get(eventId);
+        return l != null && !l.isEmpty();
+    }
+
+    private boolean isDocumentLinked(String documentId) {
+        for (List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO> l : this.eventDocumentLinks.values()) {
+            for (com.jdimension.jlawyer.services.CalendarDocumentLinkDTO d : l) {
+                if (d.getDocumentId().equals(documentId)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private List<String> linkedDocumentIds(String eventId) {
+        List<String> ids = new ArrayList<>();
+        for (com.jdimension.jlawyer.services.CalendarDocumentLinkDTO d : this.eventDocumentLinks.getOrDefault(eventId, new ArrayList<>())) {
+            ids.add(d.getDocumentId());
+        }
+        return ids;
+    }
+
+    /**
+     * @return ids of the documents linked with the entries of the calendar filter, or null if
+     * the filter is not active
+     */
+    private Set<String> calendarFilterDocumentIds() {
+        if (this.calendarFilterEventIds.isEmpty()) {
+            return null;
+        }
+        Set<String> ids = new HashSet<>();
+        for (String eventId : this.calendarFilterEventIds) {
+            ids.addAll(this.linkedDocumentIds(eventId));
+        }
+        return ids;
+    }
+
+    private void updateCalendarFilterButton() {
+        boolean active = !this.calendarFilterEventIds.isEmpty();
+        this.cmdCalendarEntryFilter.setIcon(active
+                ? com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getPaperclipIcon(16)
+                : new javax.swing.ImageIcon(getClass().getResource("/icons16/calendar_day.png")));
+        this.cmdCalendarEntryFilter.setToolTipText(active
+                ? "Filter aktiv: Dokumente von " + (this.calendarFilterEventIds.size() == 1 ? "einem Kalendereintrag" : this.calendarFilterEventIds.size() + " Kalendereinträgen")
+                : "Dokumente nach verknüpftem Kalendereintrag filtern");
+    }
+
+    /**
+     * @return all calendar entries shown in the calendar tab of the case
+     */
+    private List<ArchiveFileReviewsBean> getCaseEvents() {
+        List<ArchiveFileReviewsBean> events = new ArrayList<>();
+        javax.swing.table.TableModel m = this.tblReviewReasons.getModel();
+        if (m.getColumnCount() <= ArchiveFileReviewReasonsTableModel.COLUMN_EVENT) {
+            return events;
+        }
+        for (int i = 0; i < m.getRowCount(); i++) {
+            Object cell = m.getValueAt(i, ArchiveFileReviewReasonsTableModel.COLUMN_EVENT);
+            if (cell instanceof ArchiveFileReviewsBean) {
+                events.add((ArchiveFileReviewsBean) cell);
+            }
+        }
+        return events;
+    }
+
+    private List<ArchiveFileReviewsBean> getOpenCaseEvents() {
+        List<ArchiveFileReviewsBean> open = new ArrayList<>();
+        for (ArchiveFileReviewsBean ev : this.getCaseEvents()) {
+            if (!ev.isDone()) {
+                open.add(ev);
+            }
+        }
+        return open;
+    }
+
+    private static String describeEvent(ArchiveFileReviewsBean ev) {
+        return ev.toString() + " - " + ev.getEventTypeName() + " - " + StringUtils.nonNull(ev.getSummary());
+    }
+
+    private void updateCalendarEntryDetail() {
+        int row = this.tblReviewReasons.getSelectedRow();
+        if (row < 0 || this.tblReviewReasons.getSelectedRowCount() != 1) {
+            this.calendarEntryDetailPanel.setEntry(null, null);
+            return;
+        }
+        Object cell = this.tblReviewReasons.getValueAt(row, ArchiveFileReviewReasonsTableModel.COLUMN_EVENT);
+        if (cell instanceof ArchiveFileReviewsBean) {
+            ArchiveFileReviewsBean ev = (ArchiveFileReviewsBean) cell;
+            this.calendarEntryDetailPanel.setEntry(ev, this.eventDocumentLinks.get(ev.getId()));
+        } else {
+            this.calendarEntryDetailPanel.setEntry(null, null);
+        }
+    }
+
+    /**
+     * Switches to the documents tab, filtered on the documents of one calendar entry, and selects
+     * the given documents - or all linked ones. All document actions are then available there.
+     */
+    private void showDocumentsOfCalendarEntry(ArchiveFileReviewsBean event, List<String> selectedDocumentIds) {
+        if (event == null) {
+            return;
+        }
+        this.calendarFilterEventIds.clear();
+        this.calendarFilterEventIds.add(event.getId());
+        this.updateCalendarFilterButton();
+        List<String> select = (selectedDocumentIds == null || selectedDocumentIds.isEmpty()) ? this.linkedDocumentIds(event.getId()) : new ArrayList<>(selectedDocumentIds);
+        this.pendingDocumentSelection = select;
+        this.tabPaneArchiveFile.setSelectedComponent(this.tabDocuments);
+        this.searchInputChanged(false);
+    }
+
+    private void linkDocumentsWithEvent(ArchiveFileReviewsBean event) {
+        if (event == null || this.dto == null || this.dto.getId() == null) {
+            return;
+        }
+        List<String> chosen = CaseDocumentPickerDialog.pickDocuments(this, this.dto.getId(), this.linkedDocumentIds(event.getId()), "Dokumente mit Kalendereintrag verknüpfen");
+        if (chosen == null) {
+            return;
+        }
+        this.storeDocumentLinks(event, chosen);
+    }
+
+    private void removeDocumentLinksFromEvent(ArchiveFileReviewsBean event, List<String> documentIds) {
+        if (event == null || documentIds == null || documentIds.isEmpty()) {
+            return;
+        }
+        List<String> remaining = this.linkedDocumentIds(event.getId());
+        remaining.removeAll(documentIds);
+        this.storeDocumentLinks(event, remaining);
+    }
+
+    private void storeDocumentLinks(ArchiveFileReviewsBean event, List<String> documentIds) {
+        try {
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+            CalendarServiceRemote cal = locator.lookupCalendarServiceRemote();
+            cal.setDocumentLinks(event.getId(), documentIds);
+            List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO> links = cal.getDocumentLinks(event.getId());
+            Map<String, List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO>> updated = new HashMap<>(this.eventDocumentLinks);
+            if (links == null || links.isEmpty()) {
+                updated.remove(event.getId());
+            } else {
+                updated.put(event.getId(), links);
+            }
+            this.setEventDocumentLinks(updated);
+        } catch (Exception ex) {
+            log.error("Error storing document links of event " + event.getId(), ex);
+            JOptionPane.showMessageDialog(this, "Fehler beim Speichern der Verknüpfungen: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+            this.refreshEventDocumentLinks();
+        }
+    }
+
+    /**
+     * Renders the summary of a calendar entry, with a paperclip and the names of the linked
+     * documents as tooltip if the entry has links.
+     */
+    private class LinkedDocumentsSummaryRenderer extends javax.swing.table.DefaultTableCellRenderer {
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+            JLabel l = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+            l.setIcon(null);
+            l.setToolTipText(null);
+            Object cell = table.getModel().getValueAt(table.convertRowIndexToModel(row), ArchiveFileReviewReasonsTableModel.COLUMN_EVENT);
+            if (cell instanceof ArchiveFileReviewsBean) {
+                List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO> links = eventDocumentLinks.get(((ArchiveFileReviewsBean) cell).getId());
+                if (links != null && !links.isEmpty()) {
+                    l.setIcon(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getPaperclipIcon(16));
+                    l.setToolTipText(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getTooltip(links));
+                }
+            }
+            return l;
         }
     }
 
@@ -11746,6 +12249,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private com.jdimension.jlawyer.client.assistant.AiChatHistoryPanel aiChatHistoryPanel;
+    private com.jdimension.jlawyer.client.editors.files.CalendarEntryDetailPanel calendarEntryDetailPanel;
     private com.jdimension.jlawyer.ui.folders.CaseFolderPanel caseFolderPanel1;
     private javax.swing.JCheckBox chkArchived;
     protected javax.swing.JComboBox cmbAssistant;
@@ -11763,6 +12267,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JButton cmdAddVoiceMemo;
     private javax.swing.JButton cmdAssistantGenerate;
     protected javax.swing.JButton cmdBackToSearch;
+    private javax.swing.JButton cmdCalendarEntryFilter;
     private javax.swing.JButton cmdClearSearch;
     private javax.swing.JButton cmdCopyCaseNumber;
     private javax.swing.JButton cmdDocumentTagFilter;
@@ -11935,6 +12440,8 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JMenuItem mnuSendDocumentPDF;
     private javax.swing.JMenuItem mnuSendEpostLetter;
     private javax.swing.JMenuItem mnuSendMessageForDocument;
+    private javax.swing.JMenuItem mnuNewEventWithDocuments;
+    private javax.swing.JMenuItem mnuLinkDocumentsToEvent;
     private javax.swing.JMenuItem mnuSetDocumentDate;
     private javax.swing.JMenuItem mnuSetReviewDone;
     private javax.swing.JMenuItem mnuSetReviewOpen;
@@ -11969,6 +12476,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     private javax.swing.JTabbedPane tabsDocumentSide;
     private javax.swing.JSplitPane splitMessages;
     private javax.swing.JSplitPane splitNotes;
+    private javax.swing.JSplitPane splitReviews;
     private javax.swing.JTabbedPane subTabsFinance;
     protected javax.swing.JTextArea taCustom3;
     private com.jdimension.jlawyer.client.ui.theme.SectionCardPanel tabAiChats;

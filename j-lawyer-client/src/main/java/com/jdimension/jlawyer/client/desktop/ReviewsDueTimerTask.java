@@ -855,6 +855,28 @@ public class ReviewsDueTimerTask extends java.util.TimerTask {
             if (stopped) {
                 return;
             }
+            // paperclip indicator: one call for the linked documents of all shown entries
+            if (!entries.isEmpty()) {
+                try {
+                    List<String> eventIds = new ArrayList<>();
+                    for (ReviewDueEntry rde : entries) {
+                        eventIds.add(rde.getId());
+                    }
+                    java.util.Map<String, List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO>> links = calService.getDocumentLinks(eventIds);
+                    for (ReviewDueEntry rde : entries) {
+                        List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO> l = links.get(rde.getId());
+                        if (l != null && !l.isEmpty()) {
+                            List<String> names = new ArrayList<>();
+                            for (com.jdimension.jlawyer.services.CalendarDocumentLinkDTO d : l) {
+                                names.add(d.getName());
+                            }
+                            rde.setLinkedDocumentNames(names);
+                        }
+                    }
+                } catch (Exception ex) {
+                    log.warn("Could not load document links of due calendar entries", ex);
+                }
+            }
             // Sort entries for grouping: by event type, then by day, then by time, then by case
             Collections.sort(entries, (ReviewDueEntry arg1, ReviewDueEntry arg2) -> {
                 // 1. Event type (descending - higher value first: EVENT=30, RESPITE=20, FOLLOWUP=10)

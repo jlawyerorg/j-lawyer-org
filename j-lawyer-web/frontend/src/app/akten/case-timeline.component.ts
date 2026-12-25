@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, signal, viewChildren } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { TranslocoModule } from '@jsverse/transloco';
+import { IconComponent } from '../shared/icon.component';
+import { LinkedDocument } from '../calendar/calendar.models';
+import { LINKED_DOCS_TOOLTIP_MAX, linkedDocsTooltip } from '../calendar/linked-documents.util';
 import { DueDate } from './case.models';
 import { DueKind, LANE_STEP, TIMELINE_TICKS, X_PAST, X_TODAY, assignLanes, daysFromToday, dueKind, timelineX } from './case-timeline.util';
 
@@ -50,7 +53,7 @@ interface RenderTick {
   selector: 'jl-case-timeline',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, TranslocoModule],
+  imports: [DatePipe, TranslocoModule, IconComponent],
   host: {
     '[class.hidden]': '!points().length',
   },
@@ -119,6 +122,12 @@ interface RenderTick {
                 <i class="shape" [class]="a.kind" [style.color]="a.color || null"></i>
                 {{ 'kalender.type.' + a.kind | transloco }}@if (a.due.assignee) { · {{ a.due.assignee }} }
               </span>
+              @if (a.due.documents.length) {
+                <span class="t-docs">
+                  <jl-icon name="paperclip" [size]="11" />
+                  <span>{{ docsTitle(a.due.documents, 'kalender.docs.more' | transloco: { n: a.due.documents.length - docsMax }) }}</span>
+                </span>
+              }
               @if (a.overdue) { <span class="t-od">{{ 'akten.timeline.overdue' | transloco }}</span> }
               @else if (a.due.done) { <span class="t-done">{{ 'akten.timeline.done' | transloco }}</span> }
             </div>
@@ -184,6 +193,8 @@ interface RenderTick {
     .t-date { font-size: .78rem; font-weight: 800; color: var(--jl-ink); font-variant-numeric: tabular-nums; }
     .t-reason { font-size: .78rem; color: var(--jl-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .t-meta { display: inline-flex; align-items: center; gap: 5px; font-size: .72rem; color: var(--jl-ink-soft); }
+    .t-docs { display: inline-flex; align-items: flex-start; gap: 4px; font-size: .72rem; color: var(--jl-ink-soft); white-space: pre-line; }
+    .t-docs jl-icon { flex: none; margin-top: 2px; }
     .t-od { font-size: .72rem; font-weight: 800; color: var(--jl-red); }
     .t-done { font-size: .72rem; color: var(--jl-ink-faint); }
   `],
@@ -197,6 +208,8 @@ export class CaseTimelineComponent {
   readonly pick = output<DueDate>();
 
   protected readonly laneStep = LANE_STEP;
+  /** Max. linked-document names listed in the hover card (the rest is summarised as "… and n more"). */
+  protected readonly docsMax = LINKED_DOCS_TOOLTIP_MAX;
   protected readonly pastPct = X_PAST * 100;
   protected readonly todayPct = X_TODAY * 100;
 
@@ -276,5 +289,10 @@ export class CaseTimelineComponent {
     ev.preventDefault();
     this.focusIndex.set(next);
     this.marks()[next]?.nativeElement.focus();
+  }
+
+  /** The hover card's list of linked document names (one per line, see {@link linkedDocsTooltip}). */
+  protected docsTitle(docs: LinkedDocument[], moreLabel: string): string {
+    return linkedDocsTooltip(docs, moreLabel);
   }
 }

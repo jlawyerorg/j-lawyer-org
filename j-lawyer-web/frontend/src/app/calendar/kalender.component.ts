@@ -7,6 +7,7 @@ import { CalendarService } from './calendar.service';
 import { EventEditorComponent } from './event-editor.component';
 import { CalendarEvent, CalendarFilter, CalendarView, EventDraft } from './calendar.models';
 import { addDays, sameDay, startOfDay, startOfMonth, startOfWeekMon } from './calendar.dates';
+import { LINKED_DOCS_TOOLTIP_MAX, linkedDocsTooltip } from './linked-documents.util';
 
 /** One agenda day with preformatted labels (recomputed on language change). */
 interface AgendaDay {
@@ -127,6 +128,12 @@ const HOUR_PX = 46;
                         <span class="etop">
                           <span class="pill" [class]="r.ev.type">{{ 'kalender.type.' + r.ev.type | transloco }}</span>
                           <span class="esum">{{ r.ev.summary || ('kalender.noSummary' | transloco) }}</span>
+                          @if (r.ev.documents.length) {
+                            <span class="edocs" [title]="docsTitle(r.ev.documents, 'kalender.docs.more' | transloco: { n: r.ev.documents.length - docsMax })"
+                                  [attr.aria-label]="'kalender.docs.aria' | transloco: { n: r.ev.documents.length }">
+                              <jl-icon name="paperclip" [size]="13" />
+                            </span>
+                          }
                           @if (r.ev.done) { <jl-icon name="check" [size]="14" /> }
                         </span>
                         <span class="emeta">
@@ -174,7 +181,13 @@ const HOUR_PX = 46;
                       <button type="button" class="mchip" [class]="r.ev.type" [class.done]="r.ev.done"
                               [style.background]="r.ev.color ? tint(r.ev.color) : null"
                               (click)="$event.stopPropagation(); openEdit(r.ev)" [title]="'kalender.edit' | transloco">
-                        <span class="mdot" [style.background]="r.ev.color || null"></span>{{ r.time }}{{ r.ev.summary || ('kalender.noSummary' | transloco) }}
+                        <span class="mdot" [style.background]="r.ev.color || null"></span>
+                        @if (r.ev.documents.length) {
+                          <span class="mdocs" [title]="docsTitle(r.ev.documents, 'kalender.docs.more' | transloco: { n: r.ev.documents.length - docsMax })"
+                                [attr.aria-label]="'kalender.docs.aria' | transloco: { n: r.ev.documents.length }">
+                            <jl-icon name="paperclip" [size]="11" />
+                          </span>
+                        }{{ r.time }}{{ r.ev.summary || ('kalender.noSummary' | transloco) }}
                       </button>
                     }
                     @if (cell.events.length > 3) {
@@ -208,7 +221,13 @@ const HOUR_PX = 46;
                         <button type="button" class="mchip" [class]="ev.type" [class.done]="ev.done"
                                 [style.background]="ev.color ? tint(ev.color) : null"
                                 (click)="openEdit(ev)" [title]="'kalender.edit' | transloco">
-                          <span class="mdot" [style.background]="ev.color || null"></span>{{ ev.summary || ('kalender.noSummary' | transloco) }}
+                          <span class="mdot" [style.background]="ev.color || null"></span>
+                          @if (ev.documents.length) {
+                            <span class="mdocs" [title]="docsTitle(ev.documents, 'kalender.docs.more' | transloco: { n: ev.documents.length - docsMax })"
+                                  [attr.aria-label]="'kalender.docs.aria' | transloco: { n: ev.documents.length }">
+                              <jl-icon name="paperclip" [size]="11" />
+                            </span>
+                          }{{ ev.summary || ('kalender.noSummary' | transloco) }}
                         </button>
                       }
                     </div>
@@ -243,7 +262,15 @@ const HOUR_PX = 46;
                                [style.left.%]="ge.lane * (100 / ge.lanes)" [style.width.%]="100 / ge.lanes"
                                [style.transform]="moveState()?.id === ge.ev.id ? 'translate(' + moveState()!.dx + 'px,' + moveState()!.dy + 'px)' : null">
                             <span class="tev-t">{{ moveState()?.id === ge.ev.id && moveState()!.timeLabel ? moveState()!.timeLabel : ge.time }}</span>
-                            <span class="tev-s">{{ ge.ev.summary || ('kalender.noSummary' | transloco) }}</span>
+                            <span class="tev-s">
+                              @if (ge.ev.documents.length) {
+                                <span class="tdocs" [title]="docsTitle(ge.ev.documents, 'kalender.docs.more' | transloco: { n: ge.ev.documents.length - docsMax })"
+                                      [attr.aria-label]="'kalender.docs.aria' | transloco: { n: ge.ev.documents.length }">
+                                  <jl-icon name="paperclip" [size]="11" />
+                                </span>
+                              }
+                              {{ ge.ev.summary || ('kalender.noSummary' | transloco) }}
+                            </span>
                           </div>
                         }
                       </div>
@@ -273,6 +300,9 @@ export class KalenderComponent {
   protected readonly filters: CalendarFilter[] = ['all', 'event', 'respite', 'followup'];
   protected readonly views: CalendarView[] = ['agenda', 'day', 'week', 'month'];
   private readonly todayKey = signal(isoDayKey(new Date()));
+
+  /** Max. linked-document names in the paperclip tooltip (the rest is summarised as "… and n more"). */
+  protected readonly docsMax = LINKED_DOCS_TOOLTIP_MAX;
 
   protected readonly hours = Array.from({ length: DAY_END - DAY_START }, (_, i) => DAY_START + i);
   protected readonly hourPx = HOUR_PX;
@@ -386,6 +416,11 @@ export class KalenderComponent {
       };
     });
   });
+
+  /** Tooltip listing the names of an entry's linked documents (see {@link linkedDocsTooltip}). */
+  protected docsTitle(docs: CalendarEvent['documents'], moreLabel: string): string {
+    return linkedDocsTooltip(docs, moreLabel);
+  }
 
   protected hourLabel(h: number): string {
     return `${String(h).padStart(2, '0')}:00`;

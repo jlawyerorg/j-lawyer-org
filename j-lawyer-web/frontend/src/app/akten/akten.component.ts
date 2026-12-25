@@ -37,7 +37,8 @@ import {
 } from './timesheet.util';
 import { EventEditorComponent } from '../calendar/event-editor.component';
 import { CalendarService } from '../calendar/calendar.service';
-import { CalendarEvent, CalendarEventType, CaseRef, EventDraft } from '../calendar/calendar.models';
+import { CalendarEvent, CalendarEventType, CaseRef, EventDraft, LinkedDocument } from '../calendar/calendar.models';
+import { LINKED_DOCS_TOOLTIP_MAX, linkedDocsTooltip } from '../calendar/linked-documents.util';
 import { AuthService } from '../core/auth/auth.service';
 import {
   AccountEntry, AccountEntryWrite, CaseDetail, CaseDocument, CaseGroup, CaseHistoryEntry, CaseInvoice, CaseLink, CaseMessage,
@@ -358,7 +359,15 @@ interface TimesheetView extends CaseTimesheet {
                         <span class="bar" [class.deadline]="d.type === 'deadline'"></span>
                         <span class="fdate">{{ d.dueDate | date: 'dd.MM.' }}</span>
                         <span class="fx">
-                          <span class="ft">{{ d.reason }}</span>
+                          <span class="ft">
+                            {{ d.reason }}
+                            @if (d.documents.length) {
+                              <span class="fdocs" [title]="docsTitle(d.documents, 'kalender.docs.more' | transloco: { n: d.documents.length - docsMax })"
+                                    [attr.aria-label]="'kalender.docs.aria' | transloco: { n: d.documents.length }">
+                                <jl-icon name="paperclip" [size]="12" />
+                              </span>
+                            }
+                          </span>
                           <span class="fs">{{ d.assignee }} · {{ 'akten.dueType.' + d.type | transloco }}</span>
                         </span>
                       </div>
@@ -697,7 +706,15 @@ interface TimesheetView extends CaseTimesheet {
                             [style.background]="d.calendarColor || null"></span>
                       <span class="fdate">{{ d.dueDate | date: 'dd.MM.yyyy' }}</span>
                       <span class="fx">
-                        <span class="ft">{{ d.reason }}</span>
+                        <span class="ft">
+                          {{ d.reason }}
+                          @if (d.documents.length) {
+                            <span class="fdocs" [title]="docsTitle(d.documents, 'kalender.docs.more' | transloco: { n: d.documents.length - docsMax })"
+                                  [attr.aria-label]="'kalender.docs.aria' | transloco: { n: d.documents.length }">
+                              <jl-icon name="paperclip" [size]="12" />
+                            </span>
+                          }
+                        </span>
                         <span class="fs">{{ d.assignee }} · {{ 'akten.dueType.' + d.type | transloco }}</span>
                       </span>
                       @if (d.done) { <jl-icon name="check" [size]="14" /> }
@@ -2282,6 +2299,14 @@ export class AktenComponent {
 
   // ----- Kalender / Fristen (create / edit / delete) -----
 
+  /** Max. linked-document names in the paperclip tooltip (the rest is summarised as "… and n more"). */
+  protected readonly docsMax = LINKED_DOCS_TOOLTIP_MAX;
+
+  /** Tooltip listing the names of a due date's linked documents. */
+  protected docsTitle(docs: LinkedDocument[], moreLabel: string): string {
+    return linkedDocsTooltip(docs, moreLabel);
+  }
+
   /** Opens the calendar editor to create a new entry filed against this case. */
   protected openNewEvent(): void {
     this.eventEditor.set({ event: null });
@@ -2315,6 +2340,7 @@ export class AktenComponent {
       color: d.calendarColor,
       calendarName: '',
       calendarId: d.calendarId,
+      documents: d.documents,
     };
   }
 

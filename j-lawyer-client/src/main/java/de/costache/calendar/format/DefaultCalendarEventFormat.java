@@ -76,6 +76,26 @@ public class DefaultCalendarEventFormat implements CalendarEventFormat {
             formatted.append("</tr>");
         }
 
+        if (calendarEvent.hasLinkedDocuments()) {
+            java.util.List<String> names = calendarEvent.getLinkedDocumentNames();
+            int max = com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.TOOLTIP_MAX_NAMES;
+            formatted.append("<tr>");
+            formatted.append("<td><b>Dokumente: </b></td>");
+            formatted.append("<td>");
+            for (int i = 0; i < names.size() && i < max; i++) {
+                if (i > 0) {
+                    formatted.append("<br/>");
+                }
+                formatted.append(String.valueOf(names.get(i)).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
+            }
+            if (names.size() > max) {
+                int more = names.size() - max;
+                formatted.append("<br/>… und ").append(more).append(more == 1 ? " weiteres" : " weitere");
+            }
+            formatted.append("</td>");
+            formatted.append("</tr>");
+        }
+
         if (calendarEvent.getLocation() != null) {
             formatted.append("<tr>");
             formatted.append("<td><b>Ort: </b></td>");

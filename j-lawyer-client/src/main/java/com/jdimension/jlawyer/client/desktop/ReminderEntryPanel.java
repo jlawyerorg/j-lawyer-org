@@ -54,10 +54,21 @@ public class ReminderEntryPanel extends JPanel {
 
     private final ArchiveFileReviewsBean review;
     private final Runnable onDismiss;
+    private final java.util.List<String> linkedDocumentNames;
 
     public ReminderEntryPanel(ArchiveFileReviewsBean review, Runnable onDismiss) {
+        this(review, onDismiss, null);
+    }
+
+    /**
+     * @param review the event to remind of
+     * @param onDismiss called when the reminder is dismissed
+     * @param linkedDocumentNames names of the documents linked with the event, may be null
+     */
+    public ReminderEntryPanel(ArchiveFileReviewsBean review, Runnable onDismiss, java.util.List<String> linkedDocumentNames) {
         this.review = review;
         this.onDismiss = onDismiss;
+        this.linkedDocumentNames = linkedDocumentNames == null ? new java.util.ArrayList<>() : linkedDocumentNames;
         initComponents();
     }
 
@@ -148,6 +159,24 @@ public class ReminderEntryPanel extends JPanel {
                 }
             });
             infoPanel.add(lblCase);
+        }
+
+        // linked documents: paperclip with their names, a click opens the case at this entry
+        if (!this.linkedDocumentNames.isEmpty() && caseFile != null) {
+            infoPanel.add(Box.createVerticalStrut(2));
+            int n = this.linkedDocumentNames.size();
+            JLabel lblDocuments = new JLabel(n == 1 ? "1 verknüpftes Dokument" : n + " verknüpfte Dokumente");
+            lblDocuments.setIcon(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getPaperclipIcon(16));
+            lblDocuments.setToolTipText(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getTooltipForNames(this.linkedDocumentNames));
+            lblDocuments.setAlignmentX(Component.LEFT_ALIGNMENT);
+            lblDocuments.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            lblDocuments.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent evt) {
+                    com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.openCaseAtEvent(ReminderEntryPanel.this, caseFile.getId(), review.getId(), DesktopPanel.class.getName());
+                }
+            });
+            infoPanel.add(lblDocuments);
         }
 
         // Description as tooltip on the whole panel

@@ -23,11 +23,14 @@ import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
 import com.jdimension.jlawyer.server.constants.ArchiveFileConstants;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
+import com.jdimension.jlawyer.services.CalendarDocumentLinkDTO;
 import com.jdimension.jlawyer.services.CalendarServiceLocal;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
+import java.util.List;
+import java.util.Map;
 import javax.annotation.security.RolesAllowed;
 import javax.ejb.Stateless;
 import javax.naming.InitialContext;
@@ -35,6 +38,7 @@ import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.DefaultValue;
 import javax.ws.rs.GET;
+import javax.ws.rs.PUT;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
@@ -43,6 +47,7 @@ import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import org.jboss.logging.Logger;
 import org.jlawyer.io.rest.v8.pojo.RestfulCalendarEventV8;
+import org.jlawyer.io.rest.v8.pojo.RestfulEventDocumentV8;
 
 /**
  * v8 calendar view endpoint: returns the caller's follow-ups, deadlines and appointments
@@ -110,9 +115,23 @@ public class CalendarEndpointV8 implements CalendarEndpointLocalV8 {
             CalendarServiceLocal cal = (CalendarServiceLocal) ic.lookup(LOOKUP_CALENDAR);
             Collection<ArchiveFileReviewsBean> reviews = cal.searchReviews(statusCode, typeCode, fromDate, toDate, effectiveLimit);
 
+            ArrayList<String> ids = new ArrayList<>();
+            for (ArchiveFileReviewsBean rev : reviews) {
+                ids.add(rev.getId());
+            }
+            // one lookup for all entries, not one per entry
+            Map<String, List<CalendarDocumentLinkDTO>> links = cal.getDocumentLinks(ids);
+
             ArrayList<RestfulCalendarEventV8> items = new ArrayList<>();
             for (ArchiveFileReviewsBean rev : reviews) {
-                items.add(RestfulCalendarEventV8.fromReview(rev));
+                RestfulCalendarEventV8 item = RestfulCalendarEventV8.fromReview(rev);
+                List<CalendarDocumentLinkDTO> l = links.get(rev.getId());
+                if (l != null) {
+                    for (CalendarDocumentLinkDTO dl : l) {
+                        item.getDocuments().add(RestfulEventDocumentV8.fromLink(dl));
+                    }
+                }
+                items.add(item);
             }
             return Response.ok(items).build();
         } catch (Exception ex) {
@@ -164,6 +183,72 @@ public class CalendarEndpointV8 implements CalendarEndpointLocalV8 {
             return Response.noContent().build();
         } catch (Exception ex) {
             log.error("Can not delete calendar entry " + id, ex);
+            return RestErrorResponses.serverError(ex);
+        }
+    }
+
+    /**
+     * Lists the documents linked to a calendar entry, excluding documents in the recycle bin.
+     *
+     * @param id the calendar entry id
+     * @response 404 No such entry
+     * @response 403 The caller cannot access the owning case
+     */
+    @Override
+    @GET
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @Path("/events/{id}/documents")
+    @RolesAllowed({"readArchiveFileRole"})
+    @io.swagger.annotations.ApiOperation(value = "Lists the documents linked to a calendar entry", response = RestfulEventDocumentV8.class, responseContainer = "List")
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 403, message = "Forbidden"), @io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
+    public Response getEventDocuments(@PathParam("id") String id) {
+        try {
+            InitialContext ic = new InitialContext();
+            CalendarServiceLocal cal = (CalendarServiceLocal) ic.lookup(LOOKUP_CALENDAR);
+            ArrayList<RestfulEventDocumentV8> result = new ArrayList<>();
+            for (CalendarDocumentLinkDTO l : cal.getDocumentLinks(id)) {
+                result.add(RestfulEventDocumentV8.fromLink(l));
+            }
+            return Response.ok(result).build();
+        } catch (Exception ex) {
+            log.error("Can not list documents of calendar entry " + id, ex);
+            return RestErrorResponses.serverError(ex);
+        }
+    }
+
+    /**
+     * Replaces the documents linked to a calendar entry. The body is the complete list of document
+     * ids to link afterwards; an empty list removes all links. All documents must belong to the
+     * entry's case and must not be in the recycle bin.
+     *
+     * @param id the calendar entry id
+     * @param documentIds the document ids
+     * @response 400 A document does not exist, belongs to another case or is in the recycle bin
+     * @response 404 No such entry
+     * @response 403 The caller cannot access the owning case
+     */
+    @Override
+    @PUT
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @Path("/events/{id}/documents")
+    @RolesAllowed({"writeArchiveFileRole"})
+    @io.swagger.annotations.ApiOperation(value = "Replaces the documents linked to a calendar entry", response = RestfulEventDocumentV8.class, responseContainer = "List")
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 400, message = "Bad Request"), @io.swagger.annotations.ApiResponse(code = 403, message = "Forbidden"), @io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
+    public Response setEventDocuments(@PathParam("id") String id, @io.swagger.annotations.ApiParam(value = "the complete list of document ids to link") List<String> documentIds) {
+        try {
+            if (documentIds == null) {
+                return Response.status(Response.Status.BAD_REQUEST).entity("A list of document ids is required").build();
+            }
+            InitialContext ic = new InitialContext();
+            CalendarServiceLocal cal = (CalendarServiceLocal) ic.lookup(LOOKUP_CALENDAR);
+            cal.setDocumentLinks(id, documentIds);
+            ArrayList<RestfulEventDocumentV8> result = new ArrayList<>();
+            for (CalendarDocumentLinkDTO l : cal.getDocumentLinks(id)) {
+                result.add(RestfulEventDocumentV8.fromLink(l));
+            }
+            return Response.ok(result).build();
+        } catch (Exception ex) {
+            log.error("Can not set documents of calendar entry " + id, ex);
             return RestErrorResponses.serverError(ex);
         }
     }

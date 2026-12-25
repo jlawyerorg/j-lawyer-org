@@ -936,7 +936,8 @@ public class CalendarPanel extends javax.swing.JPanel implements NewEventEntryCa
                     ((ArchiveFilePanel) editor).setArchiveFileDTO(resolveCase(ce));
                     ((ArchiveFilePanel) editor).setOpenedFromEditorClass(this.parentClass);
                     EditorsRegistry.getInstance().setMainEditorsPaneView((Component) editor);
-                    ((ArchiveFilePanel) editor).selectEvent(null);
+                    // select the entry: its detail panel shows the linked documents
+                    ((ArchiveFilePanel) editor).selectEvent(ce.getEventId());
 
                 } catch (Exception ex) {
                     log.error("Error creating editor from class " + this.detailsEditorClass, ex);
@@ -979,6 +980,10 @@ public class CalendarPanel extends javax.swing.JPanel implements NewEventEntryCa
                     // After dialog closes, reload the edited review and update UI
                     try {
                         CalendarEntryDTO updated = CalendarEntryDTO.fromEntity(calService.getReview(ce.getEventId()));
+                        if (updated != null) {
+                            // the links may have been changed in the dialog
+                            updated.setDocuments(calService.getDocumentLinks(ce.getEventId()));
+                        }
 
                         // keep cache current
                         if (cachedEvents != null) {
@@ -1669,6 +1674,13 @@ public class CalendarPanel extends javax.swing.JPanel implements NewEventEntryCa
 
         calendarEvent.setAssignee(rev.getAssignee());
         calendarEvent.setCreatedBy(rev.getCreatedBy());
+        if (rev.hasDocuments()) {
+            java.util.List<String> docNames = new java.util.ArrayList<>();
+            for (com.jdimension.jlawyer.services.CalendarDocumentLinkDTO d : rev.getDocuments()) {
+                docNames.add(d.getName());
+            }
+            calendarEvent.setLinkedDocumentNames(docNames);
+        }
 
         calendarEvent.setAllDay(allDay);
         jCalendar.addCalendarEvent(calendarEvent);

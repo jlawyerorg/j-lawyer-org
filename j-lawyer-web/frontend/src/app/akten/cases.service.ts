@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { catchError, defer, finalize, forkJoin, map, Observable, of, shareReplay, switchMap } from 'rxjs';
 import { API_ROOT } from '../core/api';
+import { LinkedDocumentDto, toLinkedDocuments } from '../calendar/linked-documents.util';
 import {
   AccountEntry, AccountEntryWrite, CaseDetail, CaseDocument, CaseGroup, CaseHistoryEntry, CaseInvoice, CaseLink, CaseMessage, CaseOverview,
   CasePayment, CaseStatus, CaseTag, CaseTimesheet, CaseUserRef, CaseWrite, ContactRef, DocDateMode, DocFolder,
@@ -716,6 +717,11 @@ export class CasesService {
       dueDates: this.http.get<DueDateDto[]>(`${CASES_V4}/${id}/duedates`).pipe(
         catchError(() => this.http.get<DueDateDto[]>(`${CASES_BASE}/${id}/duedates`).pipe(catchError(() => of([])))),
       ),
+      // Documents linked to the case's calendar entries, one request for the whole case
+      // (event id -> documents; only entries with links). {} on older servers / errors.
+      docLinks: this.http.get<Record<string, LinkedDocumentDto[]> | null>(`${CASES_V8}/${id}/calendar-document-links`).pipe(
+        catchError(() => of({} as Record<string, LinkedDocumentDto[]>)),
+      ),
       // v8 carries the extended metadata, labels and message counts; v1 /documents/with-tags is
       // the fallback for servers without the v8 document endpoints.
       documents: this.caseDocumentDtos(id),
@@ -725,8 +731,8 @@ export class CasesService {
       calendarColors: this.calendarColors(),
       partyTypeColors: this.partyTypeColors(),
     }).pipe(
-      map(({ caseDto, parties, dueDates, documents, rootFolder, calendarColors, partyTypeColors }) =>
-        toDetail(caseDto, parties, dueDates, documents, rootFolder, calendarColors, partyTypeColors)),
+      map(({ caseDto, parties, dueDates, docLinks, documents, rootFolder, calendarColors, partyTypeColors }) =>
+        toDetail(caseDto, parties, dueDates, docLinks ?? {}, documents, rootFolder, calendarColors, partyTypeColors)),
       catchError(() => { this.rawSelected.set(null); return of(null); }),
     );
   }
@@ -1086,10 +1092,11 @@ function toContactRef(dto: ContactHitDto): ContactRef {
 }
 
 function toDetail(
-  dto: CaseDto, parties: PartyDto[], dueDates: DueDateDto[], documents: DocDto[], rootFolder: FolderDto | null,
+  dto: CaseDto, parties: PartyDto[], dueDates: DueDateDto[], docLinks: Record<string, LinkedDocumentDto[]>,
+  documents: DocDto[], rootFolder: FolderDto | null,
   calendarColors: Map<string, string>, partyTypeColors: Map<string, string>,
 ): CaseDetail {
-  const mappedDue = (dueDates ?? []).map((d) => toDueDate(d, calendarColors));
+  const mappedDue = (dueDates ?? []).map((d) => toDueDate(d, calendarColors, docLinks));
   const archived = !!dto.archived;
   return {
     id: dto.id,
@@ -1134,7 +1141,7 @@ function toFolder(dto: FolderDto): DocFolder {
   };
 }
 
-function toDueDate(dto: DueDateDto, calendarColors: Map<string, string>): DueDate {
+function toDueDate(dto: DueDateDto, calendarColors: Map<string, string>, docLinks: Record<string, LinkedDocumentDto[]>): DueDate {
   return {
     id: dto.id,
     // v1 -> reason/dueDate, v4 -> summary/beginDate.
@@ -1150,6 +1157,7 @@ function toDueDate(dto: DueDateDto, calendarColors: Map<string, string>): DueDat
     reminderMinutes: dto.reminderMinutes ?? -1,
     calendarId: dto.calendar ?? '',
     restType: (dto.type ?? 'FOLLOWUP').toUpperCase(),
+    documents: toLinkedDocuments(docLinks[dto.id]),
   };
 }
 

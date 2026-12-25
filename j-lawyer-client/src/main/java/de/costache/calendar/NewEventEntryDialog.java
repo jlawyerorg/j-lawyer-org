@@ -729,6 +729,15 @@ public class NewEventEntryDialog extends javax.swing.JDialog implements NewEvent
         this.newEventPanel.setDescription(description);
     }
 
+    /**
+     * Presets the documents of the case the new entry is linked with.
+     *
+     * @param documentIds ids of documents of the case
+     */
+    public void setLinkedDocumentIds(java.util.Collection<String> documentIds) {
+        this.newEventPanel.setLinkedDocumentIds(documentIds);
+    }
+
     public void setLocation(String location) {
         this.newEventPanel.setLocation(location);
     }
@@ -809,6 +818,16 @@ public class NewEventEntryDialog extends javax.swing.JDialog implements NewEvent
 
     @Override
     public void addReview(CalendarEntryTemplate template, int eventType, String reason, String description, Date beginDate, Date endDate, String assignee, String location, CalendarSetup calSetup, int reminderMinutes) throws Exception {
+        this.addReview(template, eventType, reason, description, beginDate, endDate, assignee, location, calSetup, reminderMinutes, null);
+    }
+
+    @Override
+    public boolean supportsDocumentLinks() {
+        return this.eventCase != null;
+    }
+
+    @Override
+    public void addReview(CalendarEntryTemplate template, int eventType, String reason, String description, Date beginDate, Date endDate, String assignee, String location, CalendarSetup calSetup, int reminderMinutes, java.util.Collection<String> documentIds) throws Exception {
         ArchiveFileReviewsBean ev = new ArchiveFileReviewsBean();
         ev.setBeginDate(beginDate);
         ev.setEndDate(endDate);
@@ -824,9 +843,9 @@ public class NewEventEntryDialog extends javax.swing.JDialog implements NewEvent
 
         try {
             if(this.preventRelatedEvents)
-                ev = CalendarUtils.getInstance().storeCalendarEntry(ev, this.eventCase, null, this);
+                ev = CalendarUtils.getInstance().storeCalendarEntry(ev, this.eventCase, null, this, documentIds);
             else
-                ev = CalendarUtils.getInstance().storeCalendarEntry(ev, this.eventCase, template, this);
+                ev = CalendarUtils.getInstance().storeCalendarEntry(ev, this.eventCase, template, this, documentIds);
         } catch (Exception ex) {
             log.error("Error adding review", ex);
             JOptionPane.showMessageDialog(this, "Fehler beim Speichern des Kalendereintrages: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);

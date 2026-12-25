@@ -24,12 +24,16 @@ New table `case_event_documents`:
 
 | column        | type                   | notes                                        |
 |---------------|------------------------|----------------------------------------------|
+| `id`          | VARCHAR(50)            | surrogate primary key (UUID)                 |
 | `event_id`    | same type as `case_events.id`    | FK → `case_events.id` ON DELETE CASCADE      |
 | `document_id` | same type as `case_documents.id` | FK → `case_documents.id` ON DELETE CASCADE   |
 | `linked_by`   | VARCHAR(50)            | principal that created the link              |
 | `linked_date` | DATETIME               |                                              |
 
-PK (`event_id`, `document_id`), with an index on `document_id`.
+The primary key is a surrogate `id` (VARCHAR(50), UUID, like the other j-lawyer tables), so the
+entity needs no composite key class. A unique index on (`event_id`, `document_id`) keeps links
+idempotent, and an index on `document_id` serves the lookups by document. Migration:
+`V4_0_0_2__CaseEventDocuments.sql`.
 
 The foreign-key cascades enforce the user's rule at database level. A permanently deleted
 document (bin purge, `removeDocumentFromBin`, case deletion) or a deleted entry removes only
@@ -58,6 +62,11 @@ Links of trashed documents remain stored. Every read path (detail panel, indicat
 DTO, REST, AI tools, CalDAV block) filters on `case_documents.deleted = false`. Restoring a
 document from the bin makes its links visible again without any extra step. An entry whose
 only linked documents are in the bin shows no indicator.
+
+Because trashing or restoring a linked document changes what the projection returns,
+`ArchiveFileService.removeDocument` and `restoreDocumentFromBin` call the local method
+`CalendarServiceLocal.documentVisibilityChanged`. For linked documents only, it bumps the
+calendar version and syncs the CalDAV description of the affected entries again.
 
 ### D4 Remote API shape
 `CalendarServiceRemote` (JavaDoc in English) gains:

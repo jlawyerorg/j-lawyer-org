@@ -672,6 +672,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import javax.ejb.Remote;
 
 /**
@@ -754,6 +755,91 @@ public interface CalendarServiceRemote {
      * @throws Exception if the case or review does not exist or access is denied
      */
     ArchiveFileReviewsBean updateReview(String archiveFileId, ArchiveFileReviewsBean review) throws Exception;
+
+    /**
+     * Adds a new calendar event to the specified case and links it to documents of that case in
+     * one transaction. Behaves like {@link #addReview(String, ArchiveFileReviewsBean)}; the cloud
+     * calendar description lists the linked documents.
+     *
+     * @param archiveFileId the ID of the case to add the review to
+     * @param review the review/event to add
+     * @param documentIds IDs of documents of the same case to link, may be null or empty; documents
+     * in the recycle bin are rejected
+     * @return the persisted review with generated ID
+     * @throws Exception if the case does not exist, access is denied, or a document does not belong
+     * to the case or is in the recycle bin
+     */
+    ArchiveFileReviewsBean addReview(String archiveFileId, ArchiveFileReviewsBean review, Collection<String> documentIds) throws Exception;
+
+    /**
+     * Updates an existing calendar event and replaces its document links in one transaction. If
+     * only the links change and none of the event's own fields, no assignee or creator
+     * notification is sent and only the link change is recorded in the case history.
+     *
+     * @param archiveFileId the ID of the case containing the review
+     * @param review the review/event with updated data
+     * @param documentIds the complete set of document IDs to link afterwards; null keeps the links
+     * unchanged, an empty collection removes all links
+     * @return the updated review
+     * @throws Exception if the case or review does not exist, access is denied, or a document does
+     * not belong to the case or is in the recycle bin
+     */
+    ArchiveFileReviewsBean updateReview(String archiveFileId, ArchiveFileReviewsBean review, Collection<String> documentIds) throws Exception;
+
+    /**
+     * Returns the documents linked to a calendar event, excluding documents in the recycle bin.
+     *
+     * @param eventId the ID of the calendar event
+     * @return the links ordered by document name, never null
+     * @throws Exception if the event does not exist or access to its case is denied
+     */
+    List<CalendarDocumentLinkDTO> getDocumentLinks(String eventId) throws Exception;
+
+    /**
+     * Returns the documents linked to several calendar events in one call, excluding documents in
+     * the recycle bin. Events of cases the caller may not see are silently left out. Meant for
+     * views listing many entries, such as the desktop panels and the reminder dialog.
+     *
+     * @param eventIds the IDs of the calendar events
+     * @return a map from event ID to its links; events without visible links have no key
+     * @throws Exception if the visible cases cannot be determined
+     */
+    Map<String, List<CalendarDocumentLinkDTO>> getDocumentLinks(Collection<String> eventIds) throws Exception;
+
+    /**
+     * Returns the document links of all calendar events of a case in one call, excluding documents
+     * in the recycle bin.
+     *
+     * @param caseId the ID of the case
+     * @return a map from event ID to its links; events without visible links have no key
+     * @throws Exception if the case does not exist or access is denied
+     */
+    Map<String, List<CalendarDocumentLinkDTO>> getDocumentLinksForCase(String caseId) throws Exception;
+
+    /**
+     * Replaces the document links of a calendar event. Does not change the event itself and sends
+     * no assignee or creator notification; the change is recorded in the case history and pushed
+     * to the cloud calendar. Links to documents currently in the recycle bin are kept, because
+     * they are not visible to the caller and must survive a later restore.
+     *
+     * @param eventId the ID of the calendar event
+     * @param documentIds the complete set of document IDs to link afterwards; empty removes all
+     * visible links
+     * @throws Exception if the event does not exist, access is denied, or a document does not
+     * belong to the event's case or is in the recycle bin
+     */
+    void setDocumentLinks(String eventId, Collection<String> documentIds) throws Exception;
+
+    /**
+     * Adds document links to a calendar event, keeping its existing links. Documents that are
+     * already linked are ignored.
+     *
+     * @param eventId the ID of the calendar event
+     * @param documentIds the IDs of the documents to link
+     * @throws Exception if the event does not exist, access is denied, or a document does not
+     * belong to the event's case or is in the recycle bin
+     */
+    void addDocumentLinks(String eventId, Collection<String> documentIds) throws Exception;
     
     void markReviewDone(String reviewId, boolean done) throws Exception;
     

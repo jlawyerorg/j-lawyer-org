@@ -1528,6 +1528,10 @@
     "edit": "Edit",
     "markDone": "Mark as done",
     "markOpen": "Mark as open",
+    "docs": {
+      "aria": "{{n}} linked documents",
+      "more": "… and {{n}} more"
+    },
     "editor": {
       "newTitle": "New calendar entry",
       "editTitle": "Edit entry",
@@ -1561,7 +1565,8 @@
         "d1": "1 day"
       },
       "toCase": "Go to case",
-      "reminderEventOnly": "Reminders are available for appointments only."
+      "reminderEventOnly": "Reminders are available for appointments only.",
+      "documents": "Linked documents"
     }
   },
   "desktop": {

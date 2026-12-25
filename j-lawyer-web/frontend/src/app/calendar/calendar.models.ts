@@ -45,6 +45,19 @@ export interface CalendarEvent {
   calendarName: string;
   /** Id of the calendar this entry belongs to; empty when none. Needed to edit/update the entry. */
   calendarId: string;
+  /**
+   * Documents of the case linked to this entry (read-only in the web client; never sent on save —
+   * the server ignores it on update anyway). Empty when none.
+   */
+  documents: LinkedDocument[];
+}
+
+/** A case document linked to a calendar entry (read-only; documents in the recycle bin are never included). */
+export interface LinkedDocument {
+  id: string;
+  name: string;
+  /** Name of the document's folder, or null when unknown / in the root. */
+  folderName: string | null;
 }
 
 /**

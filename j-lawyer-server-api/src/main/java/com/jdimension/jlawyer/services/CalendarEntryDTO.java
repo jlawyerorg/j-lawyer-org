@@ -667,7 +667,9 @@ import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
 import com.jdimension.jlawyer.persistence.CalendarSetup;
 import java.io.Serializable;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 /**
  * One calendar entry as the cross-case calendar views display it: the entry's own fields plus the
@@ -707,6 +709,8 @@ public class CalendarEntryDTO implements Serializable {
     private String calendarId;
     private String calendarName;
     private int calendarColor;
+    // linked documents not in the recycle bin; filled after the projection query, empty if none
+    private List<CalendarDocumentLinkDTO> documents = new ArrayList<>();
 
     public CalendarEntryDTO() {
     }
@@ -984,6 +988,31 @@ public class CalendarEntryDTO implements Serializable {
 
     public void setCalendarColor(int calendarColor) {
         this.calendarColor = calendarColor;
+    }
+
+    /**
+     * @return the linked documents of this entry that are not in the recycle bin, never null
+     */
+    public List<CalendarDocumentLinkDTO> getDocuments() {
+        if (documents == null) {
+            // instances serialized by an older server do not carry the field
+            documents = new ArrayList<>();
+        }
+        return documents;
+    }
+
+    /**
+     * @param documents the linked documents of this entry
+     */
+    public void setDocuments(List<CalendarDocumentLinkDTO> documents) {
+        this.documents = documents;
+    }
+
+    /**
+     * @return true if this entry has at least one linked document not in the recycle bin
+     */
+    public boolean hasDocuments() {
+        return documents != null && !documents.isEmpty();
     }
 
     @Override

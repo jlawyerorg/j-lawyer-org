@@ -20,6 +20,7 @@ package org.jlawyer.io.rest.tools;
 
 import com.jdimension.jlawyer.services.CaseAccessDeniedException;
 import com.jdimension.jlawyer.services.ResourceNotFoundException;
+import com.jdimension.jlawyer.services.InvalidRequestException;
 import javax.ejb.EJBAccessException;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
@@ -72,7 +73,8 @@ public final class RestErrorResponses {
     /**
      * Maps an exception to its HTTP status by walking the cause chain: a denied case access
      * ({@link CaseAccessDeniedException}) or a missing role ({@link EJBAccessException}) gives 403, a
-     * missing entity ({@link ResourceNotFoundException}) gives 404, anything else 500.
+     * missing entity ({@link ResourceNotFoundException}) gives 404, a request the data model does not
+     * allow ({@link InvalidRequestException}) gives 400, anything else 500.
      */
     public static int statusFor(Throwable t) {
         Throwable c = t;
@@ -83,6 +85,9 @@ public final class RestErrorResponses {
             }
             if (c instanceof ResourceNotFoundException) {
                 return Response.Status.NOT_FOUND.getStatusCode();
+            }
+            if (c instanceof InvalidRequestException) {
+                return Response.Status.BAD_REQUEST.getStatusCode();
             }
             c = c.getCause();
         }
