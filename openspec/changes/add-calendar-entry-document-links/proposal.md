@@ -9,6 +9,10 @@ falls due, the user has to search the case's document list for the relevant file
 acting on them, for example sending them via beA. This costs time and invites mistakes, such
 as sending the wrong draft.
 
+This is the long-standing feature request
+[#453 "Fristen / Wiedervorlagen an Dokumente koppeln"](https://github.com/jlawyerorg/j-lawyer-org/issues/453)
+(duplicate: #2944).
+
 ## What Changes
 
 ### New capability `calendar-document-links`
