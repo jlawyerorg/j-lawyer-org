@@ -1046,7 +1046,7 @@ public class CalendarService implements CalendarServiceRemote, CalendarServiceLo
         for (CalendarDocumentLinkDTO l : this.eventDocumentsFacade.findVisibleLinksInWindow(openOnly, from, to)) {
             CalendarEntryDTO e = byId.get(l.getEventId());
             if (e != null) {
-                e.getDocuments().add(l);
+                e.addDocument(l.getDocumentId(), l.getName());
             }
         }
     }

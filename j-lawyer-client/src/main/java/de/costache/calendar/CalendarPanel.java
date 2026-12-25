@@ -1675,11 +1675,7 @@ public class CalendarPanel extends javax.swing.JPanel implements NewEventEntryCa
         calendarEvent.setAssignee(rev.getAssignee());
         calendarEvent.setCreatedBy(rev.getCreatedBy());
         if (rev.hasDocuments()) {
-            java.util.List<String> docNames = new java.util.ArrayList<>();
-            for (com.jdimension.jlawyer.services.CalendarDocumentLinkDTO d : rev.getDocuments()) {
-                docNames.add(d.getName());
-            }
-            calendarEvent.setLinkedDocumentNames(docNames);
+            calendarEvent.setLinkedDocumentNames(new java.util.ArrayList<>(rev.getDocumentNames()));
         }
 
         calendarEvent.setAllDay(allDay);

@@ -668,6 +668,8 @@ import com.jdimension.jlawyer.persistence.CalendarSetup;
 import java.io.Serializable;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
@@ -709,8 +711,10 @@ public class CalendarEntryDTO implements Serializable {
     private String calendarId;
     private String calendarName;
     private int calendarColor;
-    // linked documents not in the recycle bin; filled after the projection query, empty if none
-    private List<CalendarDocumentLinkDTO> documents = new ArrayList<>();
+    // ids and names of the linked documents not in the recycle bin, index-aligned; filled after the
+    // projection query. Both stay null for entries without links, so these cost nothing on the wire.
+    private ArrayList<String> documentIds = null;
+    private ArrayList<String> documentNames = null;
 
     public CalendarEntryDTO() {
     }
@@ -991,28 +995,55 @@ public class CalendarEntryDTO implements Serializable {
     }
 
     /**
-     * @return the linked documents of this entry that are not in the recycle bin, never null
+     * @return the ids of the linked documents that are not in the recycle bin, never null
      */
-    public List<CalendarDocumentLinkDTO> getDocuments() {
-        if (documents == null) {
-            // instances serialized by an older server do not carry the field
-            documents = new ArrayList<>();
-        }
-        return documents;
+    public List<String> getDocumentIds() {
+        return documentIds == null ? Collections.emptyList() : Collections.unmodifiableList(documentIds);
     }
 
     /**
-     * @param documents the linked documents of this entry
+     * @return the names of the linked documents that are not in the recycle bin, in the same order
+     * as {@link #getDocumentIds()}, never null
      */
-    public void setDocuments(List<CalendarDocumentLinkDTO> documents) {
-        this.documents = documents;
+    public List<String> getDocumentNames() {
+        return documentNames == null ? Collections.emptyList() : Collections.unmodifiableList(documentNames);
+    }
+
+    /**
+     * Adds a linked document.
+     *
+     * @param documentId the document id
+     * @param name the document name
+     */
+    public void addDocument(String documentId, String name) {
+        if (documentIds == null) {
+            documentIds = new ArrayList<>(2);
+            documentNames = new ArrayList<>(2);
+        }
+        documentIds.add(documentId);
+        documentNames.add(name);
+    }
+
+    /**
+     * Replaces the linked documents by the ids and names of the given links.
+     *
+     * @param links the links, may be null or empty for none
+     */
+    public void setDocuments(Collection<CalendarDocumentLinkDTO> links) {
+        documentIds = null;
+        documentNames = null;
+        if (links != null) {
+            for (CalendarDocumentLinkDTO l : links) {
+                addDocument(l.getDocumentId(), l.getName());
+            }
+        }
     }
 
     /**
      * @return true if this entry has at least one linked document not in the recycle bin
      */
     public boolean hasDocuments() {
-        return documents != null && !documents.isEmpty();
+        return documentIds != null && !documentIds.isEmpty();
     }
 
     @Override

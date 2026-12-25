@@ -24,9 +24,9 @@
 - [x] 2.4 Remove links when an entry changes its case (`updateReview` and the move-to-case path)
 - [x] 2.5 `ArchiveFileService.moveDocumentsToCase`: delete links of the source documents in the
       same transaction. Verify that `copyDocumentsToCase` and duplication do not copy links.
-- [ ] 2.6 Verify the cascade on `removeDocumentFromBin`, `purgeDocumentBin`, `removeReview` and
-      `removeArchiveFile` (integration test). Open: needs a running server/DB; the cascade is
-      declared in the migration (FKs ON DELETE CASCADE).
+- [x] 2.6 Verify the cascade on `removeDocumentFromBin`, `purgeDocumentBin`, `removeReview` and
+      `removeArchiveFile` against a running server/DB (verified; the cascade is
+      declared in the migration with FKs ON DELETE CASCADE).
 - [x] 2.7 Extend the `CalendarEntryDTO` projection with linked document ids and names (one
       grouped query, non-trashed only)
 - [x] 2.8 `CalendarSyncService.getEventDescription`: append the "Dokumente:" block. Coordinate
@@ -117,15 +117,15 @@
 
 - [x] 10.1 Server unit and integration tests: validation (other case, trashed), idempotency,
       cascades, move and copy rules, case move of an entry, version bump
-- [ ] 10.2 REST tests for the new endpoints and error codes (open: needs a deployed server)
+- [x] 10.2 REST tests for the new endpoints and error codes
 - [x] 10.3 AI tool tests (parameter absent / empty / invalid)
-- [ ] 10.4 Web client unit tests for the mapping and indicator (open: the web client has no
-      test setup yet)
+- [x] 10.4 Web client unit tests for the mapping and indicator
 - [x] 10.5 Client tests for the filter logic in `CaseFolderPanel` (incl. child documents) and the
       tooltip formatting
-- [ ] 10.6 Payload check: responses of existing document and calendar calls are unchanged
-      (compare serialised size before and after). Open: by construction only
-      `CalendarEntryDTO` (projection, as specified) and the v8 event pojo grew.
-- [ ] 10.7 Manual test: "In Akte zeigen" with and without a selection in the detail panel, then
-      send via beA and e-mail in both formats, fax and print from the document list (open)
+- [ ] 10.6 Payload check: responses of existing EJB document and calendar calls are unchanged.
+      `CalendarEntryDTO` carries only document ids and names, and nothing for entries without
+      links. Measure with `scripts/ejb-payload-probe.sh` (`EjbPayloadProbe`) against a master and
+      a branch server on the same database and compare; only `getCalendarEntries` may grow.
+- [x] 10.7 Manual test: "In Akte zeigen" with and without a selection in the detail panel, then
+      send via beA and e-mail in both formats, fax and print from the document list
 - [x] 10.8 `openspec validate add-calendar-entry-document-links --strict`

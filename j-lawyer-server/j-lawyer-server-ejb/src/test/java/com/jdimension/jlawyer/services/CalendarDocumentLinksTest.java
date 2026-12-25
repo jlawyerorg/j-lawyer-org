@@ -107,12 +107,40 @@ public class CalendarDocumentLinksTest {
     @Test
     public void calendarEntryDtoDocumentsDefaultToEmpty() {
         CalendarEntryDTO dto = new CalendarEntryDTO();
-        Assert.assertNotNull(dto.getDocuments());
+        Assert.assertTrue(dto.getDocumentIds().isEmpty());
+        Assert.assertTrue(dto.getDocumentNames().isEmpty());
         Assert.assertFalse(dto.hasDocuments());
         dto.setDocuments(null);
-        Assert.assertNotNull(dto.getDocuments());
+        Assert.assertFalse(dto.hasDocuments());
         dto.setDocuments(Collections.singletonList(new CalendarDocumentLinkDTO("ev1", "case1", "doc1", "a.pdf", null, null, 0, null, "user", new Date())));
         Assert.assertTrue(dto.hasDocuments());
+        Assert.assertEquals(Collections.singletonList("doc1"), dto.getDocumentIds());
+        Assert.assertEquals(Collections.singletonList("a.pdf"), dto.getDocumentNames());
+        dto.setDocuments(Collections.emptyList());
+        Assert.assertFalse(dto.hasDocuments());
+    }
+
+    @Test
+    public void calendarEntryDtoWithoutLinksIsNotLargerOnTheWire() throws Exception {
+        // an entry without links must serialise exactly like one whose link fields were never touched
+        CalendarEntryDTO untouched = new CalendarEntryDTO();
+        untouched.setId("e1");
+        CalendarEntryDTO cleared = new CalendarEntryDTO();
+        cleared.setId("e1");
+        cleared.setDocuments(Collections.emptyList());
+        Assert.assertEquals(serializedSize(untouched), serializedSize(cleared));
+        CalendarEntryDTO linked = new CalendarEntryDTO();
+        linked.setId("e1");
+        linked.addDocument("doc1", "a.pdf");
+        Assert.assertTrue(serializedSize(linked) > serializedSize(untouched));
+    }
+
+    private static int serializedSize(java.io.Serializable o) throws Exception {
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        try (java.io.ObjectOutputStream oos = new java.io.ObjectOutputStream(bos)) {
+            oos.writeObject(o);
+        }
+        return bos.size();
     }
 
     @Test
