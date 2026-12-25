@@ -110,7 +110,12 @@ in the table's context menu and a double-click on an entry no longer open
 `EditOrDuplicateEventDialog`; they move the focus into the detail panel instead. Two
 editors for the same entry would let a later save in the detail panel silently overwrite
 what was saved in the dialog. The dialog remains for duplicating and for the calendar
-view, which has no detail panel. Below the fields it shows a read-only list of the linked documents with icons,
+view, which has no detail panel. Visually the panel consists of rounded cards: a header
+tinted in the color of the entry's calendar with a type badge, the summary, a status badge
+("in N Tagen fällig", "heute fällig", "seit N Tagen überfällig", "erledigt") and an
+"ungespeicherte Änderungen" marker; a card with the fields; and a card with the linked
+documents (two lines each: name, then folder, size and change date). Without a selection
+the panel shows a centered "Kein Kalendereintrag ausgewählt" hint. Below the fields it shows a read-only list of the linked documents with icons,
 names and folders.
 
 The detail panel deliberately offers **no actions on the documents themselves**. Its only

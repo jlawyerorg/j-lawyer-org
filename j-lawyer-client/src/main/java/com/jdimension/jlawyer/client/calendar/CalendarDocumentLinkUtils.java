@@ -776,8 +776,12 @@ public class CalendarDocumentLinkUtils {
 
     /**
      * Paints every visible pixel of an icon in one color, keeping its shape and transparency.
+     *
+     * @param src the icon
+     * @param color the color
+     * @return a new icon in the given color
      */
-    private static ImageIcon tint(ImageIcon src, java.awt.Color color) {
+    public static ImageIcon tint(ImageIcon src, java.awt.Color color) {
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(src.getIconWidth(), src.getIconHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
         java.awt.Graphics2D g = img.createGraphics();
         g.drawImage(src.getImage(), 0, 0, null);

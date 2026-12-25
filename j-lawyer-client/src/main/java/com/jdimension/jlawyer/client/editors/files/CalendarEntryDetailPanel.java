@@ -679,22 +679,29 @@ import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
 import com.jdimension.jlawyer.services.CalendarDocumentLinkDTO;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
+import com.jdimension.jlawyer.persistence.CalendarSetup;
+import com.jdimension.jlawyer.server.utils.ServerFileUtils;
+import java.awt.Color;
 import java.awt.Component;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.ImageIcon;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import org.apache.log4j.Logger;
+import org.jlawyer.themes.ServerColorTheme;
 
 /**
  * Detail view of the selected calendar entry of a case: edits all attributes of the entry and
@@ -760,23 +767,9 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
     public CalendarEntryDetailPanel() {
         initComponents();
         this.lstDocuments.setModel(new DefaultListModel<>());
-        this.lstDocuments.setCellRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
-                JLabel l = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                if (value instanceof CalendarDocumentLinkDTO) {
-                    CalendarDocumentLinkDTO d = (CalendarDocumentLinkDTO) value;
-                    String folder = d.getFolderName() == null ? "" : "  (" + d.getFolderName() + ")";
-                    l.setText(d.getName() + folder);
-                    l.setIcon(FileUtils.getInstance().getFileTypeIcon(d.getName()));
-                }
-                return l;
-            }
-        });
-        this.lblDocuments.setIcon(CalendarDocumentLinkUtils.getPaperclipIcon(16));
-        // long titles or info lines must not widen the calendar tab - they are cut and shown as tooltip
-        this.lblTitle.setMinimumSize(new java.awt.Dimension(10, this.lblTitle.getPreferredSize().height));
-        this.lblInfo.setMinimumSize(new java.awt.Dimension(10, this.lblInfo.getPreferredSize().height));
+        this.lstDocuments.setCellRenderer(new LinkedDocumentRenderer());
+        this.lstDocuments.setEmptyHint("Keine Dokumente verknüpft - über \u201eVerknüpfen...\u201c hinzufügen");
+        this.initStyling();
 
         DefaultComboBoxModel<String> beginTimes = new DefaultComboBoxModel<>();
         DefaultComboBoxModel<String> endTimes = new DefaultComboBoxModel<>();
@@ -792,6 +785,164 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         this.initReminderButton();
         this.initChangeTracking();
         this.setEntry(null, null);
+    }
+
+    private void initStyling() {
+        Color muted = mutedColor();
+        for (JLabel caption : new JLabel[]{this.lblSummaryCaption, this.lblBeginCaption, this.lblEndCaption, this.lblAssigneeCaption, this.lblLocationCaption, this.lblDescriptionCaption}) {
+            caption.setForeground(muted);
+        }
+        this.lblTitle.setFont(this.lblTitle.getFont().deriveFont(java.awt.Font.BOLD, this.lblTitle.getFont().getSize2D() + 3f));
+        this.lblInfo.setForeground(muted);
+        this.lblInfo.setFont(this.lblInfo.getFont().deriveFont(this.lblInfo.getFont().getSize2D() - 1f));
+        this.lblDirty.setForeground(ServerColorTheme.COLOR_LOGO_RED);
+        this.lblDirty.setFont(this.lblDirty.getFont().deriveFont(java.awt.Font.BOLD, this.lblDirty.getFont().getSize2D() - 1f));
+        this.lblDirty.setVisible(false);
+        Color panelBg = UIManager.getColor("Panel.background");
+        boolean darkTheme = panelBg != null && com.jdimension.jlawyer.client.components.RoundedCardPanel.isDark(panelBg);
+        this.lblDocuments.setIcon(darkTheme ? CalendarDocumentLinkUtils.getWhitePaperclipIcon(16) : CalendarDocumentLinkUtils.getPaperclipIcon(16));
+        // long titles or info lines must not widen the calendar tab - they are cut and shown as tooltip
+        this.lblTitle.setMinimumSize(new java.awt.Dimension(10, this.lblTitle.getPreferredSize().height));
+        this.lblInfo.setMinimumSize(new java.awt.Dimension(10, this.lblInfo.getPreferredSize().height));
+
+        this.lblEmpty.setForeground(muted);
+        this.lblEmpty.setFont(this.lblEmpty.getFont().deriveFont(this.lblEmpty.getFont().getSize2D() + 2f));
+        this.lblEmpty.setIconTextGap(10);
+        java.net.URL emptyIcon = getClass().getResource("/icons/schedule_big.png");
+        if (emptyIcon != null) {
+            this.lblEmpty.setIcon(CalendarDocumentLinkUtils.tint(new ImageIcon(emptyIcon), muted));
+        }
+
+        this.scrollDocuments.setBorder(BorderFactory.createEmptyBorder());
+        this.scrollDocuments.setOpaque(false);
+        this.scrollDocuments.getViewport().setOpaque(false);
+        this.lstDocuments.setOpaque(false);
+        this.cmdSave.putClientProperty("JButton.buttonType", "default");
+        this.pnlHeader.setTintAlpha(0.12f);
+    }
+
+    private static Color mutedColor() {
+        Color c = UIManager.getColor("Label.disabledForeground");
+        return c == null ? Color.GRAY : c;
+    }
+
+    private static Color typeColor(int eventType) {
+        switch (eventType) {
+            case ArchiveFileReviewsBean.EVENTTYPE_RESPITE:
+                return ServerColorTheme.COLOR_LOGO_RED;
+            case ArchiveFileReviewsBean.EVENTTYPE_EVENT:
+                return new Color(30, 158, 74);
+            default:
+                return ServerColorTheme.COLOR_LOGO_BLUE;
+        }
+    }
+
+    /**
+     * Shows the color of the selected calendar as accent of the header.
+     */
+    private void updateHeaderAccent() {
+        CalendarSetup cs = this.calendarSelectionButton.getSelectedSetup();
+        if (cs == null && this.event != null) {
+            cs = this.event.getCalendarSetup();
+        }
+        Color accent = cs == null ? (this.event == null ? null : typeColor(this.event.getEventType())) : new Color(cs.getBackground());
+        this.pnlHeader.setAccentColor(accent);
+        this.pnlHeader.setTintColor(accent);
+    }
+
+    /**
+     * Shows whether the entry is done, overdue or how far away it is - based on the current input.
+     */
+    private void updateStatus() {
+        if (this.event == null) {
+            this.lblStatus.setText("");
+            this.lblStatus.setBadgeColor(null);
+            return;
+        }
+        if (this.chkDone.isSelected()) {
+            this.lblStatus.setText("\u2713 erledigt");
+            this.lblStatus.setBadgeColor(new Color(150, 150, 150));
+            return;
+        }
+        Date due = this.event.getBeginDate();
+        try {
+            SimpleDateFormat df = new SimpleDateFormat("dd.MM.yyyy");
+            df.setLenient(false);
+            due = df.parse(this.txtBeginDate.getText().trim());
+        } catch (Exception ex) {
+            // keep the stored date while the input is incomplete
+        }
+        if (due == null) {
+            this.lblStatus.setText("offen");
+            this.lblStatus.setBadgeColor(ServerColorTheme.COLOR_LOGO_BLUE);
+            return;
+        }
+        long days = daysBetween(new Date(), due);
+        if (days < 0) {
+            this.lblStatus.setText(days == -1 ? "seit gestern überfällig" : "seit " + (-days) + " Tagen überfällig");
+            this.lblStatus.setBadgeColor(ServerColorTheme.COLOR_LOGO_RED);
+        } else if (days == 0) {
+            this.lblStatus.setText("heute fällig");
+            this.lblStatus.setBadgeColor(new Color(240, 128, 0));
+        } else if (days == 1) {
+            this.lblStatus.setText("morgen fällig");
+            this.lblStatus.setBadgeColor(new Color(240, 128, 0));
+        } else {
+            this.lblStatus.setText("in " + days + " Tagen fällig");
+            this.lblStatus.setBadgeColor(ServerColorTheme.COLOR_LOGO_BLUE);
+        }
+    }
+
+    private static long daysBetween(Date from, Date to) {
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        java.time.LocalDate a = from.toInstant().atZone(zone).toLocalDate();
+        java.time.LocalDate b = to.toInstant().atZone(zone).toLocalDate();
+        return java.time.temporal.ChronoUnit.DAYS.between(a, b);
+    }
+
+    /**
+     * Two-line rendering of a linked document: icon and name, below folder, size and date.
+     */
+    private static class LinkedDocumentRenderer extends DefaultListCellRenderer {
+
+        private final SimpleDateFormat df = new SimpleDateFormat("dd.MM.yyyy");
+
+        @Override
+        public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+            JLabel l = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+            if (!(value instanceof CalendarDocumentLinkDTO)) {
+                return l;
+            }
+            CalendarDocumentLinkDTO d = (CalendarDocumentLinkDTO) value;
+            List<String> meta = new ArrayList<>();
+            if (d.getFolderName() != null && !d.getFolderName().isEmpty()) {
+                meta.add(d.getFolderName());
+            }
+            if (d.getSize() > 0) {
+                meta.add(ServerFileUtils.getFileSizeHumanReadable(d.getSize()));
+            }
+            if (d.getChangeDate() != null) {
+                meta.add("geändert " + this.df.format(d.getChangeDate()));
+            }
+            Color metaColor = isSelected ? list.getSelectionForeground() : mutedColor();
+            String hex = String.format("#%02x%02x%02x", metaColor.getRed(), metaColor.getGreen(), metaColor.getBlue());
+            StringBuilder html = new StringBuilder("<html><b>").append(escape(nonNull(d.getName()))).append("</b>");
+            if (!meta.isEmpty()) {
+                html.append("<br><span style='color:").append(hex).append("'>").append(escape(String.join("  \u00b7  ", meta))).append("</span>");
+            }
+            html.append("</html>");
+            l.setText(html.toString());
+            l.setIcon(FileUtils.getInstance().getFileTypeIcon(d.getName()));
+            l.setIconTextGap(8);
+            l.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+            l.setOpaque(isSelected);
+            l.setToolTipText(nonNull(d.getName()));
+            return l;
+        }
+
+        private static String escape(String s) {
+            return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        }
     }
 
     private void initReminderButton() {
@@ -857,8 +1008,30 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
             cmb.addActionListener(e -> markDirty());
         }
         this.cmbAssignee.addActionListener(e -> markDirty());
-        this.chkDone.addActionListener(e -> markDirty());
-        this.calendarSelectionButton.addPropertyChangeListener(com.jdimension.jlawyer.client.calendar.CalendarSelectionButton.PROPERTY_SELECTED_SETUP, e -> markDirty());
+        this.chkDone.addActionListener(e -> {
+            markDirty();
+            updateStatus();
+        });
+        this.txtBeginDate.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                updateStatus();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                updateStatus();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                updateStatus();
+            }
+        });
+        this.calendarSelectionButton.addPropertyChangeListener(com.jdimension.jlawyer.client.calendar.CalendarSelectionButton.PROPERTY_SELECTED_SETUP, e -> {
+            markDirty();
+            updateHeaderAccent();
+        });
     }
 
     private void markDirty() {
@@ -935,7 +1108,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
             }
         }
         this.lstDocuments.setModel(m);
-        this.lblDocuments.setText(m.isEmpty() ? "Verknüpfte Dokumente: keine" : "Verknüpfte Dokumente (" + m.size() + ")");
+        this.lblDocuments.setText(m.isEmpty() ? "Verknüpfte Dokumente" : "Verknüpfte Dokumente (" + m.size() + ")");
         this.updateButtons();
     }
 
@@ -943,9 +1116,12 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         this.loading = true;
         try {
             ArchiveFileReviewsBean ev = this.event;
+            ((java.awt.CardLayout) this.getLayout()).show(this, ev == null ? "empty" : "entry");
             if (ev == null) {
-                this.lblTitle.setText("kein Kalendereintrag ausgewählt");
+                this.lblTitle.setText(" ");
                 this.lblInfo.setText(" ");
+                this.lblTypeBadge.setText("");
+                this.lblTypeBadge.setBadgeColor(null);
                 this.cmbSummary.setSelectedItem("");
                 this.txtBeginDate.setText("");
                 this.txtEndDate.setText("");
@@ -955,6 +1131,8 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
                 this.setReminderMinutes(-1, false);
                 this.lblTitle.setToolTipText(null);
                 this.lblInfo.setToolTipText(null);
+                this.updateStatus();
+                this.updateHeaderAccent();
                 return;
             }
             if (!this.calendarSetupsLoaded) {
@@ -971,10 +1149,12 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
                 this.cmbAssignee.setModel(new OptionsComboBoxModel(allUserItems));
                 this.cmbAssignee.setRenderer(new UserListCellRenderer());
             }
-            this.lblTitle.setText(ev.getEventTypeName() + ": " + nonNull(ev.getSummary()));
+            this.lblTypeBadge.setText(ev.getEventTypeName());
+            this.lblTypeBadge.setBadgeColor(typeColor(ev.getEventType()));
+            this.lblTitle.setText(nonNull(ev.getSummary()).isEmpty() ? ev.getEventTypeName() : ev.getSummary());
             this.lblTitle.setToolTipText(this.lblTitle.getText());
-            this.lblInfo.setText(ev.getCreatedBy() == null ? " " : "erstellt von " + ev.getCreatedBy());
-            this.lblInfo.setToolTipText(ev.getCreatedBy() == null ? null : this.lblInfo.getText());
+            this.lblInfo.setText(this.infoLine(ev));
+            this.lblInfo.setToolTipText(this.lblInfo.getText().trim().isEmpty() ? null : this.lblInfo.getText());
             this.cmbSummary.setSelectedItem(nonNull(ev.getSummary()));
             this.txtBeginDate.setText(ev.getBeginDate() == null ? "" : this.dateFormat.format(ev.getBeginDate()));
             if (ev.getBeginDate() != null) {
@@ -991,9 +1171,22 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
             this.chkDone.setSelected(ev.isDone());
             this.calendarSelectionButton.restrictToType(ev.getEventType(), ev.getCalendarSetup(), this.listener == null ? null : this.listener.getCase(), true);
             this.setReminderMinutes(ev.hasEndDateAndTime() ? ev.getReminderMinutes() : -1, false);
+            this.updateStatus();
+            this.updateHeaderAccent();
         } finally {
             this.loading = false;
         }
+    }
+
+    private String infoLine(ArchiveFileReviewsBean ev) {
+        List<String> parts = new ArrayList<>();
+        if (ev.getCalendarSetup() != null && ev.getCalendarSetup().getDisplayName() != null) {
+            parts.add("Kalender: " + ev.getCalendarSetup().getDisplayName());
+        }
+        if (ev.getCreatedBy() != null && !ev.getCreatedBy().isEmpty()) {
+            parts.add("erstellt von " + ev.getCreatedBy());
+        }
+        return parts.isEmpty() ? " " : String.join("  \u00b7  ", parts);
     }
 
     private void updateButtons() {
@@ -1015,6 +1208,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         this.chkDone.setEnabled(editable);
         this.cmdSave.setEnabled(editable && this.dirty);
         this.cmdDiscard.setEnabled(hasEntry && this.dirty);
+        this.lblDirty.setVisible(hasEntry && this.dirty);
 
         boolean hasDocs = this.lstDocuments.getModel().getSize() > 0;
         this.cmdShowInCase.setEnabled(hasEntry && hasDocs);
@@ -1136,10 +1330,18 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
     private void initComponents() {
         java.awt.GridBagConstraints gridBagConstraints;
 
-        pnlEdit = new javax.swing.JPanel();
-        pnlTitle = new javax.swing.JPanel();
+        pnlEmpty = new javax.swing.JPanel();
+        lblEmpty = new javax.swing.JLabel();
+        pnlEntry = new javax.swing.JPanel();
+        pnlHeader = new com.jdimension.jlawyer.client.components.RoundedCardPanel();
         calendarSelectionButton = new com.jdimension.jlawyer.client.calendar.CalendarSelectionButton();
+        lblTypeBadge = new com.jdimension.jlawyer.client.components.BadgeLabel();
         lblTitle = new javax.swing.JLabel();
+        lblStatus = new com.jdimension.jlawyer.client.components.BadgeLabel();
+        lblInfo = new javax.swing.JLabel();
+        lblDirty = new javax.swing.JLabel();
+        pnlBody = new javax.swing.JPanel();
+        pnlEdit = new com.jdimension.jlawyer.client.components.RoundedCardPanel();
         lblSummaryCaption = new javax.swing.JLabel();
         cmbSummary = new javax.swing.JComboBox();
         lblBeginCaption = new javax.swing.JLabel();
@@ -1161,55 +1363,113 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         lblDescriptionCaption = new javax.swing.JLabel();
         scrollDescription = new javax.swing.JScrollPane();
         taDescription = new javax.swing.JTextArea();
-        lblInfo = new javax.swing.JLabel();
         pnlEditActions = new javax.swing.JPanel();
         cmdDiscard = new javax.swing.JButton();
         cmdSave = new javax.swing.JButton();
-        pnlDocuments = new javax.swing.JPanel();
+        pnlDocuments = new com.jdimension.jlawyer.client.components.RoundedCardPanel();
+        pnlDocumentsHeader = new javax.swing.JPanel();
         lblDocuments = new javax.swing.JLabel();
-        scrollDocuments = new javax.swing.JScrollPane();
-        lstDocuments = new javax.swing.JList<>();
         pnlDocumentActions = new javax.swing.JPanel();
         cmdShowInCase = new javax.swing.JButton();
         cmdLinkDocuments = new javax.swing.JButton();
         cmdRemoveLinks = new javax.swing.JButton();
+        scrollDocuments = new javax.swing.JScrollPane();
+        lstDocuments = new com.jdimension.jlawyer.client.components.EmptyHintList<>();
 
-        setLayout(new java.awt.BorderLayout(0, 6));
+        setLayout(new java.awt.CardLayout());
 
-        pnlEdit.setOpaque(false);
-        pnlEdit.setLayout(new java.awt.GridBagLayout());
+        pnlEmpty.setOpaque(false);
+        pnlEmpty.setLayout(new java.awt.GridBagLayout());
 
-        pnlTitle.setOpaque(false);
-        pnlTitle.setLayout(new java.awt.BorderLayout(6, 0));
+        lblEmpty.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        lblEmpty.setText("Kein Kalendereintrag ausgewählt");
+        lblEmpty.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
+        lblEmpty.setVerticalTextPosition(javax.swing.SwingConstants.BOTTOM);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        pnlEmpty.add(lblEmpty, gridBagConstraints);
 
-        pnlTitle.add(calendarSelectionButton, java.awt.BorderLayout.WEST);
+        add(pnlEmpty, "empty");
 
-        lblTitle.setFont(lblTitle.getFont().deriveFont(lblTitle.getFont().getStyle() | java.awt.Font.BOLD));
-        lblTitle.setText("kein Kalendereintrag ausgewählt");
-        pnlTitle.add(lblTitle, java.awt.BorderLayout.CENTER);
+        pnlEntry.setOpaque(false);
+        pnlEntry.setLayout(new java.awt.BorderLayout(0, 6));
+
+        pnlHeader.setLayout(new java.awt.GridBagLayout());
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
         gridBagConstraints.gridy = 0;
-        gridBagConstraints.gridwidth = 4;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 8);
+        pnlHeader.add(calendarSelectionButton, gridBagConstraints);
+
+        lblTypeBadge.setText("Termin");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 0, 8);
+        pnlHeader.add(lblTypeBadge, gridBagConstraints);
+
+        lblTitle.setFont(lblTitle.getFont().deriveFont(lblTitle.getFont().getStyle() | java.awt.Font.BOLD));
+        lblTitle.setText("Kalendereintrag");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 0;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
-        pnlEdit.add(pnlTitle, gridBagConstraints);
+        pnlHeader.add(lblTitle, gridBagConstraints);
 
-        lblSummaryCaption.setText("Grund:");
+        lblStatus.setText("offen");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(0, 8, 0, 0);
+        pnlHeader.add(lblStatus, gridBagConstraints);
+
+        lblInfo.setText(" ");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(4, 0, 0, 0);
+        pnlHeader.add(lblInfo, gridBagConstraints);
+
+        lblDirty.setText("● ungespeicherte Änderungen");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(4, 8, 0, 0);
+        pnlHeader.add(lblDirty, gridBagConstraints);
+
+        pnlEntry.add(pnlHeader, java.awt.BorderLayout.NORTH);
+
+        pnlBody.setOpaque(false);
+        pnlBody.setLayout(new java.awt.BorderLayout(0, 6));
+
+        pnlEdit.setLayout(new java.awt.GridBagLayout());
+
+        lblSummaryCaption.setText("Grund");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 8);
         pnlEdit.add(lblSummaryCaption, gridBagConstraints);
 
         cmbSummary.setEditable(true);
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridy = 0;
         gridBagConstraints.gridwidth = 3;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
@@ -1217,12 +1477,12 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
         pnlEdit.add(cmbSummary, gridBagConstraints);
 
-        lblBeginCaption.setText("von:");
+        lblBeginCaption.setText("von");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 2;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 8);
         pnlEdit.add(lblBeginCaption, gridBagConstraints);
 
         pnlDates.setOpaque(false);
@@ -1244,7 +1504,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         cmbBeginTime.setEditable(true);
         pnlDates.add(cmbBeginTime);
 
-        lblEndCaption.setText("  bis:");
+        lblEndCaption.setText("  bis");
         pnlDates.add(lblEndCaption);
 
         txtEndDate.setColumns(8);
@@ -1269,17 +1529,17 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 2;
+        gridBagConstraints.gridy = 1;
         gridBagConstraints.gridwidth = 3;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         pnlEdit.add(pnlDates, gridBagConstraints);
 
-        lblAssigneeCaption.setText("verantwortlich:");
+        lblAssigneeCaption.setText("verantwortlich");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 3;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 8);
         pnlEdit.add(lblAssigneeCaption, gridBagConstraints);
 
         pnlAssignee.setOpaque(false);
@@ -1293,22 +1553,22 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridy = 2;
         gridBagConstraints.gridwidth = 3;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         pnlEdit.add(pnlAssignee, gridBagConstraints);
 
-        lblLocationCaption.setText("Ort:");
+        lblLocationCaption.setText("Ort");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 4;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 8);
         pnlEdit.add(lblLocationCaption, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 4;
+        gridBagConstraints.gridy = 3;
         gridBagConstraints.gridwidth = 3;
         gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
@@ -1316,12 +1576,12 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
         pnlEdit.add(txtLocation, gridBagConstraints);
 
-        lblDescriptionCaption.setText("Beschreibung:");
+        lblDescriptionCaption.setText("Beschreibung");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 5;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHWEST;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
+        gridBagConstraints.gridy = 4;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.NORTHEAST;
+        gridBagConstraints.insets = new java.awt.Insets(6, 3, 3, 8);
         pnlEdit.add(lblDescriptionCaption, gridBagConstraints);
 
         taDescription.setColumns(20);
@@ -1332,7 +1592,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 5;
+        gridBagConstraints.gridy = 4;
         gridBagConstraints.gridwidth = 3;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
@@ -1340,19 +1600,8 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
         pnlEdit.add(scrollDescription, gridBagConstraints);
 
-        lblInfo.setText(" ");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 0;
-        gridBagConstraints.gridy = 6;
-        gridBagConstraints.gridwidth = 2;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(3, 3, 3, 6);
-        pnlEdit.add(lblInfo, gridBagConstraints);
-
         pnlEditActions.setOpaque(false);
-        pnlEditActions.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 4, 0));
+        pnlEditActions.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 0));
 
         cmdDiscard.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/cancel.png"))); // NOI18N
         cmdDiscard.setText("Verwerfen");
@@ -1375,31 +1624,26 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         pnlEditActions.add(cmdSave);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 2;
-        gridBagConstraints.gridy = 6;
-        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 5;
+        gridBagConstraints.gridwidth = 3;
         gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(4, 0, 0, 0);
         pnlEdit.add(pnlEditActions, gridBagConstraints);
 
-        add(pnlEdit, java.awt.BorderLayout.NORTH);
+        pnlBody.add(pnlEdit, java.awt.BorderLayout.NORTH);
 
-        pnlDocuments.setOpaque(false);
-        pnlDocuments.setLayout(new java.awt.BorderLayout(0, 4));
+        pnlDocuments.setLayout(new java.awt.BorderLayout(0, 6));
 
+        pnlDocumentsHeader.setOpaque(false);
+        pnlDocumentsHeader.setLayout(new java.awt.BorderLayout(8, 0));
+
+        lblDocuments.setFont(lblDocuments.getFont().deriveFont(lblDocuments.getFont().getStyle() | java.awt.Font.BOLD));
         lblDocuments.setText("Verknüpfte Dokumente");
-        pnlDocuments.add(lblDocuments, java.awt.BorderLayout.NORTH);
-
-        lstDocuments.addMouseListener(new java.awt.event.MouseAdapter() {
-            public void mouseClicked(java.awt.event.MouseEvent evt) {
-                lstDocumentsMouseClicked(evt);
-            }
-        });
-        scrollDocuments.setViewportView(lstDocuments);
-
-        pnlDocuments.add(scrollDocuments, java.awt.BorderLayout.CENTER);
+        pnlDocumentsHeader.add(lblDocuments, java.awt.BorderLayout.CENTER);
 
         pnlDocumentActions.setOpaque(false);
-        pnlDocumentActions.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+        pnlDocumentActions.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 4, 0));
 
         cmdShowInCase.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/folder_documents.png"))); // NOI18N
         cmdShowInCase.setText("In Akte zeigen");
@@ -1411,6 +1655,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         });
         pnlDocumentActions.add(cmdShowInCase);
 
+        cmdLinkDocuments.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/link_24dp_0E72B5_FILL0_wght400_GRAD0_opsz24.png"))); // NOI18N
         cmdLinkDocuments.setText("Verknüpfen...");
         cmdLinkDocuments.setToolTipText("weitere Dokumente der Akte mit diesem Kalendereintrag verknüpfen");
         cmdLinkDocuments.addActionListener(new java.awt.event.ActionListener() {
@@ -1420,6 +1665,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         });
         pnlDocumentActions.add(cmdLinkDocuments);
 
+        cmdRemoveLinks.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/editdelete.png"))); // NOI18N
         cmdRemoveLinks.setText("Entfernen");
         cmdRemoveLinks.setToolTipText("Verknüpfung der ausgewählten Dokumente entfernen - die Dokumente selbst bleiben erhalten");
         cmdRemoveLinks.addActionListener(new java.awt.event.ActionListener() {
@@ -1429,9 +1675,24 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         });
         pnlDocumentActions.add(cmdRemoveLinks);
 
-        pnlDocuments.add(pnlDocumentActions, java.awt.BorderLayout.SOUTH);
+        pnlDocumentsHeader.add(pnlDocumentActions, java.awt.BorderLayout.EAST);
 
-        add(pnlDocuments, java.awt.BorderLayout.CENTER);
+        pnlDocuments.add(pnlDocumentsHeader, java.awt.BorderLayout.NORTH);
+
+        lstDocuments.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                lstDocumentsMouseClicked(evt);
+            }
+        });
+        scrollDocuments.setViewportView(lstDocuments);
+
+        pnlDocuments.add(scrollDocuments, java.awt.BorderLayout.CENTER);
+
+        pnlBody.add(pnlDocuments, java.awt.BorderLayout.CENTER);
+
+        pnlEntry.add(pnlBody, java.awt.BorderLayout.CENTER);
+
+        add(pnlEntry, "entry");
     }// </editor-fold>//GEN-END:initComponents
 
     private void cmdShowInCaseActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdShowInCaseActionPerformed
@@ -1510,20 +1771,28 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
     private javax.swing.JLabel lblAssigneeCaption;
     private javax.swing.JLabel lblBeginCaption;
     private javax.swing.JLabel lblDescriptionCaption;
+    private javax.swing.JLabel lblDirty;
     private javax.swing.JLabel lblDocuments;
+    private javax.swing.JLabel lblEmpty;
     private javax.swing.JLabel lblEndCaption;
     private javax.swing.JLabel lblInfo;
     private javax.swing.JLabel lblLocationCaption;
+    private com.jdimension.jlawyer.client.components.BadgeLabel lblStatus;
     private javax.swing.JLabel lblSummaryCaption;
     private javax.swing.JLabel lblTitle;
-    private javax.swing.JList<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO> lstDocuments;
+    private com.jdimension.jlawyer.client.components.BadgeLabel lblTypeBadge;
+    private com.jdimension.jlawyer.client.components.EmptyHintList<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO> lstDocuments;
     private javax.swing.JPanel pnlAssignee;
+    private javax.swing.JPanel pnlBody;
     private javax.swing.JPanel pnlDates;
     private javax.swing.JPanel pnlDocumentActions;
-    private javax.swing.JPanel pnlDocuments;
-    private javax.swing.JPanel pnlEdit;
+    private com.jdimension.jlawyer.client.components.RoundedCardPanel pnlDocuments;
+    private javax.swing.JPanel pnlDocumentsHeader;
+    private com.jdimension.jlawyer.client.components.RoundedCardPanel pnlEdit;
     private javax.swing.JPanel pnlEditActions;
-    private javax.swing.JPanel pnlTitle;
+    private javax.swing.JPanel pnlEmpty;
+    private javax.swing.JPanel pnlEntry;
+    private com.jdimension.jlawyer.client.components.RoundedCardPanel pnlHeader;
     private javax.swing.JScrollPane scrollDescription;
     private javax.swing.JScrollPane scrollDocuments;
     private javax.swing.JTextArea taDescription;

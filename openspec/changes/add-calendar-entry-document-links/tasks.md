@@ -59,6 +59,9 @@
 - [x] 5.2a "bearbeiten" in the context menu of the case calendar table and double-click redirect
       to the detail panel instead of opening `EditOrDuplicateEventDialog`, which stays in use
       for duplicating and in the calendar view
+- [x] 5.2b Card layout of the detail panel: tinted header with type and status badges and an
+      unsaved-changes marker, two-line document list with empty hint, empty-selection hint
+      (`RoundedCardPanel`, `BadgeLabel`, `EmptyHintList` in `client.components`)
 - [x] 5.3 Load links once per case via `getDocumentLinksForCase` in
       `ArchiveFileDetailLoadAction`, and show a paperclip column or icon in the case calendar
       table
