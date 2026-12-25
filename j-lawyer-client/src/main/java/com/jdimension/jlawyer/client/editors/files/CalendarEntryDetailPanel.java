@@ -742,6 +742,9 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
             }
         });
         this.lblDocuments.setIcon(CalendarDocumentLinkUtils.getPaperclipIcon(16));
+        // long titles or info lines must not widen the calendar tab - they are cut and shown as tooltip
+        this.lblTitle.setMinimumSize(new java.awt.Dimension(10, this.lblTitle.getPreferredSize().height));
+        this.lblInfo.setMinimumSize(new java.awt.Dimension(10, this.lblInfo.getPreferredSize().height));
         this.setEntry(null, null);
     }
 
@@ -804,6 +807,10 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
                 m.addElement(l);
             }
         }
+        this.lblTitle.setToolTipText(event == null ? null : this.lblTitle.getText());
+        this.lblInfo.setToolTipText(event == null ? null : this.lblInfo.getText());
+        this.scrollDescription.setVisible(!this.taDescription.getText().isBlank());
+        this.revalidate();
         this.lstDocuments.setModel(m);
         this.lblDocuments.setText(m.isEmpty() ? "Verknüpfte Dokumente: keine" : "Verknüpfte Dokumente (" + m.size() + ")");
         this.updateButtons();
@@ -840,7 +847,6 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         pnlHeader = new javax.swing.JPanel();
         lblTitle = new javax.swing.JLabel();
         lblInfo = new javax.swing.JLabel();
-        splitDetail = new javax.swing.JSplitPane();
         scrollDescription = new javax.swing.JScrollPane();
         taDescription = new javax.swing.JTextArea();
         pnlDocuments = new javax.swing.JPanel();
@@ -859,24 +865,21 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
 
         lblTitle.setFont(lblTitle.getFont().deriveFont(lblTitle.getFont().getStyle() | java.awt.Font.BOLD));
         lblTitle.setText("kein Kalendereintrag ausgewählt");
-        pnlHeader.add(lblTitle, java.awt.BorderLayout.CENTER);
+        pnlHeader.add(lblTitle, java.awt.BorderLayout.NORTH);
 
         lblInfo.setText(" ");
-        pnlHeader.add(lblInfo, java.awt.BorderLayout.SOUTH);
-
-        add(pnlHeader, java.awt.BorderLayout.NORTH);
-
-        splitDetail.setDividerLocation(420);
-        splitDetail.setResizeWeight(0.5);
+        pnlHeader.add(lblInfo, java.awt.BorderLayout.CENTER);
 
         taDescription.setEditable(false);
         taDescription.setColumns(20);
         taDescription.setLineWrap(true);
-        taDescription.setRows(4);
+        taDescription.setRows(3);
         taDescription.setWrapStyleWord(true);
         scrollDescription.setViewportView(taDescription);
 
-        splitDetail.setLeftComponent(scrollDescription);
+        pnlHeader.add(scrollDescription, java.awt.BorderLayout.SOUTH);
+
+        add(pnlHeader, java.awt.BorderLayout.NORTH);
 
         pnlDocuments.setOpaque(false);
         pnlDocuments.setLayout(new java.awt.BorderLayout(0, 4));
@@ -926,9 +929,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
 
         pnlDocuments.add(pnlDocumentActions, java.awt.BorderLayout.SOUTH);
 
-        splitDetail.setRightComponent(pnlDocuments);
-
-        add(splitDetail, java.awt.BorderLayout.CENTER);
+        add(pnlDocuments, java.awt.BorderLayout.CENTER);
     }// </editor-fold>//GEN-END:initComponents
 
     private void cmdShowInCaseActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdShowInCaseActionPerformed
@@ -979,7 +980,6 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
     private javax.swing.JPanel pnlHeader;
     private javax.swing.JScrollPane scrollDescription;
     private javax.swing.JScrollPane scrollDocuments;
-    private javax.swing.JSplitPane splitDetail;
     private javax.swing.JTextArea taDescription;
     // End of variables declaration//GEN-END:variables
 }
