@@ -711,7 +711,16 @@ public class DunningWorklistSelector {
         if (filter.isObjectionPeriodExpiredOnly() && !objectionPeriodExpired(dunningCase, today)) {
             return false;
         }
+        if (!filter.isIncludeArchivedCases() && isInArchivedCase(dunningCase)) {
+            return false;
+        }
         return true;
+    }
+
+    private static boolean isInArchivedCase(DunningCase dunningCase) {
+        return dunningCase.getLedger() != null
+                && dunningCase.getLedger().getArchiveFileKey() != null
+                && dunningCase.getLedger().getArchiveFileKey().isArchived();
     }
 
     /**

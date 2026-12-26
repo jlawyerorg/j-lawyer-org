@@ -731,6 +731,7 @@ public class DunningWorklistPanel extends javax.swing.JPanel {
         filter.setResponsibleUser(ClaimsOverviewSupport.selectedLawyer(this.cmbLawyer));
         filter.setOverdueDeadlinesOnly(this.chkOverdue.isSelected());
         filter.setObjectionPeriodExpiredOnly(this.chkObjectionExpired.isSelected());
+        filter.setIncludeArchivedCases(this.chkArchived.isSelected());
         String court = this.txtCourt.getText().trim().toLowerCase();
 
         ClaimsOverviewSupport.load(this, this.cmdRefresh, "Die Liste der Mahnverfahren",
@@ -816,6 +817,7 @@ public class DunningWorklistPanel extends javax.swing.JPanel {
         chkObjectionExpired = new javax.swing.JCheckBox();
         chkOverdue = new javax.swing.JCheckBox();
         chkClosed = new javax.swing.JCheckBox();
+        chkArchived = new javax.swing.JCheckBox();
         cmdRefresh = new javax.swing.JButton();
         scrollWorklist = new javax.swing.JScrollPane();
         tblWorklist = new javax.swing.JTable();
@@ -858,6 +860,9 @@ public class DunningWorklistPanel extends javax.swing.JPanel {
         chkClosed.setText("auch abgeschlossene Verfahren");
 
         pnlFilterRow2.add(chkClosed);
+        chkArchived.setText("auch archivierte Akten");
+
+        pnlFilterRow2.add(chkArchived);
         cmdRefresh.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/reload.png"))); // NOI18N
         cmdRefresh.setText("Aktualisieren");
         cmdRefresh.addActionListener(new java.awt.event.ActionListener() {
@@ -963,6 +968,7 @@ public class DunningWorklistPanel extends javax.swing.JPanel {
     }//GEN-LAST:event_cmdExportActionPerformed
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JCheckBox chkArchived;
     private javax.swing.JCheckBox chkClosed;
     private javax.swing.JCheckBox chkObjectionExpired;
     private javax.swing.JCheckBox chkOverdue;

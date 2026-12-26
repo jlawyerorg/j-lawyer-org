@@ -87,6 +87,11 @@
                 <Property name="text" type="java.lang.String" value="auch abgeschlossene Verfahren"/>
               </Properties>
             </Component>
+            <Component class="javax.swing.JCheckBox" name="chkArchived">
+              <Properties>
+                <Property name="text" type="java.lang.String" value="auch archivierte Akten"/>
+              </Properties>
+            </Component>
             <Component class="javax.swing.JButton" name="cmdRefresh">
               <Properties>
                 <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">

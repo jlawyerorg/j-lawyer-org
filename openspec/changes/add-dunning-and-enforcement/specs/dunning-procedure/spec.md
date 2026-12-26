@@ -224,7 +224,8 @@ listed for manual assignment and SHALL never be silently discarded.
 The system SHALL provide a list of all dunning cases the user may access, showing case, parties,
 court, file number, status, the date of the last status change, the next deadline and the amount,
 filterable by status, court, responsible user and overdue deadlines, with CSV export and direct
-navigation to the case, the ledger and the dunning case.
+navigation to the case, the ledger and the dunning case. Dunning cases of archived cases SHALL be left
+out unless the user asks for them.
 
 #### Scenario: Overdue applications
 
@@ -232,6 +233,12 @@ navigation to the case, the ledger and the dunning case.
   that have no Vollstreckungsbescheid application yet
 - **THEN** exactly those dunning cases are listed, ordered by the expiry date
 - **AND** the user can start the Vollstreckungsbescheid application from the list
+
+#### Scenario: Archived cases
+
+- **WHEN** a user opens the worklist without including archived cases
+- **THEN** no dunning case of an archived case is listed, whatever its status or deadlines
+- **AND** including archived cases adds them to the list
 
 ### Requirement: Dunning REST API
 
