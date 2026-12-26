@@ -1,5 +1,10 @@
 **/.DS_Store
 **/.directory
+
+# Maven build outputs (replaces the former Ant build/ and dist/ ignores below).
+# The in-project dependency repository (maven-repo/) is generated, not committed:
+# it is seeded on build from the residual lib/ jars (see /maven-repo/ rule below).
+**/target/
 /j-lawyer-client/nbproject/private/
 /j-lawyer-fax/nbproject/private/
 /j-lawyer-io-common/nbproject/private/
@@ -32,8 +37,6 @@
 /j-lawyer-server/j-lawyer-server-war/build/
 /j-lawyer-client/dist/
 /mybuild.sh
-/j-lawyer-server/j-lawyer-server-ejb/test/data/template-run.docx
-/j-lawyer-server/j-lawyer-server-ejb/test/data/textfield-run.docx
 /.directory
 /build.log
 /j-lawyer-client/.directory
@@ -49,15 +52,12 @@
 /j-lawyer-server/j-lawyer-io/build/
 /j-lawyer-server/j-lawyer-io/dist/
 /j-lawyer-server/j-lawyer-io/web/swagger-ui/swagger.json
+# swagger.json is a generated build artifact, never committed (see j-lawyer-io/pom.xml)
+/j-lawyer-server/j-lawyer-io/src/main/webapp/swagger-ui/swagger.json
 /j-lawyer-server/j-lawyer-io/jaxrs-analyzer-error.log
-/j-lawyer-server/j-lawyer-server-ejb/test/data/template-run.ods
-/j-lawyer-server/j-lawyer-server-ejb/test/data/template-run.odt
 /docker/wildfly/j-lawyer-server.ear
 /j-lawyer-ide/target/
 /j-lawyer-cloud/target/
-/j-lawyer-server/j-lawyer-server-ejb/test/data/template-emptyline-run.docx
-/j-lawyer-server/j-lawyer-server-ejb/test/data/template-scripts-run.odt
-/j-lawyer-server/j-lawyer-server-ejb/test/data/template-scripts-run.docx
 /j-lawyer-client/ksspt.jpg
 /j-lawyer-client/ks.jpg.prd2
 /j-lawyer-server/j-lawyer-server-ejb/src/java/org.docx
@@ -69,3 +69,29 @@
 /j-lawyer-invoicing/target/
 /StirlingPDF/
 /j-lawyer-mcpserver/target/
+/j-lawyer-server/j-lawyer-io/addswaggertags-error.log
+/j-lawyer-server/j-lawyer-io/addswaggertags.log
+
+/j-lawyer-server/j-lawyer-server-io/nbproject/
+/j-lawyer-server-entities/nbproject/
+/j-lawyer-server/j-lawyer-server-war/nbproject/
+/j-lawyer-io-common/nbproject/
+/j-lawyer-server/nbproject/
+/j-lawyer-server-common/nbproject/
+/j-lawyer-server/j-lawyer-server-ejb/nbproject/
+
+# Generated in-project Maven repository (seeded from lib/ jars by build-fast.sh)
+/maven-repo/
+
+# maven-shade generated artifact
+**/dependency-reduced-pom.xml
+
+# built EAR artifacts must never be committed
+*.ear
+
+# Claude skill archives (skills/build-skills.sh)
+/skills/dist/
+/skills/**/__pycache__/
+
+# Claude Code local settings (per developer)
+.claude/settings.local.json

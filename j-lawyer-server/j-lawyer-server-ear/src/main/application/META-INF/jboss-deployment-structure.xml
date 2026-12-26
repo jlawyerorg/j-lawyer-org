@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jboss-deployment-structure xmlns="urn:jboss:deployment-structure:1.1">
+    <deployment>
+        <dependencies>
+            <system export="true">
+                <paths>
+                    <path name="com/sun/management"/>
+                </paths>
+            </system>
+            <module name="org.dom4j" export="true"/>
+        </dependencies>
+        
+    </deployment>
+    <!-- scheduled Ingo prompts run as their owner via an Elytron run-as identity
+         (com.jdimension.jlawyer.ai.schedule.ScheduleIdentity) -->
+    <sub-deployment name="j-lawyer-server-ejb.jar">
+        <dependencies>
+            <module name="org.wildfly.security.elytron"/>
+        </dependencies>
+    </sub-deployment>
+</jboss-deployment-structure>

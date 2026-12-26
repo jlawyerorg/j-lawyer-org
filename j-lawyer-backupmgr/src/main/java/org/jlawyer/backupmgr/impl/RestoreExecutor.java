@@ -665,6 +665,7 @@ package org.jlawyer.backupmgr.impl;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.nio.file.Files;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -673,6 +674,8 @@ import java.io.InputStreamReader;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -702,6 +705,14 @@ public class RestoreExecutor {
     private String filenameEncoding = null;
 
     private int fileFailures = 0;
+
+    private long validationTempCounter = 0;
+
+    private boolean ignoreDatabaseErrors = false;
+    private DatabaseImport.ErrorHandler databaseErrorHandler = null;
+    private String databaseErrorMessage = null;
+    // set when a message of the database import points to the unpacked dump: it is kept for the user then
+    private boolean keepUnpackedDump = false;
 
     public RestoreExecutor(String dataDir, String backupDir, String encryptionPassword, String dbHost, String dbPort, String dbName, String dbUser, String dbPassword) {
 
@@ -753,13 +764,36 @@ public class RestoreExecutor {
         return this.filenameEncoding;
     }
 
+    /**
+     * @param ignore true to skip failing statements of the database dump without asking, for unattended restores
+     */
+    public void setIgnoreDatabaseErrors(boolean ignore) {
+        this.ignoreDatabaseErrors = ignore;
+    }
+
+    /**
+     * @param handler asks whether the restore goes on after an error in a statement of the database dump. Without a
+     * handler, such an error aborts the restore.
+     */
+    public void setDatabaseErrorHandler(DatabaseImport.ErrorHandler handler) {
+        this.databaseErrorHandler = handler;
+    }
+
+    /**
+     * @return the message listing the statements of the database dump that the last restore skipped, null if it
+     * skipped none
+     */
+    public String getDatabaseErrorMessage() {
+        return this.databaseErrorMessage;
+    }
+
     private void validateDatabaseConnection(BackupProgressCallback progress) throws Exception {
         if (progress != null) {
             progress.onProgress("Prüfe Datenbankverbindung...");
         }
-        Class.forName("com.mysql.jdbc.Driver");
+        Class.forName("com.mysql.cj.jdbc.Driver");
         boolean jlawyerdbFound = false;
-        try (Connection mysql = DriverManager.getConnection("jdbc:mysql://" + this.dbHost + ":" + this.dbPort + "/" + this.dbName + "?user=" + this.dbUser + "&serverTimezone=Europe/Berlin&useSSL=false&password=" + dbPassword)) {
+        try (Connection mysql = DriverManager.getConnection("jdbc:mysql://" + this.dbHost + ":" + this.dbPort + "/" + this.dbName + "?user=" + this.dbUser + "&serverTimezone=Europe/Berlin&sslMode=DISABLED&password=" + dbPassword)) {
             ResultSet rs = mysql.getMetaData().getCatalogs();
 
             while (rs.next()) {
@@ -848,7 +882,15 @@ public class RestoreExecutor {
                     if (progress != null) {
                         progress.onProgress("Nicht verschlüsselt: " + zip.getName());
                     }
-                    this.unzip(zip, System.getProperty("java.io.tmpdir") + File.separator + System.currentTimeMillis());
+                    // extract to a throwaway temp dir only to verify the archive is readable,
+                    // then delete it immediately so the temp partition never has to hold more
+                    // than a single archive at a time
+                    String tempDir = this.nextValidationTempDir();
+                    try {
+                        this.unzip(zip, tempDir);
+                    } finally {
+                        this.deleteQuietly(new File(tempDir));
+                    }
                 }
             }
         } else {
@@ -858,10 +900,34 @@ public class RestoreExecutor {
                     progress.onProgress("Prüfe Verschlüsselung: " + zip.getName());
                 }
                 if (zip.isFile() && zip.getName().toLowerCase().endsWith(".zip")) {
-                    this.unzipWithPassword(zip, System.getProperty("java.io.tmpdir") + File.separator + System.currentTimeMillis(), this.encryptionPassword);
+                    // see comment above: validate, then free the temp space right away
+                    String tempDir = this.nextValidationTempDir();
+                    try {
+                        this.unzipWithPassword(zip, tempDir, this.encryptionPassword);
+                    } finally {
+                        this.deleteQuietly(new File(tempDir));
+                    }
                 }
             }
         }
+    }
+
+    private String nextValidationTempDir() {
+        return System.getProperty("java.io.tmpdir") + File.separator
+                + "jlawyer-restore-validation-" + System.currentTimeMillis() + "-" + (this.validationTempCounter++);
+    }
+
+    private void deleteQuietly(File f) {
+        if (f == null || !f.exists()) {
+            return;
+        }
+        File[] children = f.listFiles();
+        if (children != null) {
+            for (File c : children) {
+                this.deleteQuietly(c);
+            }
+        }
+        f.delete();
     }
 
     private void unzipWithPassword(File source, String targetDir, String password) throws Exception {
@@ -1023,9 +1089,82 @@ public class RestoreExecutor {
 
     public void restore(BackupProgressCallback progress) throws Exception {
         fileFailures = 0;
-        this.clearDataDirectory(progress);
-        this.restoreFiles(progress);
-        this.restoreDatabase(this.dbPassword, progress);
+        this.keepUnpackedDump = false;
+        // the database dump is unpacked into a new directory and prepared before anything is changed: if that fails
+        // (e.g. the disk is full), the data directory and the database are both left as they were. A dump left over
+        // from an earlier restore can not be taken for the one of this backup.
+        File staging = Files.createTempDirectory(new File(this.backupDirectory).toPath(), "jlawyerdb-restore-").toFile();
+        try {
+            File dump = this.prepareDatabaseDump(staging, progress);
+            this.clearDataDirectory(progress);
+            this.restoreFiles(progress);
+            this.restoreDatabase(this.dbPassword, dump, progress);
+        } finally {
+            // the unpacked dump holds the whole database. It is kept only when a message of the database import
+            // refers to it (line numbers of failed statements), the message tells the user to delete it.
+            if (!this.keepUnpackedDump) {
+                this.deleteQuietly(staging);
+            }
+            if (!this.keepUnpackedDump && staging.exists()) {
+                String message = "Das Verzeichnis " + staging.getAbsolutePath() + " mit der ausgepackten Datenbanksicherung konnte nicht gelöscht werden.";
+                System.err.println(message);
+                if (progress != null) {
+                    progress.onProgress(message);
+                }
+            }
+        }
+    }
+
+    /**
+     * Unpacks the database dump from the archive of the database backup (and no other archive) into the staging
+     * directory and, if the target database server does not know the default collation of MySQL 8 and the dump uses
+     * it, writes a copy with a collation the server knows.
+     *
+     * @return the dump to import, in the staging directory
+     */
+    private File prepareDatabaseDump(File staging, BackupProgressCallback progress) throws Exception {
+        File archive = new File(this.backupDirectory, "jlawyerdb-dump.sql.zip");
+        File encrypted = new File(this.backupDirectory, "jlawyerdb-dump-encrypted.sql.zip");
+        if (archive.isFile() == encrypted.isFile()) {
+            throw new Exception("Im Sicherungsverzeichnis muss genau eine Datenbanksicherung liegen (jlawyerdb-dump.sql.zip oder jlawyerdb-dump-encrypted.sql.zip). Die Wiederherstellung wurde abgebrochen, es wurde nichts verändert.");
+        }
+        if (encrypted.isFile()) {
+            archive = encrypted;
+        }
+        if (progress != null) {
+            progress.onProgress("Wiederherstellung: " + archive.getName());
+        }
+        int failuresBefore = fileFailures;
+        if ("".equals(this.encryptionPassword) || this.encryptionPassword == null) {
+            this.unzip(archive, staging.getAbsolutePath());
+        } else {
+            this.unzipWithPassword(archive, staging.getAbsolutePath(), this.encryptionPassword);
+        }
+        File dump = new File(staging, "jlawyerdb-dump.sql");
+        if (fileFailures > failuresBefore || !dump.isFile()) {
+            // e.g. the disk is full - an incomplete dump must not replace the database
+            throw new Exception("Die Datenbanksicherung konnte nicht vollständig ausgepackt werden. Die Wiederherstellung wurde abgebrochen, es wurde nichts verändert.");
+        }
+        if (this.isCollationUnknown(SqlDumpUtils.MYSQL8_DEFAULT_COLLATION)) {
+            // e.g. MariaDB before 11.4.5 does not know the default collation of MySQL 8, dumps created on MySQL 8 can not be imported otherwise
+            long found = SqlDumpUtils.countCollationUsages(dump, SqlDumpUtils.MYSQL8_DEFAULT_COLLATION);
+            if (found > 0) {
+                File copy = new File(staging, "jlawyerdb-dump-restore.sql");
+                long replaced = SqlDumpUtils.writeWithReplacedCollation(dump, copy, SqlDumpUtils.MYSQL8_DEFAULT_COLLATION, SqlDumpUtils.PORTABLE_COLLATION);
+                if (replaced > 0) {
+                    if (progress != null) {
+                        progress.onProgress("Kollation " + SqlDumpUtils.MYSQL8_DEFAULT_COLLATION + " ist auf dem Datenbankserver unbekannt und wird beim Einspielen durch " + SqlDumpUtils.PORTABLE_COLLATION + " ersetzt (" + replaced + " Stellen)");
+                    }
+                    return copy;
+                }
+            } else if (found < 0 && SqlDumpUtils.containsText(dump, SqlDumpUtils.MYSQL8_DEFAULT_COLLATION)) {
+                // importing it unchanged would fail on the unknown collation, after the data directory and the database were deleted
+                throw new Exception("Der Datenbankserver kennt die Kollation " + SqlDumpUtils.MYSQL8_DEFAULT_COLLATION + " nicht, die die Datenbanksicherung verwendet. "
+                        + "Die Sicherung enthält SQL, das nicht so aussieht, wie mysqldump es schreibt, deshalb kann die Kollation darin nicht sicher ersetzt werden. "
+                        + "Die Wiederherstellung wurde abgebrochen, es wurde nichts verändert.");
+            }
+        }
+        return dump;
     }
 
     private void restoreFiles(BackupProgressCallback progress) throws Exception {
@@ -1060,6 +1199,16 @@ public class RestoreExecutor {
         for (File child : dir.listFiles()) {
             if (child.isDirectory()) {
                 this.restoreFromTo(child.getAbsolutePath(), data + "archivefiles" + File.separator + child.getName(), progress);
+            }
+        }
+
+        // address documents - may be absent in backups created before this feature existed
+        dir = new File(backup + "addressfiles");
+        if (dir.exists() && dir.listFiles() != null) {
+            for (File child : dir.listFiles()) {
+                if (child.isDirectory()) {
+                    this.restoreFromTo(child.getAbsolutePath(), data + "addressfiles" + File.separator + child.getName(), progress);
+                }
             }
         }
 
@@ -1104,6 +1253,14 @@ public class RestoreExecutor {
         delDir.mkdirs();
 
         delDir = new File(data + "archivefiles-preview");
+        this.deleteRecursively(delDir, progress);
+        delDir.mkdirs();
+
+        delDir = new File(data + "addressfiles");
+        this.deleteRecursively(delDir, progress);
+        delDir.mkdirs();
+
+        delDir = new File(data + "addressfiles-preview");
         this.deleteRecursively(delDir, progress);
         delDir.mkdirs();
 
@@ -1163,21 +1320,15 @@ public class RestoreExecutor {
         }
     }
 
-    private void restoreDatabase(String password, BackupProgressCallback progress) throws Exception {
+    private void restoreDatabase(String password, File dump, BackupProgressCallback progress) throws Exception {
         if (progress != null) {
             progress.onProgress("Wiederherstellung der Datenbank...");
-        }
-
-        this.restoreFromTo(this.backupDirectory, this.backupDirectory, progress);
-        String backup = this.backupDirectory;
-        if (!backup.endsWith(File.separator)) {
-            backup = backup + File.separator;
         }
 
         String osName = System.getProperty("os.name").toLowerCase();
         String path = "";
         if (osName.contains("win")) {
-            backup = backup.replace("\\", "/");
+
         } else if (osName.contains("linux")) {
 
         } else if (osName.startsWith("mac")) {
@@ -1196,38 +1347,51 @@ public class RestoreExecutor {
             "-p" + this.dbPassword,
             "-e",
             //"\"drop database if exists jlawyerdb;create database jlawyerdb;use jlawyerdb;source " + backup + "jlawyerdb-dump.sql;commit;\""
-            "drop database if exists " + this.dbName + ";create database " + this.dbName + ";use " + this.dbName + ";source " + backup + "jlawyerdb-dump.sql;commit;"
+            "drop database if exists " + this.dbName + ";create database " + this.dbName + ";"
         //"\"drop database if exists jlawyerdb;quit;\""    
         };
 
-        Runtime shell = Runtime.getRuntime();
-        Process process = null;
-
-        process = shell.exec(cmd);
-
-        //process.waitFor();
-        BufferedReader br = new BufferedReader(new InputStreamReader(process.getInputStream()));
-        String line = null;
-
-        while ((line = br.readLine()) != null) {
-            System.out.println(line);
-        }
-        br.close();
-
-        br = new BufferedReader(new InputStreamReader(process.getErrorStream()));
-        line = null;
-
-        while ((line = br.readLine()) != null) {
-            System.out.println(line);
-        }
-        br.close();
+        // the dump is the input of a second call: in batch mode, both the MySQL and the MariaDB client stop at the first
+        // failing statement. The files are restored at this point, after such an error the user may let the import go
+        // on to the end.
+        String[] importCmd = new String[]{path + "mysql", "-h", this.dbHost, "-P", this.dbPort, "-u", this.dbUser, "-p" + this.dbPassword, this.dbName};
+        final String[] prepareCmd = cmd;
+        this.databaseErrorMessage = null;
+        List<String> errors;
         try {
-            process.waitFor();
-        } catch (Throwable t) {
-            t.printStackTrace();
+            errors = DatabaseImport.importDump(force -> DatabaseImport.runImport(prepareCmd, importCmd, dump, force), this.ignoreDatabaseErrors, this.databaseErrorHandler, dump.getAbsolutePath(), progress);
+        } catch (Exception ex) {
+            if (ex.getMessage() != null && ex.getMessage().contains(dump.getAbsolutePath()) && dump.isFile()) {
+                this.keepUnpackedDump = true;
+            }
+            throw ex;
         }
-        if (process.exitValue() != 0) {
-            throw new Exception("Datenbankwiederherstellung fehlgeschlagen!");
+        if (!errors.isEmpty()) {
+            this.databaseErrorMessage = DatabaseImport.completedWithErrorsMessage(errors, dump.getAbsolutePath());
+            this.keepUnpackedDump = true;
+        }
+    }
+
+    /**
+     * Asks the target database server whether it knows a collation. Only an explicit "unknown collation" error (1273)
+     * counts - if the check itself fails, the dump is restored unchanged as before.
+     */
+    private boolean isCollationUnknown(String collation) {
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+            try (Connection con = DriverManager.getConnection("jdbc:mysql://" + this.dbHost + ":" + this.dbPort + "/?user=" + this.dbUser + "&serverTimezone=Europe/Berlin&sslMode=DISABLED&password=" + dbPassword);
+                    Statement st = con.createStatement()) {
+                st.executeQuery("SELECT _utf8mb4'a' COLLATE " + collation).close();
+                return false;
+            }
+        } catch (SQLException ex) {
+            if (ex.getErrorCode() != 1273) {
+                System.err.println("Unable to check collation " + collation + " on the database server: " + ex.getMessage());
+            }
+            return ex.getErrorCode() == 1273;
+        } catch (Throwable t) {
+            System.err.println("Unable to check collation " + collation + " on the database server: " + t.getMessage());
+            return false;
         }
     }
 
