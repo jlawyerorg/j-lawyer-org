@@ -1364,8 +1364,8 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         scrollDescription = new javax.swing.JScrollPane();
         taDescription = new javax.swing.JTextArea();
         pnlEditActions = new javax.swing.JPanel();
-        cmdDiscard = new javax.swing.JButton();
         cmdSave = new javax.swing.JButton();
+        cmdDiscard = new javax.swing.JButton();
         pnlDocuments = new com.jdimension.jlawyer.client.components.RoundedCardPanel();
         pnlDocumentsHeader = new javax.swing.JPanel();
         lblDocuments = new javax.swing.JLabel();
@@ -1601,17 +1601,7 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         pnlEdit.add(scrollDescription, gridBagConstraints);
 
         pnlEditActions.setOpaque(false);
-        pnlEditActions.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 0));
-
-        cmdDiscard.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/cancel.png"))); // NOI18N
-        cmdDiscard.setText("Verwerfen");
-        cmdDiscard.setToolTipText("Änderungen am Kalendereintrag verwerfen");
-        cmdDiscard.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                cmdDiscardActionPerformed(evt);
-            }
-        });
-        pnlEditActions.add(cmdDiscard);
+        pnlEditActions.setLayout(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 3, 0));
 
         cmdSave.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/agt_action_success.png"))); // NOI18N
         cmdSave.setText("Speichern");
@@ -1623,11 +1613,21 @@ public class CalendarEntryDetailPanel extends javax.swing.JPanel {
         });
         pnlEditActions.add(cmdSave);
 
+        cmdDiscard.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/cancel.png"))); // NOI18N
+        cmdDiscard.setText("Verwerfen");
+        cmdDiscard.setToolTipText("Änderungen am Kalendereintrag verwerfen");
+        cmdDiscard.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdDiscardActionPerformed(evt);
+            }
+        });
+        pnlEditActions.add(cmdDiscard);
+
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 1;
         gridBagConstraints.gridy = 5;
         gridBagConstraints.gridwidth = 3;
-        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
         gridBagConstraints.insets = new java.awt.Insets(4, 0, 0, 0);
         pnlEdit.add(pnlEditActions, gridBagConstraints);
 
