@@ -957,13 +957,6 @@ public class EnforcementCostCalculator {
                 || taxableBase.signum() == 0) {
             return;
         }
-        if (request.isVatDeductible()) {
-            // Wer die Vorsteuer abziehen kann, hat die Umsatzsteuer nicht getragen; sie vom
-            // Schuldner zu verlangen, verlangte einen Schaden, den es nicht gibt.
-            proposal.getNotes().add("Umsatzsteuer nicht angesetzt: der Gläubiger ist zum "
-                    + "Vorsteuerabzug berechtigt.");
-            return;
-        }
         BigDecimal amount = money(taxableBase.multiply(request.getVatRate())
                 .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP));
 
@@ -974,6 +967,15 @@ public class EnforcementCostCalculator {
         position.setRate(request.getVatRate());
         position.setBaseValue(taxableBase);
         position.setAmount(amount);
+        if (request.isVatDeductible()) {
+            // Wer die Vorsteuer abziehen kann, hat die Umsatzsteuer nicht getragen; sie vom
+            // Schuldner zu verlangen, verlangte einen Schaden, den es nicht gibt. Die Zeile bleibt
+            // trotzdem stehen, nur abgewaehlt: ob der Glaeubiger abzieht, ist eine Vorbelegung, und
+            // wer sie korrigiert, soll die Steuer wieder ansetzen koennen, ohne sie auszurechnen.
+            position.setIncluded(false);
+            proposal.getNotes().add("Umsatzsteuer nicht angesetzt: der Gläubiger ist zum "
+                    + "Vorsteuerabzug berechtigt. Trifft das nicht zu, die Zeile anhaken.");
+        }
         proposal.getPositions().add(position);
     }
 

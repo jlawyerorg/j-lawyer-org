@@ -690,6 +690,8 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import org.junit.Assume;
 import org.junit.Test;
 
@@ -711,6 +713,12 @@ import org.junit.Test;
  * submitter and for us the filing lawyer. The sequence is where the defects were: a record missing,
  * a record too many, a record in the wrong place. The values within them are held by the tests of
  * the mapper that writes them.
+ *
+ * One exception: the salutation key ({@code ASANR}/{@code AGANR}) and the legal form
+ * ({@code ASRF}/{@code AGRF}) of every party are compared as well. For the GmbH &amp; Co. KG the
+ * Satzbeschreibung admits two forms - key 4 with an empty legal form, or no key and the legal form
+ * as text - and the courts' wizard (reference file {@code 03}) uses the other one than we do; that
+ * file is checked against the rule instead (task 5.3c).
  *
  * @author jens
  */
@@ -734,6 +742,55 @@ public class EdaConformanceTest {
             areas.add(r.getRecordId() == null ? "?" + r.getSatzart() : r.getRecordId());
         }
         return areas;
+    }
+
+    /** The party fields checked by value, see the class comment. */
+    private static final List<String> PARTY_KEY_FIELDS = Arrays.asList("ASANR", "ASRF", "AGANR",
+            "AGRF");
+
+    /**
+     * Salutation key and legal form of every party, one entry per field and in file order, each
+     * prefixed with the position of its party so that a difference names the party it belongs to.
+     */
+    private List<String> partyKeysOf(String content, String documentName) {
+        List<String> keys = new ArrayList<>();
+        for (EdaDocumentView.EdaRecordView r
+                : new EdaDocumentDescriber().describe(content, documentName).getRecords()) {
+            for (EdaDocumentView.EdaFieldView f : r.getFields()) {
+                if (PARTY_KEY_FIELDS.contains(f.getName())) {
+                    keys.add("Satz " + r.getPosition() + " " + f.getName() + "=["
+                            + (f.getValue() == null ? "" : f.getValue().trim()) + "]");
+                }
+            }
+        }
+        return keys;
+    }
+
+    /**
+     * Compares the reference with our file: first the sequence of records, then salutation key and
+     * legal form of every party.
+     */
+    private void assertConforms(File reference, EdaFile ours) throws Exception {
+        assertConforms(reference, ours, true);
+    }
+
+    /**
+     * @param partyKeys whether salutation key and legal form are compared as well; only switched off
+     * for the GmbH &amp; Co. KG, which may take either of two forms (task 5.3c)
+     */
+    private void assertConforms(File reference, EdaFile ours, boolean partyKeys) throws Exception {
+        String theirsContent = new String(Files.readAllBytes(reference.toPath()),
+                Charset.forName(EdaCharset.CHARSET_NAME));
+        String oursContent = ours.write("07774512");
+
+        assertEquals("Satzfolge weicht von " + reference.getName() + " ab",
+                areasOf(theirsContent, reference.getName()), areasOf(oursContent, "unsere Datei"));
+        if (!partyKeys) {
+            return;
+        }
+        assertEquals("Anredeschlüssel oder Rechtsform weichen von " + reference.getName() + " ab",
+                partyKeysOf(theirsContent, reference.getName()),
+                partyKeysOf(oursContent, "unsere Datei"));
     }
 
     // ----- der Grundfall, wie ihn die Anleitung beschreibt -----
@@ -816,15 +873,12 @@ public class EdaConformanceTest {
     @Test
     public void ourApplicationHasTheSameRecordsInTheSameOrder() throws Exception {
         File file = reference("01-natperson-katalog11.eda");
-        List<String> theirs = areasOf(new String(Files.readAllBytes(file.toPath()),
-                Charset.forName(EdaCharset.CHARSET_NAME)), file.getName());
 
         EdaFile ours = new EdaMahnbescheidBuilder().buildFile(dunningCase(),
                 Arrays.asList(creditor()), Arrays.asList(debtor()), Arrays.asList(claim()),
                 representative(), "07774512", "MB0001", date(2026, 9, 21));
 
-        assertEquals("Satzfolge weicht von der Datei des Gerichts ab",
-                theirs, areasOf(ours.write("07774512"), "unsere Datei"));
+        assertConforms(file, ours);
     }
 
     // ----- die Varianten, jeweils als Abweichung vom Grundfall -----
@@ -918,16 +972,19 @@ public class EdaConformanceTest {
     private void assertSameRecords(String referenceFile, List<ClaimLedgerParty> creditors,
             List<ClaimLedgerParty> debtors, List<EdaClaimMapper.Claim> claims,
             DunningCase dunningCase) throws Exception {
+        assertSameRecords(referenceFile, creditors, debtors, claims, dunningCase, true);
+    }
+
+    private void assertSameRecords(String referenceFile, List<ClaimLedgerParty> creditors,
+            List<ClaimLedgerParty> debtors, List<EdaClaimMapper.Claim> claims,
+            DunningCase dunningCase, boolean partyKeys) throws Exception {
 
         File file = reference(referenceFile);
-        List<String> theirs = areasOf(new String(Files.readAllBytes(file.toPath()),
-                Charset.forName(EdaCharset.CHARSET_NAME)), file.getName());
 
         EdaFile ours = new EdaMahnbescheidBuilder().buildFile(dunningCase, creditors, debtors,
                 claims, representative(), "07774512", "MB0001", date(2026, 9, 21));
 
-        assertEquals("Satzfolge weicht von " + referenceFile + " ab",
-                theirs, areasOf(ours.write("07774512"), "unsere Datei"));
+        assertConforms(file, ours, partyKeys);
     }
 
     @Test
@@ -940,10 +997,92 @@ public class EdaConformanceTest {
     public void aGmbHCoKgIsRepresentedByAChainOfTwo() throws Exception {
         // die Kette, die das einzelne Feld nie tragen konnte: die KG durch ihre Komplementär-GmbH
         // (§ 161 Abs. 2 i. V. m. § 125 HGB), die GmbH durch ihren Geschäftsführer
+        // Anredeschlüssel und Rechtsform prüft der folgende Test gegen die Regel der
+        // Satzbeschreibung, siehe 5.3c
         assertSameRecords("03-ag-gmbh-co-kg.eda", Arrays.asList(creditorGmbH()),
                 Arrays.asList(debtorKg("GmbH & Co KG", "Muster Transport GmbH & Co. KG",
                         "Muster Verwaltungs-GmbH", "Geschäftsführer", "Max", "Muster")),
-                Arrays.asList(claim()), dunningCase());
+                Arrays.asList(claim()), dunningCase(), false);
+    }
+
+    /**
+     * Task 5.3c. The Satzbeschreibung (C02/C13) gives a GmbH &amp; Co. KG or UG &amp; Co. KG two
+     * admissible forms: salutation key 4, or the legal form as text - "nur alternativ zu Feld
+     * ASANR belegen", never both. Its own worked example 01 uses key 4 with "Feld bleibt leer", and
+     * that is what we write; the courts' Online-Mahnantrag uses the other form (reference file
+     * {@code 03}). Both files are therefore checked against the rule rather than against each
+     * other, and ours in addition against the worked example.
+     */
+    @Test
+    public void aGmbHCoKgTakesOneOfTheTwoFormsTheSatzbeschreibungAllows() throws Exception {
+        File file = reference("03-ag-gmbh-co-kg.eda");
+        String theirs = new String(Files.readAllBytes(file.toPath()),
+                Charset.forName(EdaCharset.CHARSET_NAME));
+        String ours = new EdaMahnbescheidBuilder().buildFile(dunningCase(),
+                Arrays.asList(creditorGmbH()),
+                Arrays.asList(debtorKg("GmbH & Co KG", "Muster Transport GmbH & Co. KG",
+                        "Muster Verwaltungs-GmbH", "Geschäftsführer", "Max", "Muster")),
+                Arrays.asList(claim()), representative(), "07774512", "MB0001", date(2026, 9, 21))
+                .write("07774512");
+
+        assertKeyOrLegalForm(theirs, file.getName());
+        assertKeyOrLegalForm(ours, "unsere Datei");
+
+        List<String[]> debtors = new ArrayList<>();
+        for (String[] pair : salutationAndLegalFormOf(ours, "unsere Datei")) {
+            if (pair[0].startsWith("AG")) {
+                debtors.add(pair);
+            }
+        }
+        assertEquals(1, debtors.size());
+        assertEquals("Musterbeispiel 01: Anredeschlüssel 4", "4", debtors.get(0)[1]);
+        assertEquals("Musterbeispiel 01: AGRF \"Feld bleibt leer\"", "", debtors.get(0)[2]);
+    }
+
+    /**
+     * Per party: the prefix (AS/AG), the salutation key and the legal form, as written.
+     */
+    private List<String[]> salutationAndLegalFormOf(String content, String documentName) {
+        List<String[]> pairs = new ArrayList<>();
+        for (EdaDocumentView.EdaRecordView r
+                : new EdaDocumentDescriber().describe(content, documentName).getRecords()) {
+            String key = null;
+            String legalForm = "";
+            String prefix = null;
+            for (EdaDocumentView.EdaFieldView f : r.getFields()) {
+                String value = f.getValue() == null ? "" : f.getValue().trim();
+                if ("ASANR".equals(f.getName()) || "AGANR".equals(f.getName())) {
+                    prefix = f.getName().substring(0, 2);
+                    key = value;
+                } else if ("ASRF".equals(f.getName()) || "AGRF".equals(f.getName())) {
+                    legalForm = value;
+                }
+            }
+            if (prefix != null) {
+                pairs.add(new String[]{prefix, key, legalForm});
+            }
+        }
+        return pairs;
+    }
+
+    /**
+     * The rule of C02/C13: salutation key and legal form only as alternatives - exactly one of the
+     * two, except for key B, where the legal form is that of the WEG administrator.
+     */
+    private void assertKeyOrLegalForm(String content, String documentName) {
+        List<String[]> pairs = salutationAndLegalFormOf(content, documentName);
+        assertFalse("keine Partei in " + documentName, pairs.isEmpty());
+        for (String[] pair : pairs) {
+            boolean hasKey = !pair[1].isEmpty();
+            boolean hasLegalForm = !pair[2].isEmpty();
+            if ("B".equals(pair[1])) {
+                continue;
+            }
+            assertTrue(documentName + ": " + pair[0] + " braucht Anredeschlüssel oder Rechtsform",
+                    hasKey || hasLegalForm);
+            assertFalse(documentName + ": " + pair[0] + " trägt Anredeschlüssel [" + pair[1]
+                    + "] und Rechtsform [" + pair[2] + "] zugleich", hasKey && hasLegalForm);
+        }
     }
 
     @Test

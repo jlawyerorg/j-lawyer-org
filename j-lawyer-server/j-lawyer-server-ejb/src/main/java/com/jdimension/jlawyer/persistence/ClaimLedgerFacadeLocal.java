@@ -688,5 +688,21 @@ public interface ClaimLedgerFacadeLocal {
     int count();
     
     List<ClaimLedger> findByArchiveFileKey(ArchiveFileBean archiveFileKey);
+
+    /**
+     * Returns the direct sub-ledgers of a ledger, ordered by name.
+     *
+     * @param parentLedgerId the ID of the parent ledger
+     * @return the ledgers whose parent is the given ledger, never null
+     */
+    List<ClaimLedger> findByParentLedgerId(String parentLedgerId);
+
+    /**
+     * Returns the ledgers the cross-case lists start from, together with their cases, ordered by
+     * case file number and ledger name. Ledgers without a case are left out.
+     * @param includeArchivedCases whether ledgers of archived cases are included
+     * @return the ledgers, never null
+     */
+    List<ClaimLedger> findForOverview(boolean includeArchivedCases);
     
 }

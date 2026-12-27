@@ -44,6 +44,8 @@ public interface CasesEndpointLocalV8 {
 
     Response getCaseLinks(String id);
 
+    Response getCalendarDocumentLinks(String id);
+
     Response getPartyRelations(String id);
 
     Response createCaseLink(String id, RestfulCaseLinkRequestV8 body);

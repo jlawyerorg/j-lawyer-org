@@ -669,6 +669,7 @@ import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.utils.ThreadUtils;
 import com.jdimension.jlawyer.ui.tagging.WrapLayout;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
+import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
 import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
 import com.jdimension.jlawyer.services.DocumentMetadata;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
@@ -701,7 +702,8 @@ import org.apache.log4j.Logger;
 /**
  * The "Details" tab next to the document list of a case: shows and edits the metadata of the
  * selected document (title, keywords, received date, sender / recipient, parent document) and
- * hosts the tag editor. With several documents selected, only the tags can be edited here.
+ * hosts the tag editor. Below the tags it lists the calendar entries the document is linked with.
+ * With several documents selected, only the tags can be edited here.
  *
  * @author jens
  */
@@ -721,6 +723,8 @@ public class DocumentDetailsPanel extends JPanel {
     private final JButton cmdSave = new JButton("Speichern");
     private final JPanel pnlFields = new JPanel(new GridBagLayout());
     private final JPanel tagPanel = new JPanel();
+    private final JPanel pnlEventsSection = new JPanel(new BorderLayout());
+    private final JPanel pnlEvents = new JPanel();
 
     private ArchiveFilePanel owner = null;
     private ArchiveFileDocumentsBean document = null;
@@ -804,10 +808,25 @@ public class DocumentDetailsPanel extends JPanel {
         tags.add(lblTags, BorderLayout.NORTH);
         tags.add(this.tagPanel, BorderLayout.CENTER);
 
+        // calendar entries linked with the document - a click opens the entry in the calendar tab
+        JLabel lblEvents = new JLabel("Kalendereinträge");
+        lblEvents.setFont(lblEvents.getFont().deriveFont(java.awt.Font.BOLD));
+        lblEvents.setBorder(BorderFactory.createEmptyBorder(4, 0, 2, 0));
+        this.pnlEvents.setLayout(new javax.swing.BoxLayout(this.pnlEvents, javax.swing.BoxLayout.Y_AXIS));
+        this.pnlEvents.setOpaque(false);
+        this.pnlEventsSection.setOpaque(false);
+        this.pnlEventsSection.add(lblEvents, BorderLayout.NORTH);
+        this.pnlEventsSection.add(this.pnlEvents, BorderLayout.CENTER);
+
+        JPanel lower = new JPanel(new BorderLayout(0, 8));
+        lower.setOpaque(false);
+        lower.add(tags, BorderLayout.NORTH);
+        lower.add(this.pnlEventsSection, BorderLayout.CENTER);
+
         JPanel content = new JPanel(new BorderLayout(0, 8));
         content.setOpaque(false);
         content.add(this.pnlFields, BorderLayout.NORTH);
-        content.add(tags, BorderLayout.CENTER);
+        content.add(lower, BorderLayout.CENTER);
 
         // the content always takes the width of the tab - it never gets wider than the tab and
         // shrinks with it when the divider is moved
@@ -930,6 +949,53 @@ public class DocumentDetailsPanel extends JPanel {
         } finally {
             this.loading = false;
         }
+        this.refreshCalendarEntries();
+    }
+
+    /**
+     * Lists the calendar entries the shown document is linked with, e.g. after the links of the
+     * case have been (re)loaded. The section is hidden unless exactly one document is shown.
+     */
+    public void refreshCalendarEntries() {
+        this.pnlEvents.removeAll();
+        boolean show = this.document != null && this.owner != null;
+        this.pnlEventsSection.setVisible(show);
+        if (show) {
+            List<ArchiveFileReviewsBean> events = this.owner.getCalendarEntriesLinkedToDocument(this.document.getId());
+            if (events.isEmpty()) {
+                JLabel none = new JLabel("keine");
+                none.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
+                this.pnlEvents.add(none);
+            }
+            for (ArchiveFileReviewsBean ev : events) {
+                this.pnlEvents.add(this.createEventLabel(ev));
+            }
+        }
+        this.pnlEvents.revalidate();
+        this.pnlEvents.repaint();
+    }
+
+    private JLabel createEventLabel(ArchiveFileReviewsBean ev) {
+        String text = ev.toString() + " - " + ev.getEventTypeName() + ": " + (ev.getSummary() == null ? "" : ev.getSummary());
+        String escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        JLabel l = new JLabel(ev.isDone() ? "<html><s>" + escaped + "</s></html>" : "<html>" + escaped + "</html>");
+        l.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/schedule.png")));
+        l.setIconTextGap(6);
+        l.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+        l.setToolTipText(ev.isDone() ? "erledigt - im Kalender-Tab der Akte anzeigen" : "im Kalender-Tab der Akte anzeigen");
+        l.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        if (ev.isDone()) {
+            l.setForeground(javax.swing.UIManager.getColor("Label.disabledForeground"));
+        }
+        l.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (owner != null) {
+                    owner.selectEvent(ev.getId());
+                }
+            }
+        });
+        return l;
     }
 
     /**

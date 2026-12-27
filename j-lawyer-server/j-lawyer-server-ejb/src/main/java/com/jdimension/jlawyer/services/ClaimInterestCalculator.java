@@ -668,6 +668,7 @@ import com.jdimension.jlawyer.persistence.ClaimComponent;
 import com.jdimension.jlawyer.persistence.ClaimLedgerEntry;
 import com.jdimension.jlawyer.persistence.ClaimLedgerEntryFacadeLocal;
 import com.jdimension.jlawyer.persistence.InterestRule;
+import com.jdimension.jlawyer.persistence.LedgerEntryType;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -676,8 +677,11 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The single interest engine of the claim ledger.
@@ -691,6 +695,12 @@ import java.util.List;
  * The computation splits the interest period at every date on which either the base rate or the
  * component's principal changes, and applies the interest rule effective for each part.
  *
+ * An instance created by {@link #forReadOnlyBatch(BaseInterestFacadeLocal, ClaimLedgerEntryFacadeLocal)}
+ * reads the base interest rates once and the bookings of each component once, and answers every
+ * further lookup from memory. The computation is the same; only the number of queries differs. Such
+ * an instance must only be used where nothing is booked while it is in use - an overview over many
+ * ledgers, for instance - because it would not see a booking made after it read the component.
+ *
  * @author jens
  */
 public class ClaimInterestCalculator {
@@ -698,9 +708,146 @@ public class ClaimInterestCalculator {
     private final BaseInterestFacadeLocal baseInterestFacade;
     private final ClaimLedgerEntryFacadeLocal claimLedgerEntriesFacade;
 
+    // only set on an instance for read-only batches: the bookings per component, and all stored
+    // base interest rates ordered by the date they became valid
+    private final Map<Object, List<ClaimLedgerEntry>> entriesByComponent;
+    private List<BaseInterest> baseRates;
+
     public ClaimInterestCalculator(BaseInterestFacadeLocal baseInterestFacade, ClaimLedgerEntryFacadeLocal claimLedgerEntriesFacade) {
+        this(baseInterestFacade, claimLedgerEntriesFacade, false);
+    }
+
+    private ClaimInterestCalculator(BaseInterestFacadeLocal baseInterestFacade, ClaimLedgerEntryFacadeLocal claimLedgerEntriesFacade, boolean readOnlyBatch) {
         this.baseInterestFacade = baseInterestFacade;
         this.claimLedgerEntriesFacade = claimLedgerEntriesFacade;
+        this.entriesByComponent = readOnlyBatch ? new HashMap<>() : null;
+    }
+
+    /**
+     * Creates a calculator that reads the base interest rates once and the bookings of each
+     * component once, for computations over many ledgers in which nothing is booked.
+     *
+     * The plain calculator reads the bookings of a component again for every interest period and
+     * resolves the base rate of every period by a query of its own. Over a list of some hundred
+     * ledgers that adds up to tens of thousands of queries - this one keeps them to one per
+     * component.
+     *
+     * @param baseInterestFacade the base interest rates
+     * @param claimLedgerEntriesFacade the ledger entries
+     * @return a calculator for read-only batches
+     */
+    public static ClaimInterestCalculator forReadOnlyBatch(BaseInterestFacadeLocal baseInterestFacade, ClaimLedgerEntryFacadeLocal claimLedgerEntriesFacade) {
+        return new ClaimInterestCalculator(baseInterestFacade, claimLedgerEntriesFacade, true);
+    }
+
+    /**
+     * Returns the bookings of a component, ordered by date.
+     *
+     * @param cmp the component
+     * @return the bookings
+     */
+    private List<ClaimLedgerEntry> entriesOf(ClaimComponent cmp) {
+        if (this.entriesByComponent == null) {
+            return this.claimLedgerEntriesFacade.findByComponent(cmp);
+        }
+        Object key = cmp.getId() != null ? cmp.getId() : cmp;
+        List<ClaimLedgerEntry> entries = this.entriesByComponent.get(key);
+        if (entries == null) {
+            entries = this.claimLedgerEntriesFacade.findByComponent(cmp);
+            this.entriesByComponent.put(key, entries);
+        }
+        return entries;
+    }
+
+    /**
+     * Returns the latest interest booking of a component, as
+     * {@link ClaimLedgerEntryFacadeLocal#findLatestInterestEntry(ClaimComponent)} does.
+     *
+     * @param cmp the component
+     * @return the latest interest booking, or null
+     */
+    private ClaimLedgerEntry latestInterestEntryOf(ClaimComponent cmp) {
+        if (this.entriesByComponent == null) {
+            return this.claimLedgerEntriesFacade.findLatestInterestEntry(cmp);
+        }
+        return entriesOf(cmp).stream()
+                .filter(e -> e.getType() == LedgerEntryType.INTEREST)
+                .max(Comparator.comparing(ClaimLedgerEntry::getEntryDate))
+                .orElse(null);
+    }
+
+    /**
+     * Returns the earliest booking of a component, as
+     * {@link ClaimLedgerEntryFacadeLocal#findEarliestEntry(ClaimComponent)} does.
+     *
+     * @param cmp the component
+     * @return the earliest booking, or null
+     */
+    private ClaimLedgerEntry earliestEntryOf(ClaimComponent cmp) {
+        if (this.entriesByComponent == null) {
+            return this.claimLedgerEntriesFacade.findEarliestEntry(cmp);
+        }
+        return entriesOf(cmp).stream()
+                .min(Comparator.comparing(ClaimLedgerEntry::getEntryDate))
+                .orElse(null);
+    }
+
+    /**
+     * Returns all stored base interest rates ordered by the date they became valid, read once.
+     *
+     * @return the base rates
+     */
+    private List<BaseInterest> baseRates() {
+        if (this.baseRates == null) {
+            List<BaseInterest> all = new ArrayList<>(this.baseInterestFacade.findAll());
+            all.removeIf(b -> b.getValidFrom() == null);
+            all.sort(Comparator.comparing(b -> b.getValidFrom().getTime()));
+            this.baseRates = all;
+        }
+        return this.baseRates;
+    }
+
+    /**
+     * Returns the base rate valid on or before the date, as
+     * {@link BaseInterestFacadeLocal#findRateByDate(Date)} does.
+     *
+     * @param date the date
+     * @return the rate, or null if none is stored for that date
+     */
+    private BigDecimal rateValidAt(Date date) {
+        if (this.entriesByComponent == null) {
+            return this.baseInterestFacade.findRateByDate(date);
+        }
+        BigDecimal rate = null;
+        for (BaseInterest b : baseRates()) {
+            if (b.getValidFrom().getTime() > date.getTime()) {
+                break;
+            }
+            rate = b.getRate();
+        }
+        return rate;
+    }
+
+    /**
+     * Returns the base rates that became valid within the period, both ends included, as
+     * {@link BaseInterestFacadeLocal#findByDateRange(Date, Date)} does.
+     *
+     * @param fromDate start of the period
+     * @param toDate end of the period
+     * @return the base rates, ordered by date
+     */
+    private List<BaseInterest> ratesBecomingValidBetween(Date fromDate, Date toDate) {
+        if (this.entriesByComponent == null) {
+            return this.baseInterestFacade.findByDateRange(fromDate, toDate);
+        }
+        List<BaseInterest> result = new ArrayList<>();
+        for (BaseInterest b : baseRates()) {
+            long validFrom = b.getValidFrom().getTime();
+            if (validFrom >= fromDate.getTime() && validFrom <= toDate.getTime()) {
+                result.add(b);
+            }
+        }
+        return result;
     }
 
     /**
@@ -846,7 +993,7 @@ public class ClaimInterestCalculator {
                 // service has not been recorded yet - § 291 BGB interest cannot run before it
                 return null;
             }
-            ClaimLedgerEntry lastOnService = this.claimLedgerEntriesFacade.findLatestInterestEntry(cmp);
+            ClaimLedgerEntry lastOnService = latestInterestEntryOf(cmp);
             if (lastOnService != null) {
                 LocalDate booked = lastOnService.getEntryDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
                 return booked.isAfter(ruleStart) ? booked : ruleStart;
@@ -854,12 +1001,12 @@ public class ClaimInterestCalculator {
             return ruleStart;
         }
 
-        ClaimLedgerEntry lastInterestEntry = this.claimLedgerEntriesFacade.findLatestInterestEntry(cmp);
+        ClaimLedgerEntry lastInterestEntry = latestInterestEntryOf(cmp);
         if (lastInterestEntry != null) {
             return lastInterestEntry.getEntryDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
         }
 
-        ClaimLedgerEntry earliest = this.claimLedgerEntriesFacade.findEarliestEntry(cmp);
+        ClaimLedgerEntry earliest = earliestEntryOf(cmp);
         if (earliest == null) {
             return null;
         }
@@ -898,7 +1045,7 @@ public class ClaimInterestCalculator {
     public BigDecimal calculateDynamicPrincipal(ClaimComponent cmp, Date upTo) {
         BigDecimal principal = BigDecimal.ZERO;
 
-        List<ClaimLedgerEntry> entries = this.claimLedgerEntriesFacade.findByComponent(cmp);
+        List<ClaimLedgerEntry> entries = entriesOf(cmp);
 
         for (ClaimLedgerEntry entry : entries) {
             // Nur Buchungen bis zum Stichtag berücksichtigen
@@ -937,7 +1084,7 @@ public class ClaimInterestCalculator {
         java.util.Date startDate = java.util.Date.from(start.atStartOfDay(ZoneId.systemDefault()).toInstant());
         java.util.Date endDate = java.util.Date.from(end.atStartOfDay(ZoneId.systemDefault()).toInstant());
 
-        List<BaseInterest> rates = this.baseInterestFacade.findByDateRange(startDate, endDate);
+        List<BaseInterest> rates = ratesBecomingValidBetween(startDate, endDate);
 
         List<LocalDate> changeDates = new ArrayList<>();
         for (BaseInterest rate : rates) {
@@ -966,7 +1113,7 @@ public class ClaimInterestCalculator {
     private BigDecimal getBaseRateForDate(LocalDate start) {
         java.util.Date date = java.util.Date.from(start.atStartOfDay(ZoneId.systemDefault()).toInstant());
 
-        BigDecimal rate = this.baseInterestFacade.findRateByDate(date);
+        BigDecimal rate = rateValidAt(date);
 
         return (rate != null) ? rate : BigDecimal.ZERO;
     }
@@ -983,7 +1130,7 @@ public class ClaimInterestCalculator {
     private List<LocalDate> getPrincipalChangeDatesBetween(ClaimComponent cmp, LocalDate startDate, LocalDate endDate) {
         List<LocalDate> changeDates = new ArrayList<>();
 
-        List<ClaimLedgerEntry> entries = this.claimLedgerEntriesFacade.findByComponent(cmp);
+        List<ClaimLedgerEntry> entries = entriesOf(cmp);
 
         for (ClaimLedgerEntry entry : entries) {
             LocalDate entryDate = entry.getEntryDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();

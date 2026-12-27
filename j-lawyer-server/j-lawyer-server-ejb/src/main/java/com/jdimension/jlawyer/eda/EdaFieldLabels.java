@@ -816,7 +816,7 @@ public class EdaFieldLabels {
         LABELS.put("ASPVGVFU", "Stellung des ges. Vertreters");
         LABELS.put("ASPVGVN", "Name des ges. Vertreters");
         LABELS.put("ASPVGZ", "Geschäftszeichen des Prozessbevollmächtigten");
-        LABELS.put("ASPVMBAUSL", "Auslagenbetrag");
+        LABELS.put("ASPVMBAUSL", "Abweichende Auslagen (statt Pauschale Nr. 7002 VV RVG)");
         LABELS.put("ASPVMWSTS", "Mehrwertsteuersatz");
         LABELS.put("ASPVN", "Bezeichnung des PV");
         LABELS.put("ASPVO", "Ort");

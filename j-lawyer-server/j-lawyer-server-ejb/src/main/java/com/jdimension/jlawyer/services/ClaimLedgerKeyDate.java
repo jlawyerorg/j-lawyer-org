@@ -706,4 +706,14 @@ public class ClaimLedgerKeyDate {
         day.set(Calendar.MILLISECOND, 999);
         return new Date(day.getTimeInMillis());
     }
+
+    /**
+     * Whether a key date means today.
+     *
+     * @param date the key date, or null for today
+     * @return true for null and for any time of the current day
+     */
+    public static boolean isToday(Date date) {
+        return date == null || endOfDay(date).equals(endOfDay(null));
+    }
 }

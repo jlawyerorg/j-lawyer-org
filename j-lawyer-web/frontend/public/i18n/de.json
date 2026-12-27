@@ -1656,6 +1656,10 @@
     "edit": "Bearbeiten",
     "markDone": "Als erledigt markieren",
     "markOpen": "Als offen markieren",
+    "docs": {
+      "aria": "{{n}} verknüpfte Dokumente",
+      "more": "… und {{n}} weitere"
+    },
     "editor": {
       "newTitle": "Neuer Kalendereintrag",
       "editTitle": "Eintrag bearbeiten",
@@ -1696,7 +1700,8 @@
         "multiHint": "{{count}} Vorlagen gewählt – es wird je Vorlage ein Eintrag angelegt.",
         "related": "Folgeeinträge aus Vorlagen",
         "offset": "{{days}} Tage Versatz"
-      }
+      },
+      "documents": "Verknüpfte Dokumente"
     }
   },
   "desktop": {

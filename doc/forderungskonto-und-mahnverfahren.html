@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Forderungskonto und Mahnverfahren – j-lawyer.org</title>
+<title>Forderungskonto, Mahnverfahren und Zwangsvollstreckung – j-lawyer.org</title>
 <style>
   :root {
     --ink: #1b1f24;
@@ -103,14 +103,15 @@
 
 <header class="doc">
   <div class="eyebrow">j-lawyer.org &middot; Funktionsbeschreibung</div>
-  <h1>Forderungskonto und Mahnverfahren</h1>
+  <h1>Forderungskonto, Mahnverfahren und Zwangsvollstreckung</h1>
   <p class="lead">Vom Forderungskonto über die vorgerichtliche Mahnung bis zum Mahnbescheidsantrag
-  im elektronischen Datenaustausch mit den Mahngerichten.</p>
+  im elektronischen Datenaustausch mit den Mahngerichten und weiter bis zur Zwangsvollstreckung mit
+  den amtlichen Formularen der ZVFV.</p>
   <dl class="meta">
-    <dt>Stand</dt><dd>3. September 2026</dd>
-    <dt>Umfang</dt><dd>Forderungskonto, vorgerichtliches Mahnwesen, gerichtliches Mahnverfahren (EDA)</dd>
-    <dt>Datenbank</dt><dd>ab Schemaversion 3.6.0.24</dd>
-    <dt>Nicht enthalten</dt><dd>Zwangsvollstreckung, Ratenpläne, aktenübergreifende Arbeitslisten &ndash; siehe <a href="#offen">Abschnitt 8</a></dd>
+    <dt>Stand</dt><dd>22. Dezember 2026</dd>
+    <dt>Umfang</dt><dd>Forderungskonto, vorgerichtliches Mahnwesen, gerichtliches Mahnverfahren (EDA), Zwangsvollstreckung</dd>
+    <dt>Datenbank</dt><dd>ab Schemaversion 3.6.0.74</dd>
+    <dt>Nicht enthalten</dt><dd>Ratenpläne, Gerichtsvollzieherkosten &ndash; siehe <a href="#offen">Abschnitt 10</a></dd>
   </dl>
 </header>
 
@@ -122,6 +123,8 @@
     <li><a href="#titel">Titel</a></li>
     <li><a href="#mahnungen">Vorgerichtliches Mahnwesen</a></li>
     <li><a href="#mahnverfahren">Gerichtliches Mahnverfahren</a></li>
+    <li><a href="#zwangsvollstreckung">Zwangsvollstreckung</a></li>
+    <li><a href="#akten-uebergreifend">Forderungen und Vollstreckung über alle Akten</a></li>
     <li><a href="#eda-viewer">EDA-Dateien ansehen</a></li>
     <li><a href="#administration">Administration</a></li>
     <li><a href="#offen">Was noch nicht enthalten ist</a></li>
@@ -144,10 +147,17 @@ setzen zwei Verfahren auf, die auseinanderzuhalten sind, weil sie verschiedenen 
   gesetzliche Fristen laufen. Tab <em>Mahnverfahren</em>.</li>
 </ul>
 
+<p>Ist die Forderung tituliert, folgt die <strong>Zwangsvollstreckung</strong> &ndash; Maßnahmen
+auf einen Titel, mit den amtlichen Formularen, den Kosten nach § 788 ZPO, Drittschuldnern und
+Wiedervorlagen. Tabs <em>Titel</em>, <em>Zwangsvollstreckung</em> und <em>Fristen &amp;
+Dokumente</em>.</p>
+
 <p class="path">Erreichbar über <code>Akte → Reiter Forderungskonto → Öffnen</code>. Das
-Forderungskonto ist ein modaler Dialog mit den Reitern <em>Stammdaten</em>, <em>Titel</em>,
-<em>Mahnungen</em>, <em>Mahnverfahren</em>, <em>Positionen</em>, <em>Buchungen</em>,
-<em>Summen</em>, <em>Aufstellung</em> und <em>Basiszinsen</em>. Die Forderungsaufstellung als
+Forderungskonto ist ein modaler Dialog mit den Reitern <em>Stammdaten</em>, <em>Positionen</em>,
+<em>Buchungen</em>, <em>Summen</em>, <em>Aufstellung</em>, <em>Mahnungen</em>,
+<em>Mahnverfahren</em>, <em>Titel</em>, <em>Zwangsvollstreckung</em>, <em>Fristen &amp;
+Dokumente</em> und <em>Basiszinsen</em>; darüber zeigt eine Verlaufsleiste, wie weit die Sache
+gekommen ist. Die Forderungsaufstellung als
 Dokument liegt eine Ebene darüber, am Konto im Reiter <em>Forderungskonto</em> der Akte.</p>
 
 <div class="note">
@@ -287,6 +297,10 @@ Titel ist sichtbar, bevor daraus vollstreckt wird.</p>
 <p>Die <strong>Verjährung</strong> eines titulierten Anspruchs beträgt 30 Jahre (§ 197 Abs. 1
 Nr. 3 BGB). Sie wird aus dem Erlassdatum berechnet und mit einer Wiedervorlage vor Ablauf
 gesichert.</p>
+
+<p>Ein Vollstreckungsbescheid aus einer Mahnsache wird über <em>Titel...</em> im Reiter
+<em>Mahnverfahren</em> vorbelegt angelegt; was aus dem Titel folgt, beschreibt
+<a href="#zwangsvollstreckung">Abschnitt 6</a>.</p>
 
 <h2 id="mahnungen"><span class="num">4</span>Vorgerichtliches Mahnwesen</h2>
 
@@ -527,7 +541,339 @@ vorgerichtlichen Geschäftsgebühr sowie die Gerichtskosten nach Nr. 1100 KV GKG
 dem Mindestbetrag von 38,00 €. Die Wertgebühren stammen aus den hinterlegten Gebührentabellen
 (RVG Anlage 2 und GKG Anlage 2 in der Fassung des KostBRÄG 2025).</p>
 
-<h2 id="eda-viewer"><span class="num">6</span>EDA-Dateien ansehen</h2>
+<h2 id="zwangsvollstreckung"><span class="num">6</span>Zwangsvollstreckung</h2>
+
+<p class="path">Reiter <code>Zwangsvollstreckung</code> und <code>Fristen &amp; Dokumente</code>
+&middot; Konfiguration unter <code>Finanzen → Vollstreckungsformulare</code> und
+<code>Finanzen → Maßnahmearten</code></p>
+
+<p>Eine <strong>Vollstreckungsmaßnahme</strong> hält fest, was gegen den Schuldner unternommen
+wurde, an wen es ging, wann und was daraus geworden ist. Sie ist ein Arbeitsvorgang und kein
+zweiter Ort für Geld: was beigetrieben wird, wird im Forderungskonto gebucht. Aus der Maßnahme
+entstehen die amtlichen Formulare der Zwangsvollstreckungsformular-Verordnung (ZVFV), die Kosten
+nach § 788 ZPO und die Wiedervorlagen.</p>
+
+<p>Anders als im Mahnverfahren schuldet in der Zwangsvollstreckung niemand eine Antwort zu einem
+bestimmten Tag. Die Stille nach einer Maßnahme sieht aus wie eine erledigte Sache &ndash; und so gehen
+Titel verloren: nicht an die Verjährung, sondern ans Vergessen. Die Fristen dieses Kapitels sind
+deshalb kein Beiwerk.</p>
+
+<h3>Die Verlaufsleiste</h3>
+<p>Im Kopf des Forderungskontos zeigt eine Leiste, wie weit die Sache gekommen ist:
+<em>Offen</em>, <em>Gemahnt</em>, <em>Mahnbescheid</em>, <em>Tituliert</em>, <em>Vollstreckung</em>,
+<em>Erledigt</em>. Keine Station wird von Hand gesetzt; jede folgt aus einem Ereignis mit eigener
+Spur &ndash; einer versandten Mahnung, einem Antrag beim Gericht, einem Titel, einer Maßnahme.
+Abweichungen stehen daneben: die Abgabe an das Streitgericht nach Widerspruch, eine
+Ratenvereinbarung, die Sperrfrist des § 802d ZPO. Eine dritte Zeile nennt, was als Nächstes fällig
+ist, Überfälliges zuerst.</p>
+
+<h3>Voraussetzungen: Titel, Klausel, Zustellung</h3>
+<p>Vollstreckt wird aus einem Titel, der im Reiter <em>Titel</em> erfasst ist (siehe
+<a href="#titel">Abschnitt 3</a>). Nach § 750 Abs. 1 ZPO braucht es drei Dinge, und der Dialog der
+Maßnahme nennt jedes einzeln, das fehlt:</p>
+<ul>
+  <li>den <strong>Titel</strong> selbst,</li>
+  <li>die <strong>Vollstreckungsklausel</strong> (§ 724 ZPO) &ndash; Feld <em>Vollstreckbare
+  Ausfertigung</em>,</li>
+  <li>die <strong>Zustellung</strong> an den Schuldner &ndash; ein Datum, das nicht in der Zukunft
+  liegt. Ein Tippfehler im Zustelldatum gibt die Vollstreckung nicht frei.</li>
+</ul>
+<p>„Der Titel ist unvollständig“ sagt nicht, was zu besorgen ist; „die Zustellung fehlt“ sagt es.
+Maßnahmearten, die heute nicht möglich sind, bleiben deshalb in der Liste stehen, ausgegraut und mit
+ihrem Grund. Dieselbe Prüfung wiederholt der Server beim Anlegen &ndash; was im Dialog gesperrt ist,
+entsteht auch auf anderem Weg nicht.</p>
+<p>Ist der Titel ein <strong>Vollstreckungsbescheid</strong> aus einer Mahnsache, legt ihn die
+Schaltfläche <em>Titel...</em> im Reiter <em>Mahnverfahren</em> an, vorbelegt mit Gericht,
+Aktenzeichen, Erlass- und Zustelldatum. Je Mahnsache entsteht nur ein Titel; ein zweiter Aufruf
+öffnet den vorhandenen.</p>
+
+<div class="note">
+  <strong>Welche Positionen ein Titel trägt</strong>
+  <p>Die Forderungsaufstellung zum Vollstreckungsauftrag unterscheidet titulierte von weiteren
+  Forderungen, denn der Gerichtsvollzieher treibt nur bei, was der Titel ausweist. Eine Oberfläche,
+  um einen Titel auf einzelne Positionen zu beschränken, gibt es noch nicht; ein Titel gilt deshalb
+  für alle Positionen des Kontos. Wer nur einen Teil tituliert hat, prüft die Aufstellung vor dem
+  Versand.</p>
+</div>
+
+<h3>Maßnahmearten</h3>
+<p>Ausgeliefert werden fünfzehn Arten. Welche davon eine Kanzlei anbietet, in welcher Reihenfolge
+und nach wie vielen Tagen sie nachfragt, ist unter <code>Finanzen → Maßnahmearten</code>
+einstellbar (siehe <a href="#administration">Abschnitt 9</a>).</p>
+
+<div class="tablewrap">
+<table>
+<thead><tr><th>Maßnahme</th><th>Formulare</th><th>Titel nötig</th></tr></thead>
+<tbody>
+<tr><td>Vollstreckungsandrohung</td><td>keines &ndash; ein Schreiben der Kanzlei</td><td>nein</td></tr>
+<tr><td>Vollstreckungsauftrag an den Gerichtsvollzieher</td><td>Anlage 1 + Forderungsaufstellung Anlage 6</td><td>ja</td></tr>
+<tr><td>Abnahme der Vermögensauskunft (§ 802c ZPO)</td><td>Anlage 1 + Anlage 6</td><td>ja</td></tr>
+<tr><td>Haftbefehlsantrag (§ 802g ZPO)</td><td>Anlage 1 + Anlage 6</td><td>ja</td></tr>
+<tr><td>Antrag auf richterliche Durchsuchungsanordnung (§ 758a ZPO)</td><td>Antrag Anlage 2 + Entwurf Anlage 3</td><td>ja</td></tr>
+<tr><td>Pfändungs- und Überweisungsbeschluss (Geldforderung)</td><td>Antrag Anlage 4 + Entwurf Anlage 5 + Forderungsaufstellung Anlage 7</td><td>ja</td></tr>
+<tr><td>Pfändungs- und Überweisungsbeschluss (Unterhalt)</td><td>Anlage 4 + Anlage 5 + Forderungsaufstellung Anlage 8</td><td>ja</td></tr>
+<tr><td>Lohnpfändung</td><td>Anlage 4 + Anlage 5 + Anlage 7</td><td>ja</td></tr>
+<tr><td>Kontopfändung</td><td>Anlage 4 + Anlage 5 + Anlage 7</td><td>ja</td></tr>
+<tr><td>Zwangssicherungshypothek</td><td>keines; erst ab 750 € (§ 866 Abs. 3 ZPO)</td><td>ja</td></tr>
+<tr><td>Antrag auf Zwangsversteigerung</td><td>keines</td><td>ja</td></tr>
+<tr><td>Antrag auf Zwangsverwaltung</td><td>keines</td><td>ja</td></tr>
+<tr><td>Einwohnermeldeamtsanfrage</td><td>keines</td><td>nein</td></tr>
+<tr><td>Auskunft aus dem Schuldnerverzeichnis (§ 882f ZPO)</td><td>keines</td><td>nein</td></tr>
+<tr><td>Sonstige Auskunft (§ 802l ZPO)</td><td>keines</td><td>ja</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Die Wertgrenze der Zwangssicherungshypothek misst am offenen Betrag des Forderungskontos, also an
+den Buchungen &ndash; nicht am Betragsfeld einer Position.</p>
+
+<h3>Eine Maßnahme anlegen und ändern</h3>
+<ol class="steps">
+  <li>Im Reiter <em>Zwangsvollstreckung</em> <em>Maßnahme</em> wählen.</li>
+  <li>Oben den <strong>Titel</strong> wählen. Die Liste der Maßnahmen wird daraufhin neu
+  beantwortet, denn was möglich ist, hängt am Titel. Vorausgewählt ist die erste mögliche Art; die
+  Reihenfolge der Liste ist der Ablauf.</li>
+  <li><strong>Datum</strong>, <strong>Empfänger</strong> und <strong>Notizen</strong> erfassen. Der
+  Empfänger &ndash; Gerichtsvollzieher(verteilungsstelle), Vollstreckungsgericht, Grundbuchamt
+  &ndash; steht mit Bezeichnung und Anschrift so da, wie er auf das Formular geht: die erste Zeile
+  der Anschrift ist Straße und Hausnummer bzw. Postfach, alle weiteren Zeilen werden zu Postleitzahl
+  und Ort. Eine einzeilige Anschrift lässt das Formular unvollständig.</li>
+  <li>Das <strong>Absendedatum</strong> eintragen, sobald die Maßnahme hinausgegangen ist. Erst
+  daraus entsteht die Wiedervorlage zum Sachstand; der Dialog sagt das neben dem Feld.</li>
+</ol>
+<p>Die Bezeichnung des Empfängers wird festgeschrieben wie eine Parteibezeichnung: eine Maßnahme
+von vor Jahren bleibt nachvollziehbar, auch wenn ein Gerichtsvollzieherbezirk inzwischen neu
+geschnitten wurde.</p>
+<p>Mit dem <strong>Stift-Symbol</strong> lässt sich eine Maßnahme ändern &ndash; Titel, Art, Datum,
+Absendedatum, Empfänger und Notizen. Ergebnis und verwendete Formularfassung bleiben dabei, wie sie
+sind. Das <strong>Papierkorb-Symbol</strong> entfernt eine Maßnahme; die dafür erzeugten Dokumente
+bleiben in der Akte, denn sie waren bei einem Gericht oder einem Gerichtsvollzieher.</p>
+
+<h3>Formulare erzeugen</h3>
+<p><em>Formulare erzeugen</em> füllt die amtlichen Formulare der Maßnahme aus und legt sie in der
+Akte ab. Die Schaltfläche hängt allein daran, ob die Maßnahmeart überhaupt ein Formular hat; ist sie
+grau, steht der Grund im Hinweis darunter.</p>
+<ul>
+  <li><strong>Mehrere Dokumente je Maßnahme.</strong> Ein Vollstreckungsauftrag besteht aus dem
+  Auftrag und der Forderungsaufstellung, ein Pfändungs- und Überweisungsbeschluss aus Antrag,
+  Beschlussentwurf und Forderungsaufstellung. Die Dokumentnamen beginnen mit dem Tag und nennen die
+  Rolle, damit drei Dokumente desselben Tages unterscheidbar bleiben.</li>
+  <li><strong>Festschreiben oder nicht.</strong> Vor dem Erzeugen fragt das Programm, ob die
+  Formulare festgeschrieben werden. <em>Ja</em>: fertig zum Versand. <em>Nein</em>: die Felder
+  bleiben ausfüllbar, um zu ergänzen, was das Forderungskonto nicht weiß &ndash; das ist bei den
+  Anträgen nach Anlage 2 und 4 der Normalfall (siehe unten).</li>
+  <li><strong>Alles oder nichts.</strong> Fehlt eine Pflichtangabe, wird kein Formular erzeugt. Die
+  Meldung nennt jede fehlende Angabe mit der Bezeichnung des Formulars und sagt, wo sie einzutragen
+  ist &ndash; etwa „Postleitzahl und Ort (einzutragen unter: Empfänger der Maßnahme, weitere Zeilen
+  der Anschrift)“. Geprüft wird, bevor das erste Dokument geschrieben wird; nach einem Fehler liegt
+  kein halbes Paket in der Akte.</li>
+  <li><strong>Die geltende Fassung.</strong> Verwendet wird die Formularfassung, die am Tag der
+  Maßnahme gilt, und sie wird an der Maßnahme vermerkt. Gilt an diesem Tag keine der hinterlegten
+  Fassungen, wird nicht verweigert, sondern gewarnt: „Das Formular ist möglicherweise nicht mehr das
+  vorgeschriebene.“ Eine Kanzlei, die heute einreichen muss, soll nicht auf eine Auslieferung warten
+  müssen &ndash; die Warnung ist aber ernst zu nehmen (siehe <a href="#zvfv-fassungen">Fassungswechsel</a>).</li>
+  <li><strong>Mehrere Drittschuldner.</strong> Der Beschlussentwurf (Anlage 5) hat drei Blöcke für
+  Drittschuldner. Gibt es mehr als einen, entsteht zusätzlich das Dokument <em>„weitere
+  Drittschuldner“</em> mit allen ab dem zweiten; ab dem vierten ist es als Anlage beizufügen, weil
+  das Formular keinen Platz mehr hat.</li>
+</ul>
+
+<h4>Die Forderungsaufstellung (Anlagen 6, 7, 8)</h4>
+<p>Die Forderungsaufstellung zum Formular wird aus derselben Rechnung abgeleitet wie die
+Forderungsaufstellung des Kontos, nicht ein zweites Mal gerechnet. Ihre Summe stimmt deshalb mit der
+Aufstellung im Reiter <em>Forderungskonto</em> zum selben Stichtag überein; Stichtag ist das Datum
+der Maßnahme.</p>
+<ul>
+  <li>Die Formulare haben <strong>feste Plätze</strong>, keine Zeilen: zwei Blöcke für titulierte
+  Hauptforderungen, drei für titulierte Kosten, je Block zwei abgeschlossene und zwei laufende
+  Zinszeilen. Was keinen Platz findet, wird nicht weggelassen &ndash; die Erzeugung bricht ab und
+  nennt die Position. Ein Formular, das die dritte Hauptforderung verschwiege, sähe vollständig aus,
+  und der Gerichtsvollzieher triebe sie nie bei.</li>
+  <li><strong>Laufende Zinsen</strong> stehen mit Satz und Beginn, aber ohne Betrag und Enddatum:
+  die rechnet der Gerichtsvollzieher am Tag der Beitreibung.</li>
+  <li><strong>Kosten</strong> stehen dort, wo ihre Überschrift zutrifft: festgesetzte Kosten nur bei
+  einem Kostenfestsetzungsbeschluss, die Kosten des Mahnverfahrens nur unter einem
+  Vollstreckungsbescheid; sonst in der freien Zeile.</li>
+  <li><strong>Abschnitt IV</strong>, die Kosten der Zwangsvollstreckung, zeigt die
+  <em>gebuchten</em> Kosten der Maßnahme, nicht die vorgeschlagenen (siehe <a href="#zv-kosten">Kosten</a>).</li>
+</ul>
+
+<div class="warn">
+  <strong>Was bewusst leer bleibt und vor dem Versand zu ergänzen ist</strong>
+  <p>Ein Kreuz, das die Software von sich aus setzt, ist eine Erklärung, die niemand abgegeben hat.
+  Deshalb bleiben leer: bei den Anträgen (Anlagen 2 und 4) die Entscheidungen des Einreichenden
+  &ndash; Ausfertigung oder Abschrift, Direktweiterleitung, Absehen von der Anhörung, beigefügte
+  Anlagen, die anwaltliche Versicherung nach § 752a Abs. 1 ZPO, die Art der Zahlung der
+  Gerichtskosten; bei den Entwürfen (Anlagen 3 und 5) die Anordnung selbst und die gepfändete
+  Forderung nach Art und Umfang; bei der Durchsuchungsanordnung die Begründung nach § 758a ZPO
+  &ndash; das Notizfeld der Maßnahme ist intern und wird nicht vor einen Richter getragen; bei
+  Anlage 8 der Unterhaltsabschnitt, den das Forderungskonto nicht führt.</p>
+  <p>Für diese Formulare ist beim Erzeugen <em>Nein</em> (nicht festschreiben) die richtige Wahl.</p>
+</div>
+
+<h3>Ergebnis erfassen</h3>
+<p><em>Ergebnis</em> hält fest, was aus der Maßnahme geworden ist, mit Datum:</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Ergebnis</th><th>Maßnahme abgeschlossen</th></tr></thead>
+<tbody>
+<tr><td>offen</td><td>nein</td></tr>
+<tr><td>erfolgreich</td><td>ja</td></tr>
+<tr><td>teilweise erfolgreich</td><td>ja</td></tr>
+<tr><td>fruchtlos</td><td>ja</td></tr>
+<tr><td>zurückgenommen</td><td>ja</td></tr>
+<tr><td>einstweilen eingestellt</td><td>nein &ndash; etwa bei Ratenzahlung nach § 802b Abs. 2 ZPO; platzen die Raten, geht die Maßnahme dort weiter, wo sie stand</td></tr>
+</tbody>
+</table>
+</div>
+<p>Ein <strong>fruchtloses</strong> Ergebnis sagt, was es eröffnet: die Vermögensauskunft nach
+§ 802c ZPO und danach das Schuldnerverzeichnis. Das Erfassen eines Ergebnisses schließt die
+Wiedervorlage zum Sachstand mit dem Ergebnis als Grund &ndash; niemand muss sie zusätzlich
+erledigen.</p>
+<p>Was beigetrieben wurde, wird als Zahlung im Reiter <em>Buchungen</em> erfasst, nicht an der
+Maßnahme.</p>
+
+<h3>Drittschuldner</h3>
+<p>Eine Pfändung greift nicht in die Tasche des Schuldners, sondern bei dem, der ihm etwas schuldet:
+dem Arbeitgeber, der Bank, dem Mieter. Diese Drittschuldner sind keine Beteiligten des
+Forderungskontos; sie hängen an der Maßnahme, die sie nennt. <em>Drittschuldner</em> öffnet dafür
+ein eigenes Fenster; die Tabelle der Maßnahmen zeigt in einer Spalte, welche Maßnahme Drittschuldner
+hat.</p>
+<ul>
+  <li><strong>Kontakt</strong> &ndash; wahlweise aus den Beteiligten der Akte. Übernommen wird nur in
+  leere Felder; die <strong>Bezeichnung</strong> wird festgeschrieben wie im Beschluss.</li>
+  <li><strong>Gepfändet</strong> &ndash; Arbeitseinkommen, Kontoguthaben, Miete oder Pacht, sonstige
+  Forderung &ndash; und was sie bezeichnet: IBAN, Personalnummer.</li>
+  <li><strong>Zustellung</strong> des Beschlusses an den Drittschuldner. Ab hier läuft die
+  Zweiwochenfrist des § 840 Abs. 1 ZPO; die Wiedervorlage nennt die Haftung des schweigenden
+  Drittschuldners (§ 840 Abs. 2 S. 2 ZPO). Wird das Datum berichtigt, zieht die Wiedervorlage
+  mit; überfällige Fristen sind neben dem Datum markiert.</li>
+  <li><strong>Erklärung erfassen</strong> &ndash; Tag und Inhalt der Drittschuldnererklärung; die
+  Wiedervorlage wird geschlossen, auch wenn die Erklärung verspätet kam.</li>
+  <li><strong>Zahlung buchen</strong> &ndash; eine Zahlung des Drittschuldners geht als gewöhnliche
+  Zahlung ins Forderungskonto und wird nach dessen Verrechnungsmodus verteilt; die Beschreibung
+  nennt, woher das Geld kam.</li>
+</ul>
+
+<h3 id="zv-kosten">Kosten der Zwangsvollstreckung</h3>
+<p><em>Kosten</em> schlägt die Kosten der gewählten Maßnahme vor und bucht sie ins
+Forderungskonto. Dorthin und nicht auf eine Rechnung, weil § 788 Abs. 1 ZPO sie mit der
+Hauptforderung beitreiben lässt.</p>
+<ul>
+  <li><strong>Verfahrensgebühr</strong> Nr. 3309 VV RVG, 0,3 aus dem Gegenstandswert. Die
+  Terminsgebühr Nr. 3310 VV RVG wird nicht vorgeschlagen; fällt sie an, ist sie gesondert zu
+  buchen.</li>
+  <li><strong>Auslagenpauschale</strong> Nr. 7002 VV RVG, 20 % der Anwaltsgebühren, höchstens
+  20,00 €.</li>
+  <li><strong>Umsatzsteuer</strong> Nr. 7008 VV RVG, 19 %. Ob sie angehakt ist, richtet sich
+  nach dem Adressbuch: Ist ein Gläubiger dort als <em>vorsteuerabzugsberechtigt</em> markiert, hat
+  er die Steuer nicht getragen und kann sie vom Schuldner nicht verlangen &ndash; die Zeile steht
+  dann abgewählt im Dialog. Sonst ist sie angehakt. Stimmt die Markierung nicht, die Zeile an- oder
+  abwählen; die Hinweise im Dialog nennen den Grund der Vorbelegung. Abschnitt IV der Anlage 6
+  folgt derselben Regel.</li>
+  <li><strong>Kosten des Gerichtsvollziehers</strong> &ndash; ohne Betrag und nicht angehakt. Sie
+  hängen an seinen Amtshandlungen und am Wegegeld, nicht am Wert; einzutragen ist, was er
+  tatsächlich berechnet hat.</li>
+  <li><strong>Gerichtsgebühr</strong> Nr. 2111 KV GKG, 20,00 €, beim Pfändungs- und
+  Überweisungsbeschluss.</li>
+</ul>
+<p>Jede Position lässt sich im Betrag ändern und einzeln an- oder abwählen; die Summe läuft mit. Der
+<strong>Gegenstandswert</strong> ist mit dem offenen Betrag des Kontos vorbelegt &ndash;
+Hauptforderung, Kosten und aufgelaufene Zinsen &ndash; und ebenfalls änderbar. Ob Zinsen als
+Nebenforderung herauszurechnen sind (§ 25 Abs. 1 Nr. 1 RVG, § 4 Abs. 1 ZPO), entscheidet die
+Kanzlei.</p>
+<p>Unten wird gewählt, ob <strong>alle Schuldner</strong> gesamtschuldnerisch oder <strong>einer
+allein</strong> die Kosten schuldet; die Spalte <em>Schuldner</em> im Reiter <em>Buchungen</em>
+zeigt es. Mit <em>von der Kanzlei verauslagt</em> entsteht zusätzlich eine Auslage im Aktenkonto
+&ndash; das Geld ist aus der Kanzleikasse geflossen, lange bevor der Schuldner zahlt.</p>
+
+<h3>Fristen &amp; Dokumente</h3>
+<p>Der Reiter <em>Fristen &amp; Dokumente</em> zeigt die Fristen aller Maßnahmen mit ihrem Stand
+&ndash; offen, überfällig, erledigt mit Grund &ndash; und darunter die Dokumente, die aus den
+Maßnahmen entstanden sind, mit der Maßnahme, aus der sie stammen.</p>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Frist</th><th>Läuft ab</th><th class="law">Grundlage</th></tr></thead>
+<tbody>
+<tr><td>Sachstand nachfragen</td><td>Absendedatum, nach den Tagen der Maßnahmeart (ausgeliefert: 14 für die Androhung, 42 für den Gerichtsvollzieher, 30 für eine Pfändung, 21 für eine Anfrage)</td><td class="law">&ndash;</td></tr>
+<tr><td>erneute Vermögensauskunft möglich</td><td>Ergebnis einer Vermögensauskunft, zwei Jahre</td><td class="law">§ 802d Abs. 1 ZPO</td></tr>
+<tr><td>Drittschuldnererklärung</td><td>Zustellung an den Drittschuldner, zwei Wochen</td><td class="law">§ 840 Abs. 1 ZPO</td></tr>
+</tbody>
+</table>
+</div>
+<p>Die Zweijahresfrist des § 802d ZPO ist keine Warnung, sondern eine Gelegenheit: bis dahin gibt es
+vielleicht einen neuen Arbeitgeber, ein neues Konto, eine Erbschaft. Sie entsteht von selbst, wenn
+das Ergebnis einer Vermögensauskunft erfasst wird. Fristen auf Wochenenden und Feiertagen rücken auf
+den nächsten Werktag. Die Wiedervorlagen erscheinen sofort im Reiter <em>Kalender</em> der Akte.</p>
+<p>Eine Maßnahme bleibt auch dann erfassbar, wenn eine Wiedervorlage nicht angelegt werden konnte
+&ndash; etwa weil kein Kalender dafür eingerichtet ist. <em>Fristen neu berechnen</em> ermittelt
+die Fristen aller Maßnahmen neu und zieht die Wiedervorlagen nach. Eine Wiedervorlage, die bereits
+von Hand erledigt wurde, wird dabei nicht verschoben, sondern gemeldet.</p>
+
+<h2 id="akten-uebergreifend"><span class="num">7</span>Forderungen und Vollstreckung über alle Akten</h2>
+
+<p>Was in einer Akte im Forderungskonto steht, lässt sich auch über alle Akten hinweg auswerten:
+<em>Finanzen → Forderungen und Vollstreckung</em> öffnet ein eigenes Fenster mit vier Reitern. Jede
+Liste zeigt nur Akten, die der Nutzer öffnen darf, und lässt archivierte Akten weg, solange
+<em>auch archivierte Akten</em> nicht angehakt ist. Eine Liste wird erst geladen, wenn ihr Reiter
+zum ersten Mal gezeigt wird, danach mit <em>Aktualisieren</em>.</p>
+<p>Alle Listen lassen sich nach jeder Spalte sortieren und mit <em>CSV exportieren</em> als
+Semikolon-getrennte Datei (UTF-8) speichern. <em>Akte öffnen</em> zeigt die Akte im Hauptfenster.
+Ein Doppelklick oder der zweite Knopf öffnet das Forderungskonto in demselben Dialog wie in der
+Akte, und zwar gleich auf dem passenden Reiter. Wird der Dialog geschlossen, lädt die Liste neu,
+denn eine Buchung oder ein neuer Status ändert, was sie zeigt.</p>
+
+<table>
+<thead><tr><th>Reiter</th><th>Zeigt</th><th>Filter</th><th>Aktionen</th></tr></thead>
+<tbody>
+<tr><td>Saldenliste</td><td>jedes Forderungskonto mit Hauptforderung, Zinsen, Kosten, offenem
+Gesamtbetrag, Stand, Titel und frühester Verjährung; darunter eine Summenzeile über die gezeigten
+Konten</td><td>Gläubiger, Schuldner, Akte, Anwalt, Stand (offen, gemahnt, Mahnbescheid, tituliert,
+Vollstreckung, erledigt), Mindestbetrag, nur titulierte, Stichtag</td><td>Forderungskonto
+öffnen</td></tr>
+<tr><td>Mahnverfahren</td><td>jedes gerichtliche Mahnverfahren mit Mahngericht, Geschäftsnummer,
+Status, beantragtem Betrag und der nächsten offenen Frist; die dringendste Frist zuerst</td>
+<td>Status, Mahngericht (Teil des Namens), Anwalt, nur überfällige Fristen, <em>Widerspruchsfrist
+abgelaufen, VB noch nicht beantragt</em>, auch abgeschlossene Verfahren</td><td>Mahnverfahren
+öffnen, Vollstreckungsbescheid beantragen</td></tr>
+<tr><td>Vollstreckungsmaßnahmen</td><td>jede Maßnahme mit Titel, Art, Auftrags- und Versanddatum,
+Status (in Vorbereitung, beauftragt, eingestellt, abgeschlossen), Ergebnis und dem offenen Betrag
+ihres Kontos; die jüngste zuerst</td><td>Maßnahmeart, Ergebnis, nur offene, Schuldner, Anwalt,
+Zeitraum der Beauftragung</td><td>Maßnahme öffnen</td></tr>
+<tr><td>Titel</td><td>jeder Titel mit Vollstreckbarkeit, Verjährung, letzter Maßnahme, Zahl der
+Maßnahmen und dem offenen Betrag seines Kontos; die früheste Verjährung zuerst</td><td>Schuldner,
+Anwalt, nur mit offenem Betrag, <em>ohne Maßnahme seit</em> (Monate), Verjährung bis</td><td>Titel
+öffnen, Maßnahme anlegen</td></tr>
+</tbody>
+</table>
+
+<h3>Die Fragen, für die die Listen gedacht sind</h3>
+<ul>
+  <li><strong>Wo ist der Vollstreckungsbescheid fällig?</strong> Reiter <em>Mahnverfahren</em>,
+  <em>Widerspruchsfrist abgelaufen, VB noch nicht beantragt</em>. Die Frist wird aus dem
+  Zustelldatum berechnet und nicht aus den Wiedervorlagen gelesen; sie stimmt also auch dort, wo
+  nie eine angelegt wurde. <em>Vollstreckungsbescheid beantragen</em> öffnet das Konto auf dem
+  Reiter <em>Mahnverfahren</em> und stellt dieselben Fragen wie der Knopf dort, mit denselben
+  Prüfungen. Er ist nur für Verfahren mit zugestelltem Mahnbescheid aktiv.</li>
+  <li><strong>Welche Titel liegen brach?</strong> Reiter <em>Titel</em>, <em>ohne Maßnahme seit
+  12 Monaten</em> und <em>nur mit offenem Betrag</em>. Ein Titel, auf den nie vollstreckt wurde,
+  gehört dazu. <em>Maßnahme anlegen</em> öffnet den Maßnahmedialog des Kontos mit diesem Titel
+  vorausgewählt.</li>
+  <li><strong>Was ist für einen Mandanten offen?</strong> Reiter <em>Saldenliste</em>, Gläubiger
+  eintragen; die Summenzeile nennt den Bestand.</li>
+</ul>
+
+<div class="note">
+<p><strong>Offener Betrag bei Maßnahmen und Titeln.</strong> Die Spalte <em>offen (Konto)</em>
+zeigt den offenen Gesamtbetrag des Forderungskontos zum heutigen Tag. Deckt ein Titel nur einen Teil
+der Positionen, kann der Betrag, der aus genau diesem Titel vollstreckt werden kann, kleiner sein;
+den nennt die Forderungsaufstellung der Maßnahme (Anlagen 6 bis 8).</p>
+<p><strong>Stand und Stichtag.</strong> Die Beträge der Saldenliste gelten zum Stichtag. Der
+<em>Stand</em> eines Kontos sagt dagegen immer, wo die Sache heute steht, wie im Kopf des
+Forderungskontos.</p>
+</div>
+
+<h2 id="eda-viewer"><span class="num">8</span>EDA-Dateien ansehen</h2>
 
 <p>Eine <code>.eda</code>-Datei öffnet sich in der Dokumentvorschau der Akte wie jedes andere
 Dokument &ndash; ein Klick genügt. Der Viewer hat zwei Ansichten:</p>
@@ -545,7 +891,7 @@ das Dokument in der Akte liegt. Ein Satz, den keine Satzbeschreibung abdeckt, wi
 seiner Rohzeile gezeigt: eine Datei aus einer neueren Formatversion bleibt so teilweise lesbar
 statt leer zu wirken.</p>
 
-<h2 id="administration"><span class="num">7</span>Administration</h2>
+<h2 id="administration"><span class="num">9</span>Administration</h2>
 
 <h3>Finanzen → Mahnstufen</h3>
 <p>Die Stufen des vorgerichtlichen Mahnwesens: Reihenfolge, Vorlage, Zahlungsfrist, Mahngebühr,
@@ -562,6 +908,87 @@ geteilten Ländern mit Einschränkung (OLG-Bezirk) und gegebenenfalls einem Post
 dazu der Eintrag für Antragsteller im Ausland. Ausgeliefert werden die zwölf zentralen
 Mahngerichte mit ihren Zuständigkeiten.</p>
 
+<h3 id="zvfv-formulare">Finanzen → Vollstreckungsformulare</h3>
+<p>Die amtlichen Formulare der ZVFV &ndash; acht Anlagen &ndash; mit ihren Fassungen, Gültigkeiten
+und Feldzuordnungen. Der Dialog erfordert Administratorrechte. Die PDFs liegen in der Datenbank;
+eine Datenbanksicherung enthält damit alles, was nötig ist, um eine Einreichung nachzuvollziehen.</p>
+
+<div class="tablewrap">
+<table>
+<thead><tr><th>Anlage</th><th>Formular</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Vollstreckungsauftrag an den Gerichtsvollzieher</td></tr>
+<tr><td>2</td><td>Antrag auf richterliche Durchsuchungsanordnung</td></tr>
+<tr><td>3</td><td>Entwurf der richterlichen Durchsuchungsanordnung</td></tr>
+<tr><td>4</td><td>Antrag auf Pfändungs- und Überweisungsbeschluss</td></tr>
+<tr><td>5</td><td>Entwurf des Pfändungs- und Überweisungsbeschlusses</td></tr>
+<tr><td>6</td><td>Forderungsaufstellung zum Vollstreckungsauftrag</td></tr>
+<tr><td>7</td><td>Forderungsaufstellung zum PfÜB (kein Unterhalt)</td></tr>
+<tr><td>8</td><td>Forderungsaufstellung zum PfÜB (Unterhalt)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Eine <strong>Feldzuordnung</strong> sagt, welches Feld des Formulars woraus gefüllt wird. Sie
+gehört zur Fassung, nicht zum Formular: eine neue Fassung kann Felder umbenennen oder ihnen eine
+andere Bedeutung geben. Unten im Dialog stehen die Felder der gewählten Vorlage mit der Bezeichnung,
+die das Formular für sie trägt &ndash; die technischen Namen („Textfeld 220“) sagen nichts.</p>
+
+<div class="tablewrap">
+<table>
+<thead><tr><th>Schaltfläche</th><th>Wirkung</th></tr></thead>
+<tbody>
+<tr><td>Standardpaket importieren</td><td>Übernimmt die mit der Software ausgelieferten Formulare aller Fassungen samt Feldzuordnung. Legt an, was fehlt, ergänzt eine fehlende Datei oder Zuordnung und verändert nichts Vorhandenes &ndash; auch keine angepasste Zuordnung. Kann beliebig oft ausgeführt werden; der Bericht nennt je Formular, was geschehen ist.</td></tr>
+<tr><td>Zuordnung übernehmen</td><td>Ersetzt die Zuordnung der gewählten Vorlage durch die mitgelieferte, nach Rückfrage. Der Weg, eine korrigierte Zuordnung aus einer neuen Version der Software zu übernehmen, ohne die Vorlage zu löschen.</td></tr>
+<tr><td>Fassung hinzufügen</td><td>Hinterlegt eine neue Fassung eines Formulars als PDF neben der alten.</td></tr>
+<tr><td>Von Fassung übernehmen</td><td>Kopiert die Zuordnung einer anderen Fassung desselben Formulars in eine Vorlage ohne eigene Zuordnung. Felder, die es nicht mehr gibt oder deren Bezeichnung sich geändert hat, werden nicht übernommen, sondern mit beiden Bezeichnungen genannt.</td></tr>
+<tr><td>Gültigkeit beenden</td><td>Setzt das Ende der Gültigkeit einer Fassung, ohne sie zu löschen.</td></tr>
+<tr><td>Entfernen</td><td>Löscht Vorlage und Zuordnung. Die Maßnahmen behalten den Vermerk, welche Fassung verwendet wurde, die Datei aber ist weg &ndash; in der Regel ist <em>Gültigkeit beenden</em> das Richtige.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="warn">
+  <strong>Nach der Installation und nach jedem Update: Standardpaket importieren</strong>
+  <p>Formulare und Feldzuordnungen kommen allein über diesen Import in die Datenbank, nicht bei der
+  Installation und nicht beim Start des Servers. Ohne ihn lassen sich keine Formulare erzeugen;
+  nach einem Update fehlt ohne ihn eine neu ausgelieferte Fassung.</p>
+  <p>Ausgeliefert sind die Fassungen vom 01.09.2024 und vom 01.10.2026. Die ältere ist bis
+  30.09.2026 gültig. Wer die neue Fassung noch nicht importiert hat, bekommt bei jeder
+  Formularerzeugung die Warnung, das Formular sei möglicherweise nicht mehr das vorgeschriebene
+  &ndash; und reicht tatsächlich auf der abgelösten Fassung ein.</p>
+  <p>Eine von der Kanzlei angepasste Zuordnung überschreibt der Import nicht. Korrigiert eine neue
+  Version der Software eine Zuordnung, wird sie mit <em>Zuordnung übernehmen</em> geholt.</p>
+</div>
+
+<h4 id="zvfv-fassungen">Wenn das BMJ ein Formular ändert</h4>
+<p>Die Formulare werden unabhängig von der Verordnung geändert, etwa alle ein bis zwei Jahre. Ist
+die neue Fassung in der Kanzlei nötig, bevor sie mit der Software kommt:</p>
+<ol class="steps">
+  <li>Das neue ausfüllbare PDF beim Bundesministerium der Justiz holen und mit <em>Fassung
+  hinzufügen</em> hinterlegen. Gefragt wird nach der Anlage, einer Bezeichnung der Fassung und dem
+  Tag, ab dem sie gilt.</li>
+  <li>Der bisherigen Fassung mit <em>Gültigkeit beenden</em> den Vortag als Ende setzen. Maßnahmen,
+  die unter ihr erzeugt wurden, waren nicht falsch, sondern aktuell; sie bleibt deshalb stehen.</li>
+  <li>Die neue Vorlage wählen und <em>Von Fassung übernehmen</em> mit der bisherigen Fassung als
+  Quelle. Was zurückbleibt, wird genannt.</li>
+  <li>Ein Muster erzeugen und ansehen. Kein Programm beweist, dass ein Feld bedeutet, was seine
+  Bezeichnung sagt; beim Wechsel vom 01.10.2026 blieben Feldnamen gleich und Bedeutungen wanderten.</li>
+</ol>
+<p>Felder, die <em>Von Fassung übernehmen</em> zurücklässt, lassen sich in der Oberfläche heute nicht
+von Hand zuordnen; sie bleiben bis zur nächsten Auslieferung leer und sind im Formular selbst
+auszufüllen (dafür nicht festschreiben).</p>
+
+<h3>Finanzen → Maßnahmearten</h3>
+<p>Die Arten von Vollstreckungsmaßnahmen, die der Dialog der Maßnahme anbietet. Je Art einstellbar:
+<strong>Bezeichnung</strong>, <strong>Beschreibung</strong> (erscheint als Hinweis im Dialog),
+<strong>Wiedervorlage nach</strong> so vielen Tagen ab Versand (0 = keine), <strong>aktiv</strong>
+und mit <em>nach oben</em>/<em>nach unten</em> die Reihenfolge. Unter <em>Feste Merkmale</em> steht,
+was nicht änderbar ist, weil das Recht oder das Formular es bestimmt: Empfänger, ob ein Titel
+erforderlich ist, ob Drittschuldner beteiligt sind, ob es eine Vermögensauskunft ist (daran hängt die
+Frist des § 802d ZPO) und welche Formulare dazugehören. Eine Kanzlei, die nie eine Zwangsversteigerung
+beantragt, schaltet die Art einfach inaktiv.</p>
+
 <h3>Benutzerverwaltung</h3>
 <p>Je Benutzer die Kennzeichnung als <strong>Anwalt</strong> und dessen
 <strong>Kennziffer</strong>. Nur Anwälte mit hinterlegter Kennziffer erscheinen in der Auswahl der
@@ -570,28 +997,63 @@ Mahnbescheid als Zahlungskonto genannt wird.</p>
 
 <h3>Gebührentabellen</h3>
 <p>RVG Anlage 2 und die Tabelle zu § 34 GKG sind in der Fassung des KostBRÄG 2025 mitgeliefert
-(gültig ab 1. Juni 2025). Sie werden über Datenbankmigrationen gepflegt; eine Oberfläche dafür gibt
-es derzeit nicht.</p>
+(gültig ab 1. Juni 2025), dazu die Gebühren der Zwangsvollstreckung (Nr. 3309, 3310 VV RVG,
+Nr. 2111 KV GKG). Sie werden über Datenbankmigrationen gepflegt; eine Oberfläche dafür gibt es
+derzeit nicht. Das Kostenverzeichnis des Gerichtsvollziehers (GvKostG) ist nicht hinterlegt.</p>
+<p>Ältere Fassungen sind nicht hinterlegt: Die Gebührenvorschläge rechnen immer nach den heute
+geltenden Tabellen. Für Mandate, die vor dem 1. Juni 2025 erteilt wurden, gilt nach § 60 RVG noch
+das alte Recht &ndash; dort fallen die vorgeschlagenen Anwaltsgebühren zu hoch aus und sind von Hand
+zu korrigieren. Die Gerichtsgebühr ist davon nicht betroffen; sie richtet sich nach dem Tag der
+Einreichung.</p>
 
 <h3>Schnittstelle</h3>
 <p>Über REST stehen die Prüfung eines Antrags und der Nachrichtenimport bereit:
 <code>GET /j-lawyer-io/rest/v7/dunning/{id}/validate</code> sowie
 <code>GET</code> und <code>POST /j-lawyer-io/rest/v7/dunning/messages/{documentId}</code>.</p>
+<p>Für die Zwangsvollstreckung unter <code>/j-lawyer-io/rest/v8/enforcement</code>: die Maßnahmen
+eines Kontos und das Anlegen einer Maßnahme (<code>ledger/{ledgerId}/measures</code>), die möglichen
+Maßnahmearten mit den Hindernissen der übrigen (<code>ledger/{ledgerId}/options</code>), die
+Maßnahmearten (<code>measuretypes</code>), das Ergebnis (<code>measures/{measureId}/outcome</code>),
+die Formularerzeugung (<code>measures/{measureId}/forms</code>) und die Forderungsaufstellung
+(<code>ledger/{ledgerId}/itemisation</code>). Fristen und Kosten sind dort noch nicht
+erreichbar.</p>
+<p>Für das Forderungskonto unter <code>/j-lawyer-io/rest/v8/claimledgers</code>: die Konten einer
+Akte (<code>case/{caseId}</code>), ein Konto mit Positionen und Beteiligten
+(<code>{ledgerId}</code>), seine Buchungen (<code>{ledgerId}/entries</code>), die Summen zum
+Stichtag (<code>{ledgerId}/totals?keyDate=</code>), der Stand des Verfahrens
+(<code>{ledgerId}/status</code>) und die Forderungsaufstellung
+(<code>{ledgerId}/statement?keyDate=&amp;includeSubLedgers=</code>). Eine Zahlung lässt sich
+vorab durchrechnen (<code>POST {ledgerId}/payments/preview</code>) und buchen
+(<code>POST {ledgerId}/payments</code>). Verrechnet wird nach dem Tilgungsmodus des Kontos und mit
+derselben Berechnung wie im Client; eine Zahlung über die offene Forderung hinaus wird abgelehnt.
+Konten und Positionen werden über REST nicht angelegt oder geändert, und die Aufstellung wird nicht
+als Dokument abgelegt.</p>
+<p>Datumswerte sind Millisekunden, Beträge Dezimalzahlen. Die vollständige Beschreibung zeigt die
+Swagger-Oberfläche unter <code>/j-lawyer-io/swagger-ui/</code>.</p>
 
-<h2 id="offen"><span class="num">8</span>Was noch nicht enthalten ist</h2>
+<h2 id="offen"><span class="num">10</span>Was noch nicht enthalten ist</h2>
 
 <p>Damit keine Erwartung entsteht, die das Programm heute nicht erfüllt:</p>
 <ul>
-  <li><strong>Zwangsvollstreckung.</strong> Vollstreckungsmaßnahmen, ZVFV-Formulare,
-  Drittschuldner und Vollstreckungskosten sind vorbereitet, aber nicht umgesetzt. Der Reiter
-  <em>Titel</em> erfasst bereits die Grundlage dafür.</li>
-  <li><strong>Aktenübergreifende Arbeitsliste.</strong> Die Auswertung, welche Verfahren eine
-  abgelaufene Widerspruchsfrist ohne beantragten Vollstreckungsbescheid haben, ist serverseitig
-  vorhanden, einschließlich CSV-Ausgabe. Eine Ansicht dafür &ndash; neben Saldenliste und
-  Titelbestand &ndash; fehlt noch; heute ist das Mahnverfahren nur je Akte sichtbar.</li>
+  <li><strong>Zwangsvollstreckung, im Einzelnen:</strong>
+    <ul>
+      <li>Die <strong>Kosten des Gerichtsvollziehers</strong> werden nicht vorgeschlagen. Sie
+      hängen von seinen Amtshandlungen und Wegstrecken ab, nicht vom Wert; einzutragen ist, was er
+      tatsächlich abrechnet.</li>
+      <li>Die Terminsgebühr Nr. 3310 VV RVG wird nicht vorgeschlagen.</li>
+      <li>Ein Titel lässt sich nicht auf einzelne Positionen beschränken; er gilt für alle.</li>
+      <li>Eine Feldzuordnung lässt sich in der Oberfläche nicht von Hand bearbeiten.</li>
+      <li>Neue Formularfassungen kommen nicht von selbst in die Datenbank, sondern nur über
+      <em>Standardpaket importieren</em>.</li>
+      <li>Der Unterhaltsabschnitt der Anlage 8 wird nicht gefüllt.</li>
+    </ul></li>
+  <li><strong>Hinweis auf überfällige Fristen am Desktop.</strong> Ein eigenes Desktop-Widget für
+  die Fristen aus Mahnverfahren und Vollstreckung gibt es nicht; die Fristen erscheinen als
+  Wiedervorlagen der Akte und damit in der vorhandenen Übersicht der fälligen Wiedervorlagen.</li>
+  <li><strong>Mandate vor dem 1. Juni 2025.</strong> Die Gebührenvorschläge rechnen nach dem
+  heute geltenden RVG; die Fassung vor dem KostBRÄG 2025 (§ 60 RVG) wird nicht unterstützt.</li>
   <li><strong>Ratenpläne und Zahlungsvereinbarungen</strong> (§ 802b ZPO) einschließlich Stundung
-  und Wiederaufnahme bei Verstoß.</li>
-  <li><strong>REST für das Forderungskonto</strong> (Summen, Zahlungsbuchung, Aufstellung).</li>
+  und Wiederaufnahme bei Verstoß &ndash; geplant für Version 3.6 (Ticket #3887).</li>
   <li><strong>EDA-Teilnahme.</strong> Eine eigene Kennziffer und ein mit dem Mahngericht
   abgestimmter Test müssen organisatorisch beantragt werden, bevor produktiv eingereicht wird.
   Verbindlich sind die <em>EDA-Konditionen Format 4.X</em> des OLG Stuttgart &ndash;
@@ -600,7 +1062,7 @@ es derzeit nicht.</p>
   ein Parameter der Kennziffer (Ausbaugrad), nicht der Software.</li>
 </ul>
 
-<h2 id="rechtsgrundlagen"><span class="num">9</span>Rechtsgrundlagen im Überblick</h2>
+<h2 id="rechtsgrundlagen"><span class="num">11</span>Rechtsgrundlagen im Überblick</h2>
 
 <div class="tablewrap">
 <table>
@@ -622,23 +1084,40 @@ es derzeit nicht.</p>
 <tr><td class="law">§§ 700 Abs. 1, 339 Abs. 1 ZPO</td><td>Einspruchsfrist</td></tr>
 <tr><td class="law">§ 701 ZPO</td><td>Wirkungslosigkeit des Mahnbescheids nach sechs Monaten</td></tr>
 <tr><td class="law">§ 703 ZPO</td><td>Versicherung ordnungsgemäßer Bevollmächtigung</td></tr>
+<tr><td class="law">§§ 724, 750 Abs. 1 ZPO</td><td>Titel, Klausel und Zustellung als Voraussetzungen jeder Maßnahme</td></tr>
+<tr><td class="law">§ 753, § 802a Abs. 2 ZPO</td><td>Vollstreckungsauftrag an den Gerichtsvollzieher</td></tr>
+<tr><td class="law">§ 758a ZPO</td><td>richterliche Durchsuchungsanordnung</td></tr>
+<tr><td class="law">§ 788 Abs. 1 ZPO</td><td>Kosten der Zwangsvollstreckung im Forderungskonto</td></tr>
+<tr><td class="law">§ 802b ZPO</td><td>gütliche Erledigung; Ergebnis „einstweilen eingestellt“</td></tr>
+<tr><td class="law">§§ 802c, 802g ZPO</td><td>Vermögensauskunft, Haftbefehl</td></tr>
+<tr><td class="law">§ 802d Abs. 1 ZPO</td><td>Sperrfrist von zwei Jahren für eine erneute Vermögensauskunft</td></tr>
+<tr><td class="law">§§ 829, 835 ZPO</td><td>Pfändungs- und Überweisungsbeschluss</td></tr>
+<tr><td class="law">§ 840 ZPO</td><td>Drittschuldnererklärung binnen zwei Wochen; Haftung bei Schweigen</td></tr>
+<tr><td class="law">§ 850d ZPO</td><td>bevorrechtigte Pfändung wegen Unterhalts (Anlage 8)</td></tr>
+<tr><td class="law">§ 866 Abs. 3 ZPO</td><td>Zwangssicherungshypothek erst ab 750 €</td></tr>
+<tr><td class="law">§§ 882c, 882f ZPO</td><td>Schuldnerverzeichnis</td></tr>
 <tr><td class="law">§ 60 Abs. 1 S. 1 RVG</td><td>anzuwendende RVG-Fassung nach dem Beauftragungsdatum</td></tr>
 <tr><td class="law">Nr. 1008 VV RVG</td><td>Erhöhung bei mehreren Auftraggebern</td></tr>
 <tr><td class="law">Nr. 2300/2302 VV RVG</td><td>vorgerichtliche Geschäftsgebühr</td></tr>
 <tr><td class="law">Vorbem. 3 Abs. 4 VV RVG</td><td>Anrechnung auf die Verfahrensgebühr</td></tr>
 <tr><td class="law">Nr. 3305, 3308 VV RVG</td><td>Verfahrensgebühr Mahnbescheid bzw. Vollstreckungsbescheid</td></tr>
+<tr><td class="law">Nr. 3309, 3310 VV RVG</td><td>Verfahrens- und Terminsgebühr der Zwangsvollstreckung</td></tr>
+<tr><td class="law">§ 25 Abs. 1 Nr. 1 RVG</td><td>Gegenstandswert in der Zwangsvollstreckung</td></tr>
 <tr><td class="law">Nr. 7002 VV RVG</td><td>Auslagenpauschale</td></tr>
+<tr><td class="law">Nr. 7008 VV RVG</td><td>Umsatzsteuer</td></tr>
 <tr><td class="law">§ 34 GKG, Anlage 2</td><td>Wertgebühren der Gerichtskosten</td></tr>
 <tr><td class="law">Nr. 1100 KV GKG</td><td>Gerichtsgebühr des Mahnverfahrens, mindestens 38,00 €</td></tr>
+<tr><td class="law">Nr. 2111 KV GKG</td><td>Gerichtsgebühr des Pfändungs- und Überweisungsbeschlusses, 20,00 €</td></tr>
+<tr><td class="law">ZVFV</td><td>amtliche Formulare der Zwangsvollstreckung, Anlagen 1 bis 8</td></tr>
 <tr><td class="law">§ 13b Abs. 1 RDG</td><td>erstattungsfähige Inkassovergütung</td></tr>
 </tbody>
 </table>
 </div>
 
 <footer class="doc">
-  <p>j-lawyer.org &middot; Funktionsbeschreibung Forderungskonto und Mahnverfahren &middot; Stand
-  3. September 2026. Beschrieben ist der Stand des Zweigs
-  <code>feature/add-dunning-and-enforcement</code> nach Abschluss der Phase 3.</p>
+  <p>j-lawyer.org &middot; Funktionsbeschreibung Forderungskonto, Mahnverfahren und
+  Zwangsvollstreckung &middot; Stand 20. Dezember 2026. Beschrieben ist der Stand nach Abschluss
+  der Phasen 1 bis 4 der Änderung <code>add-dunning-and-enforcement</code>.</p>
   <p>Die Satzbeschreibungen und die EDA-Konditionen des elektronischen Datenaustauschs sind beim
   Oberlandesgericht Stuttgart &ndash; IuK-Fachzentrum Justiz veröffentlicht und unter
   <a href="https://www.mahngerichte.de/publikationen/eda-konditionen/">mahngerichte.de</a> frei

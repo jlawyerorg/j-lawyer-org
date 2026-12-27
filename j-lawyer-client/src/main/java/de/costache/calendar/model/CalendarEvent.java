@@ -419,6 +419,30 @@ public class CalendarEvent extends Observable implements Comparable<CalendarEven
         return this.createdBy;
     }
 
+    // names of the documents linked with the entry, empty if there are none
+    private java.util.List<String> linkedDocumentNames = new java.util.ArrayList<>();
+
+    /**
+     * @return names of the documents linked with the entry, never null
+     */
+    public java.util.List<String> getLinkedDocumentNames() {
+        return linkedDocumentNames;
+    }
+
+    /**
+     * @param names names of the documents linked with the entry
+     */
+    public void setLinkedDocumentNames(java.util.List<String> names) {
+        this.linkedDocumentNames = names == null ? new java.util.ArrayList<>() : names;
+    }
+
+    /**
+     * @return true if documents are linked with the entry
+     */
+    public boolean hasLinkedDocuments() {
+        return !this.linkedDocumentNames.isEmpty();
+    }
+
     /**
      * @param createdBy principal id of the user who created the event
      */

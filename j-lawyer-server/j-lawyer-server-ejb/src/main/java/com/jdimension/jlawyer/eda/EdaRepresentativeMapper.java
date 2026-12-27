@@ -662,6 +662,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.eda;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -789,7 +790,13 @@ public class EdaRepresentativeMapper {
         record.set("ASPVAUFD", EdaValues.date(rep.getOrderDate()));
         // disbursements and the offsetting only exist where the RVG applies; a collection service
         // is not paid by it and the court ignores or refuses the fields
-        record.set("ASPVMBAUSL", paidUnderRvg ? EdaValues.amount(rep.getDisbursements()) : null);
+        // ASPVMBAUSL only for disbursements instead of the flat rate of Nr. 7002 VV RVG; left empty,
+        // the court applies the flat rate itself. 0,00 there is a waiver of all disbursements
+        // (Satzbeschreibung C10, footnote 2), so zero is never written - a waiver is not something
+        // to declare by accident, and nothing in j-lawyer asks for one
+        BigDecimal disbursements = rep.getDisbursements();
+        record.set("ASPVMBAUSL", paidUnderRvg && disbursements != null && disbursements.signum() > 0
+                ? EdaValues.amount(disbursements) : null);
         record.set("VV2300MBET", paidUnderRvg ? EdaValues.amount(rep.getOffsetAmount()) : null);
         record.set("VV2300M", rep.isSpecialEffortDeclared() ? "X" : null);
         record.set("IKUBET", EdaValues.amount(rep.getAgreedFee()));

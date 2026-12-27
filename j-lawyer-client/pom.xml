@@ -570,6 +570,24 @@
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <executions>
+                    <!-- Java 17 defaults to Cp1252 on Windows: repeat the encoding tests with that default (#3891) -->
+                    <execution>
+                        <id>test-windows-encoding</id>
+                        <phase>test</phase>
+                        <goals><goal>test</goal></goals>
+                        <configuration>
+                            <argLine>-Dfile.encoding=Cp1252</argLine>
+                            <includes>
+                                <include>**/EmailToPDFConverterEncodingTest.java</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <configuration>
                     <archive>

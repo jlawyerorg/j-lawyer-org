@@ -835,7 +835,7 @@ public final class EdaMahnbescheidLayouts {
             .filler(49)
             .build();
 
-    /** C10 – Mahnbescheidsantrag – Antragsteller – Prozessbevollmächtigter – Antragsspezifische Angaben – Stand: 15.03.2024. */
+    /** C10 – Mahnbescheidsantrag – Antragsteller – Prozessbevollmächtigter – Antragsspezifische Angaben – Stand: 27.10.2026 (only the reference in field 9 corrected to § 13e RDG; layout unchanged since 15.03.2024). */
     public static final EdaRecordLayout C10_AS_PV_ANTRAGSSPEZIFISCHE_ANGABEN = EdaRecordLayout
             .builder("C10", "Mahnbescheidsantrag – Antragsteller – Prozessbevollmächtigter – Antragsspezifische Angaben")
             .key(SATZART_MAHNBESCHEID, "ASPVA", "00")

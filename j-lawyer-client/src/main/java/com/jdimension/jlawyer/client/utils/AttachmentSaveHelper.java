@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
-import javax.swing.BorderFactory;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
@@ -96,7 +95,7 @@ public final class AttachmentSaveHelper {
         File f = null;
         while (f == null) {
             JFileChooser chooser = FileChooserUtils.createFileChooser();
-            chooser.setAccessory(wrapAccessory(chkOpenFolder));
+            FileChooserUtils.addToButtonRow(chooser, chkOpenFolder);
             chooser.setSelectedFile(new File(toLocalFileName(name)));
             int result = chooser.showSaveDialog(parent);
             if (result != JFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) {
@@ -138,7 +137,7 @@ public final class AttachmentSaveHelper {
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         chooser.setAcceptAllFileFilterUsed(false);
         chooser.setDialogTitle("Zielverzeichnis für " + names.size() + " Anhänge wählen");
-        chooser.setAccessory(wrapAccessory(chkOpenFolder));
+        FileChooserUtils.addToButtonRow(chooser, chkOpenFolder);
         if (chooser.showDialog(parent, "Speichern") != JFileChooser.APPROVE_OPTION) {
             return;
         }
@@ -285,13 +284,6 @@ public final class AttachmentSaveHelper {
         JCheckBox chk = new JCheckBox("Ordner nach dem Speichern öffnen");
         chk.setSelected(Boolean.parseBoolean(ClientSettings.getInstance().getConfiguration(ClientSettings.CONF_ATTACHMENTS_OPENFOLDERAFTERSAVE, "false")));
         return chk;
-    }
-
-    private static JPanel wrapAccessory(JCheckBox chk) {
-        JPanel p = new JPanel(new BorderLayout());
-        p.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
-        p.add(chk, BorderLayout.SOUTH);
-        return p;
     }
 
     private static boolean rememberOpenFolder(JCheckBox chk) {

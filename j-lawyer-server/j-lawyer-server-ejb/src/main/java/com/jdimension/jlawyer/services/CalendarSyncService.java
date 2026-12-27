@@ -668,11 +668,14 @@ import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBeanFacadeLocal;
 import com.jdimension.jlawyer.persistence.CalendarSetup;
 import com.jdimension.jlawyer.persistence.CalendarSetupFacadeLocal;
+import com.jdimension.jlawyer.persistence.CaseEventDocumentBeanFacadeLocal;
 import com.jdimension.jlawyer.persistence.ServerSettingsBean;
 import com.jdimension.jlawyer.persistence.ServerSettingsBeanFacadeLocal;
 import com.jdimension.jlawyer.security.CryptoProvider;
 import com.jdimension.jlawyer.server.services.settings.ServerSettingsKeys;
 import com.jdimension.jlawyer.server.utils.ServerStringUtils;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import javax.annotation.security.RolesAllowed;
@@ -695,6 +698,12 @@ public class CalendarSyncService implements CalendarSyncServiceLocal {
 
     private static final Logger log = Logger.getLogger(CalendarSyncService.class.getName());
 
+    /**
+     * First line of the block listing the linked documents at the end of a cloud event's
+     * description. An inbound synchronisation must strip this block from the description.
+     */
+    public static final String DOCUMENTS_BLOCK_HEADER = "Dokumente:";
+
     @EJB
     private ServerSettingsBeanFacadeLocal settings;
 
@@ -703,6 +712,9 @@ public class CalendarSyncService implements CalendarSyncServiceLocal {
 
     @EJB
     private ArchiveFileReviewsBeanFacadeLocal archiveFileReviewsFacade;
+
+    @EJB
+    private CaseEventDocumentBeanFacadeLocal eventDocumentsFacade;
 
     @Override
     @Schedule(dayOfWeek = "1-5", hour = "12,23", minute = "21", second = "0", persistent = false)
@@ -737,7 +749,27 @@ public class CalendarSyncService implements CalendarSyncServiceLocal {
         return summary.toString();
     }
     
+    /**
+     * Names of the documents linked to an entry that are not in the recycle bin, read from the
+     * database. Only for callers that did not change the links in the same transaction: the
+     * asynchronous sync methods run in a transaction of their own and would not see uncommitted
+     * links.
+     */
+    private List<String> getLinkedDocumentNames(ArchiveFileReviewsBean event) {
+        List<String> names = new ArrayList<>();
+        try {
+            this.eventDocumentsFacade.findVisibleLinksByEventIds(Collections.singletonList(event.getId())).forEach(l -> names.add(l.getName()));
+        } catch (Exception ex) {
+            log.error("Unable to determine linked documents of event " + event.getId(), ex);
+        }
+        return names;
+    }
+
     private String getEventDescription(ArchiveFileBean caseContext, ArchiveFileReviewsBean event) {
+        return this.getEventDescription(caseContext, event, null);
+    }
+
+    private String getEventDescription(ArchiveFileBean caseContext, ArchiveFileReviewsBean event, List<String> documentNames) {
         StringBuilder description = new StringBuilder();
         description.append(caseContext.getFileNumber()).append(System.lineSeparator());
         description.append(caseContext.getName()).append(System.lineSeparator());
@@ -747,13 +779,43 @@ public class CalendarSyncService implements CalendarSyncServiceLocal {
         description.append(System.lineSeparator());
         description.append("Anwalt: ").append(ServerStringUtils.nonEmpty(caseContext.getLawyer())).append(System.lineSeparator());
         description.append("verantwortlich: ").append(ServerStringUtils.nonEmpty(event.getAssignee()));
+        if (documentNames == null) {
+            documentNames = this.getLinkedDocumentNames(event);
+        }
+        description.append(documentsBlock(documentNames));
         return description.toString();
+    }
+
+    /**
+     * Builds the "Dokumente:" block appended to the description of synced events.
+     *
+     * @param documentNames names of the linked documents, may be null
+     * @return the block including its leading blank line, or an empty string without documents
+     */
+    static String documentsBlock(List<String> documentNames) {
+        if (documentNames == null || documentNames.isEmpty()) {
+            return "";
+        }
+        StringBuilder block = new StringBuilder();
+        block.append(System.lineSeparator()).append(System.lineSeparator());
+        block.append(DOCUMENTS_BLOCK_HEADER);
+        for (String name : documentNames) {
+            block.append(System.lineSeparator()).append("- ").append(ServerStringUtils.nonEmpty(name));
+        }
+        return block.toString();
     }
 
     @Override
     @RolesAllowed({"loginRole"})
     @Asynchronous
     public void eventAdded(ArchiveFileBean caseContext, ArchiveFileReviewsBean event) {
+        this.eventAdded(caseContext, event, null);
+    }
+
+    @Override
+    @RolesAllowed({"loginRole"})
+    @Asynchronous
+    public void eventAdded(ArchiveFileBean caseContext, ArchiveFileReviewsBean event, List<String> documentNames) {
         if (canSync(event)) {
 
             log.info("Syncing new event to cloud: " + event.getId());
@@ -764,7 +826,7 @@ public class CalendarSyncService implements CalendarSyncServiceLocal {
                 if (nc == null) {
                     return;
                 }
-                String newEventHref = nc.createEvent(event.getId(), cs.getHref(), this.getEventSummary(caseContext, event), this.getEventDescription(caseContext, event), event.getLocation(), event.getBeginDate(), event.getEndDate(), !event.hasEndDateAndTime(), event.getReminderMinutes());
+                String newEventHref = nc.createEvent(event.getId(), cs.getHref(), this.getEventSummary(caseContext, event), this.getEventDescription(caseContext, event, documentNames), event.getLocation(), event.getBeginDate(), event.getEndDate(), !event.hasEndDateAndTime(), event.getReminderMinutes());
 
             } catch (Exception ex) {
                 log.error("Syncing new event to cloud failed: " + event.getId(), ex);
@@ -801,6 +863,13 @@ public class CalendarSyncService implements CalendarSyncServiceLocal {
     @RolesAllowed({"loginRole"})
     @Asynchronous
     public void eventUpdated(ArchiveFileBean caseContext, ArchiveFileReviewsBean event) {
+        this.eventUpdated(caseContext, event, null);
+    }
+
+    @Override
+    @RolesAllowed({"loginRole"})
+    @Asynchronous
+    public void eventUpdated(ArchiveFileBean caseContext, ArchiveFileReviewsBean event, List<String> documentNames) {
         if (canSync(event)) {
 
             log.info("Syncing updated event to cloud: " + event.getId());
@@ -820,7 +889,7 @@ public class CalendarSyncService implements CalendarSyncServiceLocal {
                         return;
                     }
 
-                    String updatedEventHref = nc.updateEvent(event.getId(), cs.getHref(), this.getEventSummary(caseContext, event), this.getEventDescription(caseContext, event), event.getLocation(), event.getBeginDate(), event.getEndDate(), !event.hasEndDateAndTime(), event.getReminderMinutes());
+                    String updatedEventHref = nc.updateEvent(event.getId(), cs.getHref(), this.getEventSummary(caseContext, event), this.getEventDescription(caseContext, event, documentNames), event.getLocation(), event.getBeginDate(), event.getEndDate(), !event.hasEndDateAndTime(), event.getReminderMinutes());
 
                 } catch (Exception ex) {
                     log.error("Syncing updated event to cloud failed: " + event.getId(), ex);

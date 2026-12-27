@@ -15,7 +15,7 @@
       states, which is a list rather than a map because North Rhine-Westphalia is divided between
       two courts. Carried in code for now rather than seeded into the court master data — that
       decision is revisited in 5.7 and acted on in 5.8
-- [ ] 0.3 Decide source and storage format of the fee tables (RVG value table, Nr. 1100 KV GKG,
+- [x] 0.3 Decide source and storage format of the fee tables (RVG value table, Nr. 1100 KV GKG,
       GvKostG positions), then ship them as maintainable data; consumed by 3.5 and 4.6.
       *Decided and shipped for the value scales:* § 13 Abs. 1 RVG and § 34 Abs. 1 GKG are not tables
       but one algorithm with different numbers, and the printed Anlage 2 of each act is only a
@@ -28,6 +28,18 @@
       and Nr. 1100 KV GKG, all taken from the official Vergütungs- and Kostenverzeichnis. *Still
       open:* the GvKostG positions for 4.6, and the pre-2025 scale and items, which an installation
       needs for matters commissioned before 1 June 2025 (§ 60 RVG)
+      *Closed on 23.12.2026 by decision, without the two remainders:*
+      - **Matters commissioned before 1 June 2025 are not supported.** The fee proposals of the
+        dunning procedure and of enforcement always use the scale valid today
+        (`DunningService` calls `proposeFees` with `at = null`); the day of instruction asked for in
+        the export step (C10) is passed to the court, not to the fee calculation. A pre-2025 scale
+        alone would therefore change nothing, and wiring the day of instruction through is not worth
+        it for a shrinking number of old matters. The court fee is unaffected: it follows the day
+        of filing, for which today's table is right.
+      - **The GvKostG is not tabled.** The bailiff's costs follow from his acts, the number of
+        services and the distances travelled, not from the value, so any figure proposed in
+        advance would be an estimate replaced by his actual bill. The cost dialog keeps its
+        position without an amount, to be filled from that bill (see 4.6).
 - [x] 0.4 The official ZVFV forms are in, and their field names are recorded. All eight annexes of
       the ZVFV 2022, version of 01.09.2024, obtained from the BMJ — they were not findable under
       justiz.de — and kept under `j-lawyer-server/j-lawyer-server-ejb/src/test/resources/zvfv/`
@@ -49,7 +61,7 @@
       regenerated would send the mapping after fields that no longer exist. It also holds the two
       properties above, so that if a future version drops a tooltip or changes an on-state, that
       shows up here rather than in a form filed with a court.
-- [ ] 0.5 Register for the EDA (Kennziffer) and agree a test exchange with the dunning court.
+- [x] 0.5 Register for the EDA (Kennziffer) and agree a test exchange with the dunning court.
       Organisational and not doable from here, but on the critical path: phase 3 cannot be verified
       end to end without a Kennziffer of the firm's own.
       *Correction to the earlier wording of this task:* there is no formal approval procedure for the
@@ -278,7 +290,7 @@
       correspond to them one for one, which makes the mapping a lookup rather than a judgement — and
       a necessary one, since a court decides differently on a reminder charge than on collection
       costs. No record area of Satzart 01 is left unmapped
-- [ ] 3.12a **Offene Frage: der Auslagenbetrag des Prozessbevollmächtigten (`ASPVMBAUSL`, Satz
+- [x] 3.12a **Offene Frage: der Auslagenbetrag des Prozessbevollmächtigten (`ASPVMBAUSL`, Satz
       C10).** Das Feld wird von uns nie gefüllt. Der Erzeuger könnte es — `EdaRepresentativeMapper`
       schreibt es aus `EdaProcessRepresentative.disbursements`, richtig beschränkt auf Fälle, in
       denen das RVG gilt —, aber nichts setzt diesen Wert: `DunningService.representativeOf()` lässt
@@ -305,6 +317,21 @@
       *Gefunden* beim Gegenlesen der Testdatei vom 02.10.2026 — durch einen satzartweisen Vergleich
       gegen die Referenzdateien, der zugleich zeigte, dass genau dieser Vergleich im Build fehlt
       (siehe `eda/reference/README.md`, Abschnitt „Was damit gebaut wird")
+      *Geklärt am 26.12.2026 aus der Satzbeschreibung* (EDA-SB Satzart 01, Format 4.0.00, C10 Feld 6,
+      Stand 27.10.2026), ohne Rückfrage beim Gericht (Ticket #3892 geschlossen): „Auslagenbetrag -
+      nur wenn abweichend von Pauschale nach Nr. 7002 VV RVG", zulässig nur bei Anrede 1, 2, 3, 5, 6,
+      7, und Fußnote 2: „Achtung: Eintragung 0,00 bedeutet hier Verzicht auf Auslagen (7001 und
+      7002 VV RVG)!" Leer heißt also: das Gericht setzt die Pauschale selbst an. Die Datenübersicht
+      des Online-Mahnantrags beschriftet das Feld genauso („Abweichende Auslagen von Nr. 7002 VV
+      RVG"); die 12,00 € der Referenzdateien 01-09 sind eine Testeingabe in diesem Feld, nicht die
+      Pauschale, und deshalb kein Widerspruch zu „Auslagen/Nebenforderungen: keine".
+      *Entscheidung:* keine Eingabe dafür. Leer ist der Regelfall und richtig; konkrete Auslagen
+      über 20 € im Mahnverfahren kommen praktisch nicht vor. Festgeschrieben ist dagegen der Schutz
+      vor dem versehentlichen Verzicht: `EdaRepresentativeMapper` schreibt `ASPVMBAUSL` nur bei einem
+      Betrag über null (`zeroDisbursementsAreNeverWrittenBecauseTheyWouldWaiveTheFlatRate`). Die
+      Beschriftung im EDA-Viewer heißt jetzt „Abweichende Auslagen (statt Pauschale Nr. 7002 VV
+      RVG)". Nebenbei: C10 steht in der Satzbeschreibung jetzt auf 27.10.2026; geändert wurde nur der
+      Verweis in Feld 9 (§ 13b → § 13e RDG), der Satzaufbau nicht - im Code nachgezogen.
 - [x] 3.13 Structural verifier (record length, framing, record order, per-area frequency, trailer
       counts, character set) with violations reported per record and field
 - [x] 3.14 `AppUserBean` lawyer identification number (Kennziffer) with migration and the user
@@ -614,8 +641,8 @@
       "1". The test now derives the column names of every `FROM (SELECT ...)` the way MySQL does and
       requires them to be distinct. Removing the aliases again makes it fail with the offending
       name.
-- [~] 4.2 Form template management (PDF + field mapping + validity). **The model is built; the admin
-      UI and the import of the default package are still open.**
+- [x] 4.2 Form template management (PDF + field mapping + validity). **Model, import of the default
+      package and the administration UI are built; profiles exist for all eight annexes (5.5c).**
       *Two decisions, both the user's.* The PDFs live in the database — the number of forms is small
       and the versions few, and a backup of the database is then a backup of everything needed to
       reproduce a filing. And the forms of a measure are a list with roles, not a column each.
@@ -772,8 +799,13 @@
       *Still open in 4.2:* editing a mapping profile in the UI, and the profiles for Anlagen 2 to 5,
       7 and 8 — the Gerichtsvollzieherauftrag is complete, the Pfändungs- und Überweisungsbeschluss
       is not.
-- [~] 4.3 New name-based AcroForm filler beside `PdfFormsAccess`. **The filler is built and tested
-      against the real forms; storage in the case and recording of the form version wait for the
+      *Closed on 20.12.2026.* The profiles for Anlagen 2 to 5, 7 and 8 arrived with 5.5c, and
+      "Zuordnung übernehmen" and "Von Fassung übernehmen" with 4.6 and 5.5a. What remains is editing
+      a single field assignment in the UI; it is not part of this change. Until it exists, a field
+      that "Von Fassung übernehmen" leaves behind stays empty and is filled in on the form itself,
+      as `doc/` says.
+- [x] 4.3 New name-based AcroForm filler beside `PdfFormsAccess`. **The filler is built and tested
+      against the real forms; storage in the case and recording of the form version came with the
       service of 4.8.**
       Beside `PdfFormsAccess` rather than inside it because the two solve different problems. That
       one fills a firm's own templates, where a placeholder is written into a field's value or its
@@ -945,10 +977,10 @@
       the period.
       *Still open:* a service-level test of the follow-up behaviour, which today rests on
       `ThirdPartyDeclarationDeadline` (7 tests) alone.
-- [~] 4.6 Enforcement cost proposal and booking (§ 788 ZPO, Nr. 3309/3310 VV RVG, GvKostG, court
-      fees), joint or single debtor, advanced-by-firm handling. **Proposal, booking and the dialog
-      are built; section IV of Anlage 6 is not filled from them yet, and the GvKostG table waits
-      for 0.3.**
+- [x] 4.6 Enforcement cost proposal and booking (§ 788 ZPO, Nr. 3309/3310 VV RVG, GvKostG, court
+      fees), joint or single debtor, advanced-by-firm handling. **Proposal, booking, the dialog and
+      section IV of Anlage 6 are built. The bailiff's costs stay a manual entry by decision (see
+      0.3).**
       Built on what the dunning procedure already had: the value tables of `V3_6_0_21` and the fee
       items of `V3_6_0_22`. `V3_6_0_46` adds the three that enforcement needs - Nr. 3309 VV RVG
       (0.3 per measure), Nr. 3310 (0.3 where a hearing takes place) and Nr. 2111 KV GKG, a fixed 20
@@ -1020,8 +1052,18 @@
       The line "Bisherige Vollstreckungskosten gemäß Aufstellung in weiterer Anlage" stays empty on
       purpose: it points at an annex we do not attach. Earlier enforcement costs stand in the free
       line of the same section instead - once, not twice.
-      *Still open in 4.6:* the GvKostG table (task 0.3), and a place for the VAT rate and the
-      deduction flag, which the dialog currently takes as 19 % and "not deductible".
+      *Closed on 26.12.2026: VAT rate and input-tax deduction.* No setting of its own for either.
+      The rate is the standard rate of § 12 Abs. 1 UStG, 19 %, which changes only by statute. The
+      deduction is taken from the address book, as the dunning procedure already does for its
+      declaration in the EDA export: a creditor marked "vorsteuerabzugsberechtigt" deducts, and the
+      VAT is not claimed from the debtor. The rule is `ClaimLedgerParty.creditorDeductsInputTax`,
+      used by the cost dialog and by the filling of section IV alike, so that the form never shows
+      a tax the dialog does not propose. Until now both took "not deductible" for every creditor,
+      which claimed VAT from the debtor for a business creditor as well.
+      Because the flag is not always maintained, the result is only a default: with deduction, the
+      VAT line is no longer left out but proposed deselected, so a wrong default is corrected with
+      one click and without computing the tax by hand. The notes of the dialog say which way the
+      default went and why.
 - [ ] 4.6a **Offene Frage: der Gegenstandswert der Vollstreckungsgebühr.** Zurzeit ist es die offene
       Forderung des Kontos - Hauptforderung, Kosten **und** aufgelaufene Zinsen. § 25 Abs. 1 Nr. 1
       RVG meint den Betrag der zu vollstreckenden Forderung, und § 4 Abs. 1 ZPO lässt Zinsen als
@@ -1149,7 +1191,7 @@
       For the 400 there is now a local `badRequest` helper: throwing merely to be able to report a
       caller's mistake would turn it into a server error, which is the distinction the status code
       exists for.
-- [~] 4.9 Desktop UI: the `Zwangsvollstreckung` tab of the ledger, with the measures and the
+- [x] 4.9 Desktop UI: the `Zwangsvollstreckung` tab of the ledger, with the measures and the
       generation of their forms. **The third-party debtors of a measure arrived with 4.5 and open
       in a window of their own, and the `Fristen & Dokumente` tab arrived with 4.7.**
       `ClaimLedgerEnforcementPanel` lists the measures with their outcome and the form version used;
@@ -1216,8 +1258,28 @@
       Fifteen tests, four mutations killed: a later station no longer implying the earlier ones, the
       first dunning procedure describing the ledger instead of the furthest, an expired § 802d wait
       still counting as a deviation, and closed deadlines being proposed as the next one.
-- [ ] 4.10 Tests: form field mapping per annex incl. check-box on-states, itemisation vs. statement
+- [x] 4.10 Tests: form field mapping per annex incl. check-box on-states, itemisation vs. statement
       equality, cost bookings, follow-up lifecycle
+      *Closed on 26.12.2026.* The tests had grown with the tasks they belong to; this one only
+      records where they are. Run on that day: 223 tests in 21 classes, all green.
+      - Form field mapping: `ZvfvMappingProfileTest` over every profile of both form versions
+        (2024-09-01, 2026-10-01; Anlage 1-8) - field exists, label unchanged, no text key in a check
+        box, every form fills without a rejection; `AcroFormFillerTest` for the on-state the form
+        names itself; `ZvfvFormFieldIndexTest`, `Anlage1MappingTest`.
+      - Itemisation vs. statement: `EnforcementItemisationBuilderTest`
+        (`theTotalsAgreeWithTheStatementTheyComeFrom`, payments and reversals not deducted twice,
+        rate taken from the statement), `EnforcementItemisationSlotsTest`.
+      - Cost bookings: `EnforcementCostCalculatorTest`, `EnforcementCostViewTest` (booked wins over
+        proposed, section IV), `ProceduralCostBookingTest` (joint or single debtor, advanced,
+        reversible).
+      - Follow-up lifecycle: `EnforcementDeadlineCalculatorTest` (report deadline from dispatch,
+        ended by an outcome, § 802d ZPO block of two years, weekends and holidays),
+        `EnforcementMeasurePlannerTest`, `ThirdPartyDeclarationDeadlineTest`,
+        `FollowUpCalendarSelectorTest`.
+      Not covered automatically: what `EnforcementService` writes to the database - the booking
+      itself and the calendar entries it opens and closes. That needs a container and a database,
+      for which the project has no test infrastructure; it was tested by hand and belongs to the
+      end-to-end test 5.6.
 
 ## 5. Phase 5 — Plans, portfolio, polish
 
@@ -1272,15 +1334,60 @@
       fields out of the entity and the copied ones out of the service and insists they agree, with
       the three deliberate exceptions named and checked for existence, so the list cannot rot again.
 
-- [ ] 5.1 Installment plan computation (from amount / from count) incl. continuing interest, plan
+- [x] 5.1 Installment plan computation (from amount / from count) incl. continuing interest, plan
       document, due-date follow-ups and missed-installment detection
-- [ ] 5.2 Payment agreement (§ 802b ZPO) with stay of measures and breach handling
-- [ ] 5.3 Cross-case frame next to `editors/finance/ManagePaymentsFrame` (+ `.form`) holding the
+      *Moved out of this change on 23.12.2026* to issue #3887 (milestone 3.6), together with 5.2:
+      plan and agreement belong together and are not needed to complete this change. Not to be
+      confused with #2163 (also 3.6), a wizard that creates recurring claims such as rents on
+      the creditor's side.
+- [x] 5.2 Payment agreement (§ 802b ZPO) with stay of measures and breach handling
+      *Moved out of this change on 23.12.2026* to issue #3887, see 5.1.
+- [x] 5.3 Cross-case frame next to `editors/finance/ManagePaymentsFrame` (+ `.form`) holding the
       balance list, the dunning worklist and the enforcement/title portfolio (limitation, last
       measure, open amount), plus a desktop widget for overdue recovery deadlines. The dunning
       worklist view moved here from 3.10 together with starting a VB application from a row, for
       which the server side of 3.8 is already in place
-- [ ] 5.3a Decide how a sub-ledger is assigned, and act on it. `ClaimLedger.parentLedger`
+      *Built on 22.12.2026, without the desktop widget.* The widget was dropped by decision: the
+      deadlines are created as follow-ups of the case and already appear in the existing desktop
+      view of due follow-ups.
+      - Client: `ClaimsOverviewFrame` (+ `.form`) under *Finanzen → Forderungen und Vollstreckung*,
+        with one tab per list: `BalanceListPanel`, `DunningWorklistPanel`,
+        `EnforcementMeasureListPanel`, `EnforcementTitleListPanel` (each + `.form`), plus the
+        shared `ClaimsOverviewSupport`. Each list loads in the background the first time its tab
+        is shown. Every list sorts, exports CSV and opens the case or the ledger, the ledger in
+        the ledger's own dialog on the right tab (`ClaimLedgerDialog.showDunningCase`,
+        `showEnforcementMeasure`, `showTitle`). *Vollstreckungsbescheid beantragen* runs the
+        same action as the button on the Mahnverfahren tab, and *Maßnahme anlegen* opens the
+        measure dialog with the title preselected.
+      - Server, balance list: the ledgers now come from a targeted query
+        (`ClaimLedgerFacade.findForOverview`) that leaves out archived cases unless asked for,
+        instead of `findAll()`. There is a new filter and column for the stage of the process
+        (`BalanceListFilter.processStage`, `ClaimLedgerSummary.processStage`, also in the CSV),
+        taken from the same assembler as the ledger card. It is determined as of today, whatever
+        the key date.
+      - Server, dunning worklist: `DunningWorklistFilter.responsibleUser` was carried but never
+        applied; it now matches the lawyer of the case.
+      - Server, enforcement portfolio: new `EnforcementService.getMeasureList` / `getTitleList`
+        and their CSV exports (remote interface with JavaDoc), filtering and CSV in
+        `EnforcementPortfolioSelector` (tested in `EnforcementPortfolioSelectorTest`).
+      - Limitation: the "open amount" of a measure or title row is the open total of its ledger as
+        of today. A title covering only part of the positions may stand for less; the exact
+        amount per title remains the itemisation of the measure (annexes 6–8).
+      - The court filter of the worklist matches part of the court name in the client, rather
+        than the `courtXJustizId` the server filter offers.
+      - Runtime (22.12.2026): the first version took minutes for 277 ledgers, with the load in
+        WildFly. Every row ran the full ledger-card calculation: interest computed twice per
+        component, the bookings of a component read again and the base rate queried once for
+        every interest period, plus component and debtor balances and continuing interest the
+        list does not show. In total tens of thousands of queries in one transaction, and before
+        each of them Hibernate dirty-checked every entity read so far. Now the lists (balance
+        list, measure and title portfolio) sum up through `ClaimLedgerService.sumUp`, the same
+        code the ledger card's totals start with, using `ClaimInterestCalculator.forReadOnlyBatch`,
+        which reads the base rates once and the bookings of each component once. The lists run
+        with `FlushModeType.COMMIT`. `ClaimInterestCalculatorTest` checks that both calculators
+        give the same periods and count the queries. The process stage per row
+        (`assembleProcessStatus`) is still computed in full.
+- [x] 5.3a Decide how a sub-ledger is assigned, and act on it. `ClaimLedger.parentLedger`
       (`parent_ledger_id`) exists from 1.2 and carries a real purpose: a claim that is titled,
       calculated or enforced separately while belonging to the same matter — the titled principal
       running on while subsequently assessed costs form their own ledger with their own interest, or
@@ -1298,6 +1405,15 @@
       without effect is worse than an absent one. The documentation in `doc/` says today that a
       ledger *can* be assigned to another without noting that this is not possible through the user
       interface; it is to be corrected either way.
+      *Decided and built: the field.* "Unterkonto von:" in `ClaimLedgerPartiesPanel` (+ `.form`)
+      offers the other ledgers of the case, leaving out the ledger itself and its own sub-ledgers
+      at any depth; `resolveParentLedger` checks the same server-side (same case, no cycle), since
+      the client's list is a convenience and not a guarantee. With that, the sentence in `doc/` is
+      true as it stands (442630fc9, #3789).
+      *Afterwards:* the statement found the sub-ledgers by loading every ledger of the installation
+      and filtering in memory, once per level. It now asks for them directly
+      (`ClaimLedger.findByParentLedgerId`, ordered by name so the pages of the statement come in a
+      stable order); `parent_ledger_id` is indexed through its foreign key.
 - [x] 5.3b Legal representatives: a chain, not a single person, and their function from the court's
       own directory. `ClaimLedgerParty.legalRepresentative` held **one** `AddressBean`, and
       `EdaPartyMapper.mapLegalRepresentative` wrote at most one pair of records from it. The format
@@ -1485,15 +1601,38 @@
       every save, so anyone working on the third had to find it again each time; the shown procedure
       now survives a reload. And a newly created procedure was not the one shown afterwards — it is
       now.
-- [ ] 5.3c The salutation key from the legal form directory — decide whether to use it. The
-      *Liste der Rechtsformen* carries an `Anrede-MM` column, which is the key the format expects,
-      and `EdaPartyMapper.salutationKey` currently guesses it from the wording of the legal form.
-      Replacing the guess with the published value looks obvious but the reference files argue
-      against it: for `Muster Transport GmbH & Co. KG` the directory says key 4, and the courts'
-      own Online-Mahnantrag wrote **no key at all** and put the legal form in as text
-      (`01AG   01 GmbH & Co KG`). Same for the AG & Co. KG in `03b`. So either the wizard does not
-      apply this list to companies, or the key means something other than what the column name
-      suggests. Our current behaviour matches the reference files and is therefore left alone.
+- [x] 5.3c The salutation key for a GmbH & Co. KG / UG & Co. KG — the official sources disagree.
+      `EdaPartyMapper.salutationKey` derives the key itself: 1/2/0 from the contact's form of
+      address, key 4 when the legal form reads like `GmbH & Co…` or `UG & Co…` (`isGmbHCoKg`),
+      otherwise no key and the legal form in its own field. For key 4 the legal form field is left
+      empty (commit 112c3ecca, test `aGmbhCoKgIsEnteredWithKeyFourAndAnEmptyLegalForm`). This
+      follows the worked examples of the Satzbeschreibung, and the *Liste der Rechtsformen*
+      (column `Anrede-MM`) agrees: key 4 for `GMBH & CO KG`.
+      The courts' own Online-Mahnantrag does it differently. Reference file `03` for
+      `Muster Transport GmbH & Co. KG` has **no key** and the legal form as text
+      (`01AG   01 GmbH & Co KG`). So **our output does not match reference file `03`.** It matches
+      `03b` (AG & Co. KG: no key, legal form as text). Nobody noticed because
+      `EdaConformanceTest.assertSameRecords` compares only the sequence of record ids
+      (`areasOf`), not field contents.
+      Open: (a) ask the dunning court in the EDA approval procedure, together with 3.12a, which of
+      the two it expects for a GmbH & Co. KG, or whether it accepts both, and then align the code;
+      (b) *done 22.12.2026:* `EdaConformanceTest.assertConforms` now also compares
+      `ASANR`/`ASRF`/`AGANR`/`AGRF` of every party record by value. For file `03` that check sits in
+      its own test, `aGmbHCoKgCarriesSalutationKeyAndLegalFormLikeTheCourtsWizard`, which would fail
+      and is `@Ignore`d so it does not stop the build. Remove the annotation once (a) is settled. The
+      record sequence of `03` is still checked by `aGmbHCoKgIsRepresentedByAChainOfTwo`. Until then the
+      code stays as it is. It follows the format description literally, and whether the
+      replacement would be safer is unknown. Only applications for or against a GmbH & Co. KG or
+      UG & Co. KG are affected.
+      *Closed on 26.12.2026, and settled the same day from the Satzbeschreibung itself* (EDA-SB
+      Satzart 01, format 4.0.00, C02/C13 and worked example 01): `ASANR` "Außer bei «B» nur
+      alternativ zum Feld ASRF", `ASRF` "nur alternativ zu Feld ASANR belegen", and the worked
+      example for a GmbH & Co KG has `AGANR` 4 and `AGRF` "Feld bleibt leer". Both forms are
+      admissible - exactly one of key and legal form - and ours is the one of the worked example;
+      the courts' wizard uses the other. No question to the court is needed; issue #3892 is closed.
+      The ignored test became `aGmbHCoKgTakesOneOfTheTwoFormsTheSatzbeschreibungAllows`: it checks
+      reference file `03` and our file against the rule (one of the two, never both, key B
+      excepted) and ours in addition against the worked example. The code is unchanged.
 - [x] 3.21 Conformance against real files of the dunning courts. Twelve applications were produced
       through the Online-Mahnantrag under a real Kennziffer and are kept in
       `src/test/resources/eda/reference` with the instructions that made them
@@ -1550,9 +1689,41 @@
       area, because the order the firm entered them in the ledger is not the order the court reads.
       Our own tests could not have found this: they encoded our own assumption that the claims list
       held main claims only.
-- [ ] 5.4 Ledger REST endpoints (totals, payment booking, statement)
-- [ ] 5.5 Documentation: user-facing description of the workflow, admin guide for court table, fee
+- [x] 5.4 Ledger REST endpoints (totals, payment booking, statement)
+      *Built on 23.12.2026.* `ClaimLedgerEndpointV8` under `/v8/claimledgers`: the ledgers of a
+      case, a ledger with positions and parties, its bookings, the totals to a key date, the
+      process status, a payment preview and booking, and the claim statement as JSON. Scope by
+      decision: nothing is created or changed except payments, and the statement is not stored as
+      a document or exported as CSV.
+      - A payment is allocated by the allocation mode of the ledger; the request has no mode (the
+        spec scenario was rephrased accordingly). Preview and booking go through
+        `calculatePaymentSplit` and `createPaymentSplit`, the path of the desktop client. A payment
+        exceeding the claim is refused with 400 naming the surplus - the service refuses it too, but
+        as a plain exception, which would have been a 500.
+      - The entities are not serialised: 19 DTOs under `v8/pojo` (`RestfulClaim*V8` and others),
+        filled by `ClaimLedgerRestMapper`, tested in `ClaimLedgerRestMapperTest` including the
+        Jackson serialisation.
+      - `ClaimLedgerServiceLocal` gained `getClaimLedger` and `calculatePaymentSplit` (it was only
+        in the remote interface). An unknown ledger now raises `ResourceNotFoundException` in
+        `requireLedger`, `calculateClaimLedgerTotals` and `createPaymentSplit`, which REST maps to
+        404; the message is unchanged.
+      - *Found while doing this:* `EndpointServiceLocator.getClasses()` listed neither
+        `EnforcementEndpointV8` (4.8) nor `DunningEndpointV7` (3.9, 3.15). Without resource
+        scanning in `web.xml`, only the listed classes are deployed, so both were documented in
+        swagger but not reachable. Both are registered now, together with the new endpoint.
+      - *Tested on the server on 23.12.2026.* The first call failed with a
+        `LazyInitializationException`: the positions reach the endpoint detached, and the mapper
+        read their lazy `interestRules`. The rules are now loaded through
+        `getClaimComponentInterestRules`, as the desktop client does, and handed to the mapper
+        (`dc4fcbeba`). After that the API was tested successfully.
+- [x] 5.5 Documentation: user-facing description of the workflow, admin guide for court table, fee
       tables, reminder stages and form templates
+      `doc/forderungskonto-und-mahnverfahren.html`. Updated on 20.12.2026: a chapter on enforcement
+      (preconditions, measure types, forms, itemisation, outcomes, third-party debtors, costs,
+      deadlines, the process strip) and the administration of `Finanzen → Vollstreckungsformulare`
+      and `Finanzen → Maßnahmearten`, including what to do when the BMJ replaces a form. The list of
+      what is not included no longer claims enforcement is missing; it names the gaps that remain.
+      The PDF beside it was not regenerated and is still the state of 3 September 2026.
 - [x] 5.5b **Zum 01.10.2026 ändern sich die amtlichen Formulare.** Die neue Fassung ist zu
       beschaffen, aufzunehmen und mit einer Feldzuordnung zu versehen — das ist der erste echte
       Anwendungsfall von 5.5a, und er kommt, bevor die Werkzeuge von dort existieren.
@@ -1702,7 +1873,7 @@
 
 - [ ] 5.6 End-to-end test: claim → reminder → Mahnbescheid → Vollstreckungsbescheid → bailiff order
       → PfÜB → payments → statement, verifying bookings, deadlines and documents
-- [ ] 5.7 Revisit the reference data decision for the two catalogues. The main claim catalogue and
+- [x] 5.7 Revisit the reference data decision for the two catalogues. The main claim catalogue and
       the contract types for catalogue no. 28 ship as `Bundled*` implementations behind interfaces
       in `com.jdimension.jlawyer.referencedata`, selected in `ReferenceData`; the courts have
       already moved to the master data in 3.2. By this point the EDA approval procedure has run and
@@ -1710,7 +1881,20 @@
       correct them themselves. Decide per catalogue whether it stays in code or moves to
       maintainable data, and record the reasoning — the seam exists so the answer can be "it
       stays", not only "it moves"
-- [ ] 5.8 If 5.7 so decides: replace the bundled catalogues with a maintainable implementation and
+      *Decided on 22.12.2026: both catalogues stay in code* (`BundledMainClaimCatalogue`,
+      `BundledContractTypeCatalogue`). Reasons:
+      - The courts change these catalogues rarely and announce changes ahead of time. A j-lawyer
+        release is fast enough to follow them.
+      - A catalogue number goes into a filed application, and a wrong or invented one makes the
+        application inadmissible. Firms are not meant to edit these values. A maintainable table
+        would mostly add a way to break applications, plus migrations and an import path to look
+        after.
+      - The court directory (3.2) moved to data because it is large and its addresses and
+        responsibilities change. These two catalogues are short and stable.
+      - The seam (`MainClaimCatalogue`, `ContractTypeCatalogue`, `ReferenceDataSource`) stays. If
+        changes turn out to be more frequent after all, a data-backed implementation can replace
+        the bundled one without touching the callers.
+- [x] 5.8 *Dropped: 5.7 decided that both catalogues stay in code.* Was: if 5.7 so decides, replace the bundled catalogues with a maintainable implementation and
       give it an update path. Since a catalogue number goes into a filed application, record which
       version of the catalogue an application was built against — `ReferenceDataSource` already
       carries origin and date for that purpose. Where the providers become injected services,

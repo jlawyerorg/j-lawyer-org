@@ -665,6 +665,7 @@ package com.jdimension.jlawyer.services;
 
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
+import java.util.List;
 import javax.ejb.Local;
 
 /**
@@ -679,8 +680,28 @@ public interface CalendarSyncServiceLocal {
     void runFullCalendarSync();
 
     void eventAdded(ArchiveFileBean caseContext, ArchiveFileReviewsBean event);
+
+    /**
+     * Pushes a new entry to its cloud calendar.
+     *
+     * @param caseContext the case of the entry
+     * @param event the entry
+     * @param documentNames names of the linked documents to list in the description; null to read
+     * them from the database (only correct if the links are already committed)
+     */
+    void eventAdded(ArchiveFileBean caseContext, ArchiveFileReviewsBean event, List<String> documentNames);
     
     void eventUpdated(ArchiveFileBean caseContext, ArchiveFileReviewsBean event);
+
+    /**
+     * Pushes a changed entry to its cloud calendar.
+     *
+     * @param caseContext the case of the entry
+     * @param event the entry
+     * @param documentNames names of the linked documents to list in the description; null to read
+     * them from the database (only correct if the links are already committed)
+     */
+    void eventUpdated(ArchiveFileBean caseContext, ArchiveFileReviewsBean event, List<String> documentNames);
     
     void eventDeleted(ArchiveFileReviewsBean event);
     

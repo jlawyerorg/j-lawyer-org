@@ -669,7 +669,9 @@ import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
 import com.jdimension.jlawyer.persistence.CalendarSetup;
 import com.jdimension.jlawyer.persistence.EventTypes;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
+import com.jdimension.jlawyer.services.CalendarDocumentLinkDTO;
 import com.jdimension.jlawyer.services.CalendarServiceLocal;
+import com.jdimension.jlawyer.services.InvalidRequestException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -677,8 +679,10 @@ import java.util.Calendar;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Server-side calendar tools of Ingo: reading the events of a case and the open events, finding
@@ -726,6 +730,40 @@ public class CalendarTools implements ServerToolHandler {
     }
 
     /**
+     * Reads document ids given either as a comma-separated string or as a JSON array.
+     *
+     * @return the ids, empty if the value is empty, or null if the argument is absent
+     */
+    static List<String> documentIdsArg(JsonObject args) {
+        if (!args.containsKey("documentIds") || args.get("documentIds") == null) {
+            return null;
+        }
+        Object raw = args.get("documentIds");
+        if (raw instanceof Collection) {
+            List<String> ids = new ArrayList<>();
+            for (Object o : (Collection<?>) raw) {
+                if (o != null && !o.toString().isBlank() && !ids.contains(o.toString().trim())) {
+                    ids.add(o.toString().trim());
+                }
+            }
+            return ids;
+        }
+        return DocumentToolsSupport.splitIds(raw.toString());
+    }
+
+    /** Looks up the visible document links of the given events in one call. */
+    private static Map<String, List<CalendarDocumentLinkDTO>> linksOf(CalendarServiceLocal calSvc, Collection<ArchiveFileReviewsBean> events) throws Exception {
+        if (events.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<String> ids = new ArrayList<>();
+        for (ArchiveFileReviewsBean ev : events) {
+            ids.add(ev.getId());
+        }
+        return calSvc.getDocumentLinks(ids);
+    }
+
+    /**
      * Validates an optional date range: either both bounds are given or none.
      *
      * @return an error JSON if only one bound is given, otherwise null
@@ -746,19 +784,25 @@ public class CalendarTools implements ServerToolHandler {
         CalendarServiceLocal calSvc = ctx.getServices().calendar();
         Collection<ArchiveFileReviewsBean> events = calSvc.getReviews(caseId);
 
+        List<ArchiveFileReviewsBean> shown = new ArrayList<>();
+        for (ArchiveFileReviewsBean ev : events) {
+            shown.add(ev);
+            if (shown.size() >= 50) {
+                break;
+            }
+        }
+        Map<String, List<CalendarDocumentLinkDTO>> links = linksOf(calSvc, shown);
+
         StringBuilder sb = new StringBuilder();
         sb.append("{\"caseId\": \"").append(ToolJson.escapeJson(caseId)).append("\"");
         sb.append(", \"events\": [");
         int count = 0;
-        for (ArchiveFileReviewsBean ev : events) {
+        for (ArchiveFileReviewsBean ev : shown) {
             if (count > 0) {
                 sb.append(",");
             }
-            appendEventJson(sb, ev);
+            appendEventJson(sb, ev, links.get(ev.getId()));
             count++;
-            if (count >= 50) {
-                break;
-            }
         }
         sb.append("], \"totalEvents\": ").append(events.size());
         if (events.size() > 50) {
@@ -807,9 +851,7 @@ public class CalendarTools implements ServerToolHandler {
         CalendarServiceLocal calSvc = ctx.getServices().calendar();
         Collection<ArchiveFileReviewsBean> events = calSvc.getAllOpenReviews();
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("{\"events\": [");
-        int count = 0;
+        List<ArchiveFileReviewsBean> shown = new ArrayList<>();
         int total = 0;
         for (ArchiveFileReviewsBean ev : events) {
             if (eventTypeFilter != -1 && ev.getEventType() != eventTypeFilter) {
@@ -819,13 +861,21 @@ public class CalendarTools implements ServerToolHandler {
                 continue;
             }
             total++;
-            if (count < 50) {
-                if (count > 0) {
-                    sb.append(",");
-                }
-                appendEventJson(sb, ev);
-                count++;
+            if (shown.size() < 50) {
+                shown.add(ev);
             }
+        }
+        Map<String, List<CalendarDocumentLinkDTO>> links = linksOf(calSvc, shown);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"events\": [");
+        int count = 0;
+        for (ArchiveFileReviewsBean ev : shown) {
+            if (count > 0) {
+                sb.append(",");
+            }
+            appendEventJson(sb, ev, links.get(ev.getId()));
+            count++;
         }
         sb.append("], \"totalEvents\": ").append(total);
         if (total > 50) {
@@ -866,23 +916,29 @@ public class CalendarTools implements ServerToolHandler {
         // status 0 = open, eventTypeFilter -1 = all types
         Collection<ArchiveFileReviewsBean> events = calSvc.searchReviews(0, eventTypeFilter, fromDate, toDate);
 
+        List<ArchiveFileReviewsBean> shown = new ArrayList<>();
+        for (ArchiveFileReviewsBean ev : events) {
+            if (assigneeFilter != null && !assigneeFilter.trim().isEmpty() && !assigneeFilter.trim().equalsIgnoreCase(ev.getAssignee())) {
+                continue;
+            }
+            shown.add(ev);
+            if (shown.size() >= 50) {
+                break;
+            }
+        }
+        Map<String, List<CalendarDocumentLinkDTO>> links = linksOf(calSvc, shown);
+
         StringBuilder sb = new StringBuilder();
         sb.append("{\"fromDate\": \"").append(ToolJson.escapeJson(fromDateStr)).append("\"");
         sb.append(", \"toDate\": \"").append(ToolJson.escapeJson(toDateStr)).append("\"");
         sb.append(", \"events\": [");
         int count = 0;
-        for (ArchiveFileReviewsBean ev : events) {
-            if (assigneeFilter != null && !assigneeFilter.trim().isEmpty() && !assigneeFilter.trim().equalsIgnoreCase(ev.getAssignee())) {
-                continue;
-            }
+        for (ArchiveFileReviewsBean ev : shown) {
             if (count > 0) {
                 sb.append(",");
             }
-            appendEventJson(sb, ev);
+            appendEventJson(sb, ev, links.get(ev.getId()));
             count++;
-            if (count >= 50) {
-                break;
-            }
         }
         sb.append("], \"totalEvents\": ").append(events.size());
         if (events.size() > 50) {
@@ -1111,6 +1167,7 @@ public class CalendarTools implements ServerToolHandler {
         String location = (String) args.get("location");
         Object reminderArg = args.get("reminderMinutes");
         Integer reminderMinutes = ToolJson.toInteger(reminderArg);
+        List<String> documentIds = documentIdsArg(args);
 
         if (caseId == null || caseId.trim().isEmpty()) {
             return ToolJson.error("Akten-ID fehlt");
@@ -1224,7 +1281,13 @@ public class CalendarTools implements ServerToolHandler {
             review.setReminderMinutes(reminderMinutes);
         }
 
-        ArchiveFileReviewsBean created = calSvc.addReview(caseId, review);
+        ArchiveFileReviewsBean created;
+        try {
+            created = calSvc.addReview(caseId, review, documentIds);
+        } catch (InvalidRequestException ex) {
+            return ToolJson.error(ex.getMessage());
+        }
+        List<CalendarDocumentLinkDTO> createdLinks = (documentIds == null || documentIds.isEmpty()) ? null : calSvc.getDocumentLinks(created.getId());
 
         StringBuilder sb = new StringBuilder();
         sb.append("{\"success\": true");
@@ -1239,6 +1302,7 @@ public class CalendarTools implements ServerToolHandler {
         }
         sb.append(", \"reminderMinutes\": ").append(created.getReminderMinutes());
         sb.append(", \"caseFileNumber\": \"").append(ToolJson.escapeJson(caseBean.getFileNumber())).append("\"");
+        appendDocumentsJson(sb, createdLinks);
         sb.append("}");
         return sb.toString();
     }
@@ -1257,6 +1321,8 @@ public class CalendarTools implements ServerToolHandler {
         String location = (String) args.get("location");
         Object reminderArg = args.get("reminderMinutes");
         Integer reminderMinutes = ToolJson.toInteger(reminderArg);
+        // absent = links unchanged, empty = remove all links
+        List<String> documentIds = documentIdsArg(args);
 
         // at least one field must be given
         boolean hasUpdate = (summary != null && !summary.trim().isEmpty())
@@ -1265,9 +1331,10 @@ public class CalendarTools implements ServerToolHandler {
                 || (assignee != null && !assignee.trim().isEmpty())
                 || (description != null)
                 || (location != null)
-                || (reminderMinutes != null);
+                || (reminderMinutes != null)
+                || (documentIds != null);
         if (!hasUpdate) {
-            return ToolJson.error("Mindestens ein zu änderndes Feld muss angegeben werden (summary, beginDate, endDate, assignee, description, location, reminderMinutes)");
+            return ToolJson.error("Mindestens ein zu änderndes Feld muss angegeben werden (summary, beginDate, endDate, assignee, description, location, reminderMinutes, documentIds)");
         }
 
         String reminderError = validateReminderMinutes(reminderArg, reminderMinutes);
@@ -1320,16 +1387,42 @@ public class CalendarTools implements ServerToolHandler {
         }
 
         String archiveFileId = review.getArchiveFileKey().getId();
-        ArchiveFileReviewsBean updated = calSvc.updateReview(archiveFileId, review);
+        ArchiveFileReviewsBean updated;
+        try {
+            updated = calSvc.updateReview(archiveFileId, review, documentIds);
+        } catch (InvalidRequestException ex) {
+            return ToolJson.error(ex.getMessage());
+        }
 
         StringBuilder sb = new StringBuilder();
         sb.append("{\"success\": true, \"event\": ");
-        appendEventJson(sb, updated);
+        appendEventJson(sb, updated, calSvc.getDocumentLinks(updated.getId()));
         sb.append("}");
         return sb.toString();
     }
 
-    private void appendEventJson(StringBuilder sb, ArchiveFileReviewsBean ev) {
+    /**
+     * Appends the linked documents as {@code "documents": [{"id", "name"}]}, nothing if there are
+     * none.
+     */
+    private static void appendDocumentsJson(StringBuilder sb, List<CalendarDocumentLinkDTO> links) {
+        if (links == null || links.isEmpty()) {
+            return;
+        }
+        sb.append(", \"documents\": [");
+        boolean first = true;
+        for (CalendarDocumentLinkDTO l : links) {
+            if (!first) {
+                sb.append(",");
+            }
+            first = false;
+            sb.append("{\"id\": \"").append(ToolJson.escapeJson(l.getDocumentId())).append("\"");
+            sb.append(", \"name\": \"").append(ToolJson.escapeJson(l.getName())).append("\"}");
+        }
+        sb.append("]");
+    }
+
+    private void appendEventJson(StringBuilder sb, ArchiveFileReviewsBean ev, List<CalendarDocumentLinkDTO> links) {
         sb.append("{\"id\": \"").append(ToolJson.escapeJson(ev.getId())).append("\"");
         sb.append(", \"type\": \"").append(ToolJson.escapeJson(ev.getEventTypeName())).append("\"");
         if (ev.getSummary() != null) {
@@ -1360,6 +1453,7 @@ public class CalendarTools implements ServerToolHandler {
             sb.append(", \"caseFileNumber\": \"").append(ToolJson.escapeJson(ev.getArchiveFileKey().getFileNumber())).append("\"");
             sb.append(", \"caseName\": \"").append(ToolJson.escapeJson(ev.getArchiveFileKey().getName())).append("\"");
         }
+        appendDocumentsJson(sb, links);
         sb.append("}");
     }
 }

@@ -151,6 +151,7 @@
 .row:hover { background: var(--jl-surface-alt); }
 .rmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .rname { font-weight: 600; font-size: .89rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rname .rdocs { display: inline-flex; vertical-align: -1px; margin-right: 4px; color: var(--jl-ink-soft); cursor: help; }
 .rsub { font-size: .77rem; color: var(--jl-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Recent-case row */

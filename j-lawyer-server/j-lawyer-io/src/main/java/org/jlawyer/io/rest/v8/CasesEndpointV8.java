@@ -26,6 +26,8 @@ import com.jdimension.jlawyer.persistence.ArchiveFileTagsBean;
 import com.jdimension.jlawyer.persistence.DocumentTagsBean;
 import com.jdimension.jlawyer.documents.DocumentPreview;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
+import com.jdimension.jlawyer.services.CalendarDocumentLinkDTO;
+import com.jdimension.jlawyer.services.CalendarServiceLocal;
 import com.jdimension.jlawyer.services.CaseLinkDTO;
 import com.jdimension.jlawyer.services.CaseLinkExistsException;
 import java.util.ArrayList;
@@ -41,6 +43,7 @@ import org.jlawyer.io.rest.v8.pojo.RestfulDocumentMetadataV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulDocumentParentV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulDocumentTagV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulDocumentV8;
+import org.jlawyer.io.rest.v8.pojo.RestfulEventDocumentV8;
 import org.jlawyer.io.rest.v7.pojo.RestfulInstantMessageV7;
 import com.jdimension.jlawyer.persistence.InstantMessage;
 import com.jdimension.jlawyer.services.MessagingServiceLocal;
@@ -87,6 +90,7 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
 
     private static final Logger log = Logger.getLogger(CasesEndpointV8.class.getName());
     private static final String LOOKUP_CASES = "java:global/j-lawyer-server/j-lawyer-server-ejb/ArchiveFileService!com.jdimension.jlawyer.services.ArchiveFileServiceLocal";
+    private static final String LOOKUP_CALENDAR = "java:global/j-lawyer-server/j-lawyer-server-ejb/CalendarService!com.jdimension.jlawyer.services.CalendarServiceLocal";
     private static final String LOOKUP_ADDRESSES = "java:global/j-lawyer-server/j-lawyer-server-ejb/AddressService!com.jdimension.jlawyer.services.AddressServiceLocal";
 
     /**
@@ -199,6 +203,43 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             return Response.ok(result).build();
         } catch (Exception ex) {
             log.error("Can not get history for case " + id, ex);
+            return RestErrorResponses.serverError(ex);
+        }
+    }
+
+    /**
+     * Returns the document links of all calendar entries of a case in one response, as an object
+     * mapping each event id to its linked documents. Entries without links are left out, and so are
+     * documents in the recycle bin. Meant for clients that load the entries of a case through an
+     * earlier API version and need the links without one request per entry.
+     *
+     * @param id the case id
+     * @response 403 The caller cannot access the case
+     * @response 404 No such case
+     */
+    @Override
+    @GET
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @Path("/{id}/calendar-document-links")
+    @RolesAllowed({"readArchiveFileRole"})
+    @io.swagger.annotations.ApiOperation(value = "Returns the documents linked to the calendar entries of a case, grouped by event id", response = RestfulEventDocumentV8.class, responseContainer = "Map")
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 403, message = "Forbidden"), @io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
+    public Response getCalendarDocumentLinks(@PathParam("id") String id) {
+        try {
+            InitialContext ic = new InitialContext();
+            CalendarServiceLocal cal = (CalendarServiceLocal) ic.lookup(LOOKUP_CALENDAR);
+            Map<String, List<CalendarDocumentLinkDTO>> links = cal.getDocumentLinksForCase(id);
+            LinkedHashMap<String, List<RestfulEventDocumentV8>> result = new LinkedHashMap<>();
+            for (Map.Entry<String, List<CalendarDocumentLinkDTO>> e : links.entrySet()) {
+                ArrayList<RestfulEventDocumentV8> docs = new ArrayList<>();
+                for (CalendarDocumentLinkDTO l : e.getValue()) {
+                    docs.add(RestfulEventDocumentV8.fromLink(l));
+                }
+                result.put(e.getKey(), docs);
+            }
+            return Response.ok(result).build();
+        } catch (Exception ex) {
+            log.error("Can not get calendar document links for case " + id, ex);
             return RestErrorResponses.serverError(ex);
         }
     }

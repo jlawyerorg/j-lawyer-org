@@ -7,6 +7,7 @@ import {
   DashboardConfig, DashStats, DUE_TYPE_KEYS, DueItem, DueRange, DueTypeKey, InvoiceSummary, MessageItem,
   normalizeConfig, OpenInvoice, RecentCase, TaggedItem, UserOption,
 } from './desktop.models';
+import { LinkedDocumentDto, toLinkedDocuments } from '../calendar/linked-documents.util';
 
 const CASES_V7 = `${API_ROOT}/v7/cases`;
 const CASES_V8 = `${API_ROOT}/v8/cases`;
@@ -27,6 +28,7 @@ interface EventDto {
   caseId: string; caseFileNumber: string; caseName: string;
   description?: string; location?: string; reminderMinutes?: number; calendar?: string;
   calendarColor?: number; calendarName?: string;
+  documents?: LinkedDocumentDto[];
 }
 interface InvoiceDto { id: string; invoiceNumber: string; status: string; totalGross: number; currency: string; caseId: string; dueDate: string; }
 interface CaseByTagDto { id: string; fileNumber: string; name: string; lawyer: string; assistant: string; tags: string[]; }
@@ -231,6 +233,7 @@ function toDueItem(e: EventDto, now: Date): DueItem {
     reminderMinutes: e.reminderMinutes ?? -1, calendarId: e.calendar ?? '',
     calendarColor: hasCalendar ? rgbIntToCss(e.calendarColor ?? 0) : '',
     calendarName: hasCalendar ? (e.calendarName ?? '') : '',
+    documents: toLinkedDocuments(e.documents),
   } satisfies DueItem;
 }
 

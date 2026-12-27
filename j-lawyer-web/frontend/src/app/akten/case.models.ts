@@ -6,7 +6,10 @@
  *  - parties:   GET /rest/v1/cases/{id}/parties  -> RestfulPartyV1[]
  *  - duedates:  GET /rest/v1/cases/{id}/duedates -> RestfulDueDateV1[]
  *  - documents: GET /rest/v1/cases/{id}/documents
+ *  - calendar-entry document links: GET /rest/v8/cases/{id}/calendar-document-links -> { [eventId]: docs[] }
  */
+
+import { LinkedDocument } from '../calendar/calendar.models';
 
 /** Display status derived on the client (the list DTO carries no status). */
 export type CaseStatus = 'open' | 'dueToday' | 'closed';
@@ -111,6 +114,11 @@ export interface DueDate {
   calendarId: string;
   /** Raw server type token: 'EVENT' | 'RESPITE' | 'FOLLOWUP'. */
   restType: string;
+  /**
+   * Case documents linked to this entry (read-only, shown as a paperclip), matched by entry id from
+   * GET /v8/cases/{id}/calendar-document-links; [] when none or when the endpoint is unavailable.
+   */
+  documents: LinkedDocument[];
 }
 
 /** A case label ("Etikett", GET /v1/cases/{id}/tags). */

@@ -71,6 +71,7 @@ public class ReminderNotificationTimerTask extends java.util.TimerTask {
 
             String currentUser = UserSettings.getInstance().getCurrentUser().getPrincipalId();
             long now = System.currentTimeMillis();
+            java.util.List<ArchiveFileReviewsBean> dueReminders = new java.util.ArrayList<>();
 
             for (ArchiveFileReviewsBean rev : openReviews) {
                 if (stopped) return;
@@ -104,14 +105,30 @@ public class ReminderNotificationTimerTask extends java.util.TimerTask {
                     if (now >= reminderTime && now < beginDate.getTime() + gracePeriodMs) {
                         // reminder is due - show notification
                         dismissedEventIds.add(rev.getId());
-
-                        final ArchiveFileReviewsBean reminder = rev;
-                        SwingUtilities.invokeLater(() -> {
-                            ReminderNotificationDialog.getInstance().addReminder(reminder);
-                        });
+                        dueReminders.add(rev);
                     }
                 } catch (Exception ex) {
                     log.error("Error processing reminder for event " + rev.getId(), ex);
+                }
+            }
+            if (!dueReminders.isEmpty()) {
+                // one call for the linked documents of all due reminders
+                java.util.Map<String, java.util.List<com.jdimension.jlawyer.services.CalendarDocumentLinkDTO>> links = new java.util.HashMap<>();
+                try {
+                    java.util.List<String> ids = new java.util.ArrayList<>();
+                    for (ArchiveFileReviewsBean r : dueReminders) {
+                        ids.add(r.getId());
+                    }
+                    links = calService.getDocumentLinks(ids);
+                } catch (Exception ex) {
+                    log.warn("Could not load document links of reminders", ex);
+                }
+                for (ArchiveFileReviewsBean r : dueReminders) {
+                    java.util.List<String> names = new java.util.ArrayList<>();
+                    for (com.jdimension.jlawyer.services.CalendarDocumentLinkDTO d : links.getOrDefault(r.getId(), new java.util.ArrayList<>())) {
+                        names.add(d.getName());
+                    }
+                    SwingUtilities.invokeLater(() -> ReminderNotificationDialog.getInstance().addReminder(r, names));
                 }
             }
         } catch (Exception ex) {

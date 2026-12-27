@@ -662,6 +662,8 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package org.jlawyer.test.server.ejb;
 
+import com.jdimension.jlawyer.persistence.ArchiveFileBean;
+import com.jdimension.jlawyer.persistence.ClaimLedger;
 import com.jdimension.jlawyer.persistence.DunningCase;
 import com.jdimension.jlawyer.persistence.DunningCaseDeadline;
 import com.jdimension.jlawyer.persistence.DunningCaseStatus;
@@ -742,6 +744,25 @@ public class DunningWorklistSelectorTest {
         DunningWorklistFilter withClosed = filter();
         withClosed.setIncludeClosed(true);
         assertTrue(selector.matches(completed, withClosed, date(2026, 6, 1)));
+    }
+
+    @Test
+    public void aProcedureOfAnArchivedCaseIsLeftOutUnlessItIsAskedFor() {
+        ArchiveFileBean caseFile = new ArchiveFileBean();
+        ClaimLedger ledger = new ClaimLedger();
+        ledger.setArchiveFileKey(caseFile);
+        DunningCase served = served(date(2026, 3, 10));
+        served.setLedger(ledger);
+
+        caseFile.setArchived(false);
+        assertTrue(selector.matches(served, filter(), date(2026, 6, 1)));
+
+        caseFile.setArchived(true);
+        assertFalse(selector.matches(served, filter(), date(2026, 6, 1)));
+
+        DunningWorklistFilter withArchived = filter();
+        withArchived.setIncludeArchivedCases(true);
+        assertTrue(selector.matches(served, withArchived, date(2026, 6, 1)));
     }
 
     @Test

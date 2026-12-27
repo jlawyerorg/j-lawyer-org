@@ -699,6 +699,11 @@ public class ArchiveFileReviewReasonsTableModel extends DefaultTableModel {
      */
     public static final int COLUMN_DONE = 5;
 
+    /**
+     * column index of the summary ("Grund") - also shows the paperclip of entries with linked documents
+     */
+    public static final int COLUMN_SUMMARY = 6;
+
     private static String[] columnNames=new String[]{"", "Datum / Zeit", "Typ", "verantwortlich", "erstellt von", "erledigt", "Grund", "Ort", "Beschreibung"};
 
     public static String[] getColumnNames() {

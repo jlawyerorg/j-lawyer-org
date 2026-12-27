@@ -52,6 +52,10 @@
                   <Component id="cmbReviewReason" max="32767" attributes="0"/>
                   <Group type="102" alignment="1" attributes="0">
                       <Component id="chkEventDone" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace type="unrelated" max="-2" attributes="0"/>
+                      <Component id="cmdSelectDocuments" min="-2" max="-2" attributes="0"/>
+                      <EmptySpace max="-2" attributes="0"/>
+                      <Component id="lblLinkedDocuments" min="-2" max="-2" attributes="0"/>
                       <EmptySpace max="32767" attributes="0"/>
                       <Component id="cmdOK" min="-2" max="-2" attributes="0"/>
                       <EmptySpace max="-2" attributes="0"/>
@@ -179,6 +183,8 @@
                   <Component id="cmdOK" alignment="3" min="-2" max="-2" attributes="0"/>
                   <Component id="cmdCancel" alignment="3" min="-2" max="-2" attributes="0"/>
                   <Component id="chkEventDone" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="cmdSelectDocuments" alignment="3" min="-2" max="-2" attributes="0"/>
+                  <Component id="lblLinkedDocuments" alignment="3" min="-2" max="-2" attributes="0"/>
               </Group>
               <EmptySpace min="-2" pref="20" max="-2" attributes="0"/>
           </Group>
@@ -454,6 +460,23 @@
     <Component class="javax.swing.JLabel" name="lblCalendar">
       <Properties>
         <Property name="text" type="java.lang.String" value="Kalender:"/>
+      </Properties>
+    </Component>
+    <Component class="javax.swing.JButton" name="cmdSelectDocuments">
+      <Properties>
+        <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+          <Image iconType="3" name="/icons/attach.png"/>
+        </Property>
+        <Property name="text" type="java.lang.String" value="Dokumente..."/>
+        <Property name="toolTipText" type="java.lang.String" value="Dokumente der Akte mit diesem Eintrag verkn&#xfc;pfen"/>
+      </Properties>
+      <Events>
+        <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="cmdSelectDocumentsActionPerformed"/>
+      </Events>
+    </Component>
+    <Component class="javax.swing.JLabel" name="lblLinkedDocuments">
+      <Properties>
+        <Property name="text" type="java.lang.String" value="keine Dokumente verkn&#xfc;pft"/>
       </Properties>
     </Component>
   </SubComponents>

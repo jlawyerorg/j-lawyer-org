@@ -684,6 +684,7 @@ import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -735,6 +736,8 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
     private ArrayList<ArchiveFileDocumentsBean> documents = new ArrayList<>();
     // all documents that do not match a search query
     private ArrayList<ArchiveFileDocumentsBean> nonMatchingdocuments = new ArrayList<>();
+    // documents allowed by the calendar entry filter, null while that filter is inactive
+    private Set<String> allowedDocumentIds = null;
     private Map<String,SearchHit> matchingDocumentHits=new HashMap<>();
     private HashMap<String, Invoice> linkedInvoices = new HashMap<>();
     private ArchiveFilePanel caseContainer = null;
@@ -1841,6 +1844,47 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         }
     }
 
+    /**
+     * Selects exactly the given documents in the list or table view and scrolls to the first.
+     * Folders containing them that are hidden by the folder selection are shown first.
+     *
+     * @param ids the ids of the documents to select
+     */
+    public void selectDocumentsById(Collection<String> ids) {
+        Set<String> idSet = new HashSet<>(ids);
+        boolean foldersChanged = false;
+        List<CaseFolder> selFolders = this.foldersListPanel.getSelectedFolders();
+        for (ArchiveFileDocumentsBean d : this.documents) {
+            if (idSet.contains(d.getId()) && d.getFolder() != null && !selFolders.contains(d.getFolder())) {
+                this.foldersListPanel.setSelected(d.getFolder());
+                selFolders = this.foldersListPanel.getSelectedFolders();
+                foldersChanged = true;
+            }
+        }
+        if (foldersChanged) {
+            this.setDocuments(this.documents, this.linkedInvoices);
+        }
+
+        if (this.tableMode) {
+            this.documentsTable.selectDocumentIds(idSet);
+        } else {
+            boolean scrolled = false;
+            for (Component c : this.pnlDocumentEntries.getComponents()) {
+                if (c instanceof DocumentEntryPanel && ((DocumentEntryPanel) c).getDocument() != null) {
+                    boolean sel = idSet.contains(((DocumentEntryPanel) c).getDocument().getId());
+                    ((DocumentEntryPanel) c).setSelected(sel);
+                    if (sel && !scrolled) {
+                        this.pnlDocumentEntries.scrollRectToVisible(c.getBounds());
+                        scrolled = true;
+                    }
+                }
+            }
+        }
+        if (this.caseContainer != null) {
+            this.caseContainer.documentSelectionChanged();
+        }
+    }
+
     public void selectDocumentByName(String fileName) {
         // begin: if desired document is in a hidden folder, unhide the folder
         for (ArchiveFileDocumentsBean relevantDoc : this.documents) {
@@ -2449,19 +2493,90 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
         this.foldersListPanel.renderEmptyFullState();
     }
 
+    /**
+     * Restricts the documents shown to the given ones and their child documents, in addition to
+     * the text, tag and full-text filters (both must match). Takes effect with the next call of
+     * {@link #toggleSearchFilter}.
+     *
+     * @param ids the allowed document ids, or null to deactivate this restriction
+     */
+    public void setAllowedDocumentIds(Set<String> ids) {
+        this.allowedDocumentIds = ids == null ? null : new HashSet<>(ids);
+    }
+
+    /**
+     * @return the document ids the calendar entry filter allows, or null if it is inactive
+     */
+    public Set<String> getAllowedDocumentIds() {
+        return this.allowedDocumentIds;
+    }
+
+    /**
+     * Whether a document passes the calendar entry filter: it is allowed itself, or it is a child
+     * (at any depth) of an allowed document, so that e.g. the attachments of a linked e-mail are
+     * shown together with it.
+     */
+    private boolean passesAllowedDocuments(ArchiveFileDocumentsBean doc, Map<String, ArchiveFileDocumentsBean> byId) {
+        return passesAllowedDocuments(doc, byId, this.allowedDocumentIds);
+    }
+
+    /**
+     * Whether a document passes the calendar entry filter: it is allowed itself, or one of its
+     * parents is - child documents are shown together with their parent.
+     *
+     * @param doc the document to test
+     * @param byId all documents of the case by id, used to walk up the parents
+     * @param allowedDocumentIds allowed ids, null if the filter is inactive
+     * @return true if the document passes
+     */
+    public static boolean passesAllowedDocuments(ArchiveFileDocumentsBean doc, Map<String, ArchiveFileDocumentsBean> byId, java.util.Set<String> allowedDocumentIds) {
+        if (allowedDocumentIds == null) {
+            return true;
+        }
+        ArchiveFileDocumentsBean current = doc;
+        int guard = 0;
+        while (current != null && guard++ < 50) {
+            if (allowedDocumentIds.contains(current.getId())) {
+                return true;
+            }
+            current = current.getParentId() == null ? null : byId.get(current.getParentId());
+        }
+        return false;
+    }
+
     public int toggleSearchFilter(boolean clear, String text, String[] selectedTags, Hashtable<String, ArrayList<String>> allTags, List<SearchHit> searchHits) {
         int matchCount = 0;
         this.nonMatchingdocuments.clear();
         this.matchingDocumentHits.clear();
         if((selectedTags==null || selectedTags.length==0) && (text == null || "".equals(text)))
             clear=true;
-        if (clear) {
+        if (clear && this.allowedDocumentIds == null) {
             // do not need to evaluate all documents
         } else {
+            if (searchHits == null) {
+                searchHits = new ArrayList<>();
+            }
+            if (selectedTags == null) {
+                selectedTags = new String[0];
+            }
             for(SearchHit h: searchHits) {
                 this.matchingDocumentHits.put(h.getId(), h);
             }
+            Map<String, ArchiveFileDocumentsBean> byId = new HashMap<>();
+            for (ArchiveFileDocumentsBean d : this.documents) {
+                byId.put(d.getId(), d);
+            }
             for (ArchiveFileDocumentsBean dMatchTest : this.documents) {
+
+                if (clear) {
+                    // only the calendar entry filter is active
+                    if (this.passesAllowedDocuments(dMatchTest, byId)) {
+                        matchCount = matchCount + 1;
+                    } else {
+                        this.nonMatchingdocuments.add(dMatchTest);
+                    }
+                    continue;
+                }
 
                 boolean match = false;
                 if (text != null && !("".equals(text))) {
@@ -2497,6 +2612,11 @@ public class CaseFolderPanel extends javax.swing.JPanel implements EventConsumer
                             break;
                         }
                     }
+                }
+
+                if (match && !this.passesAllowedDocuments(dMatchTest, byId)) {
+                    // the calendar entry filter applies in addition to the other filters
+                    match = false;
                 }
 
                 if (match) {

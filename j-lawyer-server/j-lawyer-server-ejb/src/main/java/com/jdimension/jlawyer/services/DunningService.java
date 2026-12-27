@@ -1681,6 +1681,9 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
             if (!hasAccess(dunningCase)) {
                 continue;
             }
+            if (!isResponsible(dunningCase, f.getResponsibleUser())) {
+                continue;
+            }
             DunningWorklistRow row = toRow(dunningCase, today);
             if (f.isOverdueDeadlinesOnly() && !row.isNextDeadlineOverdue()) {
                 continue;
@@ -1705,6 +1708,25 @@ public class DunningService implements DunningServiceRemote, DunningServiceLocal
     }
 
 
+
+    /**
+     * Whether the responsible lawyer of the procedure's case matches the filter. The filter was
+     * carried by {@link DunningWorklistFilter} from the start but never applied.
+     *
+     * @param dunningCase the procedure
+     * @param responsibleUser the principal id to match, or null / empty for any
+     * @return true if no user is asked for or the case's lawyer is that user
+     */
+    private boolean isResponsible(DunningCase dunningCase, String responsibleUser) {
+        if (responsibleUser == null || responsibleUser.trim().isEmpty()) {
+            return true;
+        }
+        ClaimLedger ledger = dunningCase.getLedger();
+        if (ledger == null || ledger.getArchiveFileKey() == null) {
+            return false;
+        }
+        return responsibleUser.trim().equalsIgnoreCase(ledger.getArchiveFileKey().getLawyer());
+    }
 
     /**
      * Builds one row, including the earliest deadline still open.

@@ -732,6 +732,37 @@ public interface CalendarServiceLocal {
     
     ArchiveFileReviewsBean updateReview(String archiveFileId, ArchiveFileReviewsBean review) throws Exception;
 
+    ArchiveFileReviewsBean addReview(String archiveFileId, ArchiveFileReviewsBean review, java.util.Collection<String> documentIds) throws Exception;
+
+    ArchiveFileReviewsBean updateReview(String archiveFileId, ArchiveFileReviewsBean review, java.util.Collection<String> documentIds) throws Exception;
+
+    java.util.List<CalendarDocumentLinkDTO> getDocumentLinks(String eventId) throws Exception;
+
+    java.util.Map<String, java.util.List<CalendarDocumentLinkDTO>> getDocumentLinks(java.util.Collection<String> eventIds) throws Exception;
+
+    java.util.Map<String, java.util.List<CalendarDocumentLinkDTO>> getDocumentLinksForCase(String caseId) throws Exception;
+
+    void setDocumentLinks(String eventId, java.util.Collection<String> documentIds) throws Exception;
+
+    void addDocumentLinks(String eventId, java.util.Collection<String> documentIds) throws Exception;
+
+    /**
+     * Removes all links of the given documents, e.g. when they are moved to another case. Does not
+     * check permissions; the caller is responsible.
+     *
+     * @param documentIds IDs of documents
+     */
+    void removeDocumentLinksForDocuments(java.util.Collection<String> documentIds);
+
+    /**
+     * Called when documents are moved to or restored from the recycle bin: their links are kept
+     * but hidden while in the bin. If any of the documents is linked, the calendar version is
+     * bumped and the descriptions of the affected entries are synced again.
+     *
+     * @param documentIds IDs of documents
+     */
+    void documentVisibilityChanged(java.util.Collection<String> documentIds);
+
     void sendDailyAgenda() throws Exception;
 
     // used by the server-side AI tools

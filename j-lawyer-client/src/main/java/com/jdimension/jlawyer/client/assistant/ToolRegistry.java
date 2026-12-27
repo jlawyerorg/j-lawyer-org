@@ -47,7 +47,9 @@ import com.jdimension.jlawyer.client.mail.MailDocumentOrigins;
 import com.jdimension.jlawyer.services.FormsServiceRemote;
 import com.jdimension.jlawyer.services.SystemManagementRemote;
 import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
+import com.jdimension.jlawyer.services.CalendarDocumentLinkDTO;
 import com.jdimension.jlawyer.services.CalendarServiceRemote;
+import com.jdimension.jlawyer.services.InvalidRequestException;
 import com.jdimension.jlawyer.services.InvoiceServiceRemote;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.services.MessagingServiceRemote;
@@ -229,7 +231,7 @@ public class ToolRegistry {
         TOOLS.add(new ToolDefinition("get_history_for_case", "Gibt die Änderungshistorie einer Akte zurück.",
                 Arrays.asList(new ToolParameter("caseId", "string", "Interne ID der Akte", true))));
 
-        TOOLS.add(new ToolDefinition("get_events_for_case", "Gibt alle Kalenderereignisse (Wiedervorlagen, Fristen, Termine) einer Akte zurück.",
+        TOOLS.add(new ToolDefinition("get_events_for_case", "Gibt alle Kalenderereignisse (Wiedervorlagen, Fristen, Termine) einer Akte zurück, jeweils mit den verknüpften Dokumenten (documents).",
                 Arrays.asList(new ToolParameter("caseId", "string", "Interne ID der Akte", true))));
 
         TOOLS.add(new ToolDefinition("get_parties_for_case", "Gibt alle Beteiligten einer Akte mit vollständigen Kontaktdaten zurück.",
@@ -284,7 +286,7 @@ public class ToolRegistry {
                         new ToolParameter("contactIdB", "string", "Interne ID des zweiten Kontakts", true),
                         new ToolParameter("maxDepth", "integer", "Maximale Anzahl Schritte des Pfads, 1 bis 4 (Standard: 3)", false))));
 
-        TOOLS.add(new ToolDefinition("get_open_events", "Gibt alle offenen Kalenderereignisse zurück, mit fromDate und toDate nur die offenen Kalenderereignisse zwischen diesen beiden Daten. Optional nach Typ und/oder Verantwortlichem filterbar.",
+        TOOLS.add(new ToolDefinition("get_open_events", "Gibt alle offenen Kalenderereignisse zurück, mit fromDate und toDate nur die offenen Kalenderereignisse zwischen diesen beiden Daten, jeweils mit den verknüpften Dokumenten (documents). Optional nach Typ und/oder Verantwortlichem filterbar.",
                 Arrays.asList(
                         new ToolParameter("fromDate", "string", "Startdatum im ISO-8601-Format (z.B. 2025-03-01T00:00:00); optional, nur zusammen mit toDate", false),
                         new ToolParameter("toDate", "string", "Enddatum im ISO-8601-Format (z.B. 2025-03-31T23:59:59); optional, nur zusammen mit fromDate", false),
@@ -349,10 +351,11 @@ public class ToolRegistry {
                         new ToolParameter("assignee", "string", "Benutzername des Verantwortlichen (optional)", false),
                         new ToolParameter("description", "string", "Beschreibung (optional)", false),
                         new ToolParameter("location", "string", "Ort (optional)", false),
-                        new ToolParameter("reminderMinutes", "integer", "Erinnerung in Minuten vor Beginn (optional, nur für Typ 'Termin'; 0 = bei Beginn, max. 1440 = 1 Tag, -1 = keine Erinnerung)", false)),
+                        new ToolParameter("reminderMinutes", "integer", "Erinnerung in Minuten vor Beginn (optional, nur für Typ 'Termin'; 0 = bei Beginn, max. 1440 = 1 Tag, -1 = keine Erinnerung)", false),
+                        new ToolParameter("documentIds", "string", "Kommagetrennte IDs von Dokumenten derselben Akte, die mit dem Ereignis verknüpft werden (optional). Dokumente im Papierkorb sind nicht erlaubt.", false)),
                 ToolDefinition.RISK_MEDIUM));
 
-        TOOLS.add(new ToolDefinition("update_event", "Aktualisiert ein bestehendes Kalenderereignis. Nur summary, beginDate, endDate, assignee, description, location und reminderMinutes können geändert werden.",
+        TOOLS.add(new ToolDefinition("update_event", "Aktualisiert ein bestehendes Kalenderereignis. Nur summary, beginDate, endDate, assignee, description, location, reminderMinutes und die verknüpften Dokumente (documentIds) können geändert werden.",
                 Arrays.asList(
                         new ToolParameter("eventId", "string", "ID des zu ändernden Ereignisses", true),
                         new ToolParameter("summary", "string", "Neue Zusammenfassung/Betreff (optional)", false),
@@ -361,7 +364,8 @@ public class ToolRegistry {
                         new ToolParameter("assignee", "string", "Neuer Verantwortlicher Benutzername (optional)", false),
                         new ToolParameter("description", "string", "Neue Beschreibung (optional)", false),
                         new ToolParameter("location", "string", "Neuer Ort (optional)", false),
-                        new ToolParameter("reminderMinutes", "integer", "Neue Erinnerung in Minuten vor Beginn (optional, nur für Typ 'Termin'; 0 = bei Beginn, max. 1440 = 1 Tag, -1 = keine Erinnerung)", false)),
+                        new ToolParameter("reminderMinutes", "integer", "Neue Erinnerung in Minuten vor Beginn (optional, nur für Typ 'Termin'; 0 = bei Beginn, max. 1440 = 1 Tag, -1 = keine Erinnerung)", false),
+                        new ToolParameter("documentIds", "string", "Kommagetrennte IDs der Dokumente derselben Akte, die danach mit dem Ereignis verknüpft sein sollen (optional). Ersetzt die bisherigen Verknüpfungen; leerer String entfernt alle; weglassen lässt sie unverändert.", false)),
                 ToolDefinition.RISK_MEDIUM));
 
         TOOLS.add(new ToolDefinition("create_note", "Erstellt eine Aktennotiz als HTML-Dokument in einer Akte.",
@@ -1776,6 +1780,20 @@ public class ToolRegistry {
         return " (Erinnerung: " + reminderMinutes + " Min. vorher)";
     }
 
+    /**
+     * Describes the document links an event tool call sets, for the confirmation UI.
+     */
+    static String formatDocumentLinkSummary(JsonObject args) {
+        List<String> ids = documentIdsArg(args);
+        if (ids == null) {
+            return "";
+        }
+        if (ids.isEmpty()) {
+            return " (alle Dokumentverknüpfungen entfernen)";
+        }
+        return ids.size() == 1 ? " (1 verknüpftes Dokument)" : " (" + ids.size() + " verknüpfte Dokumente)";
+    }
+
     public String formatToolCallSummary(ToolCall tc) {
         try {
             JsonObject args = (JsonObject) Jsoner.deserialize(tc.getArguments());
@@ -1860,9 +1878,11 @@ public class ToolRegistry {
                 case "create_event":
                     return "Termin erstellen: " + args.getOrDefault("summary", "")
                             + (hasArg(args, "beginDate") ? " am " + summaryArg(tc, args, "beginDate") : "")
-                            + formatReminderSummary(args.get("reminderMinutes"));
+                            + formatReminderSummary(args.get("reminderMinutes"))
+                            + formatDocumentLinkSummary(args);
                 case "update_event":
-                    return "Termin aktualisieren: " + args.getOrDefault("eventId", "") + formatReminderSummary(args.get("reminderMinutes"));
+                    return "Termin aktualisieren: " + args.getOrDefault("eventId", "") + formatReminderSummary(args.get("reminderMinutes"))
+                            + formatDocumentLinkSummary(args);
                 case "create_note":
                     return "Notiz erstellen in Akte: " + args.getOrDefault("caseId", "");
                 case "create_or_get_contact":
@@ -3526,19 +3546,25 @@ public class ToolRegistry {
         CalendarServiceRemote calSvc = locator.lookupCalendarServiceRemote();
         Collection<ArchiveFileReviewsBean> events = calSvc.getReviews(caseId);
 
+        List<ArchiveFileReviewsBean> shown = new ArrayList<>();
+        for (ArchiveFileReviewsBean ev : events) {
+            shown.add(ev);
+            if (shown.size() >= 50) {
+                break;
+            }
+        }
+        Map<String, List<CalendarDocumentLinkDTO>> links = eventLinks(calSvc, shown);
+
         StringBuilder sb = new StringBuilder();
         sb.append("{\"caseId\": \"").append(ToolJsonUtils.escapeJson(caseId)).append("\"");
         sb.append(", \"events\": [");
         int count = 0;
-        for (ArchiveFileReviewsBean ev : events) {
+        for (ArchiveFileReviewsBean ev : shown) {
             if (count > 0) {
                 sb.append(",");
             }
-            appendEventJson(sb, ev);
+            appendEventJson(sb, ev, links.get(ev.getId()));
             count++;
-            if (count >= 50) {
-                break;
-            }
         }
         sb.append("], \"totalEvents\": ").append(events.size());
         if (events.size() > 50) {
@@ -3747,9 +3773,7 @@ public class ToolRegistry {
         CalendarServiceRemote calSvc = locator.lookupCalendarServiceRemote();
         Collection<ArchiveFileReviewsBean> events = calSvc.getAllOpenReviews();
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("{\"events\": [");
-        int count = 0;
+        List<ArchiveFileReviewsBean> shown = new ArrayList<>();
         int total = 0;
         for (ArchiveFileReviewsBean ev : events) {
             if (eventTypeFilter != -1 && ev.getEventType() != eventTypeFilter) {
@@ -3759,11 +3783,21 @@ public class ToolRegistry {
                 continue;
             }
             total++;
-            if (count < 50) {
-                if (count > 0) sb.append(",");
-                appendEventJson(sb, ev);
-                count++;
+            if (shown.size() < 50) {
+                shown.add(ev);
             }
+        }
+        Map<String, List<CalendarDocumentLinkDTO>> links = eventLinks(calSvc, shown);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"events\": [");
+        int count = 0;
+        for (ArchiveFileReviewsBean ev : shown) {
+            if (count > 0) {
+                sb.append(",");
+            }
+            appendEventJson(sb, ev, links.get(ev.getId()));
+            count++;
         }
         sb.append("], \"totalEvents\": ").append(total);
         if (total > 50) {
@@ -3805,23 +3839,29 @@ public class ToolRegistry {
         // status 0 = open, eventTypeFilter -1 = all types
         Collection<ArchiveFileReviewsBean> events = calSvc.searchReviews(0, eventTypeFilter, fromDate, toDate);
 
+        List<ArchiveFileReviewsBean> shown = new ArrayList<>();
+        for (ArchiveFileReviewsBean ev : events) {
+            if (assigneeFilter != null && !assigneeFilter.trim().isEmpty() && !assigneeFilter.trim().equalsIgnoreCase(ev.getAssignee())) {
+                continue;
+            }
+            shown.add(ev);
+            if (shown.size() >= 50) {
+                break;
+            }
+        }
+        Map<String, List<CalendarDocumentLinkDTO>> links = eventLinks(calSvc, shown);
+
         StringBuilder sb = new StringBuilder();
         sb.append("{\"fromDate\": \"").append(ToolJsonUtils.escapeJson(fromDateStr)).append("\"");
         sb.append(", \"toDate\": \"").append(ToolJsonUtils.escapeJson(toDateStr)).append("\"");
         sb.append(", \"events\": [");
         int count = 0;
-        for (ArchiveFileReviewsBean ev : events) {
-            if (assigneeFilter != null && !assigneeFilter.trim().isEmpty() && !assigneeFilter.trim().equalsIgnoreCase(ev.getAssignee())) {
-                continue;
-            }
+        for (ArchiveFileReviewsBean ev : shown) {
             if (count > 0) {
                 sb.append(",");
             }
-            appendEventJson(sb, ev);
+            appendEventJson(sb, ev, links.get(ev.getId()));
             count++;
-            if (count >= 50) {
-                break;
-            }
         }
         sb.append("], \"totalEvents\": ").append(events.size());
         if (events.size() > 50) {
@@ -4194,6 +4234,7 @@ public class ToolRegistry {
         String location = (String) args.get("location");
         Object reminderArg = args.get("reminderMinutes");
         Integer reminderMinutes = ToolJsonUtils.toInteger(reminderArg);
+        List<String> documentIds = documentIdsArg(args);
 
         if (caseId == null || caseId.trim().isEmpty()) {
             return ToolJsonUtils.error("Akten-ID fehlt");
@@ -4321,8 +4362,14 @@ public class ToolRegistry {
         }
 
         CalendarServiceRemote calSvc = locator.lookupCalendarServiceRemote();
-        ArchiveFileReviewsBean created = calSvc.addReview(caseId, review);
+        ArchiveFileReviewsBean created;
+        try {
+            created = calSvc.addReview(caseId, review, documentIds);
+        } catch (InvalidRequestException ex) {
+            return ToolJsonUtils.error(ex.getMessage());
+        }
         EventBroker.getInstance().publishEvent(new ReviewAddedEvent(created));
+        List<CalendarDocumentLinkDTO> createdLinks = (documentIds == null || documentIds.isEmpty()) ? null : calSvc.getDocumentLinks(created.getId());
 
         StringBuilder sb = new StringBuilder();
         sb.append("{\"success\": true");
@@ -4337,6 +4384,7 @@ public class ToolRegistry {
         }
         sb.append(", \"reminderMinutes\": ").append(created.getReminderMinutes());
         sb.append(", \"caseFileNumber\": \"").append(ToolJsonUtils.escapeJson(caseBean.getFileNumber())).append("\"");
+        appendDocumentsJson(sb, createdLinks);
         sb.append("}");
         return sb.toString();
     }
@@ -4355,6 +4403,8 @@ public class ToolRegistry {
         String location = (String) args.get("location");
         Object reminderArg = args.get("reminderMinutes");
         Integer reminderMinutes = ToolJsonUtils.toInteger(reminderArg);
+        // weggelassen = Verknuepfungen unveraendert, leer = alle entfernen
+        List<String> documentIds = documentIdsArg(args);
 
         // Mindestens ein Feld muss angegeben sein
         boolean hasUpdate = (summary != null && !summary.trim().isEmpty())
@@ -4363,9 +4413,10 @@ public class ToolRegistry {
                 || (assignee != null && !assignee.trim().isEmpty())
                 || (description != null)
                 || (location != null)
-                || (reminderMinutes != null);
+                || (reminderMinutes != null)
+                || (documentIds != null);
         if (!hasUpdate) {
-            return ToolJsonUtils.error("Mindestens ein zu änderndes Feld muss angegeben werden (summary, beginDate, endDate, assignee, description, location, reminderMinutes)");
+            return ToolJsonUtils.error("Mindestens ein zu änderndes Feld muss angegeben werden (summary, beginDate, endDate, assignee, description, location, reminderMinutes, documentIds)");
         }
 
         String reminderError = validateReminderMinutes(reminderArg, reminderMinutes);
@@ -4438,12 +4489,17 @@ public class ToolRegistry {
         }
 
         String archiveFileId = review.getArchiveFileKey().getId();
-        ArchiveFileReviewsBean updated = calSvc.updateReview(archiveFileId, review);
+        ArchiveFileReviewsBean updated;
+        try {
+            updated = calSvc.updateReview(archiveFileId, review, documentIds);
+        } catch (InvalidRequestException ex) {
+            return ToolJsonUtils.error(ex.getMessage());
+        }
         EventBroker.getInstance().publishEvent(new ReviewUpdatedEvent(oldBeginDate, oldEndDate, updated));
 
         StringBuilder sb = new StringBuilder();
         sb.append("{\"success\": true, \"event\": ");
-        appendEventJson(sb, updated);
+        appendEventJson(sb, updated, calSvc.getDocumentLinks(updated.getId()));
         sb.append("}");
         return sb.toString();
     }
@@ -6595,7 +6651,67 @@ public class ToolRegistry {
         return sb.toString();
     }
 
-    private void appendEventJson(StringBuilder sb, ArchiveFileReviewsBean ev) {
+    /**
+     * Reads document ids given either as a comma-separated string or as a JSON array.
+     *
+     * @return the ids, empty if the value is empty, or null if the argument is absent
+     */
+    static List<String> documentIdsArg(JsonObject args) {
+        if (!args.containsKey("documentIds") || args.get("documentIds") == null) {
+            return null;
+        }
+        Object raw = args.get("documentIds");
+        List<String> ids = new ArrayList<>();
+        if (raw instanceof Collection) {
+            for (Object o : (Collection<?>) raw) {
+                if (o != null && !o.toString().isBlank() && !ids.contains(o.toString().trim())) {
+                    ids.add(o.toString().trim());
+                }
+            }
+            return ids;
+        }
+        for (String id : raw.toString().split(",")) {
+            if (!id.isBlank() && !ids.contains(id.trim())) {
+                ids.add(id.trim());
+            }
+        }
+        return ids;
+    }
+
+    /** Looks up the visible document links of the given events in one call. */
+    private static Map<String, List<CalendarDocumentLinkDTO>> eventLinks(CalendarServiceRemote calSvc, Collection<ArchiveFileReviewsBean> events) throws Exception {
+        if (events.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<String> ids = new ArrayList<>();
+        for (ArchiveFileReviewsBean ev : events) {
+            ids.add(ev.getId());
+        }
+        return calSvc.getDocumentLinks(ids);
+    }
+
+    /**
+     * Appends the linked documents as {@code "documents": [{"id", "name"}]}, nothing if there are
+     * none.
+     */
+    private static void appendDocumentsJson(StringBuilder sb, List<CalendarDocumentLinkDTO> links) {
+        if (links == null || links.isEmpty()) {
+            return;
+        }
+        sb.append(", \"documents\": [");
+        boolean first = true;
+        for (CalendarDocumentLinkDTO l : links) {
+            if (!first) {
+                sb.append(",");
+            }
+            first = false;
+            sb.append("{\"id\": \"").append(ToolJsonUtils.escapeJson(l.getDocumentId())).append("\"");
+            sb.append(", \"name\": \"").append(ToolJsonUtils.escapeJson(l.getName())).append("\"}");
+        }
+        sb.append("]");
+    }
+
+    private void appendEventJson(StringBuilder sb, ArchiveFileReviewsBean ev, List<CalendarDocumentLinkDTO> links) {
         sb.append("{\"id\": \"").append(ToolJsonUtils.escapeJson(ev.getId())).append("\"");
         sb.append(", \"type\": \"").append(ToolJsonUtils.escapeJson(ev.getEventTypeName())).append("\"");
         if (ev.getSummary() != null) {
@@ -6626,6 +6742,7 @@ public class ToolRegistry {
             sb.append(", \"caseFileNumber\": \"").append(ToolJsonUtils.escapeJson(ev.getArchiveFileKey().getFileNumber())).append("\"");
             sb.append(", \"caseName\": \"").append(ToolJsonUtils.escapeJson(ev.getArchiveFileKey().getName())).append("\"");
         }
+        appendDocumentsJson(sb, links);
         sb.append("}");
     }
 

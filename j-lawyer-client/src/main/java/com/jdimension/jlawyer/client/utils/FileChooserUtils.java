@@ -5,8 +5,15 @@
 package com.jdimension.jlawyer.client.utils;
 
 import com.jdimension.jlawyer.client.settings.ClientSettings;
+import java.awt.BorderLayout;
+import java.awt.Container;
+import java.awt.Dimension;
 import java.io.File;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFileChooser;
+import javax.swing.JPanel;
 
 /**
  *
@@ -69,6 +76,38 @@ public final class FileChooserUtils {
         if (isSharedLastDirectoryKey(lastDirectoryKey)) {
             settings.setConfiguration(ClientSettings.CONF_FILECHOOSER_LASTDIR, directory.getAbsolutePath());
         }
+    }
+
+    /**
+     * Places an additional option (e.g. a checkbox) at the left end of the row that holds the
+     * approve and cancel buttons. Must be called before the chooser is shown. If the look and feel
+     * does not expose its button row, the option is shown as a regular chooser accessory.
+     *
+     * @param chooser the file chooser to extend
+     * @param option the component to add
+     */
+    public static void addToButtonRow(JFileChooser chooser, JComponent option) {
+        JButton approveButton = chooser.getUI().getDefaultButton(chooser);
+        Container buttonPanel = approveButton == null ? null : approveButton.getParent();
+        Container bottomPanel = buttonPanel == null ? null : buttonPanel.getParent();
+        if (bottomPanel == null || !(bottomPanel.getLayout() instanceof BoxLayout)) {
+            chooser.setAccessory(option);
+            return;
+        }
+
+        // the buttons sit at the bottom of their panel, below a gap: same height + bottom alignment
+        // puts the option on one line with them
+        option.setPreferredSize(null);
+        Dimension size = option.getPreferredSize();
+        option.setPreferredSize(new Dimension(size.width, Math.max(size.height, approveButton.getPreferredSize().height)));
+        JPanel optionPanel = new JPanel(new BorderLayout());
+        optionPanel.add(option, BorderLayout.SOUTH);
+
+        int index = bottomPanel.getComponentZOrder(buttonPanel);
+        JPanel row = new JPanel(new BorderLayout());
+        row.add(optionPanel, BorderLayout.WEST);
+        row.add(buttonPanel, BorderLayout.CENTER);
+        bottomPanel.add(row, index);
     }
 
     private static File getStartDirectory(String lastDirectoryKey) {

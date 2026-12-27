@@ -1096,6 +1096,18 @@
                 <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="mnuPaymentsActionPerformed"/>
               </Events>
             </MenuItem>
+            <MenuItem class="javax.swing.JMenuItem" name="mnuClaimsOverview">
+              <Properties>
+                <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">
+                  <Image iconType="3" name="/icons16/material/account_balance_20dp_0E72B5_FILL0_wght400_GRAD0_opsz20.png"/>
+                </Property>
+                <Property name="text" type="java.lang.String" value="Forderungen und Vollstreckung"/>
+                <Property name="toolTipText" type="java.lang.String" value="Saldenliste, Mahnverfahren, Vollstreckungsma&#xdf;nahmen und Titel &#xfc;ber alle Akten"/>
+              </Properties>
+              <Events>
+                <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="mnuClaimsOverviewActionPerformed"/>
+              </Events>
+            </MenuItem>
             <MenuItem class="javax.swing.JMenuItem" name="mnuInvoiceDocumentsExport">
               <Properties>
                 <Property name="icon" type="javax.swing.Icon" editor="org.netbeans.modules.form.editors2.IconEditor">

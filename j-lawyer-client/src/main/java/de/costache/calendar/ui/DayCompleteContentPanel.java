@@ -177,8 +177,13 @@ public class DayCompleteContentPanel extends JPanel {
                 graphics2d.setRenderingHints(hints);
 
                 graphics2d.setColor(!event.isSelected() ? fgColor : Color.white);
-                GraphicsUtil.drawTrimmedString(graphics2d, eventString, 6,
-                        pos + (13 / 2 + metrics.getHeight() / 2) - 2, getWidth());
+                int textX = 6;
+                int baseline = pos + (13 / 2 + metrics.getHeight() / 2) - 2;
+                if (event.hasLinkedDocuments()) {
+                    GraphicsUtil.drawPaperclip(graphics2d, textX, baseline);
+                    textX += GraphicsUtil.PAPERCLIP_WIDTH;
+                }
+                GraphicsUtil.drawTrimmedString(graphics2d, eventString, textX, baseline, getWidth() - (textX - 6));
 
                 pos += 19;
             }

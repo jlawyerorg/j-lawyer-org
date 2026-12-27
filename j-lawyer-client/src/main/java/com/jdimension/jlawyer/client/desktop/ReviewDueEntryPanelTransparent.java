@@ -911,6 +911,18 @@ public class ReviewDueEntryPanelTransparent extends javax.swing.JPanel implement
         
 
         this.lblDescription.setText(unDoneDescription);
+
+        // paperclip for entries with linked documents - a click opens the case at this entry
+        java.util.List<String> docNames = e.getLinkedDocumentNames();
+        if (docNames != null && !docNames.isEmpty()) {
+            this.lblDocuments.setIcon(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getWhitePaperclipIcon(16));
+            this.lblDocuments.setToolTipText(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getTooltipForNames(docNames));
+            this.lblDocuments.setVisible(true);
+        } else {
+            this.lblDocuments.setIcon(null);
+            this.lblDocuments.setToolTipText(null);
+            this.lblDocuments.setVisible(false);
+        }
         this.lblResponsible.setText(e.getResponsible());
         if (e.getResponsible() != null && !("".equalsIgnoreCase(e.getResponsible()))) {
             this.lblResponsible.setIcon(UserSettings.getInstance().getUserSmallIcon(e.getResponsible()));
@@ -954,6 +966,7 @@ public class ReviewDueEntryPanelTransparent extends javax.swing.JPanel implement
         cmdPostpone = new javax.swing.JButton();
         lblIcon = new javax.swing.JLabel();
         lblDropIndicator = new javax.swing.JLabel();
+        lblDocuments = new javax.swing.JLabel();
         jPanel2 = new javax.swing.JPanel();
         lblResponsible = new javax.swing.JLabel();
         lblDescription = new javax.swing.JLabel();
@@ -992,6 +1005,13 @@ public class ReviewDueEntryPanelTransparent extends javax.swing.JPanel implement
         lblIcon.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/clicknrungrey.png"))); // NOI18N
         lblIcon.setText(" ");
 
+        lblDocuments.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
+        lblDocuments.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                lblDocumentsMouseClicked(evt);
+            }
+        });
+
         javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
         jPanel1.setLayout(jPanel1Layout);
         jPanel1Layout.setHorizontalGroup(
@@ -1003,6 +1023,7 @@ public class ReviewDueEntryPanelTransparent extends javax.swing.JPanel implement
                 .addComponent(cmdPostpone)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(lblIcon)
+                .addComponent(lblDocuments)
                 .addComponent(lblDropIndicator)
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
@@ -1010,6 +1031,7 @@ public class ReviewDueEntryPanelTransparent extends javax.swing.JPanel implement
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addComponent(chkDescription, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addComponent(lblIcon, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+            .addComponent(lblDocuments, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addComponent(lblDropIndicator, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
             .addGroup(jPanel1Layout.createSequentialGroup()
                 .addGap(3, 3, 3)
@@ -1113,6 +1135,12 @@ public class ReviewDueEntryPanelTransparent extends javax.swing.JPanel implement
             JOptionPane.showMessageDialog(this, java.text.MessageFormat.format(java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/desktop/ReviewDueEntryPanel").getString("dialog.error.loadingeditor"), new Object[]{ex.getMessage()}), java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/desktop/ReviewDueEntryPanel").getString("msg.error"), JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_lblDescriptionMouseClicked
+
+    private void lblDocumentsMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblDocumentsMouseClicked
+        if (this.e != null) {
+            com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.openCaseAtEvent(this, this.e.getArchiveFileId(), this.e.getId(), DesktopPanel.class.getName());
+        }
+    }//GEN-LAST:event_lblDocumentsMouseClicked
 
     private void lblDescriptionMouseEntered(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblDescriptionMouseEntered
         highlight(true);
@@ -1299,6 +1327,7 @@ public class ReviewDueEntryPanelTransparent extends javax.swing.JPanel implement
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel2;
     private javax.swing.JLabel lblDescription;
+    private javax.swing.JLabel lblDocuments;
     private javax.swing.JLabel lblDropIndicator;
     private javax.swing.JLabel lblIcon;
     private javax.swing.JLabel lblResponsible;

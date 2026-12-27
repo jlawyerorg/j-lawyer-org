@@ -705,6 +705,8 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
     private String lawyer = "";
 
     private int reminderMinutes = -1;
+    // documents of the case to link with the next entry that is stored
+    private final java.util.List<String> linkedDocumentIds = new java.util.ArrayList<>();
     private javax.swing.JPopupMenu reminderPopup = null;
 
     /**
@@ -717,6 +719,7 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
         this.quickDateSelectionPanel.setListener(this);
 
         initReminderButton();
+        updateDocumentsUi();
 
         this.lstReviewReasons.setCellRenderer(new CalendarEntryTemplateListCellRenderer());
         this.lstReviewReasons.addMouseListener(new MouseAdapter() {
@@ -775,6 +778,7 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
 
         this.calendarSelectionButton.refreshCalendarSetups();
 
+        this.updateDocumentsUi();
         this.radioEventTypeFollowUp.setSelected(true);
         this.toggleEventUi();
         if (this.newEventListener != null) {
@@ -820,6 +824,8 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
         lstReviewReasons = new javax.swing.JList<>();
         jLabel22 = new javax.swing.JLabel();
         cmdReminder = new javax.swing.JButton();
+        cmdSelectDocuments = new javax.swing.JButton();
+        lblLinkedDocuments = new javax.swing.JLabel();
 
         btGrpReviewType.add(radioEventTypeFollowUp);
         radioEventTypeFollowUp.setSelected(true);
@@ -933,6 +939,17 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
 
         cmdReminder.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/notifications_off.png"))); // NOI18N
 
+        cmdSelectDocuments.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/attach.png"))); // NOI18N
+        cmdSelectDocuments.setText("Dokumente...");
+        cmdSelectDocuments.setToolTipText("Dokumente der Akte mit dem neuen Eintrag verknüpfen");
+        cmdSelectDocuments.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdSelectDocumentsActionPerformed(evt);
+            }
+        });
+
+        lblLinkedDocuments.setText("keine Dokumente verknüpft");
+
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
         this.setLayout(layout);
         layout.setHorizontalGroup(
@@ -940,6 +957,10 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
             .addComponent(jScrollPane5)
             .addComponent(txtReviewReason)
             .addComponent(txtEventLocation, javax.swing.GroupLayout.Alignment.TRAILING)
+            .addGroup(layout.createSequentialGroup()
+                .addComponent(cmdSelectDocuments)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(lblLinkedDocuments, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
             .addGroup(layout.createSequentialGroup()
                 .addComponent(jLabel12)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -1025,6 +1046,10 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
                 .addComponent(jLabel22)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(txtEventLocation, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.CENTER)
+                    .addComponent(cmdSelectDocuments)
+                    .addComponent(lblLinkedDocuments))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel12)
@@ -1272,7 +1297,7 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
                 Window parentWindow = WindowUtils.findWindow(this);
                 if (selectionCount == 0 && !StringUtils.isEmpty(this.txtReviewReason.getText())) {
                     if (CalendarUtils.checkForConflicts(parentWindow, newOrChangedEvent)) {
-                        this.newEventListener.addReview(null, eventType, this.txtReviewReason.getText(), this.taEventDescription.getText(), beginDate, endDate, this.cmbReviewAssignee.getSelectedItem().toString(), this.txtEventLocation.getText(), this.calendarSelectionButton.getSelectedSetup(), this.reminderMinutes);
+                        this.newEventListener.addReview(null, eventType, this.txtReviewReason.getText(), this.taEventDescription.getText(), beginDate, endDate, this.cmbReviewAssignee.getSelectedItem().toString(), this.txtEventLocation.getText(), this.calendarSelectionButton.getSelectedSetup(), this.reminderMinutes, this.documentIdsForNewEntry());
                         if (this.newEventListener.getCase() != null) {
                             this.newEventListener.getCase().setLastCalendarSetup(eventType, this.calendarSelectionButton.getSelectedSetup().getId());
                         }
@@ -1282,7 +1307,7 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
                     if (selectionCount == 1 && !StringUtils.isEmpty(this.txtReviewReason.getText()) && this.newEventListener != null) {
                         if (CalendarUtils.checkForConflicts(parentWindow, newOrChangedEvent)) {
                             CalendarEntryTemplateListItem item = (CalendarEntryTemplateListItem) ((DefaultListModel) this.lstReviewReasons.getModel()).getElementAt(this.lstReviewReasons.getSelectedIndex());
-                            this.newEventListener.addReview(item.getEntry(), eventType, this.txtReviewReason.getText(), this.taEventDescription.getText(), beginDate, endDate, this.cmbReviewAssignee.getSelectedItem().toString(), this.txtEventLocation.getText(), this.calendarSelectionButton.getSelectedSetup(), this.reminderMinutes);
+                            this.newEventListener.addReview(item.getEntry(), eventType, this.txtReviewReason.getText(), this.taEventDescription.getText(), beginDate, endDate, this.cmbReviewAssignee.getSelectedItem().toString(), this.txtEventLocation.getText(), this.calendarSelectionButton.getSelectedSetup(), this.reminderMinutes, this.documentIdsForNewEntry());
                             if (this.newEventListener.getCase() != null) {
                                 this.newEventListener.getCase().setLastCalendarSetup(eventType, this.calendarSelectionButton.getSelectedSetup().getId());
                             }
@@ -1294,7 +1319,7 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
                             for (int i = 0; i < ((DefaultListModel) this.lstReviewReasons.getModel()).size(); i++) {
                                 CalendarEntryTemplateListItem item = (CalendarEntryTemplateListItem) ((DefaultListModel) this.lstReviewReasons.getModel()).getElementAt(i);
                                 if (item.isSelected() && this.newEventListener != null) {
-                                    this.newEventListener.addReview(item.getEntry(), eventType, item.toString(), this.taEventDescription.getText(), beginDate, endDate, this.cmbReviewAssignee.getSelectedItem().toString(), this.txtEventLocation.getText(), this.calendarSelectionButton.getSelectedSetup(), this.reminderMinutes);
+                                    this.newEventListener.addReview(item.getEntry(), eventType, item.toString(), this.taEventDescription.getText(), beginDate, endDate, this.cmbReviewAssignee.getSelectedItem().toString(), this.txtEventLocation.getText(), this.calendarSelectionButton.getSelectedSetup(), this.reminderMinutes, this.documentIdsForNewEntry());
                                     if (this.newEventListener.getCase() != null) {
                                         this.newEventListener.getCase().setLastCalendarSetup(eventType, this.calendarSelectionButton.getSelectedSetup().getId());
                                     }
@@ -1315,6 +1340,8 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
             }
 
             EditorsRegistry.getInstance().updateStatus("Wiedervorlage/Frist gespeichert.", 5000);
+
+            this.setLinkedDocumentIds(null);
 
             this.txtEventBeginDateField.setText("");
             this.txtEventEndDateField.setText("");
@@ -1353,9 +1380,11 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
         } else {
             this.calendarSelectionButton.restrictToType(CalendarSetup.EVENTTYPE_FOLLOWUP, null);
         }
+        this.setLinkedDocumentIds(null);
     }
 
     public void setReadOnly(boolean readOnly, boolean archived) {
+        this.cmdSelectDocuments.setEnabled(!readOnly && !archived);
         this.radioEventTypeFollowUp.setEnabled(!readOnly && !archived);
         this.radioEventTypeRespite.setEnabled(!readOnly && !archived);
         this.radioEventTypeEvent.setEnabled(!readOnly && !archived);
@@ -1436,11 +1465,13 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
     private javax.swing.JButton cmdEventEndDateSelector;
     private javax.swing.JButton cmdNewReview;
     private javax.swing.JButton cmdReminder;
+    private javax.swing.JButton cmdSelectDocuments;
     private javax.swing.JLabel jLabel12;
     private javax.swing.JLabel jLabel21;
     private javax.swing.JLabel jLabel22;
     private javax.swing.JLabel jLabel23;
     private javax.swing.JLabel jLabel7;
+    private javax.swing.JLabel lblLinkedDocuments;
     private javax.swing.JScrollPane jScrollPane5;
     private javax.swing.JScrollPane jScrollPane9;
     private javax.swing.JList<String> lstReviewReasons;
@@ -1467,5 +1498,62 @@ public class NewEventPanel extends javax.swing.JPanel implements QuickDateSelect
      */
     public void setNewEventListener(NewEventPanelListener newEventListener) {
         this.newEventListener = newEventListener;
+        this.updateDocumentsUi();
     }
+
+    /**
+     * Presets the documents the next new entry is linked with, e.g. when the entry is created
+     * from the context menu of the document list.
+     *
+     * @param documentIds ids of documents of the case, null or empty for none
+     */
+    public void setLinkedDocumentIds(java.util.Collection<String> documentIds) {
+        this.linkedDocumentIds.clear();
+        if (documentIds != null) {
+            this.linkedDocumentIds.addAll(new java.util.LinkedHashSet<>(documentIds));
+        }
+        this.updateDocumentsUi();
+    }
+
+    /**
+     * @return ids of the documents the next new entry is linked with
+     */
+    public java.util.List<String> getLinkedDocumentIds() {
+        return new java.util.ArrayList<>(this.linkedDocumentIds);
+    }
+
+    private boolean documentLinksAvailable() {
+        return this.newEventListener != null && this.newEventListener.supportsDocumentLinks() && this.newEventListener.getCase() != null && this.newEventListener.getCase().getId() != null;
+    }
+
+    private java.util.List<String> documentIdsForNewEntry() {
+        if (!this.documentLinksAvailable()) {
+            return null;
+        }
+        return this.getLinkedDocumentIds();
+    }
+
+    private void updateDocumentsUi() {
+        boolean available = this.documentLinksAvailable();
+        this.cmdSelectDocuments.setVisible(available);
+        this.lblLinkedDocuments.setVisible(available);
+        int n = this.linkedDocumentIds.size();
+        if (n == 0) {
+            this.lblLinkedDocuments.setText("keine Dokumente verknüpft");
+            this.lblLinkedDocuments.setIcon(null);
+        } else {
+            this.lblLinkedDocuments.setText(n == 1 ? "1 Dokument verknüpft" : n + " Dokumente verknüpft");
+            this.lblLinkedDocuments.setIcon(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getPaperclipIcon(16));
+        }
+    }
+
+    private void cmdSelectDocumentsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSelectDocumentsActionPerformed
+        if (!this.documentLinksAvailable()) {
+            return;
+        }
+        java.util.List<String> chosen = CaseDocumentPickerDialog.pickDocuments(this, this.newEventListener.getCase().getId(), this.linkedDocumentIds, "Dokumente mit dem neuen Eintrag verknüpfen");
+        if (chosen != null) {
+            this.setLinkedDocumentIds(chosen);
+        }
+    }//GEN-LAST:event_cmdSelectDocumentsActionPerformed
 }

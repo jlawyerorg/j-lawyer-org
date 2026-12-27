@@ -13,6 +13,8 @@ import {
   ALL_WIDGETS, DashboardConfig, DashStats, DashWidgetId, DEFAULT_DASHBOARD_CONFIG, DUE_FUTURE_OPTIONS, DUE_PAST_OPTIONS,
   DUE_TYPE_KEYS, DueItem, DueRange, DueType, DueTypeKey, InvoiceSummary, MessageItem, RecentCase, TaggedItem, UserOption,
 } from './desktop.models';
+import { LinkedDocument } from '../calendar/calendar.models';
+import { LINKED_DOCS_TOOLTIP_MAX, linkedDocsTooltip } from '../calendar/linked-documents.util';
 
 type UserWidget = 'recent' | 'due' | 'tagged';
 interface TagTab { key: string; label: string; kind: 'case' | 'doc'; }
@@ -183,7 +185,15 @@ interface TagTab { key: string; label: string; kind: 'case' | 'doc'; }
                       <div class="row due-row" [class.overdue]="d.overdue">
                         <span class="bar" [class]="d.type" [style.background-color]="d.calendarColor || null" [title]="d.calendarName || null"></span>
                         <span class="rmain">
-                          <span class="rname">{{ d.summary || ('desktop.due.noSummary' | transloco) }}</span>
+                          <span class="rname">
+                            @if (d.documents.length) {
+                              <span class="rdocs" [title]="docsTitle(d.documents, 'kalender.docs.more' | transloco: { n: d.documents.length - docsMax })"
+                                    [attr.aria-label]="'kalender.docs.aria' | transloco: { n: d.documents.length }">
+                                <jl-icon name="paperclip" [size]="12" />
+                              </span>
+                            }
+                            {{ d.summary || ('desktop.due.noSummary' | transloco) }}
+                          </span>
                           <span class="rsub">{{ ('desktop.due.type.' + d.type) | transloco }}@if (d.type === 'event') { · {{ d.due | date: 'HH:mm' }} }@if (d.assignee) { · {{ d.assignee }} }</span>
                         </span>
                         <label class="btn-date" [title]="'desktop.due.reschedule' | transloco">
@@ -580,6 +590,14 @@ export class DesktopComponent {
       next: (rows) => { this.dueAll.set(rows); this.dueLoading.set(false); },
       error: () => { this.dueError.set(true); this.dueLoading.set(false); },
     });
+  }
+
+  /** Max. linked-document names in the paperclip tooltip (the rest is summarised as "… and n more"). */
+  protected readonly docsMax = LINKED_DOCS_TOOLTIP_MAX;
+
+  /** Tooltip listing the names of a due entry's linked documents. */
+  protected docsTitle(docs: LinkedDocument[], moreLabel: string): string {
+    return linkedDocsTooltip(docs, moreLabel);
   }
 
   /** yyyy-MM-dd for a native date input's value. */

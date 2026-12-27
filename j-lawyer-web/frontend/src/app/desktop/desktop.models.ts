@@ -5,6 +5,8 @@
  * Which widgets are shown and their per-widget config are persisted per user (GET/PUT /v8/profile/dashboard).
  */
 
+import { LinkedDocument } from '../calendar/calendar.models';
+
 /** A recently changed case (from GET /v8/cases/page, sorted by dateChanged desc). */
 export interface RecentCase {
   id: string;
@@ -42,6 +44,8 @@ export interface DueItem {
   calendarColor: string;
   /** Display name of the entry's calendar setup, or '' when it has no calendar. */
   calendarName: string;
+  /** Case documents linked to the entry (read-only, shown as a paperclip); [] when none. Never sent on update. */
+  documents: LinkedDocument[];
 }
 
 /** An open invoice (from GET /v7/cases/invoices). */

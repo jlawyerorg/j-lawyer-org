@@ -712,6 +712,16 @@ public interface EnforcementServiceLocal {
 
     List<EnforcementMeasure> getMeasures(String ledgerId) throws Exception;
 
+    List<com.jdimension.jlawyer.pojo.EnforcementMeasureListRow> getMeasureList(
+            com.jdimension.jlawyer.pojo.EnforcementMeasureListFilter filter) throws Exception;
+
+    String exportMeasureListAsCsv(List<com.jdimension.jlawyer.pojo.EnforcementMeasureListRow> rows) throws Exception;
+
+    List<com.jdimension.jlawyer.pojo.EnforcementTitleListRow> getTitleList(
+            com.jdimension.jlawyer.pojo.EnforcementTitleListFilter filter) throws Exception;
+
+    String exportTitleListAsCsv(List<com.jdimension.jlawyer.pojo.EnforcementTitleListRow> rows) throws Exception;
+
     List<EnforcementMeasureOption> getMeasureOptions(String ledgerId, String titleId, Date day) throws Exception;
 
     EnforcementMeasure addMeasure(String ledgerId, EnforcementMeasure measure) throws Exception;

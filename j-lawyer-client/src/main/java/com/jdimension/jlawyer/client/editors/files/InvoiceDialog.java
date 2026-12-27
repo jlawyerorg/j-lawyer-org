@@ -2837,6 +2837,8 @@ public class InvoiceDialog extends javax.swing.JDialog implements EventConsumer 
         } catch (Exception ex) {
             log.error("Error removing invoice positions", ex);
             JOptionPane.showMessageDialog(this, "Fehler beim Entfernen der Rechnungspositionen: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+            // positions are still present on the server - keep showing them
+            return;
         }
 
         this.clearPositionsPanel();

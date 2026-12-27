@@ -715,6 +715,9 @@ public class EditOrDuplicateEventDialog extends javax.swing.JDialog implements Q
     private int mode = MODE_DUPLICATE;
 
     private int reminderMinutes = -1;
+    // documents linked with the entry as shown in the dialog, and as loaded from the server
+    private final java.util.List<String> linkedDocumentIds = new java.util.ArrayList<>();
+    private final java.util.List<String> originalDocumentIds = new java.util.ArrayList<>();
     private javax.swing.JPopupMenu reminderPopup = null;
 
     /**
@@ -797,7 +800,49 @@ public class EditOrDuplicateEventDialog extends javax.swing.JDialog implements Q
         this.toggleEventUi();
         this.calendarSelectionButton1.restrictToType(rev.getEventType(), rev.getCalendarSetup(), this.caseDto);
 
+        // an edited entry keeps its links, a duplicate inherits them - both can be changed here
+        if (rev.getId() != null && this.caseDto != null) {
+            try {
+                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+                for (com.jdimension.jlawyer.services.CalendarDocumentLinkDTO l : locator.lookupCalendarServiceRemote().getDocumentLinks(rev.getId())) {
+                    this.linkedDocumentIds.add(l.getDocumentId());
+                }
+                if (this.mode == MODE_EDIT) {
+                    this.originalDocumentIds.addAll(this.linkedDocumentIds);
+                }
+            } catch (Exception ex) {
+                log.error("Error loading document links of event " + rev.getId(), ex);
+            }
+        }
+        this.updateDocumentsUi();
+
     }
+
+    private void updateDocumentsUi() {
+        boolean available = this.caseDto != null && this.caseDto.getId() != null;
+        this.cmdSelectDocuments.setVisible(available);
+        this.lblLinkedDocuments.setVisible(available);
+        int n = this.linkedDocumentIds.size();
+        if (n == 0) {
+            this.lblLinkedDocuments.setText("keine Dokumente verknüpft");
+            this.lblLinkedDocuments.setIcon(null);
+        } else {
+            this.lblLinkedDocuments.setText(n == 1 ? "1 Dokument verknüpft" : n + " Dokumente verknüpft");
+            this.lblLinkedDocuments.setIcon(com.jdimension.jlawyer.client.calendar.CalendarDocumentLinkUtils.getPaperclipIcon(16));
+        }
+    }
+
+    private void cmdSelectDocumentsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSelectDocumentsActionPerformed
+        if (this.caseDto == null || this.caseDto.getId() == null) {
+            return;
+        }
+        java.util.List<String> chosen = CaseDocumentPickerDialog.pickDocuments(this, this.caseDto.getId(), this.linkedDocumentIds, "Dokumente mit Kalendereintrag verknüpfen");
+        if (chosen != null) {
+            this.linkedDocumentIds.clear();
+            this.linkedDocumentIds.addAll(chosen);
+            this.updateDocumentsUi();
+        }
+    }//GEN-LAST:event_cmdSelectDocumentsActionPerformed
 
     private void initReminderButton() {
         this.reminderPopup = new javax.swing.JPopupMenu();
@@ -902,6 +947,8 @@ public class EditOrDuplicateEventDialog extends javax.swing.JDialog implements Q
         cmdReminder = new javax.swing.JButton();
         chkEventDone = new javax.swing.JCheckBox();
         lblCalendar = new javax.swing.JLabel();
+        cmdSelectDocuments = new javax.swing.JButton();
+        lblLinkedDocuments = new javax.swing.JLabel();
 
         jTextArea1.setColumns(20);
         jTextArea1.setRows(5);
@@ -988,6 +1035,17 @@ public class EditOrDuplicateEventDialog extends javax.swing.JDialog implements Q
 
         lblCalendar.setText("Kalender:");
 
+        cmdSelectDocuments.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/attach.png"))); // NOI18N
+        cmdSelectDocuments.setText("Dokumente...");
+        cmdSelectDocuments.setToolTipText("Dokumente der Akte mit diesem Eintrag verknüpfen");
+        cmdSelectDocuments.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                cmdSelectDocumentsActionPerformed(evt);
+            }
+        });
+
+        lblLinkedDocuments.setText("keine Dokumente verknüpft");
+
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
         getContentPane().setLayout(layout);
         layout.setHorizontalGroup(
@@ -998,6 +1056,10 @@ public class EditOrDuplicateEventDialog extends javax.swing.JDialog implements Q
                     .addComponent(cmbReviewReason, 0, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
                         .addComponent(chkEventDone)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                        .addComponent(cmdSelectDocuments)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(lblLinkedDocuments)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addComponent(cmdOK)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -1094,7 +1156,9 @@ public class EditOrDuplicateEventDialog extends javax.swing.JDialog implements Q
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(cmdOK)
                     .addComponent(cmdCancel)
-                    .addComponent(chkEventDone))
+                    .addComponent(chkEventDone)
+                    .addComponent(cmdSelectDocuments)
+                    .addComponent(lblLinkedDocuments))
                 .addGap(20, 20, 20))
         );
 
@@ -1157,9 +1221,13 @@ public class EditOrDuplicateEventDialog extends javax.swing.JDialog implements Q
                 CalendarServiceRemote calService = locator.lookupCalendarServiceRemote();
                 if (this.mode == MODE_DUPLICATE) {
                     // when duplicating, do not pass in the template because we do not want to handle adding related events
-                    targetReview = CalendarUtils.getInstance().storeCalendarEntry(targetReview, this.caseDto, null, this);
+                    targetReview = CalendarUtils.getInstance().storeCalendarEntry(targetReview, this.caseDto, null, this, this.linkedDocumentIds);
                 } else if (this.mode == MODE_EDIT) {
-                    targetReview = calService.updateReview(this.caseDto.getId(), targetReview);
+                    if (new java.util.HashSet<>(this.linkedDocumentIds).equals(new java.util.HashSet<>(this.originalDocumentIds))) {
+                        targetReview = calService.updateReview(this.caseDto.getId(), targetReview);
+                    } else {
+                        targetReview = calService.updateReview(this.caseDto.getId(), targetReview, this.linkedDocumentIds);
+                    }
                     EventBroker eb = EventBroker.getInstance();
                     eb.publishEvent(new ReviewUpdatedEvent(oldBegin, oldEnd, targetReview));
                     eb.publishEvent(new CasesChangedEvent());
@@ -1296,6 +1364,7 @@ public class EditOrDuplicateEventDialog extends javax.swing.JDialog implements Q
     private javax.swing.JButton cmdEventEndDateSelector;
     private javax.swing.JButton cmdOK;
     private javax.swing.JButton cmdReminder;
+    private javax.swing.JButton cmdSelectDocuments;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel3;
     private javax.swing.JLabel jLabel4;
@@ -1305,6 +1374,7 @@ public class EditOrDuplicateEventDialog extends javax.swing.JDialog implements Q
     private javax.swing.JScrollPane jScrollPane2;
     private javax.swing.JTextArea jTextArea1;
     private javax.swing.JLabel lblCalendar;
+    private javax.swing.JLabel lblLinkedDocuments;
     private com.jdimension.jlawyer.client.components.QuickDateSelectionPanel quickDateSelectionPanel;
     private javax.swing.JTextArea taEventDescription;
     private javax.swing.JTextField txtEventBeginDateField;

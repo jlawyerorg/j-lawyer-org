@@ -54,7 +54,7 @@ different standard; this change targets that format.
 - Additional payment allocation modes: § 497 Abs. 3 BGB (consumer loans), allocation to a
   single debtor, manual allocation across several main claims.
 - Claim statement document (Forderungsaufstellung) to a key date, firm-wide balance list
-  (Saldenliste), installment plan (Tilgungsplan), and a service API that books procedural fees
+  (Saldenliste), and a service API that books procedural fees
   and disbursements into the ledger (and optionally the case account).
 
 **Court directory (new capability `court-directory`)**
@@ -124,8 +124,7 @@ different standard; this change targets that format.
 - Enforcement cost handling per § 788 ZPO: bailiff costs (GvKostG), court fees and Nr. 3309/3310
   VV RVG fees booked into the ledger, joint or single debtor, tracked as advanced vs. recoverable.
 - Per-measure deadlines/follow-ups, outcome recording (fruchtlos, Teilerfolg, erledigt),
-  re-attempt scheduling (e.g. renewed Vermögensauskunft under § 802d ZPO), payment agreement with
-  suspension of enforcement.
+  re-attempt scheduling (e.g. renewed Vermögensauskunft under § 802d ZPO).
 - Portfolio views/reports over all measures and titles, plus REST endpoints (v8) for both new
   capabilities so the web client and integrations can use them.
 
@@ -173,6 +172,9 @@ different standard; this change targets that format.
   - Bulk/mass processing for high-volume creditors (claim import, batch applications, batch
     measures) — deferred to a later change; the REST API keeps that path open.
   - The § 850c ZPO attachment table (computation of attachable income) — not shipped.
+  - Installment plans (Tilgungsplan) and payment agreements under § 802b ZPO with stay and
+    resumption of enforcement — moved out on 23.12.2026 to issue #3887 (milestone 3.6). The
+    outcome "einstweilen eingestellt" of a measure stays, recorded by hand.
   - Web-client UI: the Swing client and the REST API are in scope, the Angular UI of
     `add-web-client` follows in a later change.
 

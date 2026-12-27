@@ -995,7 +995,10 @@ public interface DunningServiceRemote {
      * firm's. Each row carries the next open deadline, because the question the list answers is what
      * needs doing, and a status without a date does not answer it.
      *
-     * @param filter what to show; null means everything the user may see
+     * Procedures that are closed and procedures of archived cases are left out unless the filter
+     * includes them.
+     *
+     * @param filter what to show; null means the default filter
      * @return the rows, the most urgent deadline first; never null
      * @throws Exception if the list cannot be assembled
      */

@@ -687,6 +687,9 @@ public class ReviewDueEntry {
     private boolean archived=false;
     
     private ArchiveFileReviewsBean review=null;
+
+    // names of the documents linked with the entry, empty if there are none
+    private java.util.List<String> linkedDocumentNames = new java.util.ArrayList<>();
     
     protected int calendarSetupColor=Integer.MIN_VALUE;
     
@@ -877,4 +880,18 @@ public class ReviewDueEntry {
     }
     
     
+
+    /**
+     * @return names of the documents linked with the entry, never null
+     */
+    public java.util.List<String> getLinkedDocumentNames() {
+        return linkedDocumentNames;
+    }
+
+    /**
+     * @param linkedDocumentNames names of the documents linked with the entry
+     */
+    public void setLinkedDocumentNames(java.util.List<String> linkedDocumentNames) {
+        this.linkedDocumentNames = linkedDocumentNames == null ? new java.util.ArrayList<>() : linkedDocumentNames;
+    }
 }

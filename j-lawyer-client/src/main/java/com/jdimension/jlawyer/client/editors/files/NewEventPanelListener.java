@@ -666,6 +666,7 @@ package com.jdimension.jlawyer.client.editors.files;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.CalendarEntryTemplate;
 import com.jdimension.jlawyer.persistence.CalendarSetup;
+import java.util.Collection;
 import java.util.Date;
 
 /**
@@ -675,6 +676,24 @@ import java.util.Date;
 public interface NewEventPanelListener {
 
     public void addReview(CalendarEntryTemplate template, int eventType, String reason, String description, Date beginDate, Date endDate, String assignee, String location, CalendarSetup calSetup, int reminderMinutes) throws Exception;
+
+    /**
+     * Adds a calendar entry that is linked with documents of the case. Listeners that do not
+     * support document links ignore the documents.
+     *
+     * @param documentIds ids of documents of the case to link, may be null or empty
+     */
+    public default void addReview(CalendarEntryTemplate template, int eventType, String reason, String description, Date beginDate, Date endDate, String assignee, String location, CalendarSetup calSetup, int reminderMinutes, Collection<String> documentIds) throws Exception {
+        addReview(template, eventType, reason, description, beginDate, endDate, assignee, location, calSetup, reminderMinutes);
+    }
+
+    /**
+     * @return true if this listener stores document links passed to the addReview overload
+     * with document ids, which makes the panel offer its document selection
+     */
+    public default boolean supportsDocumentLinks() {
+        return false;
+    }
 
     public void closeNewEventListener();
     

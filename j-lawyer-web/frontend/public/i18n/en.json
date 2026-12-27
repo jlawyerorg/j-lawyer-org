@@ -1656,6 +1656,10 @@
     "edit": "Edit",
     "markDone": "Mark as done",
     "markOpen": "Mark as open",
+    "docs": {
+      "aria": "{{n}} linked documents",
+      "more": "… and {{n}} more"
+    },
     "editor": {
       "newTitle": "New calendar entry",
       "editTitle": "Edit entry",
@@ -1696,7 +1700,8 @@
         "multiHint": "{{count}} templates selected – one entry is created per template.",
         "related": "Follow-up entries from templates",
         "offset": "{{days}} days offset"
-      }
+      },
+      "documents": "Linked documents"
     }
   },
   "desktop": {

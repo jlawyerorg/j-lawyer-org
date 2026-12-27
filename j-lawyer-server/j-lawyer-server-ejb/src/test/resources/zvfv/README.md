@@ -110,7 +110,7 @@ muss nachvollziehbar bleiben.
 ### Und in einer Kanzlei
 
 Dort steht dasselbe im Verwaltungsdialog zur Verfügung, ohne auf eine Auslieferung zu warten:
-*Einstellungen → Zwangsvollstreckung → Formulare* → Vorlage der neuen Fassung anlegen →
+*Finanzen → Vollstreckungsformulare* → *Fassung hinzufügen* → neue Vorlage wählen →
 **„Von Fassung übernehmen"**. Die Aktion kopiert die Zuordnung der gewählten älteren Fassung und
 lässt dabei stehen, was nicht zu übernehmen ist: Felder, die es nicht mehr gibt, und Felder, deren
 Bedeutung sich geändert hat — jedes mit Namen und mit beiden Bezeichnungen. Was übrigbleibt, trägt

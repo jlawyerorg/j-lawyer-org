@@ -1674,7 +1674,8 @@ public class AddDocumentFromTemplateDialog extends javax.swing.JDialog implement
 
             if (CalendarUtils.checkForConflicts(this, reviewDto)) {
                 try {
-                    CalendarUtils.getInstance().storeCalendarEntry(reviewDto, this.aFile, (CalendarEntryTemplate) this.cmbReviewReason.getItemAt(this.cmbReviewReason.getSelectedIndex()), this);
+                    // the follow-up / deadline is about the new document - link it right away
+                    CalendarUtils.getInstance().storeCalendarEntry(reviewDto, this.aFile, (CalendarEntryTemplate) this.cmbReviewReason.getItemAt(this.cmbReviewReason.getSelectedIndex()), this, java.util.Collections.singletonList(db.getId()));
                 } catch (Exception ex) {
                     log.error("Error adding review", ex);
                     JOptionPane.showMessageDialog(this, "Fehler beim Speichern des Kalendereintrages: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);

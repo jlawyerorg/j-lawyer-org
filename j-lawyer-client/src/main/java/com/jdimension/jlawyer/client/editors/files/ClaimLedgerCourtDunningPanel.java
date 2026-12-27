@@ -984,6 +984,32 @@ public class ClaimLedgerCourtDunningPanel extends javax.swing.JPanel {
     /**
      * @return the procedure currently selected, or null
      */
+    /**
+     * Shows a given procedure, as when the ledger is opened from the cross-case dunning worklist.
+     * An unknown id leaves the selection as it is.
+     *
+     * @param dunningCaseId the id of the procedure
+     */
+    public void selectDunningCase(String dunningCaseId) {
+        if (dunningCaseId == null) {
+            return;
+        }
+        for (int i = 0; i < this.dunningCases.size(); i++) {
+            if (dunningCaseId.equals(this.dunningCases.get(i).getId())) {
+                this.cmbCase.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Starts the application for a Vollstreckungsbescheid for the procedure shown, exactly as the
+     * button on this tab does - with the same questions and the same checks.
+     */
+    public void startVollstreckungsbescheidApplication() {
+        cmdExportVbApplicationActionPerformed(null);
+    }
+
     private DunningCase selectedCase() {
         int index = this.cmbCase.getSelectedIndex();
         if (index < 0 || index >= this.dunningCases.size()) {

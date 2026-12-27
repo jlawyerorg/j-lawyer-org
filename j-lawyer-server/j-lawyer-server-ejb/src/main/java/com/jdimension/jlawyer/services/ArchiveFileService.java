@@ -2261,6 +2261,9 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         for (String docId : documentIds) {
             this.removeDocument(docId);
         }
+        // the sources stay in the recycle bin of the source case, where links would otherwise
+        // survive - but the documents were moved away on purpose, so their links go
+        this.calendarFacade.removeDocumentLinksForDocuments(documentIds);
         return copies;
     }
 
@@ -2567,6 +2570,9 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         db.setFolder(aFile.getRootFolder());
         db.bumpVersion(true);
         this.archiveFileDocumentsFacade.edit(db);
+
+        // links of a document in the bin are kept, but hidden
+        this.calendarFacade.documentVisibilityChanged(java.util.Collections.singletonList(id));
 
         DocumentRemovedEvent evt = new DocumentRemovedEvent();
         evt.setDocumentId(id);
@@ -6416,6 +6422,9 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
         db.setDeletionDate(null);
         db.bumpVersion(true);
         this.archiveFileDocumentsFacade.edit(db);
+
+        // links kept while the document was in the bin become visible again
+        this.calendarFacade.documentVisibilityChanged(java.util.Collections.singletonList(docId));
 
         this.addCaseHistory(idGen.getID().toString(), aFile, "Dokument aus dem Papierkorb wiederhergestellt: " + db.getName());
 

@@ -210,26 +210,6 @@ firm's normal follow-up views.
   demanded under § 802d ZPO
 - **AND** the follow-up names the reason
 
-### Requirement: Payment Agreement and Suspension of Enforcement
-
-The system SHALL record a payment agreement with the debtor (Zahlungsvereinbarung, in particular
-under § 802b ZPO) with its installments, its start and its conditions, SHALL link it to the
-installment plan of the ledger, and SHALL mark the affected measures as stayed for its duration.
-When an installment is missed, the system SHALL report the breach on the ledger and the measures
-and SHALL offer to resume enforcement.
-
-#### Scenario: Enforcement stayed
-
-- **WHEN** a payment agreement over 12 monthly installments is recorded
-- **THEN** the running measures are marked as stayed with the agreement as the reason
-- **AND** the installment due dates are monitored
-
-#### Scenario: Breach resumes enforcement
-
-- **WHEN** an installment is missed beyond the grace period
-- **THEN** the breach is reported on the ledger and on the stayed measures
-- **AND** the user is offered to end the stay and continue enforcement
-
 ### Requirement: Enforcement Portfolio Views
 
 The system SHALL provide a list of enforcement measures across all cases the user may access,

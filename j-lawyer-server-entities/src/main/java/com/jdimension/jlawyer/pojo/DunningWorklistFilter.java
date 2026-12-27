@@ -687,6 +687,7 @@ public class DunningWorklistFilter implements Serializable {
     private boolean overdueDeadlinesOnly;
     private boolean objectionPeriodExpiredOnly;
     private boolean includeClosed;
+    private boolean includeArchivedCases;
 
     /**
      * @return the statuses to show; empty means every status
@@ -752,5 +753,17 @@ public class DunningWorklistFilter implements Serializable {
 
     public void setIncludeClosed(boolean includeClosed) {
         this.includeClosed = includeClosed;
+    }
+
+    /**
+     * @return whether procedures of archived cases are included; off by default, as in the other
+     * lists across all cases
+     */
+    public boolean isIncludeArchivedCases() {
+        return includeArchivedCases;
+    }
+
+    public void setIncludeArchivedCases(boolean includeArchivedCases) {
+        this.includeArchivedCases = includeArchivedCases;
     }
 }

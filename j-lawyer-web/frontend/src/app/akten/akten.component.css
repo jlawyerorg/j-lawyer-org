@@ -116,6 +116,8 @@
 .frist .fdate { flex: none; min-width: 46px; white-space: nowrap; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
 .frist .fx { flex: 1; min-width: 0; }
 .frist .ft { display: block; font-weight: 600; font-size: .9rem; }
+.frist .ft .fdocs { display: inline-flex; vertical-align: -1px; margin-left: 4px; cursor: help; }
+.frist .ft .fdocs jl-icon { color: var(--jl-ink-soft); }
 .frist .fs { display: block; font-size: .82rem; color: var(--jl-ink-soft); }
 
 .doc { display: flex; align-items: center; gap: 11px; padding: 8px 0; }

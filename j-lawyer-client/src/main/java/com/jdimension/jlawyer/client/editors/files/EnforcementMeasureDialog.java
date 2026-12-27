@@ -847,6 +847,28 @@ public class EnforcementMeasureDialog extends javax.swing.JDialog {
     }
 
     /**
+     * Preselects a title for a new measure, as when a measure is started from the title overview.
+     *
+     * Call it after {@link #setLedger(java.lang.String, java.util.List)}. An unknown id leaves the
+     * selection as it is.
+     *
+     * @param titleId the id of the title to select
+     */
+    public void selectTitle(String titleId) {
+        if (titleId == null) {
+            return;
+        }
+        for (int i = 0; i < this.cmbTitle.getItemCount(); i++) {
+            EnforcementTitle t = this.cmbTitle.getItemAt(i) == null ? null
+                    : ((TitleItem) this.cmbTitle.getItemAt(i)).title();
+            if (t != null && titleId.equals(t.getId())) {
+                this.cmbTitle.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    /**
      * Sizes the dialog to what it now holds, and keeps it from being made smaller than that.
      */
     private void fitToContent() {
