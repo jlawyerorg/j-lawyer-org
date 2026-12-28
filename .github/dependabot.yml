@@ -60,11 +60,14 @@ updates:
   # regardless of configuration — that is why the frontend produced a burst of PRs with
   # no grouping and no ignore rules.
   #
-  # The frontend is on Angular 21 (a supported line). Advisory fixes therefore arrive as
-  # a *patch within the major* (e.g. 21.2.21 -> 21.2.25), which `npm ci` resolves cleanly,
-  # so the former @angular*/@angular-devkit* ignores were removed with the 19 -> 21 upgrade
-  # (issue #3547) — those PRs are now wanted rather than unmergeable noise. Only the peer-
-  # pinned TypeScript / zone.js MAJOR bumps stay ignored (see below).
+  # The frontend is on Angular 22 (a supported line; upgraded from 21, tasks.md section 10).
+  # Advisory fixes therefore arrive as a *patch within the major* (e.g. 21.2.29 -> 21.2.34),
+  # which `npm ci` resolves cleanly — those PRs are wanted. Angular MAJOR bumps are not: they
+  # arrive one package at a time (e.g. only @angular/build or only @angular/cli) and can
+  # never pass `npm ci` (ERESOLVE against the remaining @angular/* peers, see the closed
+  # PRs #3559-#3562, #3852, #3859, #3862, #3889 for 22). Majors move together via
+  # `ng update` instead, so they are ignored here together with the peer-pinned
+  # TypeScript / zone.js bumps (see below).
   - package-ecosystem: "npm"
     directory: "/j-lawyer-web/frontend"
     schedule:
@@ -80,15 +83,23 @@ updates:
           - "minor"
           - "patch"
     ignore:
-      # TypeScript and zone.js are peer-pinned BY Angular on every version (Angular 21
-      # peers typescript ">=5.9 <6.0"; @angular/core peers zone.js "~0.15.0"). A standalone
-      # MAJOR bump breaks `npm ci` with ERESOLVE (see the closed PRs #3548 for zone.js
-      # 0.16.2, #3549 for typescript 7.0.2), so their majors must always move *with*
-      # Angular via `ng update`, never on their own. Only majors are ignored — patch/minor
-      # still flows normally. rxjs is deliberately NOT ignored (peer "^6.5.3 || ^7.4.0").
+      # TypeScript and zone.js are peer-pinned BY Angular on every version (Angular 22
+      # peers typescript ">=6.0 <6.1" — i.e. even a MINOR bump to 6.1 is out of range;
+      # @angular/core peers zone.js "~0.15.0 || ~0.16.0"). A standalone bump outside that
+      # range breaks `npm ci` with ERESOLVE (see the closed PRs #3548 for zone.js 0.16.2,
+      # #3549 for typescript 7.0.2), so they must always move *with* Angular via
+      # `ng update`, never on their own. typescript: major + minor ignored (patch flows);
+      # zone.js: major ignored (0.x minors are covered by the ~ range only within 0.16,
+      # so a 0.17 bump would fail too — ignored as minor as well). rxjs is deliberately
+      # NOT ignored (peer "^6.5.3 || ^7.4.0").
       # NOTE: verify whether `update-types` ignores also suppress the *security* channel;
       # that is documented for version updates, less clearly for security updates.
       - dependency-name: "typescript"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "zone.js"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Angular majors only via `ng update` (see the block comment above).
+      - dependency-name: "@angular/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@angular-devkit/*"
         update-types: ["version-update:semver-major"]

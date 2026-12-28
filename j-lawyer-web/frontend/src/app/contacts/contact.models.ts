@@ -74,6 +74,14 @@ export interface ContactCase {
   roleColor: string;
 }
 
+/** One involvement of a contact in a case: the case and the role (party type name) it has there. */
+export interface ContactInvolvement {
+  caseId: string;
+  fileNumber: string;
+  name: string;
+  role: string;
+}
+
 /**
  * A document attached directly to a contact (GET /v7/contacts/{id}/documents ->
  * RestfulAddressDocumentV7). Unlike case documents these have no folder/favourite/tags — the
@@ -235,4 +243,21 @@ export interface ContactDetail {
   sections: ContactSection[];
   /** Free-text note (notice), shown prominently. */
   notice: string;
+}
+
+/** A label ("Etikett") on a contact (RestfulTagV1); a list (multi-value) label carries a `value`. */
+export interface ContactTag {
+  id: string;
+  name: string;
+  value: string;
+}
+
+/** An existing contact found by the duplicate check before creating a new one (RestfulContactOverviewV1). */
+export interface SimilarContact {
+  id: string;
+  displayName: string;
+  /** Street + number, zip code + city — what the user needs to recognise the record. */
+  addressLine: string;
+  /** Similarity 0..1 as computed by the server's (and desktop's) Jaro-Winkler average. */
+  similarity: number;
 }

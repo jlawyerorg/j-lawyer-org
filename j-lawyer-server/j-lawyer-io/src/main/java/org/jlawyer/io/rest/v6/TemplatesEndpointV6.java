@@ -862,46 +862,11 @@ public class TemplatesEndpointV6 implements TemplatesEndpointLocalV6 {
             InitialContext ic = new InitialContext();
             ArchiveFileServiceLocal casesvc = (ArchiveFileServiceLocal) ic.lookup(LOOKUP_CASESVC);
 
-            SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
-            List<String> placeHoldersInTemplate = system.getPlaceHoldersForTemplate(SystemManagementLocal.TEMPLATE_TYPE_BODY, folder, template, caseId);
-            Collections.sort(placeHoldersInTemplate, String.CASE_INSENSITIVE_ORDER);
-            Object[] placeHoldersInTemplateArray = placeHoldersInTemplate.stream().filter(ph -> !ph.startsWith("[[")).toArray();
-            HashMap<String, Object> placeHoldersInTemplateMap = new HashMap<>();
-            for (Object o : placeHoldersInTemplateArray) {
-                placeHoldersInTemplateMap.put(o.toString(), "");
-            }
-
-            ArchiveFileBean aFile = casesvc.getArchiveFile(caseId);
-            if (aFile == null) {
+            HashMap<String, Object> placeHoldersInTemplateMap = resolvePlaceHolderValues(folder, template, caseId);
+            if (placeHoldersInTemplateMap == null) {
                 log.error("can not create document with template " + template + " in folder " + folder + " for case " + caseId + " - case does not exist");
                 return RestErrorResponses.notFound("Akte mit ID " + caseId + " existiert nicht");
             }
-
-            FormsServiceLocal forms = (FormsServiceLocal) ic.lookup(LOOKUP_FORMSSVC);
-            HashMap<String, String> formsPlaceHolders = forms.getPlaceHolderValuesForCase(caseId);
-
-            List<PartiesTriplet> parties = new ArrayList<>();
-            List<ArchiveFileAddressesBean> aabList = casesvc.getInvolvementDetailsForCase(caseId);
-            for (ArchiveFileAddressesBean aab : aabList) {
-                PartiesTriplet pt = new PartiesTriplet(aab.getAddressKey(), aab.getReferenceType(), aab);
-                parties.add(pt);
-            }
-            //placeHoldersInTemplateMap = system.getPlaceHolderValues(placeHoldersInTemplateMap, aFile, parties, "", null, formsPlaceHolders, system.getUser(aFile.getLawyer()), system.getUser(aFile.getAssistant()), system.getUser(context.getCallerPrincipal().getName()));
-
-            AppUserBean userLawyer = null;
-            try {
-                userLawyer = system.getUser(aFile.getLawyer());
-            } catch (Throwable t) {
-                log.warn("Unable to find lawyer " + aFile.getLawyer(), t);
-            }
-            AppUserBean userAssistant = null;
-            try {
-                userAssistant = system.getUser(aFile.getAssistant());
-            } catch (Throwable t) {
-                log.warn("Unable to find assistant " + aFile.getLawyer(), t);
-            }
-
-            placeHoldersInTemplateMap = system.getPlaceHolderValues(placeHoldersInTemplateMap, aFile, parties, "", null, formsPlaceHolders, userLawyer, userAssistant, null, null, null, null, null, null, null, null);
 
             for (RestfulPlaceholderV6 rph : placeHolderValues) {
                 String key = rph.getPlaceHolderKey();
@@ -933,6 +898,69 @@ public class TemplatesEndpointV6 implements TemplatesEndpointLocalV6 {
             log.error("can not create document with template " + template + " in folder " + folder + " for case " + caseId, ex);
             return RestErrorResponses.serverError(ex);
         }
+    }
+
+    /**
+     * Resolves the values of all (non-script) placeholders of a document template against a case,
+     * exactly as {@link #addDocumentFromTemplate} fills them: all parties of the case, the case's
+     * lawyer and assistant and the case forms. Shared with the v8 endpoint that previews these
+     * values, so that the preview and the created document always agree.
+     *
+     * @param folder the template folder hierarchy starting with / (null/empty = root)
+     * @param template the file name of the template
+     * @param caseId the id of the case
+     * @return placeholder key (with curly braces) to resolved value, or null if the case does not exist
+     * @throws Exception if the template or the case can not be read
+     */
+    public static HashMap<String, Object> resolvePlaceHolderValues(String folder, String template, String caseId) throws Exception {
+        if (folder == null || "".equals(folder)) {
+            folder = "/";
+        }
+        if (!folder.startsWith("/")) {
+            folder = "/" + folder;
+        }
+
+        InitialContext ic = new InitialContext();
+        ArchiveFileServiceLocal casesvc = (ArchiveFileServiceLocal) ic.lookup(LOOKUP_CASESVC);
+        SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
+
+        ArchiveFileBean aFile = casesvc.getArchiveFile(caseId);
+        if (aFile == null) {
+            return null;
+        }
+
+        List<String> placeHoldersInTemplate = system.getPlaceHoldersForTemplate(SystemManagementLocal.TEMPLATE_TYPE_BODY, folder, template, caseId);
+        Collections.sort(placeHoldersInTemplate, String.CASE_INSENSITIVE_ORDER);
+        HashMap<String, Object> placeHoldersInTemplateMap = new HashMap<>();
+        for (String ph : placeHoldersInTemplate) {
+            if (!ph.startsWith("[[")) {
+                placeHoldersInTemplateMap.put(ph, "");
+            }
+        }
+
+        FormsServiceLocal forms = (FormsServiceLocal) ic.lookup(LOOKUP_FORMSSVC);
+        HashMap<String, String> formsPlaceHolders = forms.getPlaceHolderValuesForCase(caseId);
+
+        List<PartiesTriplet> parties = new ArrayList<>();
+        List<ArchiveFileAddressesBean> aabList = casesvc.getInvolvementDetailsForCase(caseId);
+        for (ArchiveFileAddressesBean aab : aabList) {
+            parties.add(new PartiesTriplet(aab.getAddressKey(), aab.getReferenceType(), aab));
+        }
+
+        AppUserBean userLawyer = null;
+        try {
+            userLawyer = system.getUser(aFile.getLawyer());
+        } catch (Throwable t) {
+            log.warn("Unable to find lawyer " + aFile.getLawyer(), t);
+        }
+        AppUserBean userAssistant = null;
+        try {
+            userAssistant = system.getUser(aFile.getAssistant());
+        } catch (Throwable t) {
+            log.warn("Unable to find assistant " + aFile.getAssistant(), t);
+        }
+
+        return system.getPlaceHolderValues(placeHoldersInTemplateMap, aFile, parties, "", null, formsPlaceHolders, userLawyer, userAssistant, null, null, null, null, null, null, null, null);
     }
 
     /**

@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { catchError, defer, finalize, forkJoin, map, Observable, of, shareReplay, switchMap } from 'rxjs';
+import { catchError, defer, finalize, forkJoin, map, Observable, of, shareReplay, switchMap, throwError } from 'rxjs';
 import { API_ROOT } from '../core/api';
 import { LinkedDocumentDto, toLinkedDocuments } from '../calendar/linked-documents.util';
 import {
@@ -66,7 +66,7 @@ interface DueDateDto {
 // GET /v4/calendars — configured calendars; `background` is a packed-RGB int colour.
 interface CalendarDto { id: string; displayName?: string; background?: number; }
 // GET /v1/cases/party/types — configured party types; `color` is a packed-RGB int colour.
-interface PartyTypeDto { id: string; name?: string; color?: number; }
+interface PartyTypeDto { id: string; name?: string; color?: number; placeHolder?: string; }
 // GET /v1/cases/{id}/documents/with-tags (dates as ISO strings, tags by name) or
 // GET /v8/cases/{id}/documents (dates as epoch ms, tags with values, extended metadata).
 interface DocDto {
@@ -132,6 +132,12 @@ interface TagDto { id: string; name: string; tagValue?: string; }
 interface MultiValueTagDto { tagName?: string; values?: string[]; }
 interface GroupDto { id: string; name: string; abbreviation?: string; }
 interface MessageDto { id: string; sent: number | string; sender: string; content: string; }
+
+/** A case message with still-open mentions (for the archival check). */
+export interface OpenMentionMessage extends CaseMessage {
+  /** Ids of the mentions in this message that are not done yet. */
+  openMentionIds: string[];
+}
 
 /**
  * Case data access against the real REST API (GET /rest/v1/cases/…). The Bearer token is
@@ -277,10 +283,10 @@ export class CasesService {
   }
 
   /** Loads the case's invoices (GET /v7/cases/{id}/invoices); [] on error. */
-  invoices(id: string): Observable<CaseInvoice[]> {
+  invoices(id: string, rethrow = false): Observable<CaseInvoice[]> {
     return this.http.get<InvoiceDto[]>(`${CASES_V7}/${id}/invoices`).pipe(
       map((rows) => (rows ?? []).map(toInvoice)),
-      catchError(() => of([])),
+      catchError((e) => (rethrow ? throwError(() => e) : of([]))),
     );
   }
 
@@ -356,10 +362,10 @@ export class CasesService {
   }
 
   /** Loads the case's payments (GET /v8/cases/{id}/payments); [] on error. */
-  payments(id: string): Observable<CasePayment[]> {
+  payments(id: string, rethrow = false): Observable<CasePayment[]> {
     return this.http.get<PaymentDto[]>(`${CASES_V8}/${id}/payments`).pipe(
       map((rows) => (rows ?? []).map(toPayment)),
-      catchError(() => of([])),
+      catchError((e) => (rethrow ? throwError(() => e) : of([]))),
     );
   }
 
@@ -380,10 +386,10 @@ export class CasesService {
   }
 
   /** Loads the case account entries ("Aktenkonto", GET /v7/cases/{id}/accountentries); [] on error. */
-  accountEntries(id: string): Observable<AccountEntry[]> {
+  accountEntries(id: string, rethrow = false): Observable<AccountEntry[]> {
     return this.http.get<AccountEntryDto[]>(`${CASES_V7}/${id}/accountentries`).pipe(
       map((rows) => (rows ?? []).map(toAccountEntry)),
-      catchError(() => of([])),
+      catchError((e) => (rethrow ? throwError(() => e) : of([]))),
     );
   }
 
@@ -415,11 +421,11 @@ export class CasesService {
    * Falls back to the open-only v7 endpoint (GET /v7/cases/{id}/timesheets) when the v8 endpoint
    * is unavailable (e.g. an older server that predates it); [] if both fail.
    */
-  timesheets(id: string): Observable<CaseTimesheet[]> {
+  timesheets(id: string, rethrow = false): Observable<CaseTimesheet[]> {
     return this.http.get<TimesheetDto[]>(`${TIMESHEETS_V8}/cases/${id}`).pipe(
       catchError(() => this.http.get<TimesheetDto[]>(`${CASES_V7}/${id}/timesheets`)),
       map((rows) => (rows ?? []).map(toTimesheet)),
-      catchError(() => of([])),
+      catchError((e) => (rethrow ? throwError(() => e) : of([]))),
     );
   }
 
@@ -706,6 +712,44 @@ export class CasesService {
   }
 
   /**
+   * The case's messages that still carry open (not done) mentions, with the ids of those mentions
+   * (GET /v7/cases/{id}/messages) — the desktop archival check's "unerledigte Nachrichten".
+   * Errors propagate.
+   */
+  openMentionMessages(id: string): Observable<OpenMentionMessage[]> {
+    return this.http.get<(MessageDto & { mentions?: { id: string; done?: boolean }[] })[]>(`${CASES_V7}/${id}/messages`).pipe(
+      map((rows) => (rows ?? [])
+        .map((m) => ({ ...toMessage(m), openMentionIds: (m.mentions ?? []).filter((x) => !x.done).map((x) => x.id) }))
+        .filter((m) => m.openMentionIds.length > 0)),
+    );
+  }
+
+  /** Marks a single mention as done (PUT /v7/messages/mentions/{id}/done). */
+  markMentionDone(mentionId: string): Observable<unknown> {
+    return this.http.put(`${MESSAGES_V7}/mentions/${encodeURIComponent(mentionId)}/done`, {});
+  }
+
+  /** The case's calendar entries (Fristen/Wiedervorlagen/Termine), as in {@link loadDetail}; errors propagate. */
+  dueDates(id: string): Observable<DueDate[]> {
+    return forkJoin({
+      rows: this.http.get<DueDateDto[]>(`${CASES_V4}/${id}/duedates`).pipe(
+        catchError(() => this.http.get<DueDateDto[]>(`${CASES_BASE}/${id}/duedates`)),
+      ),
+      colors: this.calendarColors(),
+    }).pipe(map(({ rows, colors }) => (rows ?? []).map((d) => toDueDate(d, colors, {}))));
+  }
+
+  /**
+   * Adds a manual history entry to a case (PUT /v6/cases/{id}/history, body RestfulCaseHistoryV5).
+   * The principal is set server-side from the authenticated user; the date is sent as ISO-8601 UTC.
+   */
+  addHistory(caseId: string, changeDescription: string, changeDate: Date): Observable<unknown> {
+    return this.write(this.http.put(`${CASES_V6}/${encodeURIComponent(caseId)}/history`, {
+      caseId, changeDescription, changeDate: changeDate.toISOString(),
+    }));
+  }
+
+  /**
    * Loads a full case with its parties, due dates and documents; null on error. The case itself is
    * read from v2 (a superset of v1) so its raw writable DTO can be stashed for the editor.
    */
@@ -757,7 +801,7 @@ export class CasesService {
     this.partyTypes$ ??= this.http.get<PartyTypeDto[]>(PARTY_TYPES).pipe(
       map((list) => (list ?? [])
         .filter((t) => t.name)
-        .map((t) => ({ name: t.name!, color: rgbHex(t.color), placeHolder: !!(t as { placeHolder?: boolean }).placeHolder }))),
+        .map((t) => ({ name: t.name!, color: rgbHex(t.color), placeHolder: !!t.placeHolder, placeHolderKey: (t.placeHolder ?? '').trim() }))),
       catchError(() => of([])),
       shareReplay(1),
     );
@@ -1096,7 +1140,9 @@ function toDetail(
   documents: DocDto[], rootFolder: FolderDto | null,
   calendarColors: Map<string, string>, partyTypeColors: Map<string, string>,
 ): CaseDetail {
-  const mappedDue = (dueDates ?? []).map((d) => toDueDate(d, calendarColors, docLinks));
+  // newest first (as in the desktop case view); entries without a date go last
+  const mappedDue = (dueDates ?? []).map((d) => toDueDate(d, calendarColors, docLinks))
+    .sort((a, b) => (a.dueDate === b.dueDate ? 0 : !a.dueDate ? 1 : !b.dueDate ? -1 : a.dueDate < b.dueDate ? 1 : -1));
   const archived = !!dto.archived;
   return {
     id: dto.id,

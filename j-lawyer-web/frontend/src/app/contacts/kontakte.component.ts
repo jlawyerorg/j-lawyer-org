@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
@@ -8,14 +8,16 @@ import { IconComponent } from '../shared/icon.component';
 import { DocumentPreviewComponent } from '../shared/document-preview.component';
 import { DocumentContentService } from '../shared/document-content.service';
 import { fileKind, fileKindIcon, PreviewDoc, previewKindOf } from '../shared/document-preview.models';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, forkJoin, Observable } from 'rxjs';
 import { PinsService } from '../shell/pins.service';
 import { ContactsService } from './contacts.service';
 import { ContactEditorComponent } from './contact-editor.component';
 import { ContactRelationEditorComponent } from './contact-relation-editor.component';
+import { LabelEditorComponent, LabelValue } from '../shared/label-editor.component';
+import { MultiValueTagDef } from '../akten/case.models';
 import {
   ContactCase, ContactData, ContactDetail, ContactDocSortKey, ContactDocument, ContactFilter,
-  ContactRelation, ContactRelationWrite,
+  ContactRelation, ContactRelationWrite, ContactTag,
 } from './contact.models';
 import { CustomField, CustomFieldsService } from '../settings/custom-fields.service';
 
@@ -32,7 +34,7 @@ type ContactTab = 'overview' | 'cases' | 'relations' | 'documents';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslocoModule, IconComponent, DatePipe, RouterLink, DocumentPreviewComponent, ContactEditorComponent,
-    ContactRelationEditorComponent],
+    ContactRelationEditorComponent, LabelEditorComponent],
   template: `
     <div class="master-detail" [class.show-detail]="selectedId()">
       <!-- Kontaktliste -->
@@ -137,6 +139,20 @@ type ContactTab = 'overview' | 'cases' | 'relations' | 'documents';
                     <div class="card-b"><p class="note">{{ c.notice }}</p></div>
                   </div>
                 }
+
+                <!-- Etiketten (plain labels + list labels), as on the case detail -->
+                <div class="card full">
+                  <div class="card-h"><h3>{{ 'kontakte.tags.title' | transloco }}</h3></div>
+                  <div class="card-b">
+                    @if (contactTags() === null) {
+                      <p class="muted">{{ 'kontakte.loading' | transloco }}</p>
+                    } @else {
+                      <jl-label-editor [labels]="tagLabels()" [singleDict]="tagTemplates()" [listDefs]="multiTagDefs()"
+                                       [disabled]="tagBusy()" (changed)="onTagsChanged($event)" />
+                      @if (tagError()) { <p class="up-error">{{ 'kontakte.tags.error' | transloco }}</p> }
+                    }
+                  </div>
+                </div>
 
                 <!-- Kontaktkanäle -->
                 @if (c.channels.length) {
@@ -374,7 +390,8 @@ type ContactTab = 'overview' | 'cases' | 'relations' | 'documents';
 
     @if (editing(); as ed) {
       <jl-contact-editor [contact]="ed.contact"
-                         (save)="onSave($event)" (remove)="onEditorDelete($event)" (close)="closeEditor()" />
+                         (save)="onSave($event)" (remove)="onEditorDelete($event)" (close)="closeEditor()"
+                         (openExisting)="onOpenExisting($event)" />
     }
 
     @if (relationDialog(); as rd) {
@@ -442,6 +459,16 @@ export class KontakteComponent {
   /** Id of the document currently being deleted (disables its row button), or null. */
   protected readonly docDeleting = signal<string | null>(null);
 
+  // Etiketten: the contact's labels (null = loading) plus the configured templates/list labels.
+  protected readonly contactTags = signal<ContactTag[] | null>(null);
+  protected readonly tagTemplates = signal<string[]>([]);
+  protected readonly multiTagDefs = signal<MultiValueTagDef[]>([]);
+  protected readonly tagBusy = signal(false);
+  protected readonly tagError = signal(false);
+  /** The labels as the shared label editor expects them (name + value). */
+  protected readonly tagLabels = computed<LabelValue[]>(() =>
+    (this.contactTags() ?? []).map((t) => ({ name: t.name, value: t.value })));
+
   private autoSelected = false;
   private searchDebounce: ReturnType<typeof setTimeout> | null = null;
   /** Tab to open with the next selection (set when walking the relationship network). */
@@ -449,6 +476,8 @@ export class KontakteComponent {
 
   constructor() {
     this.cases.reload();
+    this.cases.tagTemplates().subscribe((t) => this.tagTemplates.set(t));
+    this.cases.multiValueTags().subscribe((m) => this.multiTagDefs.set(m));
     this.customFieldsSvc.labels('address').subscribe((l) => this.addressCustomFields.set(this.customFieldsSvc.configuredFields(l)));
     // A :id route param (deep link / pinned shortcut) selects that contact.
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -506,6 +535,12 @@ export class KontakteComponent {
       },
       error: () => undefined, // keep the dialog open on failure
     });
+  }
+
+  /** "Vorhandenen öffnen" in the duplicate warning: discard the new contact and open the existing one. */
+  protected onOpenExisting(id: string): void {
+    this.closeEditor();
+    this.router.navigate(['/contacts', id]);
   }
 
   /** Confirms and deletes the current contact directly from the detail header. */
@@ -591,6 +626,9 @@ export class KontakteComponent {
     this.docsError.set(false);
     this.docSearch.set('');
     this.previewDoc.set(null);
+    this.contactTags.set(null);
+    this.tagError.set(false);
+    this.reloadTags(id);
     if (tab !== 'overview') {
       this.selectTab(tab);
     }
@@ -600,6 +638,50 @@ export class KontakteComponent {
         this.selected.set(detail);
         this.detailLoading.set(false);
       }
+    });
+  }
+
+  private reloadTags(id: string): void {
+    this.cases.tags(id).subscribe((t) => { if (this.selectedId() === id) { this.contactTags.set(t); } });
+  }
+
+  /**
+   * Persists a label change from the label editor: added labels and changed list-label values are
+   * set by name (PUT /v5/contacts/{id}/tags — the server updates a list label's value in place),
+   * removed labels are deleted by their tag id. Applied optimistically, then reconciled with the
+   * server's labels.
+   */
+  protected onTagsChanged(next: LabelValue[]): void {
+    const id = this.selectedId();
+    const current = this.contactTags();
+    if (!id || !current || this.tagBusy()) {
+      return;
+    }
+    const before = new Map(current.map((t) => [t.name, t] as const));
+    const after = new Map(next.map((l) => [l.name, l] as const));
+    const ops: Observable<unknown>[] = [];
+    for (const [name, l] of after) {
+      const old = before.get(name);
+      if (!old) {
+        ops.push(this.cases.addTag(id, name, l.value || undefined));
+      } else if (old.value !== l.value) {
+        ops.push(this.cases.addTag(id, name, l.value));
+      }
+    }
+    for (const [name, t] of before) {
+      if (!after.has(name)) {
+        ops.push(this.cases.removeTag(t.id));
+      }
+    }
+    if (!ops.length) {
+      return;
+    }
+    this.contactTags.set(next.map((l) => ({ id: before.get(l.name)?.id ?? 'pending', name: l.name, value: l.value })));
+    this.tagBusy.set(true);
+    this.tagError.set(false);
+    forkJoin(ops).subscribe({
+      next: () => { this.tagBusy.set(false); this.reloadTags(id); },
+      error: () => { this.tagBusy.set(false); this.tagError.set(true); this.reloadTags(id); },
     });
   }
 

@@ -78,6 +78,10 @@ export interface CaseRef {
   id: string;
   fileNumber: string;
   name: string;
+  /** The case's lawyer (principal id), when known — default assignee for deadlines. */
+  lawyer?: string;
+  /** The case's assistant (principal id), when known — default assignee for other entries. */
+  assistant?: string;
 }
 
 /** A user that can be assigned responsibility for an entry (login-enabled users). */
@@ -108,6 +112,24 @@ export interface EventDraft {
   end: number;
   reminderMinutes: number;
   done: boolean;
+  /**
+   * Further entries to create right after this one (create only, ignored on update): one per
+   * additionally selected event template plus the templates' related follow-up entries. Saved
+   * sequentially by {@link CalendarService.save}; never sent on the wire as part of this entry.
+   */
+  followUps?: EventDraft[];
+}
+
+/** An event template ("Ereignisvorlage", RestfulCalendarEntryTemplateV7) offered by the entry editor. */
+export interface EventTemplate {
+  id: string;
+  name: string;
+  description: string;
+  /** When set, a related follow-up entry is proposed {@link relatedOffsetDays} days after the entry. */
+  related: boolean;
+  relatedName: string;
+  relatedDescription: string;
+  relatedOffsetDays: number;
 }
 
 /** Events belonging to one calendar day, for the agenda grouping. */

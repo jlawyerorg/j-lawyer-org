@@ -50,16 +50,9 @@
 /* "Manage hidden folders" button on the mailbox header. */
 .mbx-hidden { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--jl-ink-faint); cursor: pointer; }
 .mbx-hidden:hover { background: var(--jl-surface-alt); color: var(--jl-blue); }
-/* Folder row = selectable button + (hover) hide affordance. */
+/* Folder row = selectable button + (hover / always on touch) "⋯" folder menu (jl-folder-menu). */
 .fld-row { position: relative; display: flex; align-items: center; }
 .fld-row .fld { flex: 1; min-width: 0; }
-.fld-hide {
-  flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 6px; border-radius: 6px;
-  border: 0; background: transparent; color: var(--jl-ink-faint); cursor: pointer; opacity: 0;
-}
-.fld-row:hover .fld-hide { opacity: 1; }
-.fld-hide:hover { background: var(--jl-surface-alt); color: var(--jl-blue); }
-.fld-hide:disabled { opacity: .4; cursor: default; }
 .fld {
   width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
   padding: 8px 16px; border: 0; background: transparent; cursor: pointer; font: inherit; color: var(--jl-ink);

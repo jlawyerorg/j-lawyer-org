@@ -9,6 +9,7 @@ import { EmailService } from './email.service';
 import { InboxOrderService } from '../shared/inbox-order.service';
 import { moveItem } from '../shared/ordering';
 import { EmailComposeComponent } from './email-compose.component';
+import { FolderMenuComponent } from '../shared/folder-menu.component';
 import { EmailBulkSaveComponent, TargetCase } from './email-bulk-save.component';
 import {
   CaseSuggestions, ComposeMode, FolderNode, MailScope, Mailbox, MailFolder, MailMessage, PAGE_SIZE,
@@ -38,7 +39,7 @@ interface MailboxFolders {
   selector: 'jl-email',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule, IconComponent, EmailComposeComponent, EmailBulkSaveComponent, RouterLink],
+  imports: [TranslocoModule, IconComponent, EmailComposeComponent, EmailBulkSaveComponent, RouterLink, FolderMenuComponent],
   template: `
     <div class="mail" [class.show-reader]="selectedRef()"
          [class.m-folders]="mobilePane() === 'folders'"
@@ -88,7 +89,7 @@ interface MailboxFolders {
                   </button>
                 </div>
               } @else {
-                <div class="fld-row">
+                <div class="fld-row" (contextmenu)="$event.preventDefault(); fm.openAt($event.clientX, $event.clientY)">
                   <button type="button" class="fld"
                           [class.sel]="row.mailboxId === selectedMailboxId() && row.folder.folderId === selectedFolderId()"
                           [style.padding-left.px]="18 + row.folder.depth * 14"
@@ -96,12 +97,12 @@ interface MailboxFolders {
                     <span class="fld-name">{{ folderLabel(row.folder) }}</span>
                     @if (row.folder.unreadCount > 0) { <span class="fld-badge">{{ row.folder.unreadCount }}</span> }
                   </button>
-                  @if (!isWellKnown(row.folder)) {
-                    <button type="button" class="fld-hide" [disabled]="folderBusy() === row.folder.folderId"
-                            (click)="hideFolder(row.mailboxId, row.folder)" [title]="'email.hidden.hide' | transloco">
-                      <jl-icon name="eye-off" [size]="13" />
-                    </button>
-                  }
+                  <jl-folder-menu #fm [folderName]="folderLabel(row.folder)"
+                                  [canHide]="!isWellKnown(row.folder)" [canDelete]="isDeletable(row.folder)"
+                                  [busy]="folderBusy() === row.folder.folderId"
+                                  (hideFolder)="hideFolder(row.mailboxId, row.folder)"
+                                  (createSubfolder)="createSubfolder(row.mailboxId, row.folder, $event)"
+                                  (deleteFolder)="deleteFolder(row.mailboxId, row.folder)" />
                 </div>
               }
             }
@@ -370,7 +371,7 @@ interface MailboxFolders {
 
     @if (compose(); as c) {
       <jl-email-compose [mailboxes]="mailboxes() ?? []" [mailboxId]="composeFromId()!"
-                        [mode]="c.mode" [seed]="c.seed"
+                        [mode]="c.mode" [seed]="c.seed" [caseHints]="c.seed ? (suggestions()?.suggestedCases ?? []) : []"
                         (sent)="onSent()" (closed)="compose.set(null)" />
     }
 
@@ -879,6 +880,51 @@ export class EmailComponent {
         this.api.refreshFolders(mailboxId);
       },
       error: () => this.folderBusy.set(null),
+    });
+  }
+
+  /**
+   * Well-known folders can't be deleted: Inbox/Sent/Trash like the desktop client
+   * (EmailInboxPanel), and — slightly stricter — Drafts as well.
+   */
+  protected isDeletable(f: MailFolder): boolean {
+    return !f.wellKnownName;
+  }
+
+  /** Creates a sub folder below `parent`, then reloads the mailbox's tree. */
+  protected createSubfolder(mailboxId: string, parent: FolderNode, name: string): void {
+    if (this.folderBusy()) { return; }
+    this.folderBusy.set(parent.folderId);
+    this.api.createFolder(mailboxId, parent.folderId, name).subscribe({
+      next: () => { this.folderBusy.set(null); this.api.refreshFolders(mailboxId); },
+      error: () => {
+        this.folderBusy.set(null);
+        alert(this.transloco.translate('folderMenu.createError', { name }));
+      },
+    });
+  }
+
+  /** Deletes a folder (incl. sub folders, already confirmed), clears a now-orphaned selection, reloads the tree. */
+  protected deleteFolder(mailboxId: string, folder: FolderNode): void {
+    if (this.folderBusy()) { return; }
+    this.folderBusy.set(folder.folderId);
+    const removed = new Set<string>();
+    flatten([folder], (n) => removed.add(n.folderId));
+    this.api.deleteFolder(mailboxId, folder.folderId).subscribe({
+      next: () => {
+        this.folderBusy.set(null);
+        if (this.selectedMailboxId() === mailboxId && removed.has(this.selectedFolderId() ?? '')) {
+          this.selectedFolderId.set(null);
+          this.messages.set(null);
+          this.closeReader();
+          this.mobilePane.set('folders');
+        }
+        this.api.refreshFolders(mailboxId);
+      },
+      error: () => {
+        this.folderBusy.set(null);
+        alert(this.transloco.translate('folderMenu.deleteError', { name: this.folderLabel(folder) }));
+      },
     });
   }
 

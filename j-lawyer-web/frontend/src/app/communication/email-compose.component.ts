@@ -1,5 +1,6 @@
 import {
-  ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output, signal,
+  afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, input, OnInit, output,
+  signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin, of, Subject } from 'rxjs';
@@ -8,8 +9,17 @@ import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
 import { ContactsService } from '../contacts/contacts.service';
 import { RecipientSuggestion } from '../contacts/contact.models';
+import { CasesService } from '../akten/cases.service';
+import { CaseOverview } from '../akten/case.models';
+import { CaseRef } from '../calendar/calendar.models';
 import { EmailService } from './email.service';
-import { ComposeAttachment, ComposeMode, Mailbox, MailMessage, SendMailRequest } from './email.models';
+import {
+  CaseSuggestion, ComposeAttachment, ComposeMode, EmailTemplateContent, EmailTemplateInfo, Mailbox, MailMessage,
+  SendMailRequest,
+} from './email.models';
+
+/** Cursor marker in email templates (PlaceHolders.CURSOR) — removed, the caret is placed there. */
+const CURSOR_MARKER = '{{CURSOR}}';
 
 /** Which recipient field an address-book suggestion applies to. */
 type RecipField = 'to' | 'cc' | 'bcc';
@@ -18,8 +28,14 @@ type RecipField = 'to' | 'cc' | 'bcc';
  * Modal composer for writing and sending mail (new / reply / reply-all / forward). Bodies are
  * composed as plain text (CSP-safe, no rich-text editor); replies/forwards quote the original as
  * text and carry the threading headers. Sending goes through {@link EmailService.sendMail}, which
- * also copies the message into the mailbox's Sent folder server-side. HTML composition and
- * templates are a later phase.
+ * also copies the message into the mailbox's Sent folder server-side.
+ *
+ * Email templates: the user picks a case (search, or a suggestion chip from the replied-to mail)
+ * and a template; the server resolves the placeholders for that case
+ * (GET /v6/templates/email/{name}/{caseId}). The template fills subject + text (a reply/forward
+ * keeps its quote below the template text) and appends the template's To/Cc/Bcc like the desktop
+ * client. As the composer is plain text, HTML templates are converted to plain text. Replacing
+ * text the user already typed asks for confirmation first. HTML composition is a later phase.
  */
 @Component({
   selector: 'jl-email-compose',
@@ -49,6 +65,58 @@ type RecipField = 'to' | 'cc' | 'bcc';
             <span class="cmp-static">{{ fromLabel() }}</span>
           }
         </div>
+
+        <div class="cmp-row cmp-tpl">
+          <label>{{ 'compose.tpl.label' | transloco }}</label>
+          <div class="cmp-tpl-fields">
+            @if (tplCase(); as c) {
+              <span class="cmp-case" [title]="c.fileNumber + ' ' + c.name">
+                <jl-icon name="cases" [size]="13" />
+                <span class="cmp-case-fn">{{ c.fileNumber }}</span>
+                <span class="cmp-case-name">{{ c.name }}</span>
+                <button type="button" class="cmp-case-x" (click)="clearCase()"
+                        [attr.aria-label]="'compose.tpl.changeCase' | transloco" [title]="'compose.tpl.changeCase' | transloco">✕</button>
+              </span>
+            } @else {
+              <div class="cmp-ac-wrap">
+                <input type="search" [value]="caseTerm()" (input)="onCaseSearch($event)" (blur)="closeCaseResults()"
+                       [placeholder]="'compose.tpl.casePlaceholder' | transloco" autocomplete="off" />
+                @if (caseResults().length) {
+                  <ul class="cmp-ac">
+                    @for (r of caseResults(); track r.id) {
+                      <li (mousedown)="$event.preventDefault()" (click)="pickCase(r)">
+                        <span class="cmp-ac-fn">{{ r.fileNumber }}</span><span class="cmp-ac-name">{{ r.name }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+            <select class="cmp-tpl-sel" [disabled]="!tplCase() || tplLoading() || !templates().length"
+                    (change)="onTemplateChange($event)" [attr.aria-label]="'compose.tpl.label' | transloco">
+              <option value="" [selected]="!tplName()">
+                {{ (!templates().length ? 'compose.tpl.none' : tplCase() ? 'compose.tpl.choose' : 'compose.tpl.needCase') | transloco }}
+              </option>
+              @for (t of templates(); track t.name) {
+                <option [value]="t.name" [selected]="t.name === tplName()">{{ t.name }}{{ isHtml(t.format) ? ' (HTML)' : '' }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        @if (!tplCase() && caseHints().length) {
+          <div class="cmp-row">
+            <label></label>
+            <div class="cmp-chips">
+              @for (h of caseHints(); track h.id) {
+                <button type="button" class="cmp-chip" (click)="pickCase(h)" [title]="h.name">
+                  <span class="cmp-case-fn">{{ h.fileNumber }}</span><span class="cmp-case-name">{{ h.name }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+        @if (tplLoading()) { <p class="muted cmp-note">{{ 'compose.tpl.loading' | transloco }}</p> }
+        @if (tplHtmlNote()) { <p class="muted cmp-note">{{ 'compose.tpl.htmlConverted' | transloco }}</p> }
 
         <div class="cmp-row">
           <label>{{ 'compose.to' | transloco }}</label>
@@ -111,7 +179,7 @@ type RecipField = 'to' | 'cc' | 'bcc';
           <input type="text" [value]="subject()" (input)="subject.set($any($event.target).value)" autocomplete="off" />
         </div>
 
-        <textarea class="cmp-text" [value]="body()" (input)="body.set($any($event.target).value)"
+        <textarea #bodyArea class="cmp-text" [value]="body()" (input)="body.set($any($event.target).value)"
                   [placeholder]="'compose.bodyPlaceholder' | transloco"></textarea>
 
         @if (attachments().length || loadingAtt()) {
@@ -156,11 +224,15 @@ export class EmailComposeComponent implements OnInit {
   private readonly api = inject(EmailService);
   private readonly contacts = inject(ContactsService);
   private readonly transloco = inject(TranslocoService);
+  private readonly cases = inject(CasesService);
+  private readonly injector = inject(Injector);
 
   readonly mailboxes = input.required<Mailbox[]>();
   readonly mailboxId = input.required<string>();
   readonly mode = input.required<ComposeMode>();
   readonly seed = input<MailMessage | null>(null);
+  /** Case suggestions of the replied-to/forwarded mail — offered as one-click case picks for templates. */
+  readonly caseHints = input<CaseSuggestion[]>([]);
 
   readonly sent = output<void>();
   readonly closed = output<void>();
@@ -180,6 +252,22 @@ export class EmailComposeComponent implements OnInit {
   private inReplyTo = '';
   private references = '';
 
+  /** Template support: available templates, the case placeholders resolve against, the applied template. */
+  protected readonly templates = signal<EmailTemplateInfo[]>([]);
+  protected readonly tplCase = signal<CaseRef | null>(null);
+  protected readonly tplName = signal('');
+  protected readonly tplLoading = signal(false);
+  protected readonly tplHtmlNote = signal(false);
+  protected readonly caseTerm = signal('');
+  protected readonly caseResults = signal<CaseOverview[]>([]);
+  private readonly caseSearch$ = new Subject<string>();
+  private readonly bodyArea = viewChild<ElementRef<HTMLTextAreaElement>>('bodyArea');
+  /** Reply/forward quote kept below the template text. */
+  private quoteBlock = '';
+  /** Subject/body as last set programmatically — anything else means the user typed (→ confirm before replacing). */
+  private autoSubject = '';
+  private autoBody = '';
+
   /** Address-book typeahead: which field is active, its current suggestions, and the highlighted row. */
   protected readonly acField = signal<RecipField | null>(null);
   protected readonly acItems = signal<RecipientSuggestion[]>([]);
@@ -197,6 +285,13 @@ export class EmailComposeComponent implements OnInit {
       this.acItems.set(items);
       this.acIndex.set(0);
     });
+    this.caseSearch$.pipe(
+      debounceTime(220),
+      switchMap((q) => q.length < 2 ? of([] as CaseOverview[]) : this.cases.searchCases(q, 10)),
+      takeUntilDestroyed(),
+    ).subscribe((rows) => this.caseResults.set(rows));
+    this.api.listTemplates().pipe(catchError(() => of([] as EmailTemplateInfo[])), takeUntilDestroyed())
+      .subscribe((list) => this.templates.set(list));
   }
 
   protected readonly titleKey = computed(() => {
@@ -218,6 +313,12 @@ export class EmailComposeComponent implements OnInit {
 
   ngOnInit(): void {
     this.from.set(this.mailboxId());
+    this.initFromSeed();
+    this.autoSubject = this.subject();
+    this.autoBody = this.body();
+  }
+
+  private initFromSeed(): void {
     const seed = this.seed();
     const mode = this.mode();
     if (!seed || mode === 'new') { return; }
@@ -232,12 +333,14 @@ export class EmailComposeComponent implements OnInit {
           .filter((a) => { const e = addressOf(a); return e && e !== ownAddr && e !== addressOf(seed.from); });
         if (others.length) { this.cc.set(others.join(', ')); this.showCc.set(true); }
       }
-      this.body.set('\n\n' + quoteReply(seed, this.transloco));
+      this.quoteBlock = quoteReply(seed, this.transloco);
+      this.body.set('\n\n' + this.quoteBlock);
       this.inReplyTo = seed.messageId;
       this.references = [seed.references, seed.messageId].filter(Boolean).join(' ');
     } else if (mode === 'forward') {
       this.subject.set(ensurePrefix('Fwd: ', seed.subject));
-      this.body.set('\n\n' + quoteForward(seed, this.transloco));
+      this.quoteBlock = quoteForward(seed, this.transloco);
+      this.body.set('\n\n' + this.quoteBlock);
       this.loadForwardedAttachments(seed);
     }
   }
@@ -326,6 +429,83 @@ export class EmailComposeComponent implements OnInit {
     this.acIndex.set(0);
   }
 
+  // ----- templates -----
+
+  protected isHtml(format: string): boolean {
+    return /html/i.test(format ?? '');
+  }
+
+  protected onCaseSearch(ev: Event): void {
+    const v = (ev.target as HTMLInputElement).value;
+    this.caseTerm.set(v);
+    this.caseSearch$.next(v.trim());
+  }
+
+  protected closeCaseResults(): void {
+    this.caseResults.set([]);
+  }
+
+  protected pickCase(c: { id: string; fileNumber: string; name: string }): void {
+    this.tplCase.set({ id: c.id, fileNumber: c.fileNumber, name: c.name });
+    this.caseTerm.set('');
+    this.caseResults.set([]);
+  }
+
+  /** Drops the case (and the template selection); already applied text stays. */
+  protected clearCase(): void {
+    this.tplCase.set(null);
+    this.tplName.set('');
+  }
+
+  protected onTemplateChange(ev: Event): void {
+    const sel = ev.target as HTMLSelectElement;
+    const name = sel.value;
+    const c = this.tplCase();
+    if (!name || !c) { this.tplName.set(name); return; }
+    const userEdited = this.subject() !== this.autoSubject || this.body().trim() !== this.autoBody.trim();
+    if (userEdited && !confirm(this.transloco.translate('compose.tpl.confirmReplace'))) {
+      sel.value = this.tplName();
+      return;
+    }
+    this.tplLoading.set(true);
+    this.error.set(null);
+    this.api.templateForCase(name, c.id).subscribe({
+      next: (tpl) => { this.tplLoading.set(false); this.tplName.set(name); this.applyTemplate(tpl); },
+      error: () => {
+        this.tplLoading.set(false);
+        sel.value = this.tplName();
+        this.error.set(this.transloco.translate('compose.tpl.loadError'));
+      },
+    });
+  }
+
+  /** Fills subject + text from a resolved template and appends its recipients (if not yet present). */
+  private applyTemplate(tpl: EmailTemplateContent): void {
+    const html = this.isHtml(tpl.mimeType);
+    this.tplHtmlNote.set(html);
+    let text = html ? htmlToText(tpl.body) : tpl.body;
+    const cursor = text.indexOf(CURSOR_MARKER);
+    text = text.split(CURSOR_MARKER).join('');
+    const full = this.quoteBlock ? `${text}\n\n${this.quoteBlock}` : text;
+
+    if (tpl.subject.trim()) { this.subject.set(tpl.subject.trim()); }
+    this.body.set(full);
+    this.to.set(mergeRecipients(this.to(), tpl.to));
+    this.cc.set(mergeRecipients(this.cc(), tpl.cc));
+    this.bcc.set(mergeRecipients(this.bcc(), tpl.bcc));
+    if (this.cc() || this.bcc()) { this.showCc.set(true); }
+    this.autoSubject = this.subject();
+    this.autoBody = full;
+
+    const pos = cursor >= 0 ? cursor : text.length;
+    afterNextRender(() => {
+      const el = this.bodyArea()?.nativeElement;
+      if (!el) { return; }
+      el.focus();
+      el.setSelectionRange(pos, pos);
+    }, { injector: this.injector });
+  }
+
   protected send(): void {
     if (this.sending() || !this.canSend()) { return; }
     this.error.set(null);
@@ -376,6 +556,15 @@ function replaceLastToken(value: string, email: string): string {
   return parts.map((p) => p.trim()).filter(Boolean).join(', ') + ', ';
 }
 
+/** Appends the template's addresses to a recipient field, skipping ones already present. */
+function mergeRecipients(current: string, add: string): string {
+  const existing = current.split(',').map((a) => addressOf(a)).filter(Boolean);
+  const extra = (add ?? '').split(/[,;]/).map((a) => a.trim()).filter((a) => a && !existing.includes(addressOf(a)));
+  if (!extra.length) { return current; }
+  const base = current.split(',').map((a) => a.trim()).filter(Boolean);
+  return [...base, ...extra].join(', ');
+}
+
 /** Extracts the bare email address (lowercased) from a "Name <a@b.de>" or "a@b.de" string. */
 function addressOf(s: string): string {
   const m = /<([^>]+)>/.exec(s);
@@ -396,7 +585,8 @@ function bodyAsText(msg: MailMessage): string {
 /** Crudely converts HTML to readable plain text (strip tags, decode common entities). */
 function htmlToText(html: string): string {
   return html
-    .replace(/<\s*(br|\/p|\/div|\/tr|\/li)\s*\/?\s*>/gi, '\n')
+    .replace(/<(style|script|head)[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<\s*(br|\/p|\/div|\/tr|\/li|\/h[1-6])\s*\/?\s*>/gi, '\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')

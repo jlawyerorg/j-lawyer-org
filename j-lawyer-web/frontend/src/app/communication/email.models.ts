@@ -154,3 +154,20 @@ export function wellKnownOrder(wellKnownName: string): number {
     default: return 5;
   }
 }
+
+/** An email template as listed by GET /v6/templates/email. `format` is 'text/plain' | 'text/html'. */
+export interface EmailTemplateInfo {
+  name: string;
+  format: string;
+}
+
+/** A template resolved for a case (placeholders replaced server-side). */
+export interface EmailTemplateContent {
+  subject: string;
+  body: string;
+  /** 'text/plain' | 'text/html' */
+  mimeType: string;
+  to: string;
+  cc: string;
+  bcc: string;
+}
