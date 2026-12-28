@@ -27,8 +27,8 @@ Report them privately via GitHub instead:
 
 The report is visible only to you and to the project maintainers.
 
-If you cannot use GitHub, use the contact information on
-[www.j-lawyer.org](https://www.j-lawyer.org/) and ask for a private channel.
+If you cannot use GitHub, write to
+[security@j-lawyer.org](mailto:security@j-lawyer.org) and ask for a private channel.
 Do not include vulnerability details in that first message.
 
 ### What to include
@@ -63,6 +63,8 @@ In scope:
 
 - the source code in this repository (client, server, REST API, supporting modules)
 - the official Docker images and setup scripts published by the project
+- the hosted service at j-lawyer.cloud, for reports only: please read
+  [Hosted Service](#hosted-service-j-lawyercloud) before testing anything
 
 Out of scope:
 
@@ -75,9 +77,25 @@ Out of scope:
 - denial-of-service through excessive traffic or resource exhaustion
 - social engineering
 
+## Hosted Service (j-lawyer.cloud)
+
+Reports about j-lawyer.cloud are welcome through the channels described above.
+Its production systems may hold confidential client data of law firms, so
+**do not actively test them without our prior written consent**. This includes
+automated scans, attempts to bypass authentication and attempts to access data
+of other customers.
+
+- To test the software itself, please use your own installation, e.g. based on
+  the Docker setup.
+- If you believe a test against the hosted service is necessary, contact us
+  first so that we can agree on scope and timing.
+- If you come across data of others by accident, stop, do not store or share it,
+  and report it to us right away.
+
 ## Safe Harbor
 
 We will not take legal action against researchers who act in good faith:
-test only against installations you own or are authorized to test, do not
+test only against installations you own or are authorized to test (for
+j-lawyer.cloud, this requires our prior written consent), do not
 access, modify or keep data of others, and report findings privately as
 described above.
