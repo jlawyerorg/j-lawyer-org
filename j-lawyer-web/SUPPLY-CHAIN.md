@@ -96,6 +96,18 @@ entfallen — die 21er-Toolchain bringt die betroffenen Pakete ohnehin aktuell m
 
 Ergebnis nach dem Upgrade: `npm audit` meldet **0 Vulnerabilities**.
 
+Mit dem Upgrade auf **Angular 22** (tasks.md Abschnitt 10; Angular 22.3.4, `@angular/build`/
+`@angular/cli` 22.3.2, TypeScript 6.0.3, Node 24.24.0) sind die bis dahin offenen Advisories
+der 21er-Build-Toolchain geschlossen worden — wieder **ohne** Override:
+- `tar`, `minimatch`, `glob` — **aus dem Baum verschwunden** (die 22er-CLI zieht `pacote`
+  nicht mehr). Vorher 18 `tar`-Advisories, deren Fix (`tar@8`) für die 21er-Toolchain ein
+  Major-Sprung gewesen wäre und daher nach der Regel oben nicht per Override zulässig war.
+- `domutils` 3.2.2 → 4.1.2 und `css-what` 7.0.0 → 8.1.0 über `beasties` aus `@angular/build` 22.
+- `semver` 6.3.1 → 6.3.2 (transitiv über `@babel/core`, GHSA-rfgr-cjwv-66j6) per reinem
+  Lockfile-Bump (`npm audit fix`).
+
+Ergebnis nach dem Upgrade: `npm audit` meldet **0 Vulnerabilities**.
+
 Sollte künftig wieder ein Override nötig werden, wird er hier dokumentiert — inklusive der
 Bedingung, unter der er wieder verschwindet. Ein undokumentierter Override ist ein
 Audit-Blocker.
