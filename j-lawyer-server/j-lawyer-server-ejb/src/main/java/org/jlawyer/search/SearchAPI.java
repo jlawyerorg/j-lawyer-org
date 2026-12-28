@@ -1040,7 +1040,9 @@ public class SearchAPI {
     // package visible for tests: they index exactly what the server indexes
     static Document buildDocument(String docId, String fileName, String text, String archiveFileId, String archiveFileName, String archiveFileNumber, String title, String keywords, String correspondent) {
         Document doc = new Document();
-        doc.add(new Field(SearchAPI.FIELD_ID, docId, TextField.TYPE_STORED));
+        // not analyzed: updates and deletes look the document up by its exact id, which the
+        // GermanAnalyzer would alter for some ids (e.g. a trailing "e" is stemmed away)
+        doc.add(new StringField(SearchAPI.FIELD_ID, docId, Field.Store.YES));
         doc.add(new Field(SearchAPI.FIELD_FILENAME, fileName, TextField.TYPE_STORED));
         doc.add(new Field(SearchAPI.FIELD_ARCHIVEFILEID, archiveFileId, TextField.TYPE_STORED));
         doc.add(new Field(SearchAPI.FIELD_ARCHIVEFILENAME, archiveFileName, TextField.TYPE_STORED));
