@@ -66,7 +66,78 @@ in before it has a token; all other paths stay behind the `loginRole` constraint
 login returns a plain `401` with **no** `WWW-Authenticate: Basic` header, so browsers never
 raise the native Basic dialog.
 
-## 4. Verify
+## 4. Keep the refresh token out of the access log
+
+**Check this before enabling the web UI on an existing WildFly.** The committed docker
+`standalone.xml` has no access log and is not affected. A customized `standalone.xml` is
+affected if its Undertow `<access-log>` pattern records cookies, for example:
+
+```xml
+<access-log pattern="... Cookie: &quot;%{i,COOKIE}&quot; Set-Cookie: &quot;%{o,SET-COOKIE}&quot; ..." use-server-log="true"/>
+```
+
+### What is exposed
+
+| Pattern element | Logged on | Content |
+|---|---|---|
+| `%{o,SET-COOKIE}` | `POST .../auth/login`, `POST .../auth/refresh` | newly issued refresh token |
+| `%{i,COOKIE}` | every request to `/j-lawyer-io/rest/v8/auth/*` that sends the cookie | current refresh token |
+
+The `JLAWYER_REFRESH` value is written in clear text. `HttpOnly`, `Secure` and `SameSite`
+do not help here: they protect the cookie in the browser, not in server-side logs.
+
+Never log the `Authorization` request header (`%{i,Authorization}`) either. It contains the
+access token, or for Basic clients the Base64-encoded user name and password.
+
+### Why it matters
+
+- Anyone who can read the log (other OS users, backups, log shipping, support bundles) can
+  send the token to `POST .../auth/refresh` and gets a valid access token for that user,
+  without knowing the password.
+- A refresh token is valid for up to 8 h. Each refresh issues another one, so a session can
+  be continued for up to 12 h after the original login.
+- Tokens are stateless. Neither logout nor a refresh invalidates a token issued earlier; it
+  stays usable until it expires.
+
+### Check
+
+```bash
+cd $JBOSS_HOME/standalone
+# pattern: any hit needs to be fixed
+grep -niE '<access-log.*(cookie|authorization)' configuration/standalone.xml
+# logs: lists the files that already contain refresh tokens
+grep -lE 'JLAWYER_REFRESH=ey' log/*
+```
+
+### Fix
+
+Remove the `Cookie:` and `Set-Cookie:` parts from the pattern and keep the rest. Either edit
+`standalone.xml` while WildFly is stopped, or use the CLI on the running server (adjust the
+server and host names and the pattern to your configuration):
+
+```bash
+cat > access-log.cli <<'EOF'
+/subsystem=undertow/server=default-server/host=default-host/setting=access-log:write-attribute(name=pattern,value="%h %l %u %t \"%r\" %s %b \"%{i,Referer}\" \"%{i,User-Agent}\" Thread: \"%I\" TimeTaken: %T")
+reload
+EOF
+$JBOSS_HOME/bin/jboss-cli.sh --connect --file=access-log.cli
+```
+
+The reload briefly interrupts all connected clients. Afterwards log in once through the web
+UI and repeat the log check: no new entries may appear.
+
+### If tokens have already been logged
+
+1. Fix the pattern first, otherwise new tokens keep being written.
+2. Restrict access to the log files (e.g. `chmod 640`), and delete or redact the affected
+   ones, including rotated files, backups and copies in central log systems.
+3. The logged tokens expire after 8 h at the latest. If you cannot wait, e.g. because the
+   log has left the server, replace the signing key: back up and remove `j-lawyer-jwt.p12`,
+   generate a new one (section 1) and restart WildFly. This invalidates **all** web UI
+   tokens, so every web UI user has to log in again. Basic and Swing clients are not
+   affected, apart from the restart.
+
+## 5. Verify
 
 ```bash
 # login (public) — expect 200 + JLAWYER_REFRESH cookie
@@ -76,20 +147,21 @@ curl -i -c cookies.txt -H 'Content-Type: application/json' \
 
 # call a protected endpoint with the returned access token — expect 200
 curl -i -H "Authorization: Bearer <accessToken>" \
-  http://localhost:8080/j-lawyer-io/rest/v7/cases
+  http://localhost:8080/j-lawyer-io/rest/v1/cases/list/active
 
 # refresh (sends the cookie) — expect 200 + new access token
 curl -i -b cookies.txt -X POST http://localhost:8080/j-lawyer-io/rest/v8/auth/refresh
 
 # existing Basic clients must still work unchanged — expect 200
-curl -i -u admin:a http://localhost:8080/j-lawyer-io/rest/v7/cases
+curl -i -u admin:a http://localhost:8080/j-lawyer-io/rest/v1/cases/list/active
 ```
 
 ## Known limitations (v1)
 
 - **No server-side access-token revocation.** Tokens are stateless; logout clears the
   refresh cookie but an already-issued access token remains valid until it expires (15 min).
-- **Refresh carries stale roles.** Role changes take effect on the next login (or when the
-  8 h refresh token expires), not immediately on refresh.
+- **Role changes are not immediate.** Roles are re-read from the database on every refresh, so
+  a role change or a revoked `loginRole` takes effect with the next refresh. An access token
+  issued before the change keeps its old roles until it expires (15 min).
 - **2FA** (`otp` field) is accepted but not yet enforced — owned by the `add-two-factor-auth`
   change.
