@@ -666,9 +666,11 @@ package com.jdimension.jlawyer.client.components;
 import com.jdimension.jlawyer.client.calendar.CalendarUtils;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.toedter.calendar.JDayChooser;
+import java.text.MessageFormat;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.ResourceBundle;
 import javax.swing.JOptionPane;
 import javax.swing.JTextField;
 import org.apache.log4j.Logger;
@@ -1048,6 +1050,38 @@ public class MultiCalDialog extends javax.swing.JDialog {
         this.c3.setMinSelectableDate(d);
     }
 
+    /**
+     * Builds the confirmation text shown when the user picks a date that is not
+     * a workday, naming the date and the reason (Saturday, Sunday, holiday).
+     *
+     * @param date the selected date
+     * @param holiday whether the date is a public holiday for the current user
+     * @return the confirmation text, or null if the date is a regular workday
+     */
+    static String getNonWorkdayMessage(Date date, boolean holiday) {
+        Calendar c = Calendar.getInstance();
+        c.setTime(date);
+
+        String dayTypeKey;
+        switch (c.get(Calendar.DAY_OF_WEEK)) {
+            case Calendar.SATURDAY:
+                dayTypeKey = holiday ? "daytype.saturdayholiday" : "daytype.saturday";
+                break;
+            case Calendar.SUNDAY:
+                dayTypeKey = holiday ? "daytype.sundayholiday" : "daytype.sunday";
+                break;
+            default:
+                if (!holiday) {
+                    return null;
+                }
+                dayTypeKey = "daytype.holiday";
+        }
+
+        ResourceBundle bundle = ResourceBundle.getBundle("com/jdimension/jlawyer/client/components/MultiCalDialog");
+        return MessageFormat.format(bundle.getString("dlg.confirm.nonweekday"),
+                new SimpleDateFormat("dd.MM.yyyy").format(date), bundle.getString(dayTypeKey));
+    }
+
     private void selectDate(JDayChooser cal, Calendar c) {
         c.set(Calendar.DAY_OF_MONTH, cal.getDay());
         Date d = c.getTime();
@@ -1057,11 +1091,9 @@ public class MultiCalDialog extends javax.swing.JDialog {
             try {
 
                 boolean holiday = cu.isHolidayForCurrentUser(d);
-                if (c.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || c.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) {
-                    holiday = true;
-                }
+                String nonWorkdayMessage = getNonWorkdayMessage(d, holiday);
 
-                if (holiday) {
+                if (nonWorkdayMessage != null) {
 
                     Object[] options = {
                         "Ausgewählten Tag",
@@ -1072,7 +1104,7 @@ public class MultiCalDialog extends javax.swing.JDialog {
 
                     int response = JOptionPane.showOptionDialog(
                             this,
-                            java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/components/MultiCalDialog").getString("dlg.confirm.nonweekday"),
+                            nonWorkdayMessage,
                             java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/components/MultiCalDialog").getString("dlg.confirm.datecheck"),
                             JOptionPane.YES_NO_CANCEL_OPTION,
                             JOptionPane.QUESTION_MESSAGE,

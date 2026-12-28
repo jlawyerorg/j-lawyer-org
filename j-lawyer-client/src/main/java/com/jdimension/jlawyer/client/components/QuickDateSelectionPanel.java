@@ -766,11 +766,9 @@ public class QuickDateSelectionPanel extends javax.swing.JPanel {
             CalendarUtils cu = CalendarUtils.getInstance();
             try {
                 boolean holiday = cu.isHolidayForCurrentUser(c.getTime());
-                if (c.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || c.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) {
-                    holiday = true;
-                }
+                String nonWorkdayMessage = MultiCalDialog.getNonWorkdayMessage(c.getTime(), holiday);
 
-                if (holiday) {
+                if (nonWorkdayMessage != null) {
                     Object[] options = {
                         "Ausgewählten Tag",
                         "Abbrechen",
@@ -780,7 +778,7 @@ public class QuickDateSelectionPanel extends javax.swing.JPanel {
 
                     int response = JOptionPane.showOptionDialog(
                             this,
-                            java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/components/MultiCalDialog").getString("dlg.confirm.nonweekday"),
+                            nonWorkdayMessage,
                             java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/components/MultiCalDialog").getString("dlg.confirm.datecheck"),
                             JOptionPane.YES_NO_CANCEL_OPTION,
                             JOptionPane.QUESTION_MESSAGE,
