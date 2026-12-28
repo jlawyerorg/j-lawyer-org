@@ -635,6 +635,8 @@ export interface PartyTypeOption {
   /** CSS hex colour ('' when none). */
   color: string;
   placeHolder: boolean;
+  /** The party type's placeholder code (e.g. "MANDANT"), '' when none. */
+  placeHolderKey: string;
 }
 
 /** A contact search hit for the add-party picker (GET /v8/contacts/page). */

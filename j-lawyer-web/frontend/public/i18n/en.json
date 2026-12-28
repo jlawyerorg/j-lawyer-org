@@ -1347,7 +1347,7 @@
       "pickTemplate": "Please select a template first.",
       "analyzing": "Analysing template …",
       "noPlaceholders": "The template contains no placeholders.",
-      "placeholdersHint": "Values are filled in automatically from the case when the document is created. Only enter a value to override it.",
+      "placeholdersHint": "The values were taken from the case and can be changed before the document is created.",
       "auto": "automatic",
       "loadError": "Templates could not be loaded.",
       "analyzeError": "The template could not be analysed.",

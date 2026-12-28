@@ -66,7 +66,7 @@ interface DueDateDto {
 // GET /v4/calendars — configured calendars; `background` is a packed-RGB int colour.
 interface CalendarDto { id: string; displayName?: string; background?: number; }
 // GET /v1/cases/party/types — configured party types; `color` is a packed-RGB int colour.
-interface PartyTypeDto { id: string; name?: string; color?: number; }
+interface PartyTypeDto { id: string; name?: string; color?: number; placeHolder?: string; }
 // GET /v1/cases/{id}/documents/with-tags (dates as ISO strings, tags by name) or
 // GET /v8/cases/{id}/documents (dates as epoch ms, tags with values, extended metadata).
 interface DocDto {
@@ -801,7 +801,7 @@ export class CasesService {
     this.partyTypes$ ??= this.http.get<PartyTypeDto[]>(PARTY_TYPES).pipe(
       map((list) => (list ?? [])
         .filter((t) => t.name)
-        .map((t) => ({ name: t.name!, color: rgbHex(t.color), placeHolder: !!(t as { placeHolder?: boolean }).placeHolder }))),
+        .map((t) => ({ name: t.name!, color: rgbHex(t.color), placeHolder: !!t.placeHolder, placeHolderKey: (t.placeHolder ?? '').trim() }))),
       catchError(() => of([])),
       shareReplay(1),
     );
@@ -1140,7 +1140,9 @@ function toDetail(
   documents: DocDto[], rootFolder: FolderDto | null,
   calendarColors: Map<string, string>, partyTypeColors: Map<string, string>,
 ): CaseDetail {
-  const mappedDue = (dueDates ?? []).map((d) => toDueDate(d, calendarColors, docLinks));
+  // newest first (as in the desktop case view); entries without a date go last
+  const mappedDue = (dueDates ?? []).map((d) => toDueDate(d, calendarColors, docLinks))
+    .sort((a, b) => (a.dueDate === b.dueDate ? 0 : !a.dueDate ? 1 : !b.dueDate ? -1 : a.dueDate < b.dueDate ? 1 : -1));
   const archived = !!dto.archived;
   return {
     id: dto.id,

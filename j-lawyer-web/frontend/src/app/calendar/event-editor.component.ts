@@ -154,7 +154,7 @@ const REMINDER_OPTIONS: { value: number; key: string }[] = [
         <div class="row">
           <label class="fld">
             <span class="lbl">{{ 'kalender.editor.assignee' | transloco }}</span>
-            <select [ngModel]="assignee()" (ngModelChange)="assignee.set($event)">
+            <select [ngModel]="assignee()" (ngModelChange)="onAssignee($event)">
               <option value="">{{ 'kalender.editor.assigneeNone' | transloco }}</option>
               @for (u of assigneeOptions(); track u.principalId) {
                 <option [value]="u.principalId">{{ u.displayName }}</option>
@@ -364,6 +364,8 @@ export class EventEditorComponent implements OnInit {
   protected readonly description = signal('');
   protected readonly location = signal('');
   protected readonly assignee = signal('');
+  /** Set once the user picks an assignee by hand; stops the automatic default from overriding it. */
+  private assigneeTouched = false;
   protected readonly beginDateStr = signal('');
   protected readonly endDateStr = signal('');
   protected readonly startTime = signal('09:00');
@@ -388,6 +390,22 @@ export class EventEditorComponent implements OnInit {
       if (!this.event() && list.length && !this.calendarId()) {
         const preferred = this.presetTimed() ? list.find((c) => c.eventType === 'event') : undefined;
         this.calendarId.set((preferred ?? list[0]).id);
+      }
+    });
+    // Default assignee for a new entry, as in the desktop NewEventPanel.setDefaultAssignee():
+    // the case's lawyer for deadlines (Fristen), otherwise its assistant. Re-applied when the
+    // calendar type or the case changes, until the user picks an assignee by hand.
+    effect(() => {
+      if (this.event()) {
+        return;
+      }
+      const c = this.presetCase() ?? this.selectedCase();
+      const deadline = this.cal.calendars().find((x) => x.id === this.calendarId())?.eventType === 'respite';
+      const lawyer = c?.lawyer?.trim() ?? '';
+      const assistant = c?.assistant?.trim() ?? '';
+      const def = deadline && lawyer ? lawyer : assistant;
+      if (!this.assigneeTouched) {
+        this.assignee.set(def);
       }
     });
   }
@@ -529,6 +547,11 @@ export class EventEditorComponent implements OnInit {
         error: () => { if (seq === this.searchSeq) { this.caseResults.set([]); } },
       });
     }, 250);
+  }
+
+  protected onAssignee(value: string): void {
+    this.assigneeTouched = true;
+    this.assignee.set(value);
   }
 
   protected pickCase(c: CaseRef): void {

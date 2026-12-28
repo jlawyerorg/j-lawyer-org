@@ -78,6 +78,10 @@ export interface CaseRef {
   id: string;
   fileNumber: string;
   name: string;
+  /** The case's lawyer (principal id), when known — default assignee for deadlines. */
+  lawyer?: string;
+  /** The case's assistant (principal id), when known — default assignee for other entries. */
+  assistant?: string;
 }
 
 /** A user that can be assigned responsibility for an entry (login-enabled users). */

@@ -1347,7 +1347,7 @@
       "pickTemplate": "Bitte zuerst eine Vorlage auswählen.",
       "analyzing": "Analysiere Dokumentvorlage …",
       "noPlaceholders": "Die Vorlage enthält keine Platzhalter.",
-      "placeholdersHint": "Die Werte werden beim Erstellen automatisch aus der Akte ermittelt. Nur ausfüllen, um einen Wert zu überschreiben.",
+      "placeholdersHint": "Die Werte wurden aus der Akte ermittelt und können vor dem Erstellen geändert werden.",
       "auto": "automatisch",
       "loadError": "Vorlagen konnten nicht geladen werden.",
       "analyzeError": "Die Vorlage konnte nicht analysiert werden.",

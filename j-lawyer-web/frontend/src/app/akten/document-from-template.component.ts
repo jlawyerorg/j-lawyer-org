@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, ou
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
-import { firstValueFrom } from 'rxjs';
+import { catchError, firstValueFrom, map, Observable, throwError } from 'rxjs';
 import { IconComponent } from '../shared/icon.component';
-import { DocumentNameTemplate } from './case.models';
+import { DocumentNameTemplate, Party, PartyTypeOption } from './case.models';
 import { CasesService } from './cases.service';
 import { FolderOption } from './document-actions.component';
 import { baseMeta } from './document-actions.util';
@@ -18,10 +18,12 @@ export interface DocumentFromTemplateResult {
   openPreview: boolean;
 }
 
-/** One placeholder row: the key as returned by the server plus the (optional) override typed by the user. */
+/** One placeholder row: the key, the value resolved from the case and the (possibly edited) value. */
 interface PlaceholderRow {
   key: string;
   label: string;
+  /** The value the server fills in when it is not overridden ('' when unknown). */
+  resolved: string;
   value: string;
 }
 
@@ -34,8 +36,9 @@ const EXT_RE = /\.(docx?|dotx?|odt|ott|rtf|xlsx?|ods|pptx?|odp|pdf|txt|html?|eml
  * "Benennungsschema" applied server-side), optionally override placeholder values, choose the
  * target folder within the case and create the document. Optionally converts the result to PDF.
  *
- * The v6 REST API only returns placeholder KEYS (no resolved values), so the dialog lists the keys
- * with an input each; an empty input means "fill automatically from the case".
+ * The placeholder values are prefilled with what the server resolves from the case
+ * (GET /v8/templates/…/values); only values the user changed are sent as overrides. Against an
+ * older server without that endpoint the dialog falls back to the keys only (empty = automatic).
  */
 @Component({
   selector: 'jl-document-from-template',
@@ -238,6 +241,7 @@ export class DocumentFromTemplateComponent implements OnInit {
   private readonly templatesApi = inject(TemplatesService);
   private readonly cases = inject(CasesService);
   private readonly transloco = inject(TranslocoService);
+  private partyTypes: PartyTypeOption[] = [];
 
   readonly caseId = input.required<string>();
   /** The case's document folders (flattened tree) for the target-folder picker. */
@@ -246,6 +250,8 @@ export class DocumentFromTemplateComponent implements OnInit {
   readonly initialFolderId = input('');
   /** Names of the documents already in the case, to warn about duplicates before the server rejects them. */
   readonly existingNames = input<string[]>([]);
+  /** The case's parties — their names replace the party-type codes (e.g. MANDANT) in the suggested file name. */
+  readonly parties = input<Party[]>([]);
 
   readonly created = output<DocumentFromTemplateResult>();
   readonly closed = output<void>();
@@ -312,6 +318,10 @@ export class DocumentFromTemplateComponent implements OnInit {
 
   ngOnInit(): void {
     this.targetFolder.set(this.initialFolderId() ?? '');
+    this.cases.partyTypes().subscribe((types) => {
+      this.partyTypes = types;
+      if (this.template()) { this.suggestName(this.selectionSeq); }
+    });
     this.cases.documentNameTemplates().subscribe((rows) => {
       this.nameTemplates.set(rows);
       // "" (default option) means the server's default template; preselect it explicitly when known
@@ -370,10 +380,11 @@ export class DocumentFromTemplateComponent implements OnInit {
 
     this.placeholders.set([]);
     this.placeholdersLoading.set(true);
-    this.templatesApi.placeholders(this.folder(), name, this.caseId()).subscribe({
-      next: (keys) => {
+    this.loadPlaceholders(this.folder(), name, this.caseId()).subscribe({
+      next: (rows) => {
         if (seq !== this.selectionSeq) { return; }
-        this.placeholders.set(keys.map((key) => ({ key, label: key.replace(/^\{\{|\}\}$/g, ''), value: '' })));
+        this.placeholders.set(rows.map(({ placeHolderKey: key, placeHolderValue: v }) =>
+          ({ key, label: key.replace(/^\{\{|\}\}$/g, ''), resolved: v ?? '', value: v ?? '' })));
         this.placeholdersLoading.set(false);
       },
       error: (e: HttpErrorResponse) => {
@@ -382,6 +393,16 @@ export class DocumentFromTemplateComponent implements OnInit {
         this.error.set(this.msg('akten.fromTemplate.analyzeError', e));
       },
     });
+  }
+
+  /** Placeholders with resolved values; falls back to the keys only when the v8 endpoint is missing (404/405). */
+  private loadPlaceholders(folder: string, template: string, caseId: string): Observable<TemplatePlaceholderValue[]> {
+    return this.templatesApi.placeholderValues(folder, template, caseId).pipe(
+      catchError((e: HttpErrorResponse) => (e.status === 404 || e.status === 405)
+        ? this.templatesApi.placeholders(folder, template, caseId).pipe(
+          map((keys) => keys.map((placeHolderKey) => ({ placeHolderKey, placeHolderValue: '' }))))
+        : throwError(() => e)),
+    );
   }
 
   protected selectNameTemplate(id: string): void {
@@ -398,9 +419,30 @@ export class DocumentFromTemplateComponent implements OnInit {
       if (seq !== this.selectionSeq) { return; }
       let n = name || tpl;
       if (ext) { n = n.split(`.${ext}`).join(''); }
+      n = this.replacePartyCodes(n);
       this.fileName.set(sanitize(n));
       this.nameLoading.set(false);
     });
+  }
+
+  /**
+   * Replaces bare party-type codes (e.g. "MANDANT", "GEGNER") in a name with the name of the first
+   * party of that type — as the desktop AddDocumentFromTemplateDialog does after applying the
+   * naming scheme. Longest codes first so that "ANWALT2" is not hit by "ANWALT".
+   */
+  private replacePartyCodes(name: string): string {
+    const parties = this.parties();
+    const types = this.partyTypes
+      .filter((t) => t.placeHolderKey)
+      .sort((a, b) => b.placeHolderKey.length - a.placeHolderKey.length);
+    let n = name;
+    for (const t of types) {
+      const party = parties.find((p) => p.involvementType === t.name && p.contact);
+      if (party && n.includes(t.placeHolderKey)) {
+        n = n.split(t.placeHolderKey).join(removeUmlauts(party.contact));
+      }
+    }
+    return n;
   }
 
   protected setOverride(index: number, value: string): void {
@@ -418,8 +460,9 @@ export class DocumentFromTemplateComponent implements OnInit {
     if (!this.canCreate()) { return; }
     const caseId = this.caseId();
     const name = sanitize(this.fileName().trim());
+    // only what the user changed; everything else the server resolves itself (as shown)
     const overrides: TemplatePlaceholderValue[] = this.placeholders()
-      .filter((p) => p.value.trim() !== '')
+      .filter((p) => p.value !== p.resolved && (p.resolved !== '' || p.value.trim() !== ''))
       .map((p) => ({ placeHolderKey: p.key, placeHolderValue: p.value }));
 
     this.error.set(null);
@@ -484,6 +527,12 @@ export class DocumentFromTemplateComponent implements OnInit {
 /** Characters that cannot be part of a file name (and would break the URL path segment). */
 function sanitize(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, '_');
+}
+
+/** German umlauts and ß spelled out, as the desktop's StringUtils.removeSonderzeichen does for file names. */
+function removeUmlauts(s: string): string {
+  return s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
+    .replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss');
 }
 
 function readLastFolder(): string | null {

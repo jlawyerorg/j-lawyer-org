@@ -634,7 +634,7 @@ interface TimesheetView extends CaseTimesheet {
                 }
                 @if (templateDocDialog()) {
                   <jl-document-from-template [caseId]="c.id" [folders]="docFolderOptions()" [initialFolderId]="uploadTargetFolderId()"
-                                             [existingNames]="docNameList()"
+                                             [existingNames]="docNameList()" [parties]="c.parties"
                                              (created)="onDocFromTemplate($event)" (closed)="templateDocDialog.set(false)" />
                 }
                 @if (msgDialogDoc(); as mdoc) {
@@ -1553,7 +1553,7 @@ export class AktenComponent {
   /** The selected case as a {@link CaseRef} for the event editor's preset (locked) case. */
   protected readonly presetCaseRef = computed<CaseRef | null>(() => {
     const c = this.selected();
-    return c ? { id: c.id, fileNumber: c.fileNumber, name: c.name } : null;
+    return c ? { id: c.id, fileNumber: c.fileNumber, name: c.name, lawyer: c.lawyer, assistant: c.assistant } : null;
   });
 
   private autoSelected = false;

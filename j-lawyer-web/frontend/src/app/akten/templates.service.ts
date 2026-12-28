@@ -4,6 +4,7 @@ import { map, Observable } from 'rxjs';
 import { API_ROOT } from '../core/api';
 
 const TEMPLATES_V6 = `${API_ROOT}/v6/templates/documents`;
+const TEMPLATES_V8 = `${API_ROOT}/v8/templates/documents`;
 
 /** A placeholder override sent when creating a document (RestfulPlaceholderV6). */
 export interface TemplatePlaceholderValue {
@@ -46,6 +47,16 @@ export class TemplatesService {
    */
   placeholders(folder: string, template: string, caseId: string): Observable<string[]> {
     return this.http.get<string[]>(`${TEMPLATES_V6}/${seg(folder)}/${seg(template)}/${seg(caseId)}`)
+      .pipe(map((rows) => rows ?? []));
+  }
+
+  /**
+   * The placeholders of a template WITH the values they resolve to for the case — the same values
+   * {@link create} fills in without overrides (GET /v8/templates/documents/{folder}/{template}/{caseId}/values).
+   * Keys carry the curly braces; non-text values (tables) come back empty.
+   */
+  placeholderValues(folder: string, template: string, caseId: string): Observable<TemplatePlaceholderValue[]> {
+    return this.http.get<TemplatePlaceholderValue[]>(`${TEMPLATES_V8}/${seg(folder)}/${seg(template)}/${seg(caseId)}/values`)
       .pipe(map((rows) => rows ?? []));
   }
 

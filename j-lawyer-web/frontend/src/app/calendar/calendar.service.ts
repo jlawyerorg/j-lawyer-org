@@ -29,7 +29,7 @@ interface CalendarSetupDto {
 
 /** Wire shape of GET /v8/cases/page (only the fields the picker needs). */
 interface CasePageDto {
-  items: { id: string; fileNumber: string; name: string }[];
+  items: { id: string; fileNumber: string; name: string; lawyer?: string; assistant?: string }[];
 }
 
 /** Wire shape of GET /v6/security/users (only the fields the assignee picker needs). */
@@ -237,7 +237,9 @@ export class CalendarService {
   searchCases(query: string): Observable<CaseRef[]> {
     const params = new HttpParams().set('q', query).set('offset', 0).set('limit', 8);
     return this.http.get<CasePageDto>(`${CASES_V8}/page`, { params }).pipe(
-      map((page) => (page?.items ?? []).map((i) => ({ id: i.id, fileNumber: i.fileNumber, name: i.name }))),
+      map((page) => (page?.items ?? []).map((i) => ({
+        id: i.id, fileNumber: i.fileNumber, name: i.name, lawyer: i.lawyer ?? '', assistant: i.assistant ?? '',
+      }))),
     );
   }
 
