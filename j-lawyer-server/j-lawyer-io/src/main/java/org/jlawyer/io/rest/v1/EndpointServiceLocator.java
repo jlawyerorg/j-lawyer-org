@@ -751,6 +751,7 @@ public class EndpointServiceLocator extends Application
         s.add(org.jlawyer.io.rest.v8.EnforcementEndpointV8.class);
         s.add(org.jlawyer.io.rest.v8.ClaimLedgerEndpointV8.class);
         s.add(org.jlawyer.io.rest.v8.TemplatesEndpointV8.class);
+        s.add(org.jlawyer.io.rest.v8.EmailEndpointV8.class);
         return s;
     }
 }

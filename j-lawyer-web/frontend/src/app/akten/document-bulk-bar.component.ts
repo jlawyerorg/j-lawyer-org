@@ -29,6 +29,12 @@ type BulkDialog = 'date' | 'move' | 'label';
       <button type="button" class="ba" (click)="download.emit()">
         <jl-icon name="download" [size]="15" /> {{ 'akten.docs.download' | transloco }}
       </button>
+      <button type="button" class="ba" (click)="sendEmail.emit()" [disabled]="busy()">
+        <jl-icon name="mail" [size]="15" /> {{ 'akten.docs.bulk.sendEmail' | transloco }}
+      </button>
+      <button type="button" class="ba" (click)="sendBea.emit()" [disabled]="busy()">
+        <jl-icon name="shield" [size]="15" /> {{ 'akten.docs.bulk.sendBea' | transloco }}
+      </button>
 
       <div class="wrap">
         <button type="button" class="ba" [class.on]="menu()" (click)="menu.set(!menu())" [disabled]="busy()">
@@ -174,6 +180,10 @@ export class DocumentBulkBarComponent {
   readonly download = output<void>();
   /** Opens the bulk "Eigenschaften" dialog (title, keywords, received date, correspondent). */
   readonly properties = output<void>();
+  /** Send the selected documents as e-mail attachments (desktop: "per E-Mail senden"). */
+  readonly sendEmail = output<void>();
+  /** Send the selected documents via beA. */
+  readonly sendBea = output<void>();
 
   private readonly cases = inject(CasesService);
   private readonly transloco = inject(TranslocoService);

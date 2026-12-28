@@ -107,3 +107,4 @@
   .cmp-row { flex-wrap: wrap; }
   .cmp-row > label { width: 100%; }
 }
+.cmp-hints { border-style: dashed; }

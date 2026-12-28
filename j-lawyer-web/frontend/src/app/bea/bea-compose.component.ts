@@ -1,12 +1,22 @@
 import {
   ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output, signal,
 } from '@angular/core';
-import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin, of, Subject } from 'rxjs';
+import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
 import { BeaService } from './bea.service';
 import { BeaComposeMode, BeaIdentity, BeaListItem, BeaMessage, BeaSendRequest } from './bea.models';
+import { CasesService } from '../akten/cases.service';
+import { CaseOverview } from '../akten/case.models';
+import { SendFilingComponent } from '../akten/send-filing.component';
+import { fileSentMessage } from '../akten/send-filing.util';
+import { beaOrigin } from '../akten/document-origin.util';
+import { CaseRef, EventDraft } from '../calendar/calendar.models';
+import { CalendarService } from '../calendar/calendar.service';
+import { EventEditorComponent } from '../calendar/event-editor.component';
+import { DocumentContentService } from '../shared/document-content.service';
 
 /** A recipient chosen for the message: a Safe-ID plus a readable label. */
 interface Recipient { safeId: string; label: string; }
@@ -23,7 +33,7 @@ interface OutAttachment { name: string; content: string; size: number; }
   selector: 'jl-bea-compose',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule, IconComponent],
+  imports: [TranslocoModule, IconComponent, SendFilingComponent, EventEditorComponent],
   template: `
     <div class="cmp-backdrop" (click)="tryClose()"></div>
     <div class="cmp-dialog" role="dialog" aria-modal="true">
@@ -40,6 +50,40 @@ interface OutAttachment { name: string; content: string; size: number; }
           <span class="cmp-static"><jl-icon name="shield" [size]="13" /> {{ senderLabel() }}</span>
         </div>
 
+        <!-- Case: filing target (and Aktenzeichen of the sender) -->
+        <div class="cmp-row">
+          <label>{{ 'beaCompose.case' | transloco }}</label>
+          @if (fileCase(); as c) {
+            <span class="cmp-chip">
+              <jl-icon name="cases" [size]="12" />
+              <span class="cmp-chip-label">{{ c.fileNumber }} {{ c.name }}</span>
+              <button type="button" class="cmp-chip-x" [disabled]="sending() || done()" (click)="fileCase.set(null)"
+                      [attr.aria-label]="'beaCompose.changeCase' | transloco">✕</button>
+            </span>
+          } @else {
+            <div class="cmp-search">
+              <input type="search" [value]="caseTerm()" (input)="onCaseSearch($event)" (blur)="caseResults.set([])"
+                     [placeholder]="'beaCompose.casePlaceholder' | transloco" autocomplete="off" />
+              @if (caseResults().length) {
+                <ul class="cmp-results">
+                  @for (r of caseResults(); track r.id) {
+                    <li (mousedown)="$event.preventDefault()" (click)="pickCase(r)">
+                      <span class="cmp-res-name">{{ r.fileNumber }} {{ r.name }}</span>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </div>
+        @if (fileCase(); as c) {
+          <div class="cmp-row">
+            <label>{{ 'sendFiling.label' | transloco }}</label>
+            <jl-send-filing [caseId]="c.id" [disabled]="sending() || done()"
+                            [(file)]="fileToCase" [(folderId)]="fileFolderId" [(followUp)]="followUp" />
+          </div>
+        }
+
         <!-- Recipient -->
         <div class="cmp-row cmp-recip">
           <label>{{ 'beaCompose.to' | transloco }}</label>
@@ -52,6 +96,16 @@ interface OutAttachment { name: string; content: string; size: number; }
             </span>
           } @else {
             <div class="cmp-search">
+              @if (recipientHints().length) {
+                <ul class="cmp-results cmp-hints">
+                  @for (h of recipientHints(); track h.safeId) {
+                    <li (click)="pickRecipient({ safeId: h.safeId, displayName: h.label })">
+                      <span class="cmp-res-name">{{ h.label }}</span>
+                      <span class="cmp-res-id">{{ h.safeId }}</span>
+                    </li>
+                  }
+                </ul>
+              }
               <div class="cmp-search-fields">
                 <input type="text" [value]="qName()" (input)="qName.set($any($event.target).value)"
                        (keydown.enter)="searchRecipients()" [placeholder]="'beaCompose.searchName' | transloco" />
@@ -130,9 +184,14 @@ interface OutAttachment { name: string; content: string; size: number; }
         }
 
         @if (error()) { <p class="cmp-error">{{ error() }}</p> }
+        @if (done() && filingError()) { <p class="cmp-error">{{ filingError() }}</p> }
       </div>
 
       <footer class="cmp-foot">
+        @if (done()) {
+          <span class="cmp-spacer"></span>
+          <button type="button" class="btn-primary" (click)="sent.emit()">{{ 'beaCompose.close' | transloco }}</button>
+        } @else {
         <label class="cmp-attach-btn" [class.disabled]="sending()">
           <jl-icon name="paperclip" [size]="15" />
           <span>{{ 'beaCompose.attach' | transloco }}</span>
@@ -149,19 +208,34 @@ interface OutAttachment { name: string; content: string; size: number; }
           <jl-icon name="send" [size]="15" />
           <span>{{ (sending() ? 'beaCompose.sending' : 'beaCompose.send') | transloco }}</span>
         </button>
+        }
       </footer>
     </div>
+    @if (followupOpen()) {
+      <jl-event-editor [presetCase]="followupCase()" (save)="onFollowupSave($event)" (close)="onFollowupClosed()" />
+    }
   `,
   styleUrl: './bea-compose.component.css',
 })
 export class BeaComposeComponent implements OnInit {
   private readonly api = inject(BeaService);
   private readonly transloco = inject(TranslocoService);
+  private readonly cases = inject(CasesService);
+  private readonly calendar = inject(CalendarService);
+  private readonly docContent = inject(DocumentContentService);
 
   readonly senderSafeId = input.required<string>();
   readonly senderLabel = input.required<string>();
   readonly mode = input.required<BeaComposeMode>();
   readonly seed = input<BeaMessage | null>(null);
+  /** Case to preselect (send from a case): the message is filed into it, its file number is the sender reference. */
+  readonly presetCase = input<CaseRef | null>(null);
+  /** Folder of {@link presetCase} the sent message is filed into ('' = root). */
+  readonly presetFolderId = input('');
+  /** Case documents to attach (loaded on open). */
+  readonly presetDocuments = input<{ id: string; name: string }[]>([]);
+  /** Safe-IDs offered as one-click recipients (e.g. the case's parties). */
+  readonly recipientHints = input<{ safeId: string; label: string }[]>([]);
 
   readonly sent = output<void>();
   readonly draftSaved = output<void>();
@@ -182,6 +256,33 @@ export class BeaComposeComponent implements OnInit {
   protected readonly savingDraft = signal(false);
   protected readonly loadingAtt = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  /** Filing into a case + follow-up after sending. */
+  protected readonly fileCase = signal<CaseRef | null>(null);
+  protected readonly caseTerm = signal('');
+  protected readonly caseResults = signal<CaseOverview[]>([]);
+  private readonly caseSearch$ = new Subject<string>();
+  protected readonly fileToCase = signal(true);
+  protected readonly fileFolderId = signal('');
+  protected readonly followUp = signal(false);
+  protected readonly done = signal(false);
+  protected readonly filingError = signal<string | null>(null);
+  protected readonly followupOpen = signal(false);
+
+  /** The full preset case (lawyer/assistant for the default assignee) if still selected. */
+  protected readonly followupCase = computed(() => {
+    const c = this.fileCase();
+    const p = this.presetCase();
+    return p && c && p.id === c.id ? p : c;
+  });
+
+  constructor() {
+    this.caseSearch$.pipe(
+      debounceTime(220),
+      switchMap((q) => q.length < 2 ? of([] as CaseOverview[]) : this.cases.searchCases(q, 10)),
+      takeUntilDestroyed(),
+    ).subscribe((rows) => this.caseResults.set(rows));
+  }
 
   // recipient search
   protected readonly qName = signal('');
@@ -208,6 +309,13 @@ export class BeaComposeComponent implements OnInit {
 
   ngOnInit(): void {
     this.api.messagePriorities().subscribe((p) => this.priorities.set(p));
+    const pc = this.presetCase();
+    if (pc) {
+      this.fileCase.set(pc);
+      this.referenceNumber.set(pc.fileNumber);
+    }
+    this.fileFolderId.set(this.presetFolderId());
+    this.loadPresetDocuments();
 
     const seed = this.seed();
     const mode = this.mode();
@@ -246,7 +354,7 @@ export class BeaComposeComponent implements OnInit {
     });
   }
 
-  protected pickRecipient(id: BeaIdentity): void {
+  protected pickRecipient(id: Pick<BeaIdentity, 'safeId' | 'displayName'>): void {
     this.recipient.set({ safeId: id.safeId, label: id.displayName || id.safeId });
     this.results.set([]);
     this.searched.set(false);
@@ -257,7 +365,40 @@ export class BeaComposeComponent implements OnInit {
     this.recipient.set(null);
   }
 
+  // ----- case -----
+
+  protected onCaseSearch(ev: Event): void {
+    const v = (ev.target as HTMLInputElement).value;
+    this.caseTerm.set(v);
+    this.caseSearch$.next(v.trim());
+  }
+
+  protected pickCase(c: CaseOverview): void {
+    this.fileCase.set({ id: c.id, fileNumber: c.fileNumber, name: c.name });
+    this.fileFolderId.set('');
+    this.caseTerm.set('');
+    this.caseResults.set([]);
+    if (!this.referenceNumber().trim()) { this.referenceNumber.set(c.fileNumber); }
+  }
+
   // ----- attachments -----
+
+  /** Fetches the preset case documents and adds them as attachments. */
+  private loadPresetDocuments(): void {
+    const docs = this.presetDocuments();
+    if (!docs.length) { return; }
+    this.loadingAtt.set(true);
+    forkJoin(docs.map((d) => this.docContent.content(d.id).pipe(
+      map((c) => ({ d, b64: c?.base64content ?? '' })),
+      catchError(() => of({ d, b64: '' }))))).subscribe((rows) => {
+      const ok = rows.filter((r) => r.b64);
+      const failed = rows.filter((r) => !r.b64).map((r) => r.d.name);
+      this.attachments.update((list) => [...list,
+        ...ok.map((r) => ({ name: r.d.name, content: r.b64, size: Math.floor(r.b64.length * 3 / 4) }))]);
+      this.loadingAtt.set(false);
+      if (failed.length) { this.error.set(this.transloco.translate('compose.attLoadError', { names: failed.join(', ') })); }
+    });
+  }
 
   private loadForwardedAttachments(seed: BeaMessage): void {
     const atts = (seed.attachments ?? []).filter((a) => !a.technicalAttachment);
@@ -317,10 +458,57 @@ export class BeaComposeComponent implements OnInit {
     if (this.sending() || !this.recipient() || !this.canSend()) { return; }
     this.error.set(null);
     this.sending.set(true);
-    this.api.sendMessage(this.senderSafeId(), this.buildRequest()).subscribe({
-      next: () => { this.sending.set(false); this.sent.emit(); },
+    const req = this.buildRequest();
+    const rcpt = this.recipient()!;
+    this.api.sendMessage(this.senderSafeId(), req).subscribe({
+      next: (msg) => {
+        const target = this.fileCase();
+        if (target && this.fileToCase()) { this.fileSent(target, req, rcpt, msg); } else { this.sending.set(false); this.afterSent(); }
+      },
       error: () => { this.sending.set(false); this.error.set(this.transloco.translate('beaCompose.error')); },
     });
+  }
+
+  /** Exports the sent message (.bea) and files it into the case; a failure there is only reported. */
+  private fileSent(target: CaseRef, req: BeaSendRequest, rcpt: Recipient, msg: BeaMessage): void {
+    const own = this.senderSafeId();
+    const origin = beaOrigin(req.subject, new Date().toISOString(), own, this.senderLabel(),
+      [{ name: rcpt.label, safeId: rcpt.safeId }], own);
+    const fail = () => {
+      this.sending.set(false);
+      this.filingError.set(this.transloco.translate('compose.fileError', { fileNumber: target.fileNumber }));
+      this.afterSent();
+    };
+    if (!msg?.id) { fail(); return; }
+    this.api.exportMessage(own, msg.id).pipe(
+      switchMap((exp) => exp.contentBase64
+        ? fileSentMessage(this.cases, target.id, this.fileFolderId(), req.subject, 'beA', '.bea', exp.contentBase64, origin)
+        : of(null)),
+    ).subscribe({
+      next: (id) => { if (!id) { fail(); return; } this.sending.set(false); this.afterSent(); },
+      error: fail,
+    });
+  }
+
+  private afterSent(): void {
+    this.done.set(true);
+    if (this.fileCase() && this.followUp()) { this.followupOpen.set(true); return; }
+    if (!this.filingError()) { this.sent.emit(); }
+  }
+
+  protected onFollowupSave(draft: EventDraft): void {
+    this.calendar.save(draft).subscribe({
+      next: () => this.onFollowupClosed(),
+      error: () => {
+        this.filingError.set([this.filingError(), this.transloco.translate('sendFiling.followUpError')].filter(Boolean).join(' '));
+        this.followupOpen.set(false);
+      },
+    });
+  }
+
+  protected onFollowupClosed(): void {
+    this.followupOpen.set(false);
+    if (!this.filingError()) { this.sent.emit(); }
   }
 
   protected saveDraft(): void {
@@ -338,7 +526,8 @@ export class BeaComposeComponent implements OnInit {
   }
 
   protected tryClose(): void {
-    if (this.sending()) { return; }
+    if (this.sending() || this.followupOpen()) { return; }
+    if (this.done()) { this.sent.emit(); return; }
     this.closed.emit();
   }
 
