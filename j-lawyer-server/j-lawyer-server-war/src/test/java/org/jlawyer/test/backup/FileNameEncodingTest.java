@@ -663,112 +663,81 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 package org.jlawyer.test.backup;
 
 import java.io.File;
-import java.util.Iterator;
-import java.util.List;
-import junit.framework.Assert;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Set;
+import java.util.TreeSet;
 import net.lingala.zip4j.core.ZipFile;
-import net.lingala.zip4j.exception.ZipException;
 import net.lingala.zip4j.model.FileHeader;
 import net.lingala.zip4j.model.UnzipParameters;
 import net.lingala.zip4j.model.ZipParameters;
 import net.lingala.zip4j.util.Zip4jConstants;
-import org.apache.tika.parser.txt.CharsetDetector;
-import org.junit.After;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import static org.junit.Assert.*;
 
 /**
+ * File names with umlauts have to survive the encrypted backup archive.
  *
  * @author jens
  */
 public class FileNameEncodingTest {
 
-    public FileNameEncodingTest() {
-    }
+    private static final String PASSWORD = "dummy";
 
-    @BeforeClass
-    public static void setUpClass() {
-    }
+    // escaped, so that the test does not depend on the encoding of the source file
+    private static final String[] FILE_NAMES = {
+        "Vollmacht.odt",
+        "K\u00fcndigung M\u00fcller.odt",
+        "\u00c4nderung \u00d6lpreis \u00dcbersicht.docx",
+        "Stra\u00dfe 5 \u00a7 242.txt"
+    };
 
-    @AfterClass
-    public static void tearDownClass() {
-    }
-
-    @Before
-    public void setUp() {
-    }
-
-    @After
-    public void tearDown() {
-    }
+    @Rule
+    public TemporaryFolder folder = new TemporaryFolder();
 
     @Test
-    public void testZip4JFileNameEncoding() {
+    public void testZip4JFileNameEncoding() throws Exception {
 
-        String dataDir = "/home/jens/dev/projects/j-lawyer-data/templates";
-        String backupDir = "/tmp/" + System.currentTimeMillis();
-        new File(backupDir).mkdirs();
-        String zipFilePath = backupDir.toString() + System.getProperty("file.separator") + "testbackup.zip";
+        File dataDir = this.folder.newFolder("data");
+        File extractDir = this.folder.newFolder("extracted");
+        File archive = new File(this.folder.getRoot(), "testbackup.zip");
 
         // ZIPPING
-        try {
+        Set<String> expected = new TreeSet<>();
+        ZipFile zipFile = new ZipFile(archive);
+        for (String name : FILE_NAMES) {
+            File file = new File(dataDir, name);
+            Files.write(file.toPath(), name.getBytes(StandardCharsets.UTF_8));
+            expected.add(name);
 
-            ZipFile zipFile = new ZipFile(zipFilePath);
-            //zipFile.setFileNameCharset("UTF-8");
-
-            for (File file : new File(dataDir).listFiles()) {
-
-                if (!file.isDirectory()) { // we only zip files, not directories
-
-                    ZipParameters relFolderParams = new ZipParameters();
-                    relFolderParams.setCompressionMethod(Zip4jConstants.COMP_DEFLATE); // set compression method to deflate compression
-                    relFolderParams.setCompressionLevel(Zip4jConstants.DEFLATE_LEVEL_NORMAL);
-                    relFolderParams.setEncryptFiles(true);
-                    relFolderParams.setEncryptionMethod(Zip4jConstants.ENC_METHOD_AES);
-                    relFolderParams.setAesKeyStrength(Zip4jConstants.AES_STRENGTH_256);
-                    relFolderParams.setPassword("dummy");
-                    
-
-                    zipFile.addFile(file, relFolderParams);
-                    
-
-                }
-            }
-        } catch (Throwable t) {
-            t.printStackTrace();
-            Assert.fail();
+            ZipParameters params = new ZipParameters();
+            params.setCompressionMethod(Zip4jConstants.COMP_DEFLATE);
+            params.setCompressionLevel(Zip4jConstants.DEFLATE_LEVEL_NORMAL);
+            params.setEncryptFiles(true);
+            params.setEncryptionMethod(Zip4jConstants.ENC_METHOD_AES);
+            params.setAesKeyStrength(Zip4jConstants.AES_STRENGTH_256);
+            params.setPassword(PASSWORD);
+            zipFile.addFile(file, params);
         }
 
         // UNZIPPING
-        try {
-            String extractDir=backupDir + "/extracted";
-            new File(extractDir).mkdirs();
-            ZipFile zipFile = new ZipFile(zipFilePath);
-            if (zipFile.isEncrypted()) {
-                zipFile.setPassword("dummy");
-            }
-            //zipFile.extractAll(targetDir);
+        zipFile = new ZipFile(archive);
+        assertTrue(zipFile.isEncrypted());
+        zipFile.setPassword(PASSWORD);
+        zipFile.setFileNameCharset("UTF-8");
 
-            UnzipParameters param = new UnzipParameters();
-            //zipFile.setFileNameCharset("ISO8859-15");
-            zipFile.setFileNameCharset("UTF-8");
-            List list = zipFile.getFileHeaders();
-
-            for (Iterator iterator = list.iterator(); iterator.hasNext();) {
-                FileHeader fh = (FileHeader) iterator.next();
-                //byte[] b = fh.getFileName().getBytes("ISO8859-1");
-                byte[] b = fh.getFileName().getBytes("UTF-8");
-                String fName = new String(b, "UTF-8");
-                System.out.println("Extracting " + fName);
-                zipFile.extractFile(fh, extractDir, param, fName);
-            }
-        } catch (Throwable t) {
-            t.printStackTrace();
-            Assert.fail();
+        Set<String> actual = new TreeSet<>();
+        for (Object header : zipFile.getFileHeaders()) {
+            FileHeader fh = (FileHeader) header;
+            actual.add(fh.getFileName());
+            zipFile.extractFile(fh, extractDir.getPath(), new UnzipParameters(), fh.getFileName());
         }
 
+        assertEquals(expected, actual);
+        for (String name : FILE_NAMES) {
+            assertEquals(name, new String(Files.readAllBytes(new File(extractDir, name).toPath()), StandardCharsets.UTF_8));
+        }
     }
 }

@@ -4,7 +4,7 @@
 - [x] 1.3 Laufzeit: Assertions von XmlBeans in Surefire abschalten (Gesamtlauf danach 1:29 min); verbliebene `@Ignore` begründen
 - [x] 1.4 Umgebungsabhängige Tests (SMB, FTP, SFTP, Sipgate, Backup, Sync) auf `Assume` umstellen; ohne ausdrückliche Konfiguration sprechen sie kein externes Ziel an
 - [x] 1.5 `pullrequests.yml`: Tests ausführen; Tests gegen externe Server nicht als Gate; Testberichte bei Fehlschlag als Artefakt ablegen
-- [ ] 1.6 Gegenprobe: Ein Test-PR mit absichtlich rotem Test muss fehlschlagen; danach ohne Merge schließen
+- [x] 1.6 Gegenprobe: Ein Test-PR mit absichtlich rotem Test muss fehlschlagen; danach ohne Merge schließen
 - [ ] 1.7 Nach zwei Wochen stabilem PR-Gate (entschieden am 29.12.2026): Tests in `main.yml` vor den Schritt „Docker Images“ setzen
 
 ## 2. Orca-Umgebung (Details in `orca-setup.md`)
