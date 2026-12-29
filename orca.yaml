@@ -1,0 +1,18 @@
+# Setup of new Orca worktrees, see
+# openspec/changes/add-software-factory-workflow/orca-setup.md.
+# Orca ignores the whole file on a YAML error: test changes with a throwaway worktree.
+setupAgentStartupPolicy: wait-for-setup
+scripts:
+  setup: |
+    set -e
+    # prefer the JDK with JavaFX: a preset JAVA_HOME may point to a JDK without it
+    JFX_JDK=/home/jens/bin/jdk-17.0.9-full
+    if [ -d "$JFX_JDK" ]; then export JAVA_HOME="$JFX_JDK"; fi
+    export PATH="$JAVA_HOME/bin:$PATH"
+    java -version
+    ./scripts/seed-maven-repo.sh
+    git diff --exit-code --stat
+defaultTabs:
+  - title: Auftrag
+  - title: Status
+    command: git status --short

@@ -8,9 +8,9 @@
 - [ ] 1.7 Nach zwei Wochen stabilem PR-Gate (entschieden am 29.12.2026): Tests in `main.yml` vor den Schritt „Docker Images“ setzen
 
 ## 2. Orca-Umgebung (Details in `orca-setup.md`)
-- [ ] 2.1 Server prüfen: JDK 17 mit JavaFX, Maven, Git, Python, OpenSpec, freier Plattenplatz, Berechtigungsmodus der Agenten, Rechte des `gh`-Logins; Lücken schließen
-- [ ] 2.2 `scripts/seed-maven-repo.sh` auf relative Pfade umstellen und `lib-gav-map.txt` neu erzeugen; ein zweiter Lauf in einem anderen Ordner darf keinen Diff ergeben
-- [ ] 2.3 `orca.yaml` und `.worktreeinclude` anlegen und nach `master` bringen
+- [x] 2.1 Server prüfen: JDK 17 mit JavaFX, Maven, Git, Python, OpenSpec, freier Plattenplatz, Berechtigungsmodus der Agenten, Rechte des `gh`-Logins; Lücken schließen
+- [x] 2.2 `scripts/seed-maven-repo.sh` auf relative Pfade umstellen und `lib-gav-map.txt` neu erzeugen; ein zweiter Lauf in einem anderen Ordner darf keinen Diff ergeben
+- [x] 2.3 `orca.yaml` und `.worktreeinclude` anlegen und nach `master` bringen
 - [ ] 2.4 Maintainer: laufende Arbeit aus dem Hauptordner des Servers in einen eigenen Worktree überführen, Hauptordner auf `master` stellen, `maven-repo/` einmal befüllen
 - [ ] 2.5 Maintainer: Orca-Einstellungen für Server und Projekt setzen (Berechtigungen „Auto“, Basis `origin/master`, Setup automatisch, Bereinigung für das Projekt aus) und Speichergrenzen in der systemd-Unit eintragen
 - [ ] 2.6 Multi-Repo-Projekt in Orca einrichten: beteiligte Repositories als Mitglieder von `j-lawyer-org`, je Mitglied Remote und Basis-Branch (`master` oder `main`); mit einem Wegwerf-Workspace aus zwei Repositories prüfen, dass Setup, Ordnerlage und Löschen wie beschrieben funktionieren
