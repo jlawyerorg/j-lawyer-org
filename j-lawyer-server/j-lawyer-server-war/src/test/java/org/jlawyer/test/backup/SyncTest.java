@@ -670,6 +670,7 @@ import java.io.File;
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Assert;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -711,14 +712,23 @@ public class SyncTest {
 
     @Test
     public void testSync() {
+        // uploads the backup directory, so it only runs when configured
+        String backupDir=System.getenv("backupdirectory");
+        String ftpHost=System.getenv("ftphost");
+        Assume.assumeTrue("sync test is not configured (backupdirectory, ftphost, ftpuser, ftppassword, ftphome)",
+                isSet(backupDir) && isSet(ftpHost) && isSet(this.ftpUser) && isSet(this.ftpPassword) && isSet(this.ftpHome));
         
         try {
-            FolderSync sync = new FolderSync(new File("/home/jens/dev/projects/backups/"), VirtualFile.getFile("sftp://" + this.ftpUser + ":" + this.ftpPassword +  "@www.j-lawyer.org/home/" + this.ftpHome + "/temp2/backups/"), null);
+            FolderSync sync = new FolderSync(new File(backupDir), VirtualFile.getFile("sftp://" + this.ftpUser + ":" + this.ftpPassword +  "@" + ftpHost + "/home/" + this.ftpHome + "/temp2/backups/"), null);
             sync.synchronize();
         } catch (Throwable t) {
             t.printStackTrace();
             Assert.fail();
         }
+    }
+    
+    private static boolean isSet(String value) {
+        return value!=null && !value.isEmpty();
     }
     
     @Test

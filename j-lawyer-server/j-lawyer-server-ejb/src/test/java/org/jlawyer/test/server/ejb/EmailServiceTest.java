@@ -676,11 +676,13 @@ import org.apache.http.client.methods.HttpPost;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
+import org.junit.Ignore;
 
 /**
  *
  * @author jens
  */
+@Ignore("manual test against Microsoft Azure: fill in the app credentials and run main()")
 public class EmailServiceTest extends TestCase {
 
     // for initial token

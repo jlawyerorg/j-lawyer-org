@@ -685,6 +685,7 @@ import java.io.File;
 import junit.framework.Assert;
 import org.junit.After;
 import org.junit.AfterClass;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -696,6 +697,10 @@ import org.junit.Test;
  * @author jens
  */
 public class BackupExecutorTest {
+    
+    private String dataDir=null;
+    private String backupDir=null;
+    private String mysqlPwd=null;
     
     public BackupExecutorTest() {
     }
@@ -710,6 +715,16 @@ public class BackupExecutorTest {
     
     @Before
     public void setUp() {
+        // dumps the local database as root and writes to the backup directory, so it only runs when configured
+        this.dataDir=System.getenv("datadirectory");
+        this.backupDir=System.getenv("backupdirectory");
+        this.mysqlPwd=System.getenv("mysqlpwd");
+        Assume.assumeTrue("backup test is not configured (datadirectory, backupdirectory, mysqlpwd)",
+                isSet(this.dataDir) && isSet(this.backupDir) && isSet(this.mysqlPwd));
+    }
+    
+    private static boolean isSet(String value) {
+        return value!=null && !value.isEmpty();
     }
     
     @After
@@ -726,12 +741,6 @@ public class BackupExecutorTest {
         } catch (InterruptedException ex) {
             // ignore
         }
-        String dataDir="/home/jens/dev/projects/j-lawyer-data";
-        String backupDir="/home/jens/dev/projects/backups";
-//        String dataDir="/usr/local/j-lawyer-server/j-lawyer-data";
-//        String backupDir="/usr/local/j-lawyer-server/backups";
-        String mysqlPwd=System.getenv("mysqlpwd");
-        //mysqlPwd="gruetze";
         IterativeBackupExecutor ibe=new IterativeBackupExecutor(dataDir, backupDir, "root", mysqlPwd, "localhost", "3306", "jlawyerdb", "");
         
         try {
@@ -764,9 +773,7 @@ public class BackupExecutorTest {
         } catch (InterruptedException ex) {
             // ignore
         }
-        String dataDir="/home/jens/dev/projects/j-lawyer-data";
-        String backupDir="/home/jens/dev/projects/backups";
-        IterativeBackupExecutor ibe=new IterativeBackupExecutor(dataDir, backupDir, "root", "sulibo64", "localhost", "3306", "jlawyerdb", "1337");
+        IterativeBackupExecutor ibe=new IterativeBackupExecutor(dataDir, backupDir, "root", mysqlPwd, "localhost", "3306", "jlawyerdb", "1337");
         
         try {
             BackupResult br=ibe.execute();

@@ -674,7 +674,7 @@ import org.junit.Test;
  *
  * @author jens
  */
-@Ignore
+@Ignore("empty template without test code")
 public class ArchiveFileServiceTest {
 
     public ArchiveFileServiceTest() {
@@ -700,7 +700,7 @@ public class ArchiveFileServiceTest {
     // The methods must be annotated with annotation @Test. For example:
     //
     @Test
-    @Ignore
+    @Ignore("empty template without test code")
     public void hello() {
         
         // intentionally left blank

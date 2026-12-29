@@ -694,7 +694,6 @@ import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -915,7 +914,6 @@ public class LibreOfficeODFTest {
     }
 
     @Test
-    @Ignore
     public void testSmartTemplateClass() {
         try {
             Assert.assertEquals("23.0", evaluateSmartTemplate("String.valueOf(42d - 19d)"));
@@ -925,7 +923,6 @@ public class LibreOfficeODFTest {
     }
     
     @Test
-    @Ignore
     public void testSmartTemplateMethod() {
         try {
             Assert.assertEquals("schnuffel", evaluateSmartTemplate("\"schnuffel\""));
@@ -935,7 +932,6 @@ public class LibreOfficeODFTest {
     }
     
     @Test
-    @Ignore
     public void testSmartTemplateWennGleich() {
         try {
 
@@ -960,7 +956,6 @@ public class LibreOfficeODFTest {
     }
     
     @Test
-    @Ignore
     public void testSmartTemplateWennEnthaelt() {
         try {
 
@@ -982,7 +977,6 @@ public class LibreOfficeODFTest {
     }
     
     @Test
-    @Ignore
     public void testSmartTemplateFrist() {
         try {
 
@@ -1001,7 +995,6 @@ public class LibreOfficeODFTest {
     }
     
     @Test
-    @Ignore
     public void testSmartTemplateFristBanktag() {
         try {
 
@@ -1017,14 +1010,13 @@ public class LibreOfficeODFTest {
     }
     
     @Test
-    @Ignore
     public void testSmartTemplateWennGroesser() {
         try {
 
-            String resultString=evaluateSmartTemplate("WENNGROESSER(\"20\",\"10.5\",\"ja\",\"nein\")");
+            String resultString=evaluateSmartTemplate("WENNGROESSER(\"20\",\"10,5\",\"ja\",\"nein\")");
             Assert.assertEquals("ja", resultString);
             
-            resultString=evaluateSmartTemplate("WENNGROESSER(\"10.5\",\"20.11\",\"ja\",\"nein\")");
+            resultString=evaluateSmartTemplate("WENNGROESSER(\"10,5\",\"20,11\",\"ja\",\"nein\")");
             Assert.assertEquals("nein", resultString);
             
             resultString=evaluateSmartTemplate("WENNGROESSER(\"20\",\"5\",\"ja\")");
@@ -1033,8 +1025,8 @@ public class LibreOfficeODFTest {
             resultString=evaluateSmartTemplate("WENNGROESSER(\"10\",\"17\",\"ja\")");
             Assert.assertEquals("", resultString);
             
-            // try with comma instead of dot
-            resultString=evaluateSmartTemplate("WENNGROESSER(\"20,5\",\"10\",\"ja\",\"nein\")");
+            // German number format: comma for decimals, dot for thousands
+            resultString=evaluateSmartTemplate("WENNGROESSER(\"1.000,50\",\"999\",\"ja\",\"nein\")");
             Assert.assertEquals("ja", resultString);
             
         } catch (Throwable t) {
@@ -1043,7 +1035,6 @@ public class LibreOfficeODFTest {
     }
     
     @Test
-    @Ignore
     public void testSmartTemplateMWDJU() {
         try {
 
@@ -1076,7 +1067,6 @@ public class LibreOfficeODFTest {
     }
     
     @Test
-    @Ignore
     public void testSmartTemplateWennLeer() {
         try {
 
@@ -1136,7 +1126,6 @@ public class LibreOfficeODFTest {
     }
 
     @Test
-    @Ignore
     public void testSmartTemplateGross() {
         try {
 
@@ -1149,11 +1138,10 @@ public class LibreOfficeODFTest {
     }
     
     @Test
-    @Ignore
     public void testSmartTemplateMultiMethodsChained() {
         try {
 
-            String resultString=evaluateSmartTemplate("WENNLEER(\"s1\",\"leer\",\"nicht leer\") + TEXT(\": \") + WENNGROESSER(\"10.5\",\"20.11\",\"ja\",\"nein\")");
+            String resultString=evaluateSmartTemplate("WENNLEER(\"s1\",\"leer\",\"nicht leer\") + TEXT(\": \") + WENNGROESSER(\"10,5\",\"20,11\",\"ja\",\"nein\")");
             Assert.assertEquals(resultString, "nicht leer: nein");
             
             
@@ -1163,7 +1151,6 @@ public class LibreOfficeODFTest {
     }
     
     @Test
-    @Ignore
     public void testSmartTemplateMultiMethodsStacked() {
         try {
 
@@ -1181,7 +1168,6 @@ public class LibreOfficeODFTest {
     }
 
     @Test
-    @Ignore
     public void setScriptPlaceHoldersODT() {
         Binding sharedData = new Binding();
         sharedData.setProperty("key1", "value1");

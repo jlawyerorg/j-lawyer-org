@@ -6,7 +6,7 @@
 
 ## What Changes
 
-- **Testfundament (Voraussetzung):** Die 13 bekannten Fehlschläge in `j-lawyer-server-ejb` beheben, nicht ausgeführte Tests als „skipped“ ausweisen und die Tests in der CI ausführen. Rote Tests blockieren dann PRs und auf `master` auch die Veröffentlichung der Docker-Images.
+- **Testfundament (Voraussetzung):** Abgeschaltete Tests wieder einschalten, extrem langsame Tests beschleunigen, nicht ausgeführte Tests als „skipped“ ausweisen und die Tests in der CI ausführen. Rote Tests blockieren dann PRs und auf `master` auch die Veröffentlichung der Docker-Images.
 - **Auftragsablauf `/factory:job`:** Ein Auftrag (OpenSpec-Change oder Issue) läuft in einem eigenen Worktree durch Bestandsaufnahme, Planprüfung, Umsetzung, Änderungsprüfung, Nachweis und PR.
 - **Zwei Prüfer mit frischem Kontext:** einer für den Plan, einer für die Änderung. Beide prüfen auch die Risiken dieses Projekts: REST- und EJB-Kompatibilität, Flyway-Migrationen, `.java`/`.form`-Paare, Berechtigungen.
 - **Nachweistabelle im PR:** jede Anforderung mit Beleg oder ausdrücklich als offen.

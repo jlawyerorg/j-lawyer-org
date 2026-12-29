@@ -1,9 +1,9 @@
 ## 1. Testfundament (Voraussetzung, eigener PR)
-- [ ] 1.1 `mvn verify` auf unverändertem `master` ausführen; Laufzeit je Modul und alle Fehlschläge festhalten
-- [ ] 1.2 `LibreOfficeODFTest` und `MicrosoftOfficeDocxTest` auf die Dateien unter `src/test/resources/data/` umstellen; Arbeitskopien nach `target/` schreiben
-- [ ] 1.3 Weitere Fehlschläge aus 1.1 beheben oder mit Issue-Nummer per `@Ignore` ausweisen
-- [ ] 1.4 Umgebungsabhängige Tests (SMB, FTP, SFTP, Sipgate, Backup/Restore) von stillem `return` auf `Assume` umstellen
-- [ ] 1.5 `pullrequests.yml`: Tests ausführen; Tests gegen externe Server nicht als Gate; Testberichte bei Fehlschlag als Artefakt ablegen
+- [x] 1.1 Alle Tests auf unverändertem `master` ausführen; Laufzeit und Fehlschläge festhalten (0 Fehlschläge; 8:45 min, davon 8:08 min `j-lawyer-server-ejb`)
+- [x] 1.2 `LibreOfficeODFTest` und `MicrosoftOfficeDocxTest`: Testdaten waren bereits umgestellt (`bb261efed`); 14 ohne Begründung abgeschaltete Tests wieder eingeschaltet, veraltetes Zahlenformat in den `WENNGROESSER`-Tests berichtigt
+- [x] 1.3 Laufzeit: Assertions von XmlBeans in Surefire abschalten (Gesamtlauf danach 1:29 min); verbliebene `@Ignore` begründen
+- [x] 1.4 Umgebungsabhängige Tests (SMB, FTP, SFTP, Sipgate, Backup, Sync) auf `Assume` umstellen; ohne ausdrückliche Konfiguration sprechen sie kein externes Ziel an
+- [x] 1.5 `pullrequests.yml`: Tests ausführen; Tests gegen externe Server nicht als Gate; Testberichte bei Fehlschlag als Artefakt ablegen
 - [ ] 1.6 Gegenprobe: Ein Test-PR mit absichtlich rotem Test muss fehlschlagen; danach ohne Merge schließen
 - [ ] 1.7 Nach zwei Wochen stabilem PR-Gate (entschieden am 29.12.2026): Tests in `main.yml` vor den Schritt „Docker Images“ setzen
 

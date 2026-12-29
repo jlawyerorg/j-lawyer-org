@@ -669,6 +669,7 @@ import java.util.Collection;
 import junit.framework.Assert;
 import org.junit.After;
 import org.junit.AfterClass;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -679,7 +680,7 @@ import org.junit.Test;
  */
 public class SmbTest {
 
-    private boolean runsontravis = false;
+    private String share = null;
 
     public SmbTest() {
     }
@@ -694,11 +695,12 @@ public class SmbTest {
 
     @Before
     public void setUp() {
-        String rot = System.getenv("runsontravisci");
-        if (rot != null) {
-            if (rot.length() > 0) {
-                this.runsontravis = true;
-            }
+        // writes to and deletes from the share, so it only runs when a share is named explicitly,
+        // e.g. smbtestshare=smb://host/share/
+        this.share = System.getenv("smbtestshare");
+        Assume.assumeTrue("environment variable smbtestshare is not set", this.share != null && !this.share.isEmpty());
+        if (!this.share.endsWith("/")) {
+            this.share = this.share + "/";
         }
     }
 
@@ -708,11 +710,8 @@ public class SmbTest {
 
     @Test
     public void testTraverse() {
-        if (runsontravis) {
-            return;
-        }
         try {
-            VirtualFile vf = VirtualFile.getFile("smb://j-lawyer-box/j-lawyer-share/");
+            VirtualFile vf = VirtualFile.getFile(this.share);
             traverse(vf);
         } catch (Exception ex) {
             Assert.fail(ex.getMessage());
@@ -721,11 +720,8 @@ public class SmbTest {
 
     @Test
     public void testIsDirectory() {
-        if (runsontravis) {
-            return;
-        }
         try {
-            VirtualFile vf = VirtualFile.getFile("smb://j-lawyer-box/j-lawyer-share/");
+            VirtualFile vf = VirtualFile.getFile(this.share);
             Assert.assertTrue(vf.isDirectory());
             Assert.assertFalse(vf.isFile());
         } catch (Exception ex) {
@@ -735,11 +731,8 @@ public class SmbTest {
 
     @Test
     public void testCopy() {
-        if (runsontravis) {
-            return;
-        }
         try {
-            VirtualFile vf = VirtualFile.getFile("smb://j-lawyer-box/j-lawyer-share/daten/");
+            VirtualFile vf = VirtualFile.getFile(this.share + "daten/");
 
             File f = File.createTempFile("jlawyertest", ".txt");
             String name = f.getName();
@@ -760,16 +753,13 @@ public class SmbTest {
 
     @Test
     public void testCreateDeleteDirectory() {
-        if (runsontravis) {
-            return;
-        }
         try {
-            VirtualFile vf = VirtualFile.getFile("smb://j-lawyer-box/j-lawyer-share/daten/temp/unittest/");
+            VirtualFile vf = VirtualFile.getFile(this.share + "daten/temp/unittest/");
 
             String subDir = "" + System.currentTimeMillis();
             vf.createDirectory(subDir);
 
-            vf = VirtualFile.getFile("smb://j-lawyer-box/j-lawyer-share/daten/temp/unittest/" + subDir + "/");
+            vf = VirtualFile.getFile(this.share + "daten/temp/unittest/" + subDir + "/");
             vf.delete();
 
         } catch (Exception ex) {
@@ -779,11 +769,8 @@ public class SmbTest {
 
     @Test
     public void testDelete() {
-        if (runsontravis) {
-            return;
-        }
         try {
-            VirtualFile vf = VirtualFile.getFile("smb://j-lawyer-box/j-lawyer-share/daten/");
+            VirtualFile vf = VirtualFile.getFile(this.share + "daten/");
 
             Collection<VirtualFile> c = vf.listFiles();
             for (VirtualFile v : c) {
@@ -800,11 +787,8 @@ public class SmbTest {
 
     @Test
     public void testIsFile() {
-        if (runsontravis) {
-            return;
-        }
         try {
-            VirtualFile vf = VirtualFile.getFile("smb://j-lawyer-box/j-lawyer-share/j-lawyer-client/putty.exe");
+            VirtualFile vf = VirtualFile.getFile(this.share + "j-lawyer-client/putty.exe");
             Assert.assertTrue(vf.isFile());
             Assert.assertFalse(vf.isDirectory());
 
@@ -814,9 +798,6 @@ public class SmbTest {
     }
 
     private void traverse(VirtualFile vf) throws Exception {
-        if (runsontravis) {
-            return;
-        }
         System.out.println(vf.getCanonicalName());
         if (vf.isDirectory()) {
             Collection<VirtualFile> list = vf.listFiles();

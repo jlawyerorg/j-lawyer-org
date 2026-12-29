@@ -669,6 +669,7 @@ import java.util.Collection;
 import junit.framework.Assert;
 import org.junit.After;
 import org.junit.AfterClass;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -702,7 +703,12 @@ public class SftpTest {
         this.ftpUser=System.getenv("ftpuser");
         this.ftpHome=System.getenv("ftphome");
         this.ftpHost=System.getenv("ftphost");
-        
+        Assume.assumeTrue("SFTP test server is not configured (ftphost, ftpuser, ftppassword, ftphome)",
+                isSet(this.ftpHost) && isSet(this.ftpUser) && isSet(this.ftpPassword) && isSet(this.ftpHome));
+    }
+
+    private static boolean isSet(String value) {
+        return value != null && !value.isEmpty();
     }
     
     @After
