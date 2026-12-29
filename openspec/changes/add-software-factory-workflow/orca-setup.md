@@ -36,7 +36,19 @@ Agenten laufen auf dem Server weiter, wenn der Desktop aus ist. Umgekehrt gilt: 
 | Als Agent ist nur Claude Code erkannt | Prüfer sind zunächst dieselbe Modellfamilie | im PR ausweisen |
 | Auf dem Server laufen bereits Automationen für Issue-Triage und Aufräumvorschläge | nutzen dasselbe Benutzerkonto, `gh` und RAM | beibehalten; Rechte nach Abschnitt 4 prüfen |
 
-**Nicht geprüft** wurden JDK, Maven, freier Plattenplatz, der Berechtigungsmodus und die Rechte des `gh`-Logins auf dem Server. Das erledigt Aufgabe 2.1.
+**Serverprüfung am 29.12.2026 (Aufgabe 2.1):**
+
+| Prüfpunkt | Ergebnis |
+|---|---|
+| Maven | fehlte; 3.9.12 installiert |
+| `JAVA_HOME` | zeigte auf ein OpenJDK 17 ohne JavaFX; in `/etc/profile.d/java.sh` und `~/.config/environment.d/java.conf` auf `/home/jens/bin/jdk-17.0.9-full` umgestellt |
+| Git, Python, Node, OpenSpec, Claude Code, `flock` | vorhanden; `jq` fehlt, die Skripte nutzen es nicht |
+| Plattenplatz | 46 GB frei |
+| cgroup v2 und Linger | vorhanden; Speichergrenzen gesetzt und in einem neuen Terminal bestätigt |
+| `gh`-Login | Scopes `repo`, `workflow`, `project` vorhanden |
+| Claude-Rechte | Regeln aus Abschnitt 4 eingetragen, Wirkung noch nicht erprobt; `~/.claude/CLAUDE.md` fehlt |
+| Hauptordner | auf `master` umgestellt; `maven-repo/` enthielt `jboss-client.jar` von WildFly 15 und muss neu befüllt werden |
+| Berechtigungsmodus der Agenten in Orca | über die CLI nicht prüfbar; laut Maintainer auf „Genehmigen lassen“ gestellt |
 
 ## 2. Desktop einrichten
 
@@ -79,7 +91,7 @@ In den Settings oben den **Server** als Host wählen, sonst ändert man den Desk
 
 | Einstellung | Wert | Grund |
 |---|---|---|
-| Agents → Agent permissions | **Auto**, nicht Yolo | Yolo überspringt Rückfragen und ist laut Dokumentation die Vorgabe |
+| Agents → Agent permissions | **Auto** (deutsche Oberfläche: „Genehmigen lassen“), nicht Yolo („Vollzugriff“) | Yolo überspringt Rückfragen und ist laut Dokumentation die Vorgabe; Manual („Genehmigung anfordern“) hielte Aufträge ständig an |
 | Agents → Default agent | Claude | einziger installierter Agent |
 | Agents → Agent status hooks | an | zeigt „arbeitet“, „wartet“, „fertig“ |
 | Experimental → Agent hibernation | aus | im Pilot keine zusätzliche Fehlerquelle |
@@ -112,6 +124,7 @@ Der Hauptordner auf dem Server ist nur Vorlage für Worktrees:
       "Bash(./deploy.sh *)"
     ],
     "ask": [
+      "Bash(git push)",
       "Bash(git push *)",
       "Bash(gh pr create *)",
       "Bash(gh pr merge *)"
@@ -138,11 +151,14 @@ Außerdem:
 setupAgentStartupPolicy: wait-for-setup
 scripts:
   setup: |
-    export JAVA_HOME="${JAVA_HOME:-/home/jens/bin/jdk-17.0.9-full}"
+    set -e
+    # prefer the JDK with JavaFX: a preset JAVA_HOME may point to a JDK without it
+    JFX_JDK=/home/jens/bin/jdk-17.0.9-full
+    if [ -d "$JFX_JDK" ]; then export JAVA_HOME="$JFX_JDK"; fi
     export PATH="$JAVA_HOME/bin:$PATH"
     java -version
     ./scripts/seed-maven-repo.sh
-    git diff --quiet
+    git diff --exit-code --stat
 defaultTabs:
   - title: Auftrag
   - title: Status
@@ -157,7 +173,8 @@ maven-repo
 
 - **Kopie statt gemeinsamem Ordner:** Ein über `sharedDirectories` verknüpftes `maven-repo/` würde von allen Worktrees beschrieben. Die Kopie umfasst rund 136 MB und liegt weit unter Orcas Grenze von 2 GiB.
 - **Warum trotzdem das Seed-Skript läuft:** Es ergänzt Bibliotheken, die nur der neue Branch kennt; Vorhandenes überspringt es. Ändert ein Auftrag eine Bibliothek **ohne** neue Versionsnummer, muss `maven-repo/` im Worktree gelöscht und neu befüllt werden.
-- **Vorher zu beheben:** Das Skript schreibt absolute Pfade in die eingecheckte Datei `scripts/lib-gav-map.txt`. In jedem Worktree entstünde eine Scheinänderung. Es muss relative Pfade schreiben. `git diff --quiet` am Ende des Setups deckt einen Rückfall auf.
+- **Keine Scheinänderung:** Das Skript schreibt relative Pfade in sortierter Reihenfolge in die eingecheckte Datei `scripts/lib-gav-map.txt`. `git diff --exit-code` am Ende des Setups deckt einen Rückfall auf.
+- **Zwei Fassungen von `jboss-client.jar`:** Sie teilen sich dieselben Koordinaten. Durch die Sortierung gewinnt überall die aus `j-lawyer-client/lib`. Ein früher befülltes `maven-repo/` kann noch eine andere enthalten; im Zweifel löschen und neu befüllen, ebenso `~/.m2/repository/jlawyer/thirdparty/jboss-client`.
 - Orca verwirft die ganze `orca.yaml` bei einem YAML-Fehler oder doppelten Schlüssel, unter Umständen ohne deutliche Meldung. Nach jeder Änderung mit einem Wegwerf-Worktree testen.
 - Beim ersten Mal verlangt Orca eine Bestätigung der Befehle aus `orca.yaml`.
 

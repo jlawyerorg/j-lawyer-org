@@ -16,6 +16,11 @@
 #   version    = that token and the remainder (or 0.0.0 when no version present)
 #
 # The same jar that appears in multiple lib/ folders is installed once (idempotent).
+# Jars are processed in sorted order: where folders hold different builds under the same
+# coordinates (jboss-client), the first path wins (j-lawyer-client/lib) on every machine.
+# The GAV map contains paths relative to the project root, so that seeding in another
+# checkout or worktree leaves the versioned file unchanged.
+# .claude/ is skipped because it can contain worktrees with their own lib/ folders.
 #
 # Usage: JAVA_HOME=/home/jens/bin/jdk-17.0.9-full ./scripts/seed-maven-repo.sh
 set -euo pipefail
@@ -47,6 +52,7 @@ derive_gav() {
 }
 
 install_jar() {
+  # $1 = path of the jar, relative to $ROOT
   local jar="$1"
   local base; base="$(basename "$jar" .jar)"
   local gav; gav="$(derive_gav "$base")"
@@ -60,7 +66,7 @@ install_jar() {
     return 0
   fi
   mvn -q org.apache.maven.plugins:maven-install-plugin:3.1.1:install-file \
-      -Dfile="$jar" \
+      -Dfile="$ROOT/$jar" \
       -DgroupId="$GROUP" \
       -DartifactId="$artifact" \
       -Dversion="$version" \
@@ -71,16 +77,17 @@ install_jar() {
 
 echo "Seeding $REPO ..."
 while IFS= read -r -d '' jar; do
+  jar="${jar#./}"
   if [[ "$jar" =~ $SKIP_REGEX ]]; then
     continue
   fi
   install_jar "$jar"
-done < <(find "$ROOT" \
-            -path "$ROOT/maven-repo" -prune -o \
+done < <(cd "$ROOT" && find . \
+            \( -path ./maven-repo -o -path ./.claude \) -prune -o \
             -name '*.jar' \
             \( -path '*/lib/*' -o -path '*/libs/*' \) \
             ! -path '*/build/*' ! -path '*/dist/*' ! -path '*/target/*' \
-            -print0)
+            -print0 | LC_ALL=C sort -z)
 
 # maven-install-plugin reuses any pom.xml embedded in a jar (wrong coordinates,
 # parents, transitive deps). Overwrite every generated pom with a minimal stub so
