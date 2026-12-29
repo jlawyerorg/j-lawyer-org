@@ -263,7 +263,10 @@ Each EJB service has two interfaces:
 
 - Tests are in `test/` directories (Ant modules) or `src/test/` (Maven modules)
 - Test classes end with `Test.java`
-- Some tests require external credentials (Sipgate, FTP/SFTP) - set via environment variables in build scripts
+- Tests against external systems are skipped unless their environment variables are set:
+  Sipgate (`sipuser`, `sippassword`), FTP/SFTP (`ftphost`, `ftpuser`, `ftppassword`, `ftphome`),
+  SMB (`smbtestshare`, e.g. `smb://host/share/`; writes to and deletes from the share),
+  backup (`datadirectory`, `backupdirectory`, `mysqlpwd`; dumps the local database)
 - EJB tests are in `j-lawyer-server/j-lawyer-server-ejb/test/`
 
 ## Common Tasks

@@ -695,7 +695,6 @@ import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -1034,7 +1033,6 @@ public class MicrosoftOfficeDocxTest {
     }
     
     @Test
-    @Ignore
     public void setScriptPlaceHoldersDOCX() {
         File f = new File(tempFolder.getRoot(), "template-scripts-run.docx");
         try {

@@ -1,10 +1,10 @@
 ## 1. Testfundament (Voraussetzung, eigener PR)
-- [ ] 1.1 `mvn verify` auf unverändertem `master` ausführen; Laufzeit je Modul und alle Fehlschläge festhalten
-- [ ] 1.2 `LibreOfficeODFTest` und `MicrosoftOfficeDocxTest` auf die Dateien unter `src/test/resources/data/` umstellen; Arbeitskopien nach `target/` schreiben
-- [ ] 1.3 Weitere Fehlschläge aus 1.1 beheben oder mit Issue-Nummer per `@Ignore` ausweisen
-- [ ] 1.4 Umgebungsabhängige Tests (SMB, FTP, SFTP, Sipgate, Backup/Restore) von stillem `return` auf `Assume` umstellen
-- [ ] 1.5 `pullrequests.yml`: Tests ausführen; Tests gegen externe Server nicht als Gate; Testberichte bei Fehlschlag als Artefakt ablegen
-- [ ] 1.6 Gegenprobe: Ein Test-PR mit absichtlich rotem Test muss fehlschlagen; danach ohne Merge schließen
+- [x] 1.1 Alle Tests auf unverändertem `master` ausführen; Laufzeit und Fehlschläge festhalten (0 Fehlschläge; 8:45 min, davon 8:08 min `j-lawyer-server-ejb`)
+- [x] 1.2 `LibreOfficeODFTest` und `MicrosoftOfficeDocxTest`: Testdaten waren bereits umgestellt (`bb261efed`); 14 ohne Begründung abgeschaltete Tests wieder eingeschaltet, veraltetes Zahlenformat in den `WENNGROESSER`-Tests berichtigt
+- [x] 1.3 Laufzeit: Assertions von XmlBeans in Surefire abschalten (Gesamtlauf danach 1:29 min); verbliebene `@Ignore` begründen
+- [x] 1.4 Umgebungsabhängige Tests (SMB, FTP, SFTP, Sipgate, Backup, Sync) auf `Assume` umstellen; ohne ausdrückliche Konfiguration sprechen sie kein externes Ziel an
+- [x] 1.5 `pullrequests.yml`: Tests ausführen; Tests gegen externe Server nicht als Gate; Testberichte bei Fehlschlag als Artefakt ablegen
+- [x] 1.6 Gegenprobe: Ein Test-PR mit absichtlich rotem Test muss fehlschlagen; danach ohne Merge schließen
 - [ ] 1.7 Nach zwei Wochen stabilem PR-Gate (entschieden am 29.12.2026): Tests in `main.yml` vor den Schritt „Docker Images“ setzen
 
 ## 2. Orca-Umgebung (Details in `orca-setup.md`)
@@ -25,13 +25,14 @@
 - [ ] 3.2 `.claude/agents/factory-plan-checker.md` anlegen: nur lesend (`tools: Read, Grep, Glob`), prüft Plan gegen Code und Specs
 - [ ] 3.3 `.claude/agents/factory-change-inspector.md` anlegen: nur lesend (`tools: Read, Grep, Glob`; den Diff erhält er als Datei), Checkliste für REST- und EJB-Kompatibilität, Flyway, `.java`/`.form`, Berechtigungen und fehlende Tests
 - [ ] 3.4 `.github/pull_request_template.md` mit Nachweistabelle anlegen; für PRs außerhalb des Ablaufs als optional kennzeichnen
-- [ ] 3.5 `.claude/commands/factory/job.md` anlegen: Ablauf, Haltepunkte, Risikoflächen, Statusmeldungen an Orca (entfallen außerhalb von Orca) und die Regeln, die bisher nur im lokalen Gedächtnis stehen (nur eigene Dateien stagen); Commits nur im Branch des Auftrags; dazu Build-Sperre, Migrationsregel und das Vorgehen bei mehreren Repositories
-- [ ] 3.6 Prüfer-Probe: je ein absichtlich eingebauter Fehler (doppelte Flyway-Version, entferntes REST-Feld in v7, geänderte `.java` ohne `.form`) muss gemeldet werden
-- [ ] 3.7 `CLAUDE.md`: kurzer Verweis auf `/factory:job` außerhalb des von OpenSpec verwalteten Blocks
+- [ ] 3.5 `.claude/commands/factory/job.md` anlegen: Ablauf, Haltepunkte, Risikoflächen, Statusmeldungen an Orca (entfallen außerhalb von Orca) und die Regeln, die bisher nur im lokalen Gedächtnis stehen (nur eigene Dateien stagen); Commits nur im Branch des Auftrags; dazu Build-Sperre, Migrationsregel, das Vorgehen bei mehreren Repositories und die Projektstatus `In Progress` und `Testing`
+- [ ] 3.6 `scripts/factory-project-status.sh` anlegen: Issue bei Bedarf in das konfigurierte GitHub-Projekt aufnehmen und Status setzen; ohne Konfiguration nichts tun, Fehler protokollieren statt abbrechen; mit nachgestellten `gh`-Antworten testen
+- [ ] 3.7 Prüfer-Probe: je ein absichtlich eingebauter Fehler (doppelte Flyway-Version, entferntes REST-Feld in v7, geänderte `.java` ohne `.form`) muss gemeldet werden
+- [ ] 3.8 `CLAUDE.md`: kurzer Verweis auf `/factory:job` außerhalb des von OpenSpec verwalteten Blocks
 
 ## 4. Start per Label (nach 3; scharf geschaltet erst nach 5.2)
-- [ ] 4.1 `scripts/factory-start.sh` mit Probelauf (`--dry-run`) anlegen; Grenzen, Maintainer-Login und Zuordnung der Repositories aus einer Konfigurationsdatei auf dem Server lesen
-- [ ] 4.2 Automatische Tests mit nachgestellten Antworten von `gh` und Orca: fremdes Label, nach dem Label geänderter Text, Grenze erreicht, zwei Läufe gleichzeitig, unbekanntes Repository-Label, fehlgeschlagener Start
+- [ ] 4.1 `scripts/factory-start.sh` mit Probelauf (`--dry-run`) anlegen; Grenzen, Maintainer-Login, GitHub-Projekt und Zuordnung der Repositories aus einer Konfigurationsdatei auf dem Server lesen
+- [ ] 4.2 Automatische Tests mit nachgestellten Antworten von `gh` und Orca: fremdes Label, nach dem Label geänderter Text, Grenze erreicht, zwei Läufe gleichzeitig, unbekanntes Repository-Label, fehlgeschlagener Start, Issue noch nicht oder mit anderem Status im Projekt, Projekt nicht erreichbar
 - [ ] 4.3 Maintainer: Labels `factory`, `factory-aktiv` und `factory-fehler` sowie neutrale Labels für weitere Repositories anlegen
 - [ ] 4.4 Maintainer: Auftrag der bestehenden Issue-Triage so ergänzen, dass sie diese Labels nie setzt; mit einem Test-Issue prüfen, dessen Text dazu auffordert
 - [ ] 4.5 systemd-User-Timer auf dem Server einrichten, zunächst nur mit `--dry-run`

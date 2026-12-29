@@ -669,6 +669,7 @@ import java.util.Collection;
 import junit.framework.Assert;
 import org.junit.After;
 import org.junit.AfterClass;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -678,8 +679,6 @@ import org.junit.Test;
  * @author jens
  */
 public class FtpTest {
-
-    private boolean runsontravis = false;
 
     private String ftpUser = null;
     private String ftpPassword = null;
@@ -700,20 +699,19 @@ public class FtpTest {
     @Before
     public void setUp() {
 
-        String rot = System.getenv("runsontravisci");
-        if (rot != null) {
-            if (rot.length() > 0) {
-                this.runsontravis = true;
-            }
-        }
-
         this.ftpPassword = System.getenv("ftppassword");
         this.ftpUser = System.getenv("ftpuser");
         this.ftpHome = System.getenv("ftphome");
         this.ftpHost = System.getenv("ftphost");
         
+        Assume.assumeTrue("FTP test server is not configured (ftphost, ftpuser, ftppassword)",
+                isSet(this.ftpHost) && isSet(this.ftpUser) && isSet(this.ftpPassword));
         System.out.println("using host " + ftpHost);
 
+    }
+
+    private static boolean isSet(String value) {
+        return value != null && !value.isEmpty();
     }
 
     @After
@@ -722,9 +720,6 @@ public class FtpTest {
 
     @Test
     public void testTraverse() {
-        if (runsontravis) {
-            return;
-        }
         try {
             VirtualFile vf = VirtualFile.getFile("ftp://" + this.ftpUser + ":" + this.ftpPassword + "@" + this.ftpHost + "/temp2");
             System.out.println("traversing " + vf.getLocation());
@@ -737,9 +732,6 @@ public class FtpTest {
 
     @Test
     public void testIsDirectory() {
-        if (runsontravis) {
-            return;
-        }
         try {
             VirtualFile vf = VirtualFile.getFile("ftp://" + this.ftpUser + ":" + this.ftpPassword + "@" + this.ftpHost + "/temp2/");
             Assert.assertTrue(vf.isDirectory());
@@ -752,9 +744,6 @@ public class FtpTest {
 
     @Test
     public void testCreateDeleteDirectory() {
-        if (runsontravis) {
-            return;
-        }
         try {
             VirtualFile vf = VirtualFile.getFile("ftp://" + this.ftpUser + ":" + this.ftpPassword + "@" + this.ftpHost + "/temp2/");
 
@@ -771,9 +760,6 @@ public class FtpTest {
 
     @Test
     public void testCopy() {
-        if (runsontravis) {
-            return;
-        }
         try {
             VirtualFile vf = VirtualFile.getFile("ftp://" + this.ftpUser + ":" + this.ftpPassword + "@" + this.ftpHost + "/temp2/");
 
@@ -800,9 +786,6 @@ public class FtpTest {
 
     @Test
     public void testDelete() {
-        if (runsontravis) {
-            return;
-        }
         try {
             VirtualFile vf = VirtualFile.getFile("ftp://" + this.ftpUser + ":" + this.ftpPassword + "@" + this.ftpHost + "/temp2/");
 
@@ -823,9 +806,6 @@ public class FtpTest {
 
     @Test
     public void testIsFile() {
-        if (runsontravis) {
-            return;
-        }
         try {
             VirtualFile vf = VirtualFile.getFile("ftp://" + this.ftpUser + ":" + this.ftpPassword + "@" + this.ftpHost + "/temp2/gugge.txt");
             Assert.assertTrue(vf.isFile());
@@ -838,9 +818,6 @@ public class FtpTest {
     }
 
     private void traverse(VirtualFile vf) throws Exception {
-        if (runsontravis) {
-            return;
-        }
         System.out.println(vf.getCanonicalName());
         if (vf.isDirectory()) {
             Collection<VirtualFile> list = vf.listFiles();

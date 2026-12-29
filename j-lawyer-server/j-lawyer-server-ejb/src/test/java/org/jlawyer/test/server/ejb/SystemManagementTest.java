@@ -26,7 +26,7 @@ import static org.junit.Assert.*;
  *
  * @author jens
  */
-@Ignore
+@Ignore("requires a running server")
 public class SystemManagementTest {
 
     public SystemManagementTest() {
@@ -61,7 +61,7 @@ public class SystemManagementTest {
      * 5. Verify that the returned map contains correct keys and values
      */
     @Test
-    @Ignore
+    @Ignore("requires a running server")
     public void testGetOptionGroups() {
         // TODO: This test requires a running server environment
         // Example test implementation:
@@ -87,7 +87,7 @@ public class SystemManagementTest {
      * Test that getOptionGroups returns the same results as individual getOptionGroup calls.
      */
     @Test
-    @Ignore
+    @Ignore("requires a running server")
     public void testGetOptionGroupsConsistency() {
         // TODO: This test requires a running server environment
         // Example test implementation:

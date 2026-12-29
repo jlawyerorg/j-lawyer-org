@@ -673,6 +673,7 @@ import java.util.List;
 import junit.framework.Assert;
 import org.junit.After;
 import org.junit.AfterClass;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -702,7 +703,9 @@ public class SipgateApiTest {
         // when run on Travis CI, those will be null for pull requests. need to skip tests in that case.
         this.user=System.getenv("sipuser");
         this.pwd=System.getenv("sippassword");
-        System.out.println("using sip account " + this.user + ":" + this.pwd);
+        // GitHub passes an empty string for a secret that is not available
+        Assume.assumeTrue("Sipgate credentials are not set (sipuser, sippassword)",
+                this.user!=null && !this.user.isEmpty() && this.pwd!=null && !this.pwd.isEmpty());
         
     }
     
@@ -713,10 +716,6 @@ public class SipgateApiTest {
     @Test
     public void testLogin() {
         
-        if(user==null || pwd==null) {
-            System.out.println("Sipgate credentials are null, skipping test.");
-            return;
-        }
         
         
         try {
@@ -730,10 +729,6 @@ public class SipgateApiTest {
     
     @Test
     public void testGetBalance() {
-        if(user==null || pwd==null) {
-            System.out.println("Sipgate credentials are null, skipping test.");
-            return;
-        }
         
         
         try {
@@ -750,10 +745,6 @@ public class SipgateApiTest {
     @Test
     public void testGetUsers() {
         
-        if(user==null || pwd==null) {
-            System.out.println("Sipgate credentials are null, skipping test.");
-            return;
-        }
         
         
         try {
@@ -769,10 +760,6 @@ public class SipgateApiTest {
     @Test
     public void testGetOwnUris() {
         
-        if(user==null || pwd==null) {
-            System.out.println("Sipgate credentials are null, skipping test.");
-            return;
-        }
         
         
         try {
@@ -790,10 +777,6 @@ public class SipgateApiTest {
     @Test
     public void testGetSessionStatus() {
         
-        if(user==null || pwd==null) {
-            System.out.println("Sipgate credentials are null, skipping test.");
-            return;
-        }
         
         
         try {
@@ -815,10 +798,6 @@ public class SipgateApiTest {
     @Test
     public void testInitiateSms() {
         
-        if(user==null || pwd==null) {
-            System.out.println("Sipgate credentials are null, skipping test.");
-            return;
-        }
         
         
         try {

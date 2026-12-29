@@ -38,33 +38,23 @@ jobs:
           architecture: x64
           cache: maven
 
-      - name: Prepare environment
-        run:  |
-          sudo systemctl start mysql
-          mkdir -p /home/runner/j-lawyer-backup /home/runner/j-lawyer-data/archivefiles \
-                   /home/runner/j-lawyer-data/emailtemplates /home/runner/j-lawyer-data/templates \
-                   /home/runner/j-lawyer-data/mastertemplates
-          mysql -uroot -h127.0.0.1 -proot -e 'CREATE DATABASE IF NOT EXISTS jlawyerdb;'
-          wget -O /home/runner/j-lawyer-backup/backups.tar.gz https://www.j-lawyer.org/downloads/travisci/backups/backups.tar.gz
-          tar -m -xvzf /home/runner/j-lawyer-backup/backups.tar.gz -C /home/runner/j-lawyer-backup
-
       - name: Seed in-project Maven repository
         run: ./scripts/seed-maven-repo.sh
 
-      - name: Build all modules (Maven, Java 17)
-        run: mvn -B -Dmaven.test.skip=true clean install
-        env:
-          ftpuser: ${{ secrets.FTPUSER }}
-          ftppassword: ${{ secrets.FTPPASSWORD }}
-          ftphost: ${{ secrets.FTPHOST }}
-          ftphome: ${{ secrets.FTPHOME }}
-          sipuser: ${{ secrets.SIPUSER }}
-          sippassword: ${{ secrets.SIPPASSWORD }}
-          runsontravisci: ${{ secrets.RUNSONTRAVISCI }}
-          mysqlpwd: root
-          backupdirectory: /home/runner/j-lawyer-backup
-          datadirectory: /home/runner/j-lawyer-data
-          encryptionpwd:
+      # The unit tests of all modules are the gate for pull requests. Tests against external servers
+      # (FTP, SFTP, SMB, Sipgate, MySQL backup) are skipped: their environment variables are not set
+      # on purpose, so that an unreachable server cannot turn the build red.
+      - name: Build and test all modules (Maven, Java 17)
+        run: mvn -B --fail-at-end clean install
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: '**/target/surefire-reports/'
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Verify REST API spec (swagger equivalence gate)
         run: mvn -B -pl j-lawyer-server/j-lawyer-io test
