@@ -12,7 +12,7 @@
 - **Nachweistabelle im PR:** jede Anforderung mit Beleg oder ausdrücklich als offen.
 - **Freigaben bleiben beim Maintainer:** Push, PR und Merge brauchen jeweils ein eigenes Wort. Lokal committen darf der Agent selbst, aber nur im Branch des Auftrags.
 - **Betrieb auf dem vorhandenen Orca-Server:** Aufträge laufen in Orca-Worktrees auf dem dauerhaft laufenden Server; Durchsicht, Freigabe und Abnahme erfolgen am Desktop. Einrichtung, Rechte und täglicher Ablauf stehen in [orca-setup.md](orca-setup.md).
-- **Start per Label:** Setzt der Maintainer an einem Issue das Label `factory`, legt ein Skript auf dem Server den Workspace an und startet den Auftrag. Das Label gibt nur den Start frei. Der Start von Hand bleibt möglich.
+- **Start per Label:** Setzt der Maintainer an einem Issue das Label `factory`, legt ein Skript auf dem Server den Workspace an und startet den Auftrag. Das Issue erscheint außerdem im GitHub-Projekt der laufenden Version und durchläuft dort `Queued`, `In Progress` und `Testing`. Das Label gibt nur den Start frei. Der Start von Hand bleibt möglich.
 - **Mehrere Aufträge mit Obergrenze:** zwei einstellbare Grenzen, eine für arbeitende und eine für insgesamt offene Aufträge. Startwerte sind 1 und 3; Builds laufen immer nacheinander.
 - **Aufträge über mehrere Repositories:** ein Workspace mit je einem Worktree pro beteiligtem Repository und je einem PR.
 - **Pilot mit drei Aufträgen,** danach Entscheidung: ausbauen, beibehalten oder verwerfen.
@@ -23,7 +23,7 @@ Nicht enthalten: automatisches Mergen, Nachtschicht und „Superintendent“, In
 ## Impact
 
 - **Affected specs:** `agentic-job-workflow` (neu), `orca-job-environment` (neu), `build-system` (neue Anforderungen)
-- **Affected code:** `.github/workflows/pullrequests.yml`, `.github/workflows/main.yml`, `.github/pull_request_template.md` (neu), `.claude/commands/factory/job.md` (neu), `.claude/agents/` (neu), `orca.yaml` und `.worktreeinclude` (neu), `scripts/factory-start.sh` (neu), `scripts/seed-maven-repo.sh`, `scripts/lib-gav-map.txt`, `openspec/project.md`, Tests in `j-lawyer-server-ejb`, `j-lawyer-server-common`, `j-lawyer-server-war`, `j-lawyer-fax`, `j-lawyer-backupmgr`
+- **Affected code:** `.github/workflows/pullrequests.yml`, `.github/workflows/main.yml`, `.github/pull_request_template.md` (neu), `.claude/commands/factory/job.md` (neu), `.claude/agents/` (neu), `orca.yaml` und `.worktreeinclude` (neu), `scripts/factory-start.sh` und `scripts/factory-project-status.sh` (neu), `scripts/seed-maven-repo.sh`, `scripts/lib-gav-map.txt`, `openspec/project.md`, Tests in `j-lawyer-server-ejb`, `j-lawyer-server-common`, `j-lawyer-server-war`, `j-lawyer-fax`, `j-lawyer-backupmgr`
 - **Not affected:** Produktcode, Datenbank, REST-API, Auslieferung an Kanzleien
 - **Auswirkung auf alle Mitwirkenden:** Nur das CI-Gate. PRs mit roten Tests schlagen fehl, und die CI-Laufzeit steigt. Der Auftragsablauf selbst ist freiwillig.
 - **Außerhalb des Repositorys:** Einstellungen und Startskript-Timer auf dem Orca-Server, Claude-Code-Rechte dort, drei GitHub-Labels. Der Server arbeitet weiter mit dem GitHub-Login des Maintainers.

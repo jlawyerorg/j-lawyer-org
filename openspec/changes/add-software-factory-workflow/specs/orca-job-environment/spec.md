@@ -64,6 +64,44 @@ The server SHALL start a job for an open issue in `j-lawyer-org` that carries th
 - **WHEN** the workspace cannot be created or a repository label is unknown
 - **THEN** the issue receives the error label and no further attempt is made until the maintainer releases it again
 
+### Requirement: Released Issues in the GitHub Project
+An issue validly released by label SHALL be added to the configured GitHub project with the status `Queued`, regardless of whether the job can start immediately. An issue that is already in the project MUST be set to `Queued` without creating a second entry. A failure to update the project MUST be logged and MUST NOT prevent the job from starting.
+
+#### Scenario: Issue not yet in the project
+- **WHEN** the maintainer sets the release label on an issue that is not in the configured project
+- **THEN** the issue is added to the project with the status `Queued`
+
+#### Scenario: Issue already in the project
+- **WHEN** a released issue is in the project with the status `Todo`
+- **THEN** its status changes to `Queued` and it remains a single entry
+
+#### Scenario: Limit reached
+- **WHEN** an issue is released while no further job may start
+- **THEN** it is shown as `Queued` in the project while it waits
+
+#### Scenario: Project unavailable
+- **WHEN** the project cannot be updated
+- **THEN** the error is logged and the job starts as soon as the limits allow it
+
+### Requirement: Job Progress in the GitHub Project
+A job with a GitHub issue SHALL set the issue's status in the configured project to `In Progress` when the agent begins the job and to `Testing` when the draft pull requests of all involved repositories are open. This SHALL apply to jobs started by label and by hand. The job MUST NOT set `Documenting` or `Done`. A failure to update the project MUST be logged and MUST NOT stop the job.
+
+#### Scenario: Agent begins a job
+- **WHEN** the agent begins a job for an issue
+- **THEN** the issue has the status `In Progress` and keeps it while the agent waits for an answer or approval
+
+#### Scenario: Draft pull request opened
+- **WHEN** the draft pull request of a job in one repository has been opened
+- **THEN** the issue has the status `Testing`
+
+#### Scenario: Several repositories
+- **WHEN** a job covers two repositories and only one draft pull request is open
+- **THEN** the issue remains `In Progress`
+
+#### Scenario: Job without an issue
+- **WHEN** a job is started from an OpenSpec change that has no issue
+- **THEN** no project entry is created and the job proceeds
+
 ### Requirement: Job Results Survive Workspace Cleanup
 Automatic workspace cleanup MUST NOT remove a job worktree that contains uncommitted or unpushed work.
 

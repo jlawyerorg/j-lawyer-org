@@ -222,9 +222,10 @@ Ein systemd-User-Timer auf dem Server ruft alle fünf Minuten `scripts/factory-s
 1. entfernt `factory-aktiv` von Issues, deren Workspace gelöscht wurde,
 2. sucht offene Issues mit `factory`, das am längsten wartende zuerst,
 3. prüft, ob der Maintainer das Label gesetzt hat und Titel und Text danach unverändert sind,
-4. prüft beide Grenzen anhand von `orca-ide worktree ps --json`,
-5. ermittelt aus den Zusatzlabels die weiteren Repositories,
-6. tauscht das Label gegen `factory-aktiv` und legt den Workspace an wie in Abschnitt 6.
+4. nimmt freigegebene Issues in das GitHub-Projekt auf und setzt sie auf `Queued`, auch wenn gerade kein Platz frei ist,
+5. prüft beide Grenzen anhand von `orca-ide worktree ps --json`,
+6. ermittelt aus den Zusatzlabels die weiteren Repositories,
+7. tauscht das Label gegen `factory-aktiv` und legt den Workspace an wie in Abschnitt 6.
 
 Eine Sperre verhindert, dass sich zwei Läufe überschneiden. `--dry-run` zeigt nur, was geschehen würde.
 
@@ -234,12 +235,28 @@ Die Konfiguration liegt auf dem Server, **nicht im Repository**, zum Beispiel in
 MAINTAINER=<github-login>
 MAX_WORKING=1
 MAX_OPEN=3
+# GitHub-Projekt für freigegebene Issues, je Version anpassen
+PROJECT_OWNER=jlawyerorg
+PROJECT_NUMBER=21
+STATUS_RELEASED=Queued
+STATUS_WORKING="In Progress"
+STATUS_ACCEPTANCE=Testing
 # neutrales Label = Repository
 REPO_LABELS="factory-repo-a=<repo> factory-repo-b=<repo>"
 ```
 
 - **Neue Starts anhalten:** Timer stoppen. Laufende Aufträge arbeiten weiter.
 - **Freigabe zurücknehmen:** Label `factory` entfernen, solange es noch nicht getauscht ist. Danach den Agenten in Orca anhalten und den Workspace löschen.
+- **GitHub-Projekt:** Derzeit [j-lawyer.org 4.1](https://github.com/orgs/jlawyerorg/projects/21). Steht das Issue dort schon in einem anderen Status, wird es auf `Queued` gesetzt. Schlägt das fehl, startet der Auftrag trotzdem; das Skript protokolliert den Fehler. Der `gh`-Login braucht dafür den Scope `project`. Nach einem Versionswechsel `PROJECT_NUMBER` anpassen.
+
+  | Ereignis | Status | gesetzt durch |
+  |---|---|---|
+  | Label `factory` gültig gesetzt | `Queued` | Startskript |
+  | Agent beginnt mit dem Auftrag | `In Progress` | `/factory:job` |
+  | Draft-PR geöffnet, bei mehreren Repositories alle | `Testing` | `/factory:job` |
+  | Abnahme, Dokumentation, Merge | `Documenting`, `Done` | Maintainer |
+
+  Beide nutzen dafür `scripts/factory-project-status.sh <issue> <status>`. Das gilt auch für von Hand gestartete Aufträge mit Issue. Wartet der Agent auf eine Antwort, bleibt es bei `In Progress`; Korrekturen nach dem Draft-PR ändern `Testing` nicht.
 - **Warum keine Orca-Automation:** Orcas Ereignis `github.labeled` reagiert laut CLI-Hilfe nicht auf Labels, die man selbst setzt.
 - **Issue-Triage:** Sie wählt Labels aus der Liste des Repositories und nutzt denselben Login. Ihr Auftrag muss alle Labels, die mit `factory` beginnen, ausschließen.
 
