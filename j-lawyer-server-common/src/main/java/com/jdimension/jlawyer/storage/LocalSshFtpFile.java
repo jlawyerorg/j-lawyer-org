@@ -671,10 +671,12 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collection;
 import org.apache.commons.vfs2.FileObject;
+import org.apache.commons.vfs2.FileSystemException;
 import org.apache.commons.vfs2.FileSystemManager;
 import org.apache.commons.vfs2.FileSystemOptions;
 import org.apache.commons.vfs2.VFS;
 import java.time.Duration;
+import org.apache.commons.vfs2.impl.DefaultFileSystemManager;
 import org.apache.commons.vfs2.provider.ftp.FtpFileSystemConfigBuilder;
 import org.apache.commons.vfs2.provider.sftp.SftpFileSystemConfigBuilder;
 
@@ -684,13 +686,15 @@ import org.apache.commons.vfs2.provider.sftp.SftpFileSystemConfigBuilder;
  */
 public class LocalSshFtpFile extends VirtualFile {
 
+    private static FileSystemManager ftpManager = null;
+
     private FileObject fo = null;
     private FileSystemManager fsManager = null;
     private String location = null;
 
     public LocalSshFtpFile(String location) throws Exception {
         FileSystemOptions opts = new FileSystemOptions();
-        this.fsManager = VFS.getManager();
+        this.fsManager = getManager(location);
 
         if (location.toLowerCase().startsWith("ftp://")) {
             FtpFileSystemConfigBuilder.getInstance().setPassiveMode(opts, true);
@@ -707,6 +711,21 @@ public class LocalSshFtpFile extends VirtualFile {
 
         this.fo = fsManager.resolveFile(location, opts);
         this.location = location;
+    }
+
+    private static synchronized FileSystemManager getManager(String location) throws FileSystemException {
+        if (!location.toLowerCase().startsWith("ftp://")) {
+            return VFS.getManager();
+        }
+
+        if (ftpManager == null) {
+            // separate manager, because the shared one already has the standard provider for ftp
+            DefaultFileSystemManager manager = new DefaultFileSystemManager();
+            manager.addProvider("ftp", new HiddenDirectoryFtpFileProvider());
+            manager.init();
+            ftpManager = manager;
+        }
+        return ftpManager;
     }
 
     @Override
@@ -761,7 +780,7 @@ public class LocalSshFtpFile extends VirtualFile {
         newFileLocation = newFileLocation + f.getName();
 
         FileSystemOptions opts = new FileSystemOptions();
-        FileSystemManager fsManager = VFS.getManager();
+        FileSystemManager fsManager = getManager(newFileLocation);
 
         if (newFileLocation.toLowerCase().startsWith("ftp://")) {
             FtpFileSystemConfigBuilder.getInstance().setPassiveMode(opts, true);
