@@ -1,0 +1,49 @@
+## 1. Testfundament (Voraussetzung, eigener PR)
+- [ ] 1.1 `mvn verify` auf unverändertem `master` ausführen; Laufzeit je Modul und alle Fehlschläge festhalten
+- [ ] 1.2 `LibreOfficeODFTest` und `MicrosoftOfficeDocxTest` auf die Dateien unter `src/test/resources/data/` umstellen; Arbeitskopien nach `target/` schreiben
+- [ ] 1.3 Weitere Fehlschläge aus 1.1 beheben oder mit Issue-Nummer per `@Ignore` ausweisen
+- [ ] 1.4 Umgebungsabhängige Tests (SMB, FTP, SFTP, Sipgate, Backup/Restore) von stillem `return` auf `Assume` umstellen
+- [ ] 1.5 `pullrequests.yml`: Tests ausführen; Tests gegen externe Server nicht als Gate; Testberichte bei Fehlschlag als Artefakt ablegen
+- [ ] 1.6 Gegenprobe: Ein Test-PR mit absichtlich rotem Test muss fehlschlagen; danach ohne Merge schließen
+- [ ] 1.7 Nach zwei Wochen stabilem PR-Gate (entschieden am 29.12.2026): Tests in `main.yml` vor den Schritt „Docker Images“ setzen
+
+## 2. Orca-Umgebung (Details in `orca-setup.md`)
+- [ ] 2.1 Server prüfen: JDK 17 mit JavaFX, Maven, Git, Python, OpenSpec, freier Plattenplatz, Berechtigungsmodus der Agenten, Rechte des `gh`-Logins; Lücken schließen
+- [ ] 2.2 `scripts/seed-maven-repo.sh` auf relative Pfade umstellen und `lib-gav-map.txt` neu erzeugen; ein zweiter Lauf in einem anderen Ordner darf keinen Diff ergeben
+- [ ] 2.3 `orca.yaml` und `.worktreeinclude` anlegen und nach `master` bringen
+- [ ] 2.4 Maintainer: laufende Arbeit aus dem Hauptordner des Servers in einen eigenen Worktree überführen, Hauptordner auf `master` stellen, `maven-repo/` einmal befüllen
+- [ ] 2.5 Maintainer: Orca-Einstellungen für Server und Projekt setzen (Berechtigungen „Auto“, Basis `origin/master`, Setup automatisch, Bereinigung für das Projekt aus) und Speichergrenzen in der systemd-Unit eintragen
+- [ ] 2.6 Multi-Repo-Projekt in Orca einrichten: beteiligte Repositories als Mitglieder von `j-lawyer-org`, je Mitglied Remote und Basis-Branch (`master` oder `main`); mit einem Wegwerf-Workspace aus zwei Repositories prüfen, dass Setup, Ordnerlage und Löschen wie beschrieben funktionieren
+- [ ] 2.7 Claude-Code-Rechte auf dem Server eintragen; mit einem Wegwerf-Repository prüfen, dass verbotene Befehle abgelehnt, Push, PR und Merge nachgefragt werden und ein lokaler Commit ohne Nachfrage läuft
+- [ ] 2.8 Desktop: `orca-ide` registrieren, Standardhost und Benachrichtigungen setzen
+- [ ] 2.9 Probe mit einem Wegwerf-Worktree: Setup läuft vor dem Agenten, `git status` ist leer, `mvn -pl <modul> -am verify` läuft für ein Server- und das Client-Modul, `~/.m2` enthält danach keine neuen j-lawyer-Artefakte; Spitzenverbrauch an RAM notieren
+- [ ] 2.10 Probe Trennung: Desktop während eines laufenden Schritts trennen und wieder verbinden; der Agent hat weitergearbeitet
+- [ ] 2.11 `orca-setup.md` mit den Ergebnissen berichtigen und nach `doc/software-factory-orca.md` übernehmen
+
+## 3. Auftragsablauf (nach 1.1–1.6; parallel zu 2 möglich)
+- [ ] 3.1 `openspec/project.md`: Ausnahme von der Build-Regel für Worktrees von Aufträgen ergänzen; Deployment bleibt manuell
+- [ ] 3.2 `.claude/agents/factory-plan-checker.md` anlegen: nur lesend (`tools: Read, Grep, Glob`), prüft Plan gegen Code und Specs
+- [ ] 3.3 `.claude/agents/factory-change-inspector.md` anlegen: nur lesend (`tools: Read, Grep, Glob`; den Diff erhält er als Datei), Checkliste für REST- und EJB-Kompatibilität, Flyway, `.java`/`.form`, Berechtigungen und fehlende Tests
+- [ ] 3.4 `.github/pull_request_template.md` mit Nachweistabelle anlegen; für PRs außerhalb des Ablaufs als optional kennzeichnen
+- [ ] 3.5 `.claude/commands/factory/job.md` anlegen: Ablauf, Haltepunkte, Risikoflächen, Statusmeldungen an Orca (entfallen außerhalb von Orca) und die Regeln, die bisher nur im lokalen Gedächtnis stehen (nur eigene Dateien stagen); Commits nur im Branch des Auftrags; dazu Build-Sperre, Migrationsregel und das Vorgehen bei mehreren Repositories
+- [ ] 3.6 Prüfer-Probe: je ein absichtlich eingebauter Fehler (doppelte Flyway-Version, entferntes REST-Feld in v7, geänderte `.java` ohne `.form`) muss gemeldet werden
+- [ ] 3.7 `CLAUDE.md`: kurzer Verweis auf `/factory:job` außerhalb des von OpenSpec verwalteten Blocks
+
+## 4. Start per Label (nach 3; scharf geschaltet erst nach 5.2)
+- [ ] 4.1 `scripts/factory-start.sh` mit Probelauf (`--dry-run`) anlegen; Grenzen, Maintainer-Login und Zuordnung der Repositories aus einer Konfigurationsdatei auf dem Server lesen
+- [ ] 4.2 Automatische Tests mit nachgestellten Antworten von `gh` und Orca: fremdes Label, nach dem Label geänderter Text, Grenze erreicht, zwei Läufe gleichzeitig, unbekanntes Repository-Label, fehlgeschlagener Start
+- [ ] 4.3 Maintainer: Labels `factory`, `factory-aktiv` und `factory-fehler` sowie neutrale Labels für weitere Repositories anlegen
+- [ ] 4.4 Maintainer: Auftrag der bestehenden Issue-Triage so ergänzen, dass sie diese Labels nie setzt; mit einem Test-Issue prüfen, dessen Text dazu auffordert
+- [ ] 4.5 systemd-User-Timer auf dem Server einrichten, zunächst nur mit `--dry-run`
+
+## 5. Pilot (nacheinander, nach 2 und 3)
+- [ ] 5.1 Auftrag 1, Start von Hand: #3553 (Handakte exportieren scheitert an unzulässigen Zeichen in Dateinamen); Ursache zuerst nachstellen, Abnahme unter Windows
+- [ ] 5.2 Auftrag 2, Start von Hand: OpenSpec-Change `fix-duplicate-attachment-ids` (kein Issue vorhanden); Dateipfade im Vorschlag an das Maven-Layout anpassen
+- [ ] 5.3 Auftrag 3, Start per Label: #3215 (Etikett über Desktop direkt entfernen können); der Agent schreibt zuerst einen Vorschlag und wartet auf Freigabe, Abnahme am Desktop über den Draft-PR. Der Maintainer ergänzt vorher den leeren Issue-Text
+- [ ] 5.4 Je Auftrag im PR festhalten: Befunde (angenommen/abgelehnt), Korrekturrunden, Dauer, Tokenverbrauch und Spitzenverbrauch an RAM, soweit ablesbar
+- [ ] 5.5 Beim ersten passenden Issue einen Auftrag über zwei Repositories durchführen; er gehört nicht zu den drei Pilotaufträgen und hält die Auswertung nicht auf
+
+## 6. Auswertung (vier Wochen nach dem letzten Merge)
+- [ ] 6.1 Ergebnisse gegen die Kriterien aus `design.md` stellen, einschließlich nachträglich gefundener Fehler
+- [ ] 6.2 Entscheidung des Maintainers festhalten: ausbauen, beibehalten oder verwerfen; dabei Grenzen, Haltepunkte und Prüftiefe anpassen und über Prüfer einer zweiten Modellfamilie entscheiden
+- [ ] 6.3 Beim Verwerfen Timer, Startskript, Labels, Kommando, Agenten, PR-Vorlage und Orca-Dateien entfernen und `agentic-job-workflow` sowie `orca-job-environment` vor dem Archivieren aus dem Change nehmen
