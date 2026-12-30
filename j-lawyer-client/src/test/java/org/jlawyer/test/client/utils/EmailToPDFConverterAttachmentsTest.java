@@ -26,9 +26,14 @@ import java.util.List;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.Assert;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 public class EmailToPDFConverterAttachmentsTest {
+
+    @Rule
+    public TemporaryFolder folder = new TemporaryFolder();
 
     private static String pdfPart(int pages) throws Exception {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream bOut = new ByteArrayOutputStream()) {
@@ -52,17 +57,13 @@ public class EmailToPDFConverterAttachmentsTest {
     public void attachmentsWithIdenticalNamesAreAllConverted() throws Exception {
         String eml = "Subject: Test\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n"
                 + "--b\r\nContent-Type: text/plain\r\n\r\nText\r\n" + pdfPart(1) + pdfPart(2) + "--b--\r\n";
-        File emlFile = File.createTempFile("identical-names", ".eml");
-        try {
-            Files.write(emlFile.toPath(), eml.getBytes(StandardCharsets.US_ASCII));
+        File emlFile = folder.newFile("identical-names.eml");
+        Files.write(emlFile.toPath(), eml.getBytes(StandardCharsets.US_ASCII));
 
-            List<String> pdfs = EmailToPDFConverter.convertAttachmentsToPdf(emlFile.getAbsolutePath());
+        List<String> pdfs = EmailToPDFConverter.convertAttachmentsToPdf(emlFile.getAbsolutePath());
 
-            Assert.assertEquals(2, pdfs.size());
-            Assert.assertEquals(1, pages(pdfs.get(0)));
-            Assert.assertEquals(2, pages(pdfs.get(1)));
-        } finally {
-            Files.deleteIfExists(emlFile.toPath());
-        }
+        Assert.assertEquals(2, pdfs.size());
+        Assert.assertEquals(1, pages(pdfs.get(0)));
+        Assert.assertEquals(2, pages(pdfs.get(1)));
     }
 }
