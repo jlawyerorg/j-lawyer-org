@@ -771,7 +771,7 @@ public class CaseContactTools implements ServerToolHandler {
         }
 
         ArchiveFileServiceLocal svc = ctx.getServices().archiveFile();
-        ArchiveFileBean[] results = svc.searchEnhanced(query, false, new String[]{}, new String[]{});
+        ArchiveFileBean[] results = CaseLookupSupport.searchCases(svc, query);
 
         StringBuilder sb = new StringBuilder();
         sb.append("{\"results\": [");
@@ -818,14 +818,7 @@ public class CaseContactTools implements ServerToolHandler {
 
         ArchiveFileServiceLocal svc = ctx.getServices().archiveFile();
 
-        ArchiveFileBean[] results = svc.searchEnhanced(fileNumber, false, new String[]{}, new String[]{});
-        ArchiveFileBean caseBean = null;
-        for (ArchiveFileBean r : results) {
-            if (fileNumber.equals(r.getFileNumber()) || fileNumber.equals(r.getFileNumberMain())) {
-                caseBean = r;
-                break;
-            }
-        }
+        ArchiveFileBean caseBean = CaseLookupSupport.findCaseByFileNumber(svc, fileNumber);
         if (caseBean == null) {
             return ToolJson.error("Akte nicht gefunden: " + fileNumber);
         }
