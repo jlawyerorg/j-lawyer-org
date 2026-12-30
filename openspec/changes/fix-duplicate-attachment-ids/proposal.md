@@ -18,4 +18,5 @@ When an IMAP message contains multiple attachments with the same filename, openi
   - `j-lawyer-client/src/main/java/com/jdimension/jlawyer/client/mail/MailContentUI.java` (attachment list model and all consumer actions)
   - `j-lawyer-client/src/main/java/com/jdimension/jlawyer/client/mail/EmailUtils.java` (index-based attachment retrieval for local EML and Outlook MSG)
   - `j-lawyer-client/src/main/java/com/jdimension/jlawyer/client/utils/AttachmentListCellRenderer.java` (renders the new list entries)
+  - `j-lawyer-client/src/main/java/com/jdimension/jlawyer/client/utils/EmailToPDFConverter.java` (attachments with identical names are all included in the PDF)
 - Compatibility: the type and the field `attachmentId` in REST v7 are unchanged, only its value differs for IMAP mailboxes. No database change.

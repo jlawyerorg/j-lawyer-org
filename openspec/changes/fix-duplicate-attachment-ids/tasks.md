@@ -20,6 +20,7 @@
 ## 4. Client: Local EML index-based retrieval
 - [x] 4.1 `CommonMailUtils.getAttachmentInfo`: record the MIME part in `AttachmentInfo`
 - [x] 4.2 Add `EmailUtils.getAttachmentBytes(int index, MessageContainer)`
+- [x] 4.3 `EmailToPDFConverter`: convert every attachment by its MIME part instead of by name
 
 ## 5. Client: Outlook MSG index-based retrieval
 - [x] 5.1 Add `EmailUtils.getOutlookAttachmentList`, keeping attachments with identical names, and use it in `MailContentUI`
@@ -27,5 +28,7 @@
 ## 6. Verification
 - [x] 6.1 Automated: IMAP extraction with identical and unique filenames, inline CID image, ICS; lookup by index and by filename
 - [x] 6.2 Automated: local EML retrieval and removal by index, Outlook MSG with identical filenames
-- [ ] 6.3 Manual: open, save as file and save to case with identical filenames from an IMAP mailbox, from an .eml and from a .msg in a case
-- [ ] 6.4 Manual: inline CID images are not listed, calendar invitations are still recognised
+- [x] 6.3 Manual (maintainer): with identical filenames, open attachments from an IMAP mailbox; open and save attachments from an .eml in a case
+- [ ] 6.4 Manual: with identical filenames, save attachments from an IMAP mailbox; open and save attachments from a .msg in a case; remove the second attachment from an .eml in a case; convert an .eml to PDF
+- [ ] 6.5 Manual: inline CID images are not listed, calendar invitations are still recognised
+- [ ] 6.6 Manual: download an IMAP attachment via REST v7 by position and by filename

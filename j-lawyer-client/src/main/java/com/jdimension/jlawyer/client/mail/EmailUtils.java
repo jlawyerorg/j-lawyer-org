@@ -1176,7 +1176,14 @@ public class EmailUtils extends CommonMailUtils {
         return false;
     }
 
-    private static byte[] readContent(Part part) throws Exception {
+    /**
+     * Reads the decoded content of a MIME part completely.
+     *
+     * @param part the part to read
+     * @return content of the part
+     * @throws Exception if the content cannot be read
+     */
+    public static byte[] readContent(Part part) throws Exception {
         // do not use InputStream.readAllBytes: it issues reads of length 0, which the Base64 decoder
         // of JavaMail answers with "end of stream", truncating the content
         try (InputStream is = part.getInputStream(); ByteArrayOutputStream bOut = new ByteArrayOutputStream()) {
