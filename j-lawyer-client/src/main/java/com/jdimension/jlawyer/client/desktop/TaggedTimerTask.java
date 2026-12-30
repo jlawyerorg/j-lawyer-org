@@ -927,11 +927,6 @@ public class TaggedTimerTask extends java.util.TimerTask {
 
         if (stopped) return;
 
-        String selectedTabTitle=null;
-        if(this.tagsPane.getSelectedIndex()>-1)
-            selectedTabTitle=ComponentUtils.getTabBaseTitle(this.tagsPane, this.tagsPane.getSelectedIndex());
-                
-
         List<ArchiveFileBean> myNewList = null;
         List<ArchiveFileBean> filteredList = new ArrayList<>();
         HashMap<String, ArrayList<ArchiveFileTagsBean>> tags;
@@ -1100,7 +1095,6 @@ public class TaggedTimerTask extends java.util.TimerTask {
             final List<ArchiveFileDocumentsBean> l2 = myNewDocumentList;
             final String[] caseTags = lastFilterTags.clone();
             final String[] docTags = lastFilterDocumentTags.clone();
-            final String reselectTabWithTitle=selectedTabTitle;
 
             // total number of elements per tag and in total - covering all elements, not only the rendered ones
             final HashMap<String, Integer> countsByTag = new HashMap<>();
@@ -1287,8 +1281,8 @@ public class TaggedTimerTask extends java.util.TimerTask {
 
                             // reselect the tab that was active before the refresh
                             int selectTabIndex=-1;
-                            if(reselectTabWithTitle!=null) {
-                                selectTabIndex = ComponentUtils.indexOfTabByBaseTitle(tagsPane, reselectTabWithTitle);
+                            if(shownTab!=null) {
+                                selectTabIndex = ComponentUtils.indexOfTabByBaseTitle(tagsPane, shownTab);
                             }
                             if(selectTabIndex>-1) {
                                 tagsPane.setSelectedIndex(selectTabIndex);

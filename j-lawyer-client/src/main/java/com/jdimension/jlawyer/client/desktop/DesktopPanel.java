@@ -804,6 +804,8 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
     // Cache for due entries - used for client-side search filtering
     private ArrayList<ReviewDueEntry> cachedDueEntries = new ArrayList<>();
 
+    private final CaseTagChangeLog caseTagChanges = new CaseTagChangeLog();
+
     /**
      * Creates new form DesktopPanel
      */
@@ -2809,6 +2811,13 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
      */
     void updateDisplayedTags(String caseId, String documentId, ArrayList<String> tags) {
         if (caseId != null) {
+            this.caseTagChanges.record(caseId, new ArrayList<>(tags), System.nanoTime());
+        }
+        this.displayTags(caseId, documentId, tags);
+    }
+
+    private void displayTags(String caseId, String documentId, ArrayList<String> tags) {
+        if (caseId != null) {
             // the search in the due entries renders from the cache
             for (ReviewDueEntry entry : this.cachedDueEntries) {
                 if (caseId.equals(entry.getArchiveFileId())) {
@@ -2817,6 +2826,16 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
             }
         }
         updateDisplayedTags(this, caseId, documentId, tags);
+    }
+
+    /**
+     * To be called on the EDT after entries were rendered from data that may be older than a tag
+     * change on the desktop.
+     *
+     * @param queryStart System.nanoTime() before the server was queried
+     */
+    void reapplyTagChanges(long queryStart) {
+        this.caseTagChanges.changesSince(queryStart).forEach((caseId, tags) -> this.displayTags(caseId, null, tags));
     }
 
     private static void updateDisplayedTags(java.awt.Container container, String caseId, String documentId, ArrayList<String> tags) {

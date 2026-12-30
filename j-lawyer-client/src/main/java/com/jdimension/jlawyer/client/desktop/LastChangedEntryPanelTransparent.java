@@ -794,12 +794,12 @@ public class LastChangedEntryPanelTransparent extends javax.swing.JPanel impleme
             tagList = tagList.substring(0, 105) + "...";
         }
         this.lblTags.setText(tagList);
-        DesktopTagMenu.decorate(this.lblTags, !tags.isEmpty(), DesktopTagMenu.isEditable(e.isArchived()));
+        DesktopTagMenu.decorate(this.lblTags, !tags.isEmpty(), DesktopTagMenu.isEditable(e.isArchived(), false));
     }
 
     @Override
     public boolean showsTagsOf(String caseId, String documentId) {
-        return this.e != null && caseId != null && caseId.equals(this.e.getId());
+        return this.e != null && DesktopTagMenu.showsTagsOf(this.e.getId(), null, caseId, documentId);
     }
 
     @Override
@@ -1001,7 +1001,7 @@ public class LastChangedEntryPanelTransparent extends javax.swing.JPanel impleme
     }//GEN-LAST:event_lblTagsMouseEntered
 
     private void lblTagsMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblTagsMouseClicked
-        if (this.e != null && DesktopTagMenu.isEditable(this.e.isArchived())) {
+        if (this.e != null && DesktopTagMenu.isEditable(this.e.isArchived(), false)) {
             DesktopTagMenu.showForCase(evt, this.lblTags, this.e.getId(), this.e.getFileNumber());
         }
     }//GEN-LAST:event_lblTagsMouseClicked

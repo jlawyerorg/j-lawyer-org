@@ -825,18 +825,12 @@ public class TaggedEntryPanelTransparent extends javax.swing.JPanel implements C
         }
         this.lblTags.setText(tagList);
         this.lblTags.setToolTipText(TagUtils.getTagListTooltip(tags, e.getTagDates()));
-        DesktopTagMenu.decorate(this.lblTags, !tags.isEmpty(), DesktopTagMenu.isEditable(e.isArchived()));
+        DesktopTagMenu.decorate(this.lblTags, !tags.isEmpty(), DesktopTagMenu.isEditable(e.isArchived(), false));
     }
 
     @Override
     public boolean showsTagsOf(String caseId, String documentId) {
-        if (this.e == null) {
-            return false;
-        }
-        if (this.e.getDocumentId() != null) {
-            return this.e.getDocumentId().equals(documentId);
-        }
-        return caseId != null && caseId.equals(this.e.getCaseId());
+        return this.e != null && DesktopTagMenu.showsTagsOf(this.e.getCaseId(), this.e.getDocumentId(), caseId, documentId);
     }
 
     @Override
@@ -1015,7 +1009,7 @@ public class TaggedEntryPanelTransparent extends javax.swing.JPanel implements C
     }//GEN-LAST:event_lblDocumentMouseClicked
 
     private void lblTagsMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblTagsMouseClicked
-        if (this.e == null || !DesktopTagMenu.isEditable(this.e.isArchived())) {
+        if (this.e == null || !DesktopTagMenu.isEditable(this.e.isArchived(), false)) {
             return;
         }
         if (this.e.getDocumentId() != null) {

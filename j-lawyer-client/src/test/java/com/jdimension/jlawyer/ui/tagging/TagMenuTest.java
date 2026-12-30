@@ -786,4 +786,14 @@ public class TagMenuTest {
         assertEquals(Arrays.asList("error"), calls);
         assertEquals(null, lastActive);
     }
+
+    @Test
+    public void switchingFromValueToPlainTagRemovesTheValueFirst() {
+        // the server keeps the value if a tag that is already set is set without a value
+        JPopupMenu popup = menu(new TagMenuEntry("Dringend", "alt"));
+        item(popup, "Dringend").doClick(0);
+        assertEquals(Arrays.asList("Dringend|null|false", "Dringend|null|true"), calls);
+        assertFalse(item(popup, "Dringend: alt").isSelected());
+        assertEquals(Arrays.asList("Dringend"), texts(lastActive));
+    }
 }

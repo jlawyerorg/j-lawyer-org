@@ -713,10 +713,31 @@ final class DesktopTagMenu {
 
     /**
      * @param archived whether the case is archived
+     * @param compactView whether the entry is shown in the compact view, which shows no tags
      * @return true if the current user may change the tags
      */
-    static boolean isEditable(boolean archived) {
-        return !archived && UserSettings.getInstance().isCurrentUserInRole(UserSettings.ROLE_WRITECASE);
+    static boolean isEditable(boolean archived, boolean compactView) {
+        return isEditable(archived, compactView, UserSettings.getInstance().isCurrentUserInRole(UserSettings.ROLE_WRITECASE));
+    }
+
+    static boolean isEditable(boolean archived, boolean compactView, boolean writeRole) {
+        return !archived && !compactView && writeRole;
+    }
+
+    /**
+     * A document entry shows the tags of its document, any other entry those of its case.
+     *
+     * @param entryCaseId the case of the entry
+     * @param entryDocumentId the document of the entry, null for case entries
+     * @param caseId the case whose tags are meant, or null
+     * @param documentId the document whose tags are meant, or null
+     * @return true if the entry shows the tags that are meant
+     */
+    static boolean showsTagsOf(String entryCaseId, String entryDocumentId, String caseId, String documentId) {
+        if (entryDocumentId != null) {
+            return entryDocumentId.equals(documentId);
+        }
+        return caseId != null && caseId.equals(entryCaseId);
     }
 
     static TagLineIcon iconFor(boolean hasTags, boolean editable) {

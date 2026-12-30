@@ -664,6 +664,8 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 package com.jdimension.jlawyer.client.desktop;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class DesktopTagMenuTest {
@@ -674,5 +676,28 @@ public class DesktopTagMenuTest {
         assertEquals(DesktopTagMenu.TagLineIcon.LABEL, DesktopTagMenu.iconFor(true, false));
         assertEquals(DesktopTagMenu.TagLineIcon.OUTLINE, DesktopTagMenu.iconFor(false, true));
         assertEquals(DesktopTagMenu.TagLineIcon.NONE, DesktopTagMenu.iconFor(false, false));
+    }
+
+    @Test
+    public void editingNeedsWriteRoleAndActiveCaseAndFullView() {
+        assertTrue(DesktopTagMenu.isEditable(false, false, true));
+        assertFalse(DesktopTagMenu.isEditable(true, false, true));
+        assertFalse(DesktopTagMenu.isEditable(false, true, true));
+        assertFalse(DesktopTagMenu.isEditable(false, false, false));
+    }
+
+    @Test
+    public void caseEntryReactsToItsCaseOnly() {
+        assertTrue(DesktopTagMenu.showsTagsOf("c1", null, "c1", null));
+        assertFalse(DesktopTagMenu.showsTagsOf("c1", null, "c2", null));
+        assertFalse(DesktopTagMenu.showsTagsOf("c1", null, null, "d1"));
+        assertFalse(DesktopTagMenu.showsTagsOf(null, null, null, "d1"));
+    }
+
+    @Test
+    public void documentEntryReactsToItsDocumentOnly() {
+        assertTrue(DesktopTagMenu.showsTagsOf("c1", "d1", null, "d1"));
+        assertFalse(DesktopTagMenu.showsTagsOf("c1", "d1", null, "d2"));
+        assertFalse(DesktopTagMenu.showsTagsOf("c1", "d1", "c1", null));
     }
 }

@@ -805,6 +805,10 @@ public class TagMenu {
     private void toggle(StayOpenCheckBoxMenuItem item, TagMenuEntry entry) {
         boolean active = item.isSelected();
         try {
+            if (active && entry.getValue() == null && this.hasSelectedSibling(item, entry)) {
+                // the server keeps the value of a tag that is set again without a value
+                this.setter.setTag(entry.getName(), null, false);
+            }
             this.setter.setTag(entry.getName(), active ? entry.getValue() : null, active);
         } catch (Throwable t) {
             log.error("Error setting tag", t);
@@ -834,6 +838,16 @@ public class TagMenu {
         if (this.anchor != null && !this.popup.isVisible() && this.anchor.isShowing()) {
             this.show();
         }
+    }
+
+    private boolean hasSelectedSibling(StayOpenCheckBoxMenuItem item, TagMenuEntry entry) {
+        for (Component c : this.popup.getComponents()) {
+            if (c != item && c instanceof StayOpenCheckBoxMenuItem && ((StayOpenCheckBoxMenuItem) c).isSelected()
+                    && ((TagMenuEntry) ((StayOpenCheckBoxMenuItem) c).getClientProperty(PROP_ENTRY)).getName().equals(entry.getName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     protected void showError(Throwable t) {

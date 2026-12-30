@@ -158,12 +158,12 @@ public class CaseGroupHeaderPanel extends javax.swing.JPanel implements CaseDrop
     }
 
     private boolean isTagEditingAllowed() {
-        return !this.compactView && DesktopTagMenu.isEditable(this.archived);
+        return DesktopTagMenu.isEditable(this.archived, this.compactView);
     }
 
     @Override
     public boolean showsTagsOf(String caseId, String documentId) {
-        return !this.compactView && caseId != null && caseId.equals(this.archiveFileId);
+        return !this.compactView && DesktopTagMenu.showsTagsOf(this.archiveFileId, null, caseId, documentId);
     }
 
     @Override

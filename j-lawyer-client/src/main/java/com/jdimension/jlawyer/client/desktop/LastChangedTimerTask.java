@@ -717,6 +717,7 @@ public class LastChangedTimerTask extends java.util.TimerTask {
 
         if (stopped) return;
 
+        final long queryStart = System.nanoTime();
         List<ArchiveFileBean> myNewList = new ArrayList<>();
         List<ArchiveFileBean> filteredList = new ArrayList<>();
         HashMap<String, List<ArchiveFileTagsBean>> tags = new HashMap<>();
@@ -813,6 +814,12 @@ public class LastChangedTimerTask extends java.util.TimerTask {
                 }
                 dataLoaded = true;
 
+            });
+            SwingUtilities.invokeLater(() -> {
+                DesktopPanel desktop = (DesktopPanel) SwingUtilities.getAncestorOfClass(DesktopPanel.class, resultUI);
+                if (desktop != null) {
+                    desktop.reapplyTagChanges(queryStart);
+                }
             });
         } catch (Throwable t) {
             log.error(t);
