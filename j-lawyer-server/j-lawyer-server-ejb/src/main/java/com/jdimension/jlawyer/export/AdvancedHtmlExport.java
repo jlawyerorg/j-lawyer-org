@@ -770,6 +770,12 @@ public class AdvancedHtmlExport {
         try {
             String exportFolderName = getExportFolderName(dto);
             exportDir = new File(this.targetDirectory, exportFolderName);
+            if (!this.onlyFileNumberForExportDir) {
+                // different cases may have the same portable name, no brackets or spaces because the client opens the folder as URL
+                for (int i = 2; exportDir.exists(); i++) {
+                    exportDir = new File(this.targetDirectory, exportFolderName + "_" + i);
+                }
+            }
             if (exportDir.exists()) {
                 throw new Exception("Verzeichnis '" + exportDir.getAbsolutePath() + "' existiert bereits.");
             }

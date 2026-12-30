@@ -693,7 +693,10 @@ import org.junit.Test;
 public class AdvancedHtmlExportTest {
 
     private static final String[] DOCUMENT_NAMES = {
-        "K\u00fcndigung (beA).pdf", "Zeile1\nZeile2\tEnde.pdf", "CON.pdf", "Vermerk.", "...", "Notiz \u2013 Az.pdf"};
+        "K\u00fcndigung (beA).pdf", "Zeile1\nZeile2\tEnde.pdf", "CON.pdf", "Vermerk.", "...", "Notiz \u2013 Az.pdf",
+        // as long as the database allows, the transcribed umlauts exceed the limit of the file system
+        "\u00fc".repeat(120) + "a".repeat(125) + "1.pdf", "\u00fc".repeat(120) + "a".repeat(125) + "2.pdf",
+        "\u00fc".repeat(120) + "a".repeat(125) + "3.pdf"};
 
     @Test
     public void testExportContainsOnlyPortableNames() throws Exception {
@@ -749,6 +752,39 @@ public class AdvancedHtmlExportTest {
         Assert.assertEquals("12_24_Meier", export.getExportFolderName(newCase("12:24", "Meier")));
     }
 
+    @Test
+    public void testCasesWithSamePortableFolderNameAreExportedSeparately() throws Exception {
+        File tmp = Files.createTempDirectory("export-test").toFile();
+        try {
+            AdvancedHtmlExport export = new AdvancedHtmlExport(tmp.getPath(), caseService(new ArrayList<>()), calendarService());
+            String first = export.export(newCase("12:24", "Meier"), null);
+            String second = export.export(newCase("12*24", "Meier"), null);
+            Assert.assertEquals("12_24_Meier", new File(first).getName());
+            Assert.assertEquals("12_24_Meier_2", new File(second).getName());
+            Assert.assertTrue(new File(second, "index.html").exists());
+        } finally {
+            ServerFileUtils.getInstance().deleteRecursively(tmp);
+        }
+    }
+
+    private static ArchiveFileServiceLocal caseService(List<ArchiveFileDocumentsBean> documents) {
+        return (ArchiveFileServiceLocal) Proxy.newProxyInstance(AdvancedHtmlExportTest.class.getClassLoader(),
+                new Class<?>[]{ArchiveFileServiceLocal.class}, (proxy, method, args) -> {
+                    if ("getDocumentsUnrestricted".equals(method.getName())) {
+                        return documents;
+                    }
+                    if ("getDocumentContentUnrestricted".equals(method.getName())) {
+                        return new byte[]{1};
+                    }
+                    return null;
+                });
+    }
+
+    private static CalendarServiceLocal calendarService() {
+        return (CalendarServiceLocal) Proxy.newProxyInstance(AdvancedHtmlExportTest.class.getClassLoader(),
+                new Class<?>[]{CalendarServiceLocal.class}, (proxy, method, args) -> null);
+    }
+
     private static ArchiveFileBean newCase(String fileNumber, String name) {
         ArchiveFileBean aCase = new ArchiveFileBean();
         aCase.setId("case1");
@@ -780,22 +816,9 @@ public class AdvancedHtmlExportTest {
             documents.add(d);
         }
 
-        ArchiveFileServiceLocal cases = (ArchiveFileServiceLocal) Proxy.newProxyInstance(AdvancedHtmlExportTest.class.getClassLoader(),
-                new Class<?>[]{ArchiveFileServiceLocal.class}, (proxy, method, args) -> {
-                    if ("getDocumentsUnrestricted".equals(method.getName())) {
-                        return documents;
-                    }
-                    if ("getDocumentContentUnrestricted".equals(method.getName())) {
-                        return new byte[]{1};
-                    }
-                    return null;
-                });
-        CalendarServiceLocal calendar = (CalendarServiceLocal) Proxy.newProxyInstance(AdvancedHtmlExportTest.class.getClassLoader(),
-                new Class<?>[]{CalendarServiceLocal.class}, (proxy, method, args) -> null);
-
         File tmp = Files.createTempDirectory("export-test").toFile();
         try {
-            String exportPath = new AdvancedHtmlExport(tmp.getPath(), cases, calendar).export(aCase, null);
+            String exportPath = new AdvancedHtmlExport(tmp.getPath(), caseService(documents), calendarService()).export(aCase, null);
             File zip = new File(tmp, "export.zip");
             AdvancedHtmlExport.zipDirectory(exportPath, zip.getPath());
 

@@ -690,6 +690,7 @@ public class ServerFileUtils {
 
     private static final Logger log=Logger.getLogger(ServerFileUtils.class.getName());
     private static final Pattern WINDOWS_DEVICE_NAMES = Pattern.compile("(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]) *(\\..*)?", Pattern.CASE_INSENSITIVE);
+    private static final int MAX_FILE_NAME_BYTES = 255;
     private static ServerFileUtils instance = null;
     
     public static synchronized ServerFileUtils getInstance() {
@@ -806,7 +807,8 @@ public class ServerFileUtils {
     /**
      * Turns a single file or folder name into one that is valid on Windows, Linux and macOS, and
      * that this server can store unchanged. Use it for files that are created here and unpacked on
-     * another computer. Valid names are returned as they are, including umlauts and brackets.
+     * another computer. Valid names are returned as they are, including umlauts and brackets. Names
+     * that are too long for common file systems are shortened, the extension is kept.
      *
      * @param name the file or folder name, without path
      * @return the portable name, may be empty
@@ -837,13 +839,36 @@ public class ServerFileUtils {
             }
         });
 
-        // Windows drops dots and spaces at the end of a name
-        int end = sb.length();
-        while (end > 0 && (sb.charAt(end - 1) == '.' || sb.charAt(end - 1) == ' ')) {
+        String portable = removeTrailingDotsAndSpaces(sb.toString());
+        if (WINDOWS_DEVICE_NAMES.matcher(portable).matches()) {
+            portable = "_" + portable;
+        }
+        return shortenFileName(portable, fileSystemCharset);
+    }
+
+    // Windows drops dots and spaces at the end of a name
+    private static String removeTrailingDotsAndSpaces(String name) {
+        int end = name.length();
+        while (end > 0 && (name.charAt(end - 1) == '.' || name.charAt(end - 1) == ' ')) {
             end--;
         }
-        String portable = sb.substring(0, end);
-        return WINDOWS_DEVICE_NAMES.matcher(portable).matches() ? "_" + portable : portable;
+        return name.substring(0, end);
+    }
+
+    // Shortens names that exceed the limit of common file systems and keeps the extension. Shortened
+    // names leave room for a counter, because they may no longer be unique.
+    private static String shortenFileName(String name, Charset fileSystemCharset) {
+        if (name.getBytes(fileSystemCharset).length <= MAX_FILE_NAME_BYTES) {
+            return name;
+        }
+        int dot = name.lastIndexOf('.');
+        String extension = dot > 0 && name.length() - dot <= 10 ? name.substring(dot) : "";
+        String base = name.substring(0, name.length() - extension.length());
+        int maxBytes = MAX_FILE_NAME_BYTES - 15 - extension.getBytes(fileSystemCharset).length;
+        while (base.getBytes(fileSystemCharset).length > maxBytes) {
+            base = base.substring(0, base.offsetByCodePoints(base.length(), -1));
+        }
+        return removeTrailingDotsAndSpaces(base) + extension;
     }
 
     // Outside of Windows, Java replaces characters that are missing in the encoding of the locale by
