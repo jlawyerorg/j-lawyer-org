@@ -28,6 +28,7 @@ Three code paths are affected: server-based IMAP, server-based Graph API (alread
 - Decision: Introduce an `AttachmentListEntry` class with `displayName`, `attachmentId`, and `index` fields. `toString()` returns `displayName` so the JList renders filenames as before.
 - It is a top-level class in the `mail` package rather than an inner class of `MailContentUI`, because `AttachmentListCellRenderer` needs it to show the file type icon.
 - Entries of a server-based message also carry the attachment metadata, mailbox ID and message reference they belong to. Positional IDs repeat in every message, and the list still shows the previous message while the next one is loading; looking up "0" in the current message would return an attachment of the wrong email.
+- `setMessage` clears the list before loading, so that no entry of the previous message remains if loading fails.
 - Why: The JList selection must carry enough information to uniquely identify an attachment across all three retrieval paths (server IMAP, local EML, Outlook MSG).
 
 ### Client: Index-based retrieval for local EML

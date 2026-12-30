@@ -1218,6 +1218,9 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
 
         this.outlookMsgContainer = om;
 
+        // entries refer to attachments by position, so none of the previous message may remain if loading fails
+        ((DefaultListModel) this.lstAttachments.getModel()).removeAllElements();
+
         try {
             setOutlookMessageImpl(this, om, lblSubject, lblSentDate, lblTo, lblCC, lblBCC, lblFrom, lstAttachments);
             this.detectAndShowIcsAttachment();
@@ -1238,6 +1241,9 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
     public boolean setMessage(MessageContainer msgC, MailboxSetup ms) {
 
         this.emlMsgContainer = msgC;
+
+        // entries refer to attachments by position, so none of the previous message may remain if loading fails
+        ((DefaultListModel) this.lstAttachments.getModel()).removeAllElements();
 
         // Server-based path: load message and attachments via EJB
         if (msgC.isServerBased()) {
