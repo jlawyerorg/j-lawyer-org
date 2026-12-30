@@ -684,15 +684,19 @@ import java.io.UnsupportedEncodingException;
 import java.text.SimpleDateFormat;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.Enumeration;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.mail.*;
@@ -703,6 +707,7 @@ import org.apache.log4j.Logger;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.simplejavamail.outlookmessageparser.model.OutlookAttachment;
 import org.simplejavamail.outlookmessageparser.model.OutlookFileAttachment;
 import org.simplejavamail.outlookmessageparser.model.OutlookMessage;
 import org.simplejavamail.outlookmessageparser.model.OutlookRecipient;
@@ -926,7 +931,23 @@ public class EmailUtils extends CommonMailUtils {
 
     /**
      * Returns the attachments of an Outlook message as file name to content,
-     * in the order of the message.
+     * in the order of the message. If several attachments share a file name,
+     * only the first one is contained, see getOutlookAttachmentList.
+     *
+     * @param msg the Outlook message
+     * @return file name to content, never null
+     */
+    public static LinkedHashMap<String, byte[]> getOutlookAttachments(OutlookMessage msg) {
+        LinkedHashMap<String, byte[]> result = new LinkedHashMap<>();
+        for (Map.Entry<String, byte[]> att : getOutlookAttachmentList(msg)) {
+            result.putIfAbsent(att.getKey(), att.getValue());
+        }
+        return result;
+    }
+
+    /**
+     * Returns all attachments of an Outlook message as pairs of file name and
+     * content, in the order of the message. File names may occur repeatedly.
      *
      * Outlook stores a signed message (IPM.Note.SMIME.MultipartSigned) as a
      * single attachment "smime.p7m" whose data is the complete
@@ -937,11 +958,17 @@ public class EmailUtils extends CommonMailUtils {
      * attachments, the wrapper itself is returned.
      *
      * @param msg the Outlook message
-     * @return file name to content, never null
+     * @return pairs of file name and content, never null
      */
-    public static LinkedHashMap<String, byte[]> getOutlookAttachments(OutlookMessage msg) {
-        LinkedHashMap<String, byte[]> result = new LinkedHashMap<>();
-        for (OutlookFileAttachment ofa : msg.fetchTrueAttachments()) {
+    public static List<Map.Entry<String, byte[]>> getOutlookAttachmentList(OutlookMessage msg) {
+        List<Map.Entry<String, byte[]>> result = new ArrayList<>();
+        // fetchTrueAttachments returns the attachments in random order, so iterate in the order of the message
+        List<OutlookFileAttachment> trueAttachments = msg.fetchTrueAttachments();
+        for (OutlookAttachment oa : msg.getOutlookAttachments()) {
+            if (!(oa instanceof OutlookFileAttachment) || !trueAttachments.contains(oa)) {
+                continue;
+            }
+            OutlookFileAttachment ofa = (OutlookFileAttachment) oa;
             String fileName = ofa.getLongFilename();
             if (StringUtils.isEmpty(fileName)) {
                 fileName = ofa.getFilename();
@@ -956,17 +983,12 @@ public class EmailUtils extends CommonMailUtils {
                     MimeMessage wrapped = new MimeMessage(Session.getInstance(new Properties()), new ByteArrayInputStream(data));
                     Multipart wrappedContent = getWrappedMultipart(wrapped);
                     if (wrappedContent != null) {
-                        LinkedHashMap<String, byte[]> children = new LinkedHashMap<>();
+                        List<Map.Entry<String, byte[]>> children = new ArrayList<>();
                         for (AttachmentInfo ai : getAttachmentInfo(wrappedContent)) {
-                            byte[] childData = getAttachmentBytes(ai.getFileName(), wrapped);
-                            if (childData != null) {
-                                children.putIfAbsent(ai.getFileName(), childData);
-                            }
+                            children.add(new AbstractMap.SimpleEntry<>(ai.getFileName(), readContent(ai.getPart())));
                         }
                         if (!children.isEmpty()) {
-                            for (String childName : children.keySet()) {
-                                result.putIfAbsent(childName, children.get(childName));
-                            }
+                            result.addAll(children);
                             continue;
                         }
                     }
@@ -974,7 +996,7 @@ public class EmailUtils extends CommonMailUtils {
                     log.warn("Unable to unpack wrapped MIME attachment " + fileName + " of Outlook message: " + ex.getMessage());
                 }
             }
-            result.putIfAbsent(fileName, data);
+            result.add(new AbstractMap.SimpleEntry<>(fileName, data));
         }
         return result;
     }
@@ -1152,6 +1174,41 @@ public class EmailUtils extends CommonMailUtils {
             return true;
         }
         return false;
+    }
+
+    private static byte[] readContent(Part part) throws Exception {
+        try (InputStream is = part.getInputStream()) {
+            return is.readAllBytes();
+        }
+    }
+
+    /**
+     * Returns the content of the attachment at the given position. Unlike the
+     * file name, the position is unique within a message.
+     *
+     * @param index zero-based position in the list returned by getAttachmentNames
+     * @param msgContainer container of a local (not server-based) message
+     * @return content, or null if there is no attachment at that position
+     * @throws Exception if the message cannot be read
+     */
+    public static byte[] getAttachmentBytes(int index, MessageContainer msgContainer) throws Exception {
+        Message msg = msgContainer.getMessage();
+        boolean opened = openFolder(msg.getFolder());
+        try {
+            List<AttachmentInfo> infos = getAttachmentInfo(msg.getContent());
+            return index >= 0 && index < infos.size() ? readContent(infos.get(index).getPart()) : null;
+        } catch (IllegalArgumentException e) {
+            log.warn("Unable to get content - invalid content type: " + e.getMessage());
+            return null;
+        } finally {
+            if (opened) {
+                try {
+                    closeIfIMAP(msg.getFolder());
+                } catch (Throwable t) {
+                    log.error("Unable to close folder", t);
+                }
+            }
+        }
     }
 
     public static byte[] getAttachmentBytes(String name, MessageContainer msgContainer) throws Exception {
@@ -1936,17 +1993,17 @@ public class EmailUtils extends CommonMailUtils {
     }
 
     /**
-     * Entfernt aus der gegebenen MimeMessage alle Anhänge, deren Dateinamen in
-     * attachmentNames enthalten sind. Es wird ein neues MimeMessage-Objekt
+     * Entfernt aus der gegebenen MimeMessage die Anhänge an den angegebenen
+     * Positionen, bezogen auf die Liste von getAttachmentNames. Es wird ein neues MimeMessage-Objekt
      * erstellt, das keine der angegebenen Anhänge mehr enthält.
      *
      * @param message die ursprüngliche MimeMessage
-     * @param attachmentNames Liste der Dateinamen, die entfernt werden sollen
+     * @param attachmentIndexes nullbasierte Positionen der zu entfernenden Anhänge
      * @return ein neues MimeMessage-Objekt ohne die ausgewählten Anhänge
      * @throws Exception falls ein Fehler beim Verarbeiten der Nachricht
      * auftritt
      */
-    public static MimeMessage removeAttachmentsFromMessage(MimeMessage message, List<String> attachmentNames) throws Exception {
+    public static MimeMessage removeAttachmentsFromMessage(MimeMessage message, List<Integer> attachmentIndexes) throws Exception {
         if (!message.isMimeType("multipart/*")) {
             return message;
         }
@@ -1961,7 +2018,12 @@ public class EmailUtils extends CommonMailUtils {
             return message;
         }
         Multipart originalMultipart = (Multipart) content;
-        Multipart newMultipart = removeAttachmentsFromMultipart(originalMultipart, attachmentNames);
+        List<AttachmentInfo> infos = getAttachmentInfo(originalMultipart);
+        Set<Part> partsToRemove = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (int index : attachmentIndexes) {
+            partsToRemove.add(infos.get(index).getPart());
+        }
+        Multipart newMultipart = removeAttachmentsFromMultipart(originalMultipart, partsToRemove);
 
         // Neues MimeMessage-Objekt mit demselben Session-Objekt erstellen
         MimeMessage newMessage = new MimeMessage(message.getSession());
@@ -1978,15 +2040,15 @@ public class EmailUtils extends CommonMailUtils {
 
     /**
      * Rekursive Methode zur Verarbeitung eines Multipart-Objekts. Sie erstellt
-     * ein neues Multipart, das alle BodyParts enthält, außer denen, deren
-     * Dateiname in attachmentNames enthalten ist.
+     * ein neues Multipart, das alle BodyParts enthält, außer denen in
+     * partsToRemove.
      *
      * @param multipart das zu verarbeitende Multipart-Objekt
-     * @param attachmentNames Liste der Dateinamen, die entfernt werden sollen
+     * @param partsToRemove die zu entfernenden Parts
      * @return ein neues Multipart ohne die ausgewählten Anhänge
      * @throws Exception falls ein Fehler beim Verarbeiten der Parts auftritt
      */
-    private static Multipart removeAttachmentsFromMultipart(Multipart multipart, List<String> attachmentNames) throws Exception {
+    private static Multipart removeAttachmentsFromMultipart(Multipart multipart, Set<Part> partsToRemove) throws Exception {
         MimeMultipart newMultipart = new MimeMultipart();
         int count = multipart.getCount();
         for (int i = 0; i < count; i++) {
@@ -2000,22 +2062,15 @@ public class EmailUtils extends CommonMailUtils {
                     log.warn("Unable to get content - invalid content type: " + e.getMessage());
                     continue;
                 }
-                Multipart newSubMultipart = removeAttachmentsFromMultipart(subMultipart, attachmentNames);
+                Multipart newSubMultipart = removeAttachmentsFromMultipart(subMultipart, partsToRemove);
                 if (newSubMultipart.getCount() > 0) {
                     MimeBodyPart newPart = new MimeBodyPart();
                     newPart.setContent(newSubMultipart);
                     newMultipart.addBodyPart(newPart);
                 }
             } else {
-                String disposition = part.getDisposition();
-                boolean isAttachment = disposition != null
-                        && (disposition.equalsIgnoreCase(Part.ATTACHMENT) || disposition.equalsIgnoreCase(Part.INLINE));
-                if (isAttachment && part.getFileName() != null) {
-                    String decodedFileName = MimeUtility.decodeText(part.getFileName());
-                    if (attachmentNames.contains(decodedFileName)) {
-                        // Diese Anhängervariante wird entfernt
-                        continue;
-                    }
+                if (partsToRemove.contains(part)) {
+                    continue;
                 }
                 // Anderenfalls den Part übernehmen
                 newMultipart.addBodyPart(part);

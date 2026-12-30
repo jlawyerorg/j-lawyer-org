@@ -663,6 +663,7 @@
  */
 package com.jdimension.jlawyer.client.utils;
 
+import com.jdimension.jlawyer.client.mail.AttachmentListEntry;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.AddressDocumentsBean;
 import java.awt.Component;
@@ -700,6 +701,10 @@ public class AttachmentListCellRenderer extends DefaultListCellRenderer {
             BeaAttachment d = (BeaAttachment) o;
             ((JLabel) ret).setText(d.toString());
             ((JLabel) ret).setIcon(FileUtils.getInstance().getFileTypeIcon(d.getName()));
+        } else if (o instanceof AttachmentListEntry) {
+            String name = ((AttachmentListEntry) o).getDisplayName();
+            ((JLabel) ret).setText(name);
+            ((JLabel) ret).setIcon(FileUtils.getInstance().getFileTypeIcon(name));
         } else if (o instanceof File) {
             File d = (File) o;
             ((JLabel) ret).setText(d.getName());

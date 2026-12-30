@@ -2410,7 +2410,10 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         }
     }
 
-    private void extractAttachments(Part part, List<MailAttachmentDTO> result) throws Exception {
+    // The attachment ID is the position in the result list. IDs returned with the metadata are resolved
+    // against the list built here, so extractAttachments and extractAttachmentsMetadata must visit the
+    // MIME parts in the same order and include exactly the same parts.
+    static void extractAttachments(Part part, List<MailAttachmentDTO> result) throws Exception {
         if (part.isMimeType("multipart/*")) {
             Multipart multipart = (Multipart) part.getContent();
             for (int i = 0; i < multipart.getCount(); i++) {
@@ -2445,7 +2448,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
             // Extract text/calendar parts as attachments (e.g. Teams meeting invitations)
             if (part.isMimeType("text/calendar")) {
                 MailAttachmentDTO att = new MailAttachmentDTO();
-                att.setAttachmentId(fileName != null ? fileName : "meeting.ics");
+                att.setAttachmentId(String.valueOf(result.size()));
                 att.setName(fileName != null ? fileName : "meeting.ics");
                 att.setContentType(part.getContentType());
                 att.setInline(false);
@@ -2474,7 +2477,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                     fileName = contentId;
                 }
                 MailAttachmentDTO att = new MailAttachmentDTO();
-                att.setAttachmentId(fileName != null ? fileName : String.valueOf(result.size()));
+                att.setAttachmentId(String.valueOf(result.size()));
                 att.setName(fileName != null ? fileName : "inline_" + result.size());
                 att.setContentType(part.getContentType());
                 att.setInline(isInline || (contentId != null && disposition == null));
@@ -2520,7 +2523,8 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
         }
     }
 
-    private void extractAttachmentsMetadata(Part part, List<MailAttachmentDTO> result) throws Exception {
+    // see extractAttachments: traversal must be identical, otherwise attachment IDs do not match
+    static void extractAttachmentsMetadata(Part part, List<MailAttachmentDTO> result) throws Exception {
         if (part.isMimeType("multipart/*")) {
             Multipart multipart = (Multipart) part.getContent();
             for (int i = 0; i < multipart.getCount(); i++) {
@@ -2555,7 +2559,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
             // text/calendar parts: always include bytes (calendar rendering)
             if (part.isMimeType("text/calendar")) {
                 MailAttachmentDTO att = new MailAttachmentDTO();
-                att.setAttachmentId(fileName != null ? fileName : "meeting.ics");
+                att.setAttachmentId(String.valueOf(result.size()));
                 att.setName(fileName != null ? fileName : "meeting.ics");
                 att.setContentType(part.getContentType());
                 att.setInline(false);
@@ -2584,7 +2588,7 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
                     fileName = contentId;
                 }
                 MailAttachmentDTO att = new MailAttachmentDTO();
-                att.setAttachmentId(fileName != null ? fileName : String.valueOf(result.size()));
+                att.setAttachmentId(String.valueOf(result.size()));
                 att.setName(fileName != null ? fileName : "inline_" + result.size());
                 att.setContentType(part.getContentType());
                 att.setInline(isInline || (contentId != null && disposition == null));
@@ -2614,9 +2618,22 @@ public class EmailService implements EmailServiceRemote, EmailServiceLocal {
     
 
     private MailAttachmentDTO imapGetSingleAttachment(MailboxSetup ms, String messageRef, String attachmentId) throws Exception {
-        List<MailAttachmentDTO> all = imapGetAttachments(ms, messageRef);
-        for (MailAttachmentDTO att : all) {
+        return findImapAttachment(imapGetAttachments(ms, messageRef), attachmentId);
+    }
+
+    /**
+     * Finds an attachment by its positional ID. Attachment names used to be the IDs of IMAP attachments
+     * and are visible in the REST API, so they are still accepted and yield the first attachment with
+     * that name. The position takes precedence.
+     */
+    static MailAttachmentDTO findImapAttachment(List<MailAttachmentDTO> attachments, String attachmentId) throws Exception {
+        for (MailAttachmentDTO att : attachments) {
             if (attachmentId.equals(att.getAttachmentId())) {
+                return att;
+            }
+        }
+        for (MailAttachmentDTO att : attachments) {
+            if (attachmentId.equals(att.getName())) {
                 return att;
             }
         }

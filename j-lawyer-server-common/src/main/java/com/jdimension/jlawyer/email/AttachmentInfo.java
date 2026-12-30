@@ -663,6 +663,8 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.email;
 
+import javax.mail.Part;
+
 /**
  *
  * @author jens
@@ -671,6 +673,7 @@ public class AttachmentInfo {
     
     private String fileName=null;
     private boolean inline=false;
+    private Part part=null;
     
     public AttachmentInfo() {
         
@@ -679,6 +682,18 @@ public class AttachmentInfo {
     public AttachmentInfo(String fileName, boolean inline) {
         this.fileName=fileName;
         this.inline=inline;
+    }
+
+    public AttachmentInfo(String fileName, boolean inline, Part part) {
+        this(fileName, inline);
+        this.part=part;
+    }
+
+    /**
+     * @return the MIME part holding the content of the attachment, may be null
+     */
+    public Part getPart() {
+        return part;
     }
 
     /**

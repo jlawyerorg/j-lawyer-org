@@ -767,6 +767,9 @@ public interface EmailServiceRemote {
     /**
      * Retrieves the content bytes for a single attachment identified by its ID.
      * This is used for on-demand (lazy) loading of attachment data.
+     * For IMAP mailboxes, the ID is the zero-based position of the attachment within
+     * the message. If there is no attachment at that position, the ID is treated as an
+     * attachment name and the first attachment with that name is returned.
      *
      * @param mailboxId the mailbox ID
      * @param messageRef opaque message reference
