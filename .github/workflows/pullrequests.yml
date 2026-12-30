@@ -8,11 +8,18 @@ on:
   # push:
   #   branches: [ master ]
   pull_request:
-    # include 'synchronize' so new commits pushed to a PR re-run validation
-    types: [opened, reopened, edited, synchronize]
+    # 'synchronize' re-runs validation for new commits pushed to a PR. 'edited' is left out on
+    # purpose: it would repeat the whole run for every change of the title or description. After
+    # changing only the target branch, close and reopen the PR to validate it again.
+    types: [opened, reopened, synchronize]
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+
+# A new commit cancels the outdated run of the same pull request
+concurrency:
+  group: pr-validation-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:

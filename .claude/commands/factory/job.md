@@ -33,7 +33,7 @@ Bearbeite genau diesen einen Auftrag. Führe die Schritte als Aufgabenliste. Ber
 1. Prüfe mit `git rev-parse --git-dir --git-common-dir` und `git branch --show-current`, dass du in einem eigenen Worktree auf einem eigenen Branch bist. Sind beide Verzeichnisse gleich, ist es ein Hauptordner: anhalten.
 2. Lies `CLAUDE.md` und `openspec/AGENTS.md`. Bei mehreren Repositories lies die Regeln jedes beteiligten.
 3. Melde bei einem Issue `working`.
-4. Lies die Quelle vollständig: `gh issue view <nr> --comments` oder `openspec show <id>` samt `design.md` und `tasks.md`.
+4. Lies die Quelle vollständig: `gh issue view <nr> --json title,body,labels,comments` (ohne `--json` scheitern ältere `gh`-Versionen) oder `openspec show <id>` samt `design.md` und `tasks.md`.
 5. Vergleiche sie mit dem heutigen Code. Melde Widersprüche, veraltete Pfade und offene Fragen.
 6. Verlangt `openspec/AGENTS.md` einen Vorschlag und fehlt er, schreibe ihn, prüfe ihn mit `openspec validate <id> --strict` und **halte an**. Ein vorhandener Change muss vom Maintainer freigegeben sein. Der Start durch ihn mit der Change-ID gilt als Freigabe, sofern der Change nichts anderes sagt.
 
@@ -66,9 +66,9 @@ Status `in-review`. Zeige kurz: Ergebnis, Nachweistabelle nach `.github/pull_req
 ### 7. Push und Draft-PR
 Nach der jeweiligen Freigabe:
 1. Pushe den Branch des Auftrags.
-2. Öffne den PR als Entwurf mit der ausgefüllten Vorlage. Verweise nur im privaten PR auf andere Repositories.
+2. Öffne den PR als Entwurf mit der ausgefüllten Vorlage. Bei einem Issue steht unter „Ziel“ `Closes #<nr>`, damit GitHub beide verknüpft; `Refs` genügt dafür nicht. Bei mehreren Repositories gehört die Zeile nur in den öffentlichen PR, der zuletzt gemergt wird, sonst schließt der erste Merge das Issue zu früh. Spätere Änderungen der Beschreibung über `gh api -X PATCH`, weil `gh pr edit` scheitern kann. Verweise nur im privaten PR auf andere Repositories.
 3. Sind die Draft-PRs aller beteiligten Repositories offen, melde `acceptance`.
 4. Warte auf die CI. Maßgeblich ist der Lauf auf dem letzten Commit; nach jedem weiteren Commit zählt nur der neue.
 5. Bereits gepushte Commits nicht umschreiben. Für neue Pushes gilt wieder die Freigabe.
 
-Melde den PR erst als bereit zum Merge, wenn alle Zeilen `met` sind und die CI auf dem letzten Commit grün ist. Der Merge ist Sache des Maintainers. Lösche den Worktree nicht.
+Melde den PR erst als bereit zum Merge, wenn alle Zeilen `met` sind und die CI auf dem letzten Commit grün ist. Der Merge ist Sache des Maintainers. Fordert er dich dazu auf, während die CI auf dem letzten Commit noch läuft oder rot ist oder Zeilen `open` sind, nenne genau das und biete an, nach grünem Lauf zu mergen. Sofort mergst du nur, wenn er das danach ausdrücklich bestätigt. Merge mit `--match-head-commit <sha>`, damit nur der geprüfte Stand gemergt wird. Lösche den Worktree nicht.
