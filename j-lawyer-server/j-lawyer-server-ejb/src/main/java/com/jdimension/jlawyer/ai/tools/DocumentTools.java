@@ -817,18 +817,6 @@ public class DocumentTools implements ServerToolHandler {
         return page;
     }
 
-    private static ArchiveFileBean findCaseByFileNumber(ArchiveFileServiceLocal svc, String fileNumber) {
-        ArchiveFileBean[] results = svc.searchEnhanced(fileNumber, false, new String[]{}, new String[]{});
-        if (results != null) {
-            for (ArchiveFileBean r : results) {
-                if (fileNumber.equals(r.getFileNumber()) || fileNumber.equals(r.getFileNumberMain())) {
-                    return r;
-                }
-            }
-        }
-        return null;
-    }
-
     private static void sortByCreationDateDesc(List<ArchiveFileDocumentsBean> docs) {
         docs.sort((a, b) -> {
             if (a.getCreationDate() == null && b.getCreationDate() == null) {
@@ -875,7 +863,7 @@ public class DocumentTools implements ServerToolHandler {
         int page = pageArg(args);
 
         ArchiveFileServiceLocal svc = ctx.getServices().archiveFile();
-        ArchiveFileBean caseBean = findCaseByFileNumber(svc, fileNumber);
+        ArchiveFileBean caseBean = CaseLookupSupport.findCaseByFileNumber(svc, fileNumber);
         if (caseBean == null) {
             return ToolJson.error("Akte nicht gefunden: " + fileNumber);
         }
@@ -907,7 +895,7 @@ public class DocumentTools implements ServerToolHandler {
         int page = pageArg(args);
 
         ArchiveFileServiceLocal svc = ctx.getServices().archiveFile();
-        ArchiveFileBean caseBean = findCaseByFileNumber(svc, fileNumber);
+        ArchiveFileBean caseBean = CaseLookupSupport.findCaseByFileNumber(svc, fileNumber);
         if (caseBean == null) {
             return ToolJson.error("Akte nicht gefunden: " + fileNumber);
         }
@@ -1003,7 +991,7 @@ public class DocumentTools implements ServerToolHandler {
         }
 
         ArchiveFileServiceLocal svc = ctx.getServices().archiveFile();
-        ArchiveFileBean caseBean = findCaseByFileNumber(svc, fileNumber);
+        ArchiveFileBean caseBean = CaseLookupSupport.findCaseByFileNumber(svc, fileNumber);
         if (caseBean == null) {
             return ToolJson.error("Akte nicht gefunden: " + fileNumber);
         }

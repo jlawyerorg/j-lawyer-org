@@ -901,6 +901,14 @@ public interface ArchiveFileServiceLocal {
     int deleteDocumentTagsByNameAndValue(String tagName, String tagValue);
     int deleteDocumentTagsByName(String tagName);
 
+    /**
+     * Searches cases the caller may access, including archived ones. Unlike searchEnhanced, this also
+     * finds a case by its full file number including the extension.
+     *
+     * @param query the search term
+     * @return the matching cases, empty if the search term is empty
+     */
+    ArchiveFileBean[] searchSimple(String query);
     ArchiveFileBean[] searchEnhanced(String query, boolean withArchive, String[] tagName, String[] documentTagNames);
     ArchiveFileBean[] searchEnhanced(String query, boolean withArchive, String[] tagName, String[] documentTagNames, HashMap<String, String[]> caseTagValues, HashMap<String, String[]> documentTagValues);
     List<ArchiveFileBean> getTagged(String[] tagName, String[] docTagName, int limit);
