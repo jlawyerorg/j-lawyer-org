@@ -34,15 +34,16 @@
 - [x] 4.1 `scripts/factory-start.py` mit Probelauf (`--dry-run`) anlegen; Grenzen, Maintainer-Login, GitHub-Projekt und Zuordnung der Repositories aus einer Konfigurationsdatei auf dem Server lesen
 - [x] 4.2 Automatische Tests mit nachgestellten Antworten von `gh` und Orca: fremdes Label, nach dem Label geänderter Text, Grenze erreicht, zwei Läufe gleichzeitig, unbekanntes Repository-Label, fehlgeschlagener Start, Issue noch nicht oder mit anderem Status im Projekt, Projekt nicht erreichbar
 - [x] 4.3 Maintainer: Labels `factory`, `factory-aktiv` und `factory-fehler` sowie neutrale Labels für weitere Repositories anlegen (neutrale Labels für weitere Repositories folgen mit 2.6)
-- [ ] 4.4 Maintainer: Auftrag der bestehenden Issue-Triage so ergänzen, dass sie diese Labels nie setzt; mit einem Test-Issue prüfen, dessen Text dazu auffordert
-- [ ] 4.5 systemd-User-Timer auf dem Server einrichten, zunächst nur mit `--dry-run`
+- [x] 4.4 Maintainer: Auftrag der bestehenden Issue-Triage so ergänzen, dass sie diese Labels nie setzt; mit einem Test-Issue prüfen, dessen Text dazu auffordert
+- [x] 4.5 systemd-User-Timer auf dem Server einrichten, zunächst nur mit `--dry-run` (scharf geschaltet am 30.12.2026 nach Auftrag 2)
 
 ## 5. Pilot (nacheinander, nach 2 und 3)
 - [ ] 5.1 Auftrag 1, Start von Hand: #3553 (Handakte exportieren scheitert an unzulässigen Zeichen in Dateinamen); Ursache zuerst nachstellen, Abnahme unter Windows
-- [ ] 5.2 Auftrag 2, Start von Hand: OpenSpec-Change `fix-duplicate-attachment-ids` (kein Issue vorhanden); Dateipfade im Vorschlag an das Maven-Layout anpassen
+- [x] 5.2 Auftrag 2, Start von Hand: OpenSpec-Change `fix-duplicate-attachment-ids` (kein Issue vorhanden); Dateipfade im Vorschlag an das Maven-Layout anpassen
 - [ ] 5.3 Auftrag 3, Start per Label: #3215 (Etikett über Desktop direkt entfernen können); der Agent schreibt zuerst einen Vorschlag und wartet auf Freigabe, Abnahme am Desktop über den Draft-PR. Der Maintainer ergänzt vorher den leeren Issue-Text
 - [ ] 5.4 Je Auftrag im PR festhalten: Befunde (angenommen/abgelehnt), Korrekturrunden, Dauer, Tokenverbrauch und Spitzenverbrauch an RAM, soweit ablesbar
   - #3553 (PR #3906, 30.12.2026): rund 35 Minuten vom Start bis zum Draft-PR, 15:52 Minuten reine Modellzeit, 1:31 Stunden Sitzungsdauer einschließlich Wartezeit; 114.500 Ausgabe-Token, rechnerisch 10,55 $ nach Listenpreis; RAM nicht gemessen; Merge vor Abschluss der CI auf dem letzten Commit (nachträglich grün), Regel in `/factory:job` ergänzt; Abnahme unter Windows noch nicht bestätigt
+  - `fix-duplicate-attachment-ids` (PR #3910, 30.12.2026): rund 1:29 Stunden vom Start bis zum PR einschließlich manueller Abnahme, 2:00 Stunden bis zum Merge, 22:21 Minuten reine Modellzeit; 165.600 Ausgabe-Token, rechnerisch 20,75 $ nach Listenpreis; RAM nicht gemessen; 24 Dateien; kein Befund abgelehnt; die Prüfer übersahen einen Fehler dieser Änderung (Anhänge über 8 KB aus EML-Dateien abgeschnitten), gefunden in der manuellen Abnahme und mit einem Test abgesichert; Merge nach grüner CI
 - [ ] 5.5 Beim ersten passenden Issue einen Auftrag über zwei Repositories durchführen; er gehört nicht zu den drei Pilotaufträgen und hält die Auswertung nicht auf
 
 ## 6. Auswertung (vier Wochen nach dem letzten Merge)

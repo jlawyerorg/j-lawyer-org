@@ -10,7 +10,7 @@ Lies den ganzen Diff. Fehlt die Datei, ist sie leer oder unvollständig, brich a
 ## Checkliste
 Gehe jeden Punkt durch, der vom Diff berührt wird:
 
-1. **Korrektheit:** Grenzfälle, `null`, leere Listen, Umlaute und Sonderzeichen, Zeitzonen, Nebenläufigkeit, offene Streams, Fehlerbehandlung, Transaktionen.
+1. **Korrektheit:** Grenzfälle, `null`, leere Listen, Umlaute und Sonderzeichen, Zeitzonen, Nebenläufigkeit, offene Streams, Fehlerbehandlung, Transaktionen. Beim Lesen und Schreiben von Daten: Kommen auch große Inhalte vollständig an (ein einzelnes `read()` füllt den Puffer nicht sicher), und belegt das ein Test mit mehr als einer Puffergröße?
 2. **REST** (`j-lawyer-server/j-lawyer-io/.../rest/v1` bis `v7`): Keine Felder, Pfade oder Methoden bestehender Versionen entfernt, umbenannt oder im Typ geändert. Das gilt auch für v7. Neues nur in der neuesten Version. Swagger-Annotationen vorhanden.
 3. **EJB-Remote** (`j-lawyer-server-api`, `*Remote.java`): Keine Methode entfernt oder mit geänderter Signatur. JavaDoc auf Englisch. `*Local` und Implementierung passen dazu. Serialisierte Entities bleiben für ältere Clients lesbar.
 4. **Flyway** (`j-lawyer-server-entities/src/main/resources/db/migration`): Version eindeutig, auch gegenüber der Liste des Zielbranches, und höher als alle dortigen. Bestehende Migrationen unverändert. Neue Spalten in `snake_case`. Entity und Schema passen zusammen (`validate`). Der Eintrag `jlawyer.server.database.version` entspricht der Version. Läuft sie mit vorhandenen Daten?
