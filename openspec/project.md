@@ -114,6 +114,8 @@ Pluggable backends via `VirtualFile` abstraction:
 ### Git Workflow
 - **Main Branch**: `master`
 - **Build Trigger**: Never invoke a build after a code change - this is done manually
+  - Exception: a job started with `/factory:job` builds and tests in its own worktree with
+    `mvn -pl <module> -am verify`, never with `mvn install`. Deployment always stays manual.
 - **Commit Convention**: Standard git commit messages
 
 ## Domain Context

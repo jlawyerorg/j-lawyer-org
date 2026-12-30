@@ -11,24 +11,24 @@
 - [x] 2.1 Server prüfen: JDK 17 mit JavaFX, Maven, Git, Python, OpenSpec, freier Plattenplatz, Berechtigungsmodus der Agenten, Rechte des `gh`-Logins; Lücken schließen
 - [x] 2.2 `scripts/seed-maven-repo.sh` auf relative Pfade umstellen und `lib-gav-map.txt` neu erzeugen; ein zweiter Lauf in einem anderen Ordner darf keinen Diff ergeben
 - [x] 2.3 `orca.yaml` und `.worktreeinclude` anlegen und nach `master` bringen
-- [ ] 2.4 Maintainer: laufende Arbeit aus dem Hauptordner des Servers in einen eigenen Worktree überführen, Hauptordner auf `master` stellen, `maven-repo/` einmal befüllen
+- [x] 2.4 Maintainer: laufende Arbeit aus dem Hauptordner des Servers in einen eigenen Worktree überführen, Hauptordner auf `master` stellen, `maven-repo/` einmal befüllen
 - [ ] 2.5 Maintainer: Orca-Einstellungen für Server und Projekt setzen (Berechtigungen „Auto“, Basis `origin/master`, Setup automatisch, Bereinigung für das Projekt aus) und Speichergrenzen in der systemd-Unit eintragen
 - [ ] 2.6 Multi-Repo-Projekt in Orca einrichten: beteiligte Repositories als Mitglieder von `j-lawyer-org`, je Mitglied Remote und Basis-Branch (`master` oder `main`); mit einem Wegwerf-Workspace aus zwei Repositories prüfen, dass Setup, Ordnerlage und Löschen wie beschrieben funktionieren
-- [ ] 2.7 Claude-Code-Rechte auf dem Server eintragen; mit einem Wegwerf-Repository prüfen, dass verbotene Befehle abgelehnt, Push, PR und Merge nachgefragt werden und ein lokaler Commit ohne Nachfrage läuft
+- [x] 2.7 Claude-Code-Rechte auf dem Server eintragen; mit einem Wegwerf-Repository prüfen, dass verbotene Befehle abgelehnt, Push, PR und Merge nachgefragt werden und ein lokaler Commit ohne Nachfrage läuft
 - [ ] 2.8 Desktop: `orca-ide` registrieren, Standardhost und Benachrichtigungen setzen
-- [ ] 2.9 Probe mit einem Wegwerf-Worktree: Setup läuft vor dem Agenten, `git status` ist leer, `mvn -pl <modul> -am verify` läuft für ein Server- und das Client-Modul, `~/.m2` enthält danach keine neuen j-lawyer-Artefakte; Spitzenverbrauch an RAM notieren
+- [x] 2.9 Probe mit einem Wegwerf-Worktree: Setup läuft vor dem Agenten, `git status` ist leer, `mvn -pl <modul> -am verify` läuft für ein Server- und das Client-Modul, `~/.m2` enthält danach keine neuen j-lawyer-Artefakte; Spitzenverbrauch an RAM notieren
 - [ ] 2.10 Probe Trennung: Desktop während eines laufenden Schritts trennen und wieder verbinden; der Agent hat weitergearbeitet
 - [ ] 2.11 `orca-setup.md` mit den Ergebnissen berichtigen und nach `doc/software-factory-orca.md` übernehmen
 
 ## 3. Auftragsablauf (nach 1.1–1.6; parallel zu 2 möglich)
-- [ ] 3.1 `openspec/project.md`: Ausnahme von der Build-Regel für Worktrees von Aufträgen ergänzen; Deployment bleibt manuell
-- [ ] 3.2 `.claude/agents/factory-plan-checker.md` anlegen: nur lesend (`tools: Read, Grep, Glob`), prüft Plan gegen Code und Specs
-- [ ] 3.3 `.claude/agents/factory-change-inspector.md` anlegen: nur lesend (`tools: Read, Grep, Glob`; den Diff erhält er als Datei), Checkliste für REST- und EJB-Kompatibilität, Flyway, `.java`/`.form`, Berechtigungen und fehlende Tests
-- [ ] 3.4 `.github/pull_request_template.md` mit Nachweistabelle anlegen; für PRs außerhalb des Ablaufs als optional kennzeichnen
-- [ ] 3.5 `.claude/commands/factory/job.md` anlegen: Ablauf, Haltepunkte, Risikoflächen, Statusmeldungen an Orca (entfallen außerhalb von Orca) und die Regeln, die bisher nur im lokalen Gedächtnis stehen (nur eigene Dateien stagen); Commits nur im Branch des Auftrags; dazu Build-Sperre, Migrationsregel, das Vorgehen bei mehreren Repositories und die Projektstatus `In Progress` und `Testing`
-- [ ] 3.6 `scripts/factory-project-status.sh` anlegen: Issue bei Bedarf in das konfigurierte GitHub-Projekt aufnehmen und Status setzen; ohne Konfiguration nichts tun, Fehler protokollieren statt abbrechen; mit nachgestellten `gh`-Antworten testen
-- [ ] 3.7 Prüfer-Probe: je ein absichtlich eingebauter Fehler (doppelte Flyway-Version, entferntes REST-Feld in v7, geänderte `.java` ohne `.form`) muss gemeldet werden
-- [ ] 3.8 `CLAUDE.md`: kurzer Verweis auf `/factory:job` außerhalb des von OpenSpec verwalteten Blocks
+- [x] 3.1 `openspec/project.md`: Ausnahme von der Build-Regel für Worktrees von Aufträgen ergänzen; Deployment bleibt manuell
+- [x] 3.2 `.claude/agents/factory-plan-checker.md` anlegen: nur lesend (`tools: Read, Grep, Glob`), prüft Plan gegen Code und Specs
+- [x] 3.3 `.claude/agents/factory-change-inspector.md` anlegen: nur lesend (`tools: Read, Grep, Glob`; den Diff erhält er als Datei), Checkliste für REST- und EJB-Kompatibilität, Flyway, `.java`/`.form`, Berechtigungen und fehlende Tests
+- [x] 3.4 `.github/pull_request_template.md` mit Nachweistabelle anlegen; für PRs außerhalb des Ablaufs als optional kennzeichnen
+- [x] 3.5 `.claude/commands/factory/job.md` anlegen: Ablauf, Haltepunkte, Risikoflächen, Statusmeldungen an Orca (entfallen außerhalb von Orca) und die Regeln, die bisher nur im lokalen Gedächtnis stehen (nur eigene Dateien stagen); Commits nur im Branch des Auftrags; dazu Build-Sperre, Migrationsregel, das Vorgehen bei mehreren Repositories und die Projektstatus `In Progress` und `Testing`
+- [x] 3.6 `scripts/factory-project-status.sh` anlegen: Issue bei Bedarf in das konfigurierte GitHub-Projekt aufnehmen und Status setzen; ohne Konfiguration nichts tun, Fehler protokollieren statt abbrechen; mit nachgestellten `gh`-Antworten testen
+- [x] 3.7 Prüfer-Probe: je ein absichtlich eingebauter Fehler (doppelte Flyway-Version, entferntes REST-Feld in v7, geänderte `.java` ohne `.form`) muss gemeldet werden
+- [x] 3.8 `CLAUDE.md`: kurzer Verweis auf `/factory:job` außerhalb des von OpenSpec verwalteten Blocks
 
 ## 4. Start per Label (nach 3; scharf geschaltet erst nach 5.2)
 - [ ] 4.1 `scripts/factory-start.sh` mit Probelauf (`--dry-run`) anlegen; Grenzen, Maintainer-Login, GitHub-Projekt und Zuordnung der Repositories aus einer Konfigurationsdatei auf dem Server lesen
