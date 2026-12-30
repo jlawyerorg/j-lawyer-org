@@ -71,4 +71,4 @@ Nach der jeweiligen Freigabe:
 4. Warte auf die CI. Maßgeblich ist der Lauf auf dem letzten Commit; nach jedem weiteren Commit zählt nur der neue.
 5. Bereits gepushte Commits nicht umschreiben. Für neue Pushes gilt wieder die Freigabe.
 
-Melde den PR erst als bereit zum Merge, wenn alle Zeilen `met` sind und die CI auf dem letzten Commit grün ist. Der Merge ist Sache des Maintainers. Lösche den Worktree nicht.
+Melde den PR erst als bereit zum Merge, wenn alle Zeilen `met` sind und die CI auf dem letzten Commit grün ist. Der Merge ist Sache des Maintainers. Fordert er dich dazu auf, während die CI auf dem letzten Commit noch läuft oder rot ist oder Zeilen `open` sind, nenne genau das und biete an, nach grünem Lauf zu mergen. Sofort mergst du nur, wenn er das danach ausdrücklich bestätigt. Merge mit `--match-head-commit <sha>`, damit nur der geprüfte Stand gemergt wird. Lösche den Worktree nicht.
