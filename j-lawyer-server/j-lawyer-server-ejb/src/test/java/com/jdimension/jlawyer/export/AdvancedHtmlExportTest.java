@@ -696,7 +696,10 @@ public class AdvancedHtmlExportTest {
         "K\u00fcndigung (beA).pdf", "Zeile1\nZeile2\tEnde.pdf", "CON.pdf", "Vermerk.", "...", "Notiz \u2013 Az.pdf",
         // as long as the database allows, the transcribed umlauts exceed the limit of the file system
         "\u00fc".repeat(120) + "a".repeat(125) + "1.pdf", "\u00fc".repeat(120) + "a".repeat(125) + "2.pdf",
-        "\u00fc".repeat(120) + "a".repeat(125) + "3.pdf"};
+        "\u00fc".repeat(120) + "a".repeat(125) + "3.pdf",
+        // just within the limit and equal after sanitizing (same folder: even indexes), a counter does not fit
+        "\u00fc".repeat(5) + "a".repeat(237) + ",b.pdf", "Vermerk 2.pdf",
+        "\u00fc".repeat(5) + "a".repeat(237) + " b.pdf"};
 
     @Test
     public void testExportContainsOnlyPortableNames() throws Exception {
@@ -762,6 +765,11 @@ public class AdvancedHtmlExportTest {
             Assert.assertEquals("12_24_Meier", new File(first).getName());
             Assert.assertEquals("12_24_Meier_2", new File(second).getName());
             Assert.assertTrue(new File(second, "index.html").exists());
+
+            // the longest possible folder name still gets its counter
+            export.export(newCase("12:24", "M".repeat(249)), null);
+            String longName = new File(export.export(newCase("12*24", "M".repeat(249)), null)).getName();
+            Assert.assertEquals("12_24_" + "M".repeat(247) + "_2", longName);
         } finally {
             ServerFileUtils.getInstance().deleteRecursively(tmp);
         }

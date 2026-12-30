@@ -773,7 +773,7 @@ public class AdvancedHtmlExport {
             if (!this.onlyFileNumberForExportDir) {
                 // different cases may have the same portable name, no brackets or spaces because the client opens the folder as URL
                 for (int i = 2; exportDir.exists(); i++) {
-                    exportDir = new File(this.targetDirectory, exportFolderName + "_" + i);
+                    exportDir = new File(this.targetDirectory, ServerFileUtils.appendToFileName(exportFolderName, "_" + i));
                 }
             }
             if (exportDir.exists()) {
@@ -1206,14 +1206,14 @@ public class AdvancedHtmlExport {
         String name = baseName;
         String ext = "";
         int dot = baseName.lastIndexOf('.');
-        if (dot > 0) {
+        if (dot > 0 && baseName.length() - dot <= 10) {
             name = baseName.substring(0, dot);
             ext = baseName.substring(dot);
         }
         File f = new File(dir, baseName);
         int i = 1;
         while (f.exists()) {
-            f = new File(dir, name + " (" + i + ")" + ext);
+            f = new File(dir, ServerFileUtils.appendToFileName(name, " (" + i + ")" + ext));
             i++;
         }
         return f;

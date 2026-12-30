@@ -752,13 +752,19 @@ public class ServerFileUtilsTest {
     }
 
     @Test
+    public void testAppendToFileNameShortensOnlyTheName() {
+        Assert.assertEquals("Brief (1).pdf", ServerFileUtils.appendToFileName("Brief", " (1).pdf"));
+        Assert.assertEquals("a".repeat(247) + " (1).pdf", ServerFileUtils.appendToFileName("a".repeat(251), " (1).pdf"));
+    }
+
+    @Test
     public void testPortableFileNameIsShortenedToFileSystemLimit() {
         String longest = "a".repeat(251) + ".pdf";
         Assert.assertEquals(longest, ServerFileUtils.toPortableFileName(longest, StandardCharsets.UTF_8));
 
-        Assert.assertEquals("a".repeat(236) + ".pdf", ServerFileUtils.toPortableFileName("a".repeat(252) + ".pdf", StandardCharsets.UTF_8));
-        Assert.assertEquals("ü".repeat(118) + ".pdf", ServerFileUtils.toPortableFileName("ü".repeat(200) + ".pdf", StandardCharsets.UTF_8));
+        Assert.assertEquals("a".repeat(251) + ".pdf", ServerFileUtils.toPortableFileName("a".repeat(252) + ".pdf", StandardCharsets.UTF_8));
+        Assert.assertEquals("ü".repeat(125) + ".pdf", ServerFileUtils.toPortableFileName("ü".repeat(200) + ".pdf", StandardCharsets.UTF_8));
         // characters outside of the BMP are not cut in half
-        Assert.assertEquals("\uD83D\uDE00".repeat(59) + ".pdf", ServerFileUtils.toPortableFileName("\uD83D\uDE00".repeat(100) + ".pdf", StandardCharsets.UTF_8));
+        Assert.assertEquals("\uD83D\uDE00".repeat(62) + ".pdf", ServerFileUtils.toPortableFileName("\uD83D\uDE00".repeat(100) + ".pdf", StandardCharsets.UTF_8));
     }
 }

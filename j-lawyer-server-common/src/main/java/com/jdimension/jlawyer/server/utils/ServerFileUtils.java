@@ -855,20 +855,34 @@ public class ServerFileUtils {
         return name.substring(0, end);
     }
 
-    // Shortens names that exceed the limit of common file systems and keeps the extension. Shortened
-    // names leave room for a counter, because they may no longer be unique.
     private static String shortenFileName(String name, Charset fileSystemCharset) {
-        if (name.getBytes(fileSystemCharset).length <= MAX_FILE_NAME_BYTES) {
-            return name;
-        }
         int dot = name.lastIndexOf('.');
-        String extension = dot > 0 && name.length() - dot <= 10 ? name.substring(dot) : "";
-        String base = name.substring(0, name.length() - extension.length());
-        int maxBytes = MAX_FILE_NAME_BYTES - 15 - extension.getBytes(fileSystemCharset).length;
-        while (base.getBytes(fileSystemCharset).length > maxBytes) {
-            base = base.substring(0, base.offsetByCodePoints(base.length(), -1));
+        // a long "extension" is rather a part of the name
+        int baseLength = dot > 0 && name.length() - dot <= 10 ? dot : name.length();
+        return appendToFileName(name.substring(0, baseLength), name.substring(baseLength), fileSystemCharset);
+    }
+
+    /**
+     * Appends a suffix, e.g. a counter and the extension, to a file or folder name. The name is
+     * shortened if the result would be too long for common file systems, the suffix is always kept.
+     *
+     * @param name the file or folder name, without path
+     * @param suffix the text to append
+     * @return the name with the suffix
+     */
+    public static String appendToFileName(String name, String suffix) {
+        return appendToFileName(name, suffix, getFileSystemCharset());
+    }
+
+    private static String appendToFileName(String name, String suffix, Charset fileSystemCharset) {
+        int maxBytes = MAX_FILE_NAME_BYTES - suffix.getBytes(fileSystemCharset).length;
+        if (name.getBytes(fileSystemCharset).length <= maxBytes) {
+            return name + suffix;
         }
-        return removeTrailingDotsAndSpaces(base) + extension;
+        while (!name.isEmpty() && name.getBytes(fileSystemCharset).length > maxBytes) {
+            name = name.substring(0, name.offsetByCodePoints(name.length(), -1));
+        }
+        return removeTrailingDotsAndSpaces(name) + suffix;
     }
 
     // Outside of Windows, Java replaces characters that are missing in the encoding of the locale by
