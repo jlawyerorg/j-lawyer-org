@@ -235,7 +235,7 @@ factory ──► factory-aktiv ──► (kein Label)
              Start misslungen: Ursache beheben, factory neu setzen
 ```
 
-Ein systemd-User-Timer auf dem Server ruft alle fünf Minuten `scripts/factory-start.sh` auf. Das Skript
+Ein systemd-User-Timer auf dem Server ruft alle fünf Minuten `scripts/factory-start.py` auf. Das Skript
 
 1. entfernt `factory-aktiv` von Issues, deren Workspace gelöscht wurde,
 2. sucht offene Issues mit `factory`, das am längsten wartende zuerst,
@@ -253,6 +253,8 @@ Die Konfiguration liegt auf dem Server, **nicht im Repository**, zum Beispiel in
 MAINTAINER=<github-login>
 MAX_WORKING=1
 MAX_OPEN=3
+# der Timer kennt den PATH der Orca-Terminals nicht
+ORCA_CLI=~/.config/orca/cli/bin/orca
 # GitHub-Projekt für freigegebene Issues, je Version anpassen
 PROJECT_OWNER=jlawyerorg
 PROJECT_NUMBER=21
@@ -277,6 +279,39 @@ REPO_LABELS="factory-repo-a=<repo> factory-repo-b=<repo>"
   Beide nutzen dafür `scripts/factory-project-status.sh <issue> <status>`. Das gilt auch für von Hand gestartete Aufträge mit Issue. Wartet der Agent auf eine Antwort, bleibt es bei `In Progress`; Korrekturen nach dem Draft-PR ändern `Testing` nicht.
 - **Warum keine Orca-Automation:** Orcas Ereignis `github.labeled` reagiert laut CLI-Hilfe nicht auf Labels, die man selbst setzt.
 - **Issue-Triage:** Sie wählt Labels aus der Liste des Repositories und nutzt denselben Login. Ihr Auftrag muss alle Labels, die mit `factory` beginnen, ausschließen.
+
+### Einrichtung des Timers
+
+Labels einmalig anlegen: `factory`, `factory-aktiv`, `factory-fehler`, bei Bedarf neutrale Labels für weitere Repositories (`factory-repo-…`).
+
+In `~/.config/systemd/user/factory-start.service` auf dem Server. Die Zeile `ExecStart` enthält zunächst `--dry-run`; nach dem zweiten Pilotauftrag wird es entfernt:
+
+```ini
+[Unit]
+Description=Factory: freigegebene Issues starten
+
+[Service]
+Type=oneshot
+ExecStart=%h/dev/j-lawyer-org/scripts/factory-start.py --dry-run
+```
+
+In `~/.config/systemd/user/factory-start.timer`:
+
+```ini
+[Unit]
+Description=Factory: alle fünf Minuten nach Freigaben suchen
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target
+```
+
+Einschalten mit `systemctl --user daemon-reload && systemctl --user enable --now factory-start.timer`, Protokoll mit `journalctl --user -u factory-start`. Der Timer führt das Skript aus dem Hauptordner aus; Änderungen am Skript gelten dort nach `git pull`.
+
+**Was als Auftrag zählt:** Worktrees mit der Markierung `factory-job` in ihrem Git-Verzeichnis. Das Startskript und `/factory:job` setzen sie, auch bei Start von Hand. Andere Worktrees belegen keinen Platz.
 
 ### Builds nacheinander
 
@@ -316,7 +351,7 @@ Danach gilt:
 | `maven-repo/` fehlt im Worktree | `.worktreeinclude` oder der Ordner fehlt im **Hauptordner** (falscher Branch?) |
 | Maven wird plötzlich beendet | Speichergrenze erreicht; nur betroffene Module bauen, dann Werte anpassen |
 | Agent findet `java`, `gh` oder `claude` nicht | Es gilt der `PATH` des Server-Dienstes, nicht der des Desktops |
-| Label gesetzt, nichts startet | Bis zu fünf Minuten warten; dann `scripts/factory-start.sh --dry-run` auf dem Server: Es nennt den Grund (Grenze, geänderter Text, fremdes Label) |
+| Label gesetzt, nichts startet | Bis zu fünf Minuten warten; dann `scripts/factory-start.py --dry-run` auf dem Server: Es nennt den Grund (Grenze, geänderter Text, fremdes Label) |
 | Verbindung getrennt | Agenten laufen weiter; Netz und Server prüfen, dann neu verbinden |
 | Agent wartet ohne Meldung | Chat-Ansicht oder stummgeschalteter Workspace; Statuszeichen in der Seitenleiste ansehen |
 

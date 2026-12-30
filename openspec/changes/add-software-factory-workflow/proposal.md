@@ -23,7 +23,7 @@ Nicht enthalten: automatisches Mergen, Nachtschicht und „Superintendent“, In
 ## Impact
 
 - **Affected specs:** `agentic-job-workflow` (neu), `orca-job-environment` (neu), `build-system` (neue Anforderungen)
-- **Affected code:** `.github/workflows/pullrequests.yml`, `.github/workflows/main.yml`, `.github/pull_request_template.md` (neu), `.claude/commands/factory/job.md` (neu), `.claude/agents/` (neu), `orca.yaml` und `.worktreeinclude` (neu), `scripts/factory-start.sh` und `scripts/factory-project-status.sh` (neu), `scripts/seed-maven-repo.sh`, `scripts/lib-gav-map.txt`, `openspec/project.md`, Tests in `j-lawyer-server-ejb`, `j-lawyer-server-common`, `j-lawyer-server-war`, `j-lawyer-fax`, `j-lawyer-backupmgr`
+- **Affected code:** `.github/workflows/pullrequests.yml`, `.github/workflows/main.yml`, `.github/pull_request_template.md` (neu), `.claude/commands/factory/job.md` (neu), `.claude/agents/` (neu), `orca.yaml` und `.worktreeinclude` (neu), `scripts/factory-start.py` und `scripts/factory-project-status.sh` (neu), `scripts/seed-maven-repo.sh`, `scripts/lib-gav-map.txt`, `openspec/project.md`, Tests in `j-lawyer-server-ejb`, `j-lawyer-server-common`, `j-lawyer-server-war`, `j-lawyer-fax`, `j-lawyer-backupmgr`
 - **Not affected:** Produktcode, Datenbank, REST-API, Auslieferung an Kanzleien
 - **Auswirkung auf alle Mitwirkenden:** Nur das CI-Gate. PRs mit roten Tests schlagen fehl, und die CI-Laufzeit steigt. Der Auftragsablauf selbst ist freiwillig.
 - **Außerhalb des Repositorys:** Einstellungen und Startskript-Timer auf dem Orca-Server, Claude-Code-Rechte dort, drei GitHub-Labels. Der Server arbeitet weiter mit dem GitHub-Login des Maintainers.

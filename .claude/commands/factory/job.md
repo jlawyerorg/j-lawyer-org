@@ -30,7 +30,7 @@ Bearbeite genau diesen einen Auftrag. Führe die Schritte als Aufgabenliste. Ber
 ## Ablauf
 
 ### 1. Bestandsaufnahme
-1. Prüfe mit `git rev-parse --git-dir --git-common-dir` und `git branch --show-current`, dass du in einem eigenen Worktree auf einem eigenen Branch bist. Sind beide Verzeichnisse gleich, ist es ein Hauptordner: anhalten.
+1. Prüfe mit `git rev-parse --git-dir --git-common-dir` und `git branch --show-current`, dass du in einem eigenen Worktree auf einem eigenen Branch bist. Sind beide Verzeichnisse gleich, ist es ein Hauptordner: anhalten. Sonst markiere den Worktree als Auftrag, damit das Startskript ihn mitzählt: `touch "$(git rev-parse --git-dir)/factory-job"`.
 2. Lies `CLAUDE.md` und `openspec/AGENTS.md`. Bei mehreren Repositories lies die Regeln jedes beteiligten.
 3. Melde bei einem Issue `working`.
 4. Lies die Quelle vollständig: `gh issue view <nr> --json title,body,labels,comments` (ohne `--json` scheitern ältere `gh`-Versionen) oder `openspec show <id>` samt `design.md` und `tasks.md`.
