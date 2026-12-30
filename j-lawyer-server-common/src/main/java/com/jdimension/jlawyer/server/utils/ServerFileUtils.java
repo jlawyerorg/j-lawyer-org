@@ -674,7 +674,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
+import java.nio.charset.Charset;
+import java.nio.charset.CharsetEncoder;
+import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
+import java.text.Normalizer;
+import java.util.regex.Pattern;
 import org.apache.log4j.Logger;
 
 /**
@@ -684,6 +689,8 @@ import org.apache.log4j.Logger;
 public class ServerFileUtils {
 
     private static final Logger log=Logger.getLogger(ServerFileUtils.class.getName());
+    private static final Pattern WINDOWS_DEVICE_NAMES = Pattern.compile("(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]) *(\\..*)?", Pattern.CASE_INSENSITIVE);
+    private static final int MAX_FILE_NAME_BYTES = 255;
     private static ServerFileUtils instance = null;
     
     public static synchronized ServerFileUtils getInstance() {
@@ -797,6 +804,101 @@ public class ServerFileUtils {
         return sanitized;
     }
     
+    /**
+     * Turns a single file or folder name into one that is valid on Windows, Linux and macOS, and
+     * that this server can store unchanged. Use it for files that are created here and unpacked on
+     * another computer. Valid names are returned as they are, including umlauts and brackets. Names
+     * that are too long for common file systems are shortened, the extension is kept.
+     *
+     * @param name the file or folder name, without path
+     * @return the portable name, may be empty
+     */
+    public static String toPortableFileName(String name) {
+        return toPortableFileName(name, getFileSystemCharset());
+    }
+
+    static String toPortableFileName(String name, Charset fileSystemCharset) {
+        if (name == null) {
+            return "";
+        }
+        CharsetEncoder encoder = fileSystemCharset.newEncoder();
+        if (!encoder.canEncode(name)) {
+            // combine letters and their diacritics, so that "u" + diaeresis is handled like "ü"
+            name = Normalizer.normalize(name, Normalizer.Form.NFC);
+        }
+        StringBuilder sb = new StringBuilder();
+        name.codePoints().forEach(cp -> {
+            String c = new String(Character.toChars(cp));
+            if (Character.isISOControl(cp) || "<>:\"/\\|?*".contains(c)) {
+                sb.append('_');
+            } else if (encoder.canEncode(c)) {
+                sb.append(c);
+            } else {
+                String transcribed = ServerStringUtils.removeSonderzeichen(c);
+                sb.append(encoder.canEncode(transcribed) ? transcribed : "_");
+            }
+        });
+
+        String portable = removeTrailingDotsAndSpaces(sb.toString());
+        if (WINDOWS_DEVICE_NAMES.matcher(portable).matches()) {
+            portable = "_" + portable;
+        }
+        return shortenFileName(portable, fileSystemCharset);
+    }
+
+    // Windows drops dots and spaces at the end of a name
+    private static String removeTrailingDotsAndSpaces(String name) {
+        int end = name.length();
+        while (end > 0 && (name.charAt(end - 1) == '.' || name.charAt(end - 1) == ' ')) {
+            end--;
+        }
+        return name.substring(0, end);
+    }
+
+    private static String shortenFileName(String name, Charset fileSystemCharset) {
+        int dot = name.lastIndexOf('.');
+        // a long "extension" is rather a part of the name
+        int baseLength = dot > 0 && name.length() - dot <= 10 ? dot : name.length();
+        return appendToFileName(name.substring(0, baseLength), name.substring(baseLength), fileSystemCharset);
+    }
+
+    /**
+     * Appends a suffix, e.g. a counter and the extension, to a file or folder name. The name is
+     * shortened if the result would be too long for common file systems, the suffix is always kept.
+     *
+     * @param name the file or folder name, without path
+     * @param suffix the text to append
+     * @return the name with the suffix
+     */
+    public static String appendToFileName(String name, String suffix) {
+        return appendToFileName(name, suffix, getFileSystemCharset());
+    }
+
+    private static String appendToFileName(String name, String suffix, Charset fileSystemCharset) {
+        int maxBytes = MAX_FILE_NAME_BYTES - suffix.getBytes(fileSystemCharset).length;
+        if (name.getBytes(fileSystemCharset).length <= maxBytes) {
+            return name + suffix;
+        }
+        while (!name.isEmpty() && name.getBytes(fileSystemCharset).length > maxBytes) {
+            name = name.substring(0, name.offsetByCodePoints(name.length(), -1));
+        }
+        return removeTrailingDotsAndSpaces(name) + suffix;
+    }
+
+    // Outside of Windows, Java replaces characters that are missing in the encoding of the locale by
+    // "?" when it creates a file, e.g. all umlauts if the server runs with LC_ALL=C.
+    private static Charset getFileSystemCharset() {
+        if (File.separatorChar == '\\') {
+            // Windows file names are always Unicode, regardless of the code page
+            return StandardCharsets.UTF_8;
+        }
+        try {
+            return Charset.forName(System.getProperty("sun.jnu.encoding"));
+        } catch (IllegalArgumentException ex) {
+            return StandardCharsets.UTF_8;
+        }
+    }
+
     /**
      * Checks that a name is a single file or folder name: not empty, no path separators, not "." or
      * "..", no null characters. Use it for names that are appended to a server directory.

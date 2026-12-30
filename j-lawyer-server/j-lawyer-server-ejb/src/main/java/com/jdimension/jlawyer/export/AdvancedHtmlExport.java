@@ -755,11 +755,13 @@ public class AdvancedHtmlExport {
             }
         }
 
-        if (!ServerStringUtils.isEmpty(rubrum)) {
-            return base + "_" + rubrum;
-        } else {
-            return base;
+        String folderName = ServerStringUtils.isEmpty(rubrum) ? base : base + "_" + rubrum;
+        if (this.onlyFileNumberForExportDir) {
+            // the backup export finds and replaces its existing folders by this name, it must not change
+            return folderName;
         }
+        folderName = ServerFileUtils.toPortableFileName(folderName);
+        return folderName.isEmpty() ? "Akte" : folderName;
 
     }
 
@@ -768,6 +770,12 @@ public class AdvancedHtmlExport {
         try {
             String exportFolderName = getExportFolderName(dto);
             exportDir = new File(this.targetDirectory, exportFolderName);
+            if (!this.onlyFileNumberForExportDir) {
+                // different cases may have the same portable name, no brackets or spaces because the client opens the folder as URL
+                for (int i = 2; exportDir.exists(); i++) {
+                    exportDir = new File(this.targetDirectory, ServerFileUtils.appendToFileName(exportFolderName, "_" + i));
+                }
+            }
             if (exportDir.exists()) {
                 throw new Exception("Verzeichnis '" + exportDir.getAbsolutePath() + "' existiert bereits.");
             }
@@ -857,7 +865,7 @@ public class AdvancedHtmlExport {
                         byte[] content = caseFacade.getDocumentContentUnrestricted(d.getId());
                         String folderId = (d.getFolder() != null ? d.getFolder().getId() : null);
                         String folderPath = folderPathById.getOrDefault(folderId, "");
-                        String safeName = ServerFileUtils.sanitizeFileName(ServerStringUtils.nonEmpty(d.getName()));
+                        String safeName = ServerFileUtils.toPortableFileName(ServerFileUtils.sanitizeFileName(ServerStringUtils.nonEmpty(d.getName())));
                         if (safeName.trim().isEmpty()) {
                             safeName = System.currentTimeMillis() + "_document";
                         }
@@ -1198,14 +1206,14 @@ public class AdvancedHtmlExport {
         String name = baseName;
         String ext = "";
         int dot = baseName.lastIndexOf('.');
-        if (dot > 0) {
+        if (dot > 0 && baseName.length() - dot <= 10) {
             name = baseName.substring(0, dot);
             ext = baseName.substring(dot);
         }
         File f = new File(dir, baseName);
         int i = 1;
         while (f.exists()) {
-            f = new File(dir, name + " (" + i + ")" + ext);
+            f = new File(dir, ServerFileUtils.appendToFileName(name, " (" + i + ")" + ext));
             i++;
         }
         return f;
@@ -1230,7 +1238,7 @@ public class AdvancedHtmlExport {
             return;
         }
         for (CaseFolder c : children) {
-            String name = ServerFileUtils.sanitizeFolderName(ServerStringUtils.nonEmpty(c.getName()));
+            String name = ServerFileUtils.toPortableFileName(ServerFileUtils.sanitizeFolderName(ServerStringUtils.nonEmpty(c.getName())));
             if (name.isEmpty()) {
                 name = "---";
             }

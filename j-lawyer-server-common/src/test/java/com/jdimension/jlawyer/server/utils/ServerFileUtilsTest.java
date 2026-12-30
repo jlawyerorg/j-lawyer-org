@@ -664,13 +664,14 @@
 package com.jdimension.jlawyer.server.utils;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import org.junit.Assert;
 import org.junit.Test;
 
 /**
- * Tests the folder path handling of ServerFileUtils: template folder paths built by a client on
- * another operating system.
+ * Tests the path and file name handling of ServerFileUtils: template folder paths built by a client
+ * on another operating system, and file names that are valid on every operating system.
  */
 public class ServerFileUtilsTest {
 
@@ -712,5 +713,58 @@ public class ServerFileUtilsTest {
         } finally {
             templates.delete();
         }
+    }
+
+    @Test
+    public void testPortableFileNameKeepsValidNames() {
+        for (String name : new String[]{"Kündigung (beA).pdf", "Łódź – Az. 12.pdf", "Console.pdf", "a.b.c"}) {
+            Assert.assertEquals(name, ServerFileUtils.toPortableFileName(name, StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
+    public void testPortableFileNameReplacesCharactersInvalidOnWindows() {
+        Assert.assertEquals("a_b_c.pdf", ServerFileUtils.toPortableFileName("a\nb\tc.pdf", StandardCharsets.UTF_8));
+        Assert.assertEquals("_________.pdf", ServerFileUtils.toPortableFileName("<>:\"/\\|?*.pdf", StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void testPortableFileNameRemovesTrailingDotsAndSpaces() {
+        Assert.assertEquals("Meier u.a", ServerFileUtils.toPortableFileName("Meier u.a. . ", StandardCharsets.UTF_8));
+        Assert.assertEquals("", ServerFileUtils.toPortableFileName("...", StandardCharsets.UTF_8));
+        Assert.assertEquals("", ServerFileUtils.toPortableFileName(null, StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void testPortableFileNameAvoidsReservedDeviceNames() {
+        Assert.assertEquals("_CON.pdf", ServerFileUtils.toPortableFileName("CON.pdf", StandardCharsets.UTF_8));
+        Assert.assertEquals("_nul.tar.gz", ServerFileUtils.toPortableFileName("nul.tar.gz", StandardCharsets.UTF_8));
+        Assert.assertEquals("_COM1", ServerFileUtils.toPortableFileName("COM1", StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void testPortableFileNameForFileSystemWithoutUnicode() {
+        Assert.assertEquals("Kuendigung (beA).pdf", ServerFileUtils.toPortableFileName("Kündigung (beA).pdf", StandardCharsets.US_ASCII));
+        // decomposed umlaut, as sent by macOS
+        Assert.assertEquals("Mueller _ Az.pdf", ServerFileUtils.toPortableFileName("Mu\u0308ller \u2013 Az.pdf", StandardCharsets.US_ASCII));
+        // a character outside of the BMP is replaced once
+        Assert.assertEquals("_.pdf", ServerFileUtils.toPortableFileName("\uD83D\uDE00.pdf", StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    public void testAppendToFileNameShortensOnlyTheName() {
+        Assert.assertEquals("Brief (1).pdf", ServerFileUtils.appendToFileName("Brief", " (1).pdf"));
+        Assert.assertEquals("a".repeat(247) + " (1).pdf", ServerFileUtils.appendToFileName("a".repeat(251), " (1).pdf"));
+    }
+
+    @Test
+    public void testPortableFileNameIsShortenedToFileSystemLimit() {
+        String longest = "a".repeat(251) + ".pdf";
+        Assert.assertEquals(longest, ServerFileUtils.toPortableFileName(longest, StandardCharsets.UTF_8));
+
+        Assert.assertEquals("a".repeat(251) + ".pdf", ServerFileUtils.toPortableFileName("a".repeat(252) + ".pdf", StandardCharsets.UTF_8));
+        Assert.assertEquals("ü".repeat(125) + ".pdf", ServerFileUtils.toPortableFileName("ü".repeat(200) + ".pdf", StandardCharsets.UTF_8));
+        // characters outside of the BMP are not cut in half
+        Assert.assertEquals("\uD83D\uDE00".repeat(62) + ".pdf", ServerFileUtils.toPortableFileName("\uD83D\uDE00".repeat(100) + ".pdf", StandardCharsets.UTF_8));
     }
 }
