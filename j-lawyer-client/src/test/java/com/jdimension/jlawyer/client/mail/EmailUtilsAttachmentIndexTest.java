@@ -20,10 +20,12 @@ import java.io.ByteArrayInputStream;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Random;
 import javax.mail.Session;
 import javax.mail.internet.MimeMessage;
 import org.junit.Assert;
@@ -71,6 +73,28 @@ public class EmailUtilsAttachmentIndexTest {
         Assert.assertEquals("third", bytes(2, msg));
         Assert.assertNull(bytes(3, msg));
         Assert.assertNull(bytes(-1, msg));
+    }
+
+    private static String largeBase64Eml(byte[] content) {
+        return "Subject: Test\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n"
+                + "--b\r\nContent-Type: application/octet-stream\r\nContent-Transfer-Encoding: base64\r\n"
+                + "Content-Disposition: attachment; filename=\"large.odt\"\r\n\r\n"
+                + Base64.getMimeEncoder().encodeToString(content) + "\r\n--b--\r\n";
+    }
+
+    @Test
+    public void largeBase64AttachmentsAreReadCompletely() throws Exception {
+        byte[] content = new byte[100_000];
+        new Random(1).nextBytes(content);
+        String eml = largeBase64Eml(content);
+
+        MimeMessage msg = new MimeMessage(Session.getInstance(new Properties()),
+                new ByteArrayInputStream(eml.getBytes(StandardCharsets.US_ASCII)));
+        Assert.assertArrayEquals(content, EmailUtils.getAttachmentBytes(0, new MessageContainer(msg, "Test", true)));
+
+        OutlookMessage outlookMsg = new OutlookMessage();
+        outlookMsg.addAttachment(outlookAttachment("smime.p7m", eml));
+        Assert.assertArrayEquals(content, EmailUtils.getOutlookAttachmentList(outlookMsg).get(0).getValue());
     }
 
     @Test

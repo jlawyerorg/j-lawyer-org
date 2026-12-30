@@ -1177,8 +1177,15 @@ public class EmailUtils extends CommonMailUtils {
     }
 
     private static byte[] readContent(Part part) throws Exception {
-        try (InputStream is = part.getInputStream()) {
-            return is.readAllBytes();
+        // do not use InputStream.readAllBytes: it issues reads of length 0, which the Base64 decoder
+        // of JavaMail answers with "end of stream", truncating the content
+        try (InputStream is = part.getInputStream(); ByteArrayOutputStream bOut = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int len;
+            while ((len = is.read(buffer)) > -1) {
+                bOut.write(buffer, 0, len);
+            }
+            return bOut.toByteArray();
         }
     }
 
