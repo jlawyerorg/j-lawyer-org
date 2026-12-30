@@ -25,3 +25,4 @@
 - [ ] 4.8 Manual (maintainer): in a scrolled tag tab of "Nach Etikett", change a tag and close the menu: same tab and same position
 - [ ] 4.9 Manual (maintainer): press refresh in "Nach Etikett" and immediately change a tag: the list is up to date afterwards
 - [ ] 4.10 Manual (maintainer): change a tag of a case shown in several panels: all of them show the new tags, the compact due view shows none
+- [ ] 4.11 Manual (maintainer): change a tag in "Nach Etikett", close the menu and switch to another tab at once: the chosen tab stays selected

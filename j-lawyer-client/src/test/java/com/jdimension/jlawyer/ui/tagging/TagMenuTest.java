@@ -683,6 +683,7 @@ public class TagMenuTest {
     private final List<String> calls = new ArrayList<>();
     private List<TagMenuEntry> lastActive = null;
     private boolean fail = false;
+    private boolean failOnSet = false;
 
     private static AppOptionGroupBean[] options(String... values) {
         AppOptionGroupBean[] result = new AppOptionGroupBean[values.length];
@@ -710,7 +711,7 @@ public class TagMenuTest {
     private JPopupMenu menu(TagMenuEntry... active) {
         List<TagMenuEntry> entries = TagMenu.buildEntries(options("Dringend", "Stand"), listTags(), PREFIX, Arrays.asList(active));
         return new TagMenu("Etiketten der Akte 1/26", entries, Arrays.asList(active), "keine", (name, value, on) -> {
-            if (fail) {
+            if (fail || (failOnSet && on)) {
                 throw new Exception("abgelehnt");
             }
             calls.add(name + "|" + value + "|" + on);
@@ -795,5 +796,16 @@ public class TagMenuTest {
         assertEquals(Arrays.asList("Dringend|null|false", "Dringend|null|true"), calls);
         assertFalse(item(popup, "Dringend: alt").isSelected());
         assertEquals(Arrays.asList("Dringend"), texts(lastActive));
+    }
+
+    @Test
+    public void menuFollowsTheServerIfOnlyTheRemovalSucceeded() {
+        JPopupMenu popup = menu(new TagMenuEntry("Dringend", "alt"));
+        failOnSet = true;
+        item(popup, "Dringend").doClick(0);
+        assertEquals(Arrays.asList("Dringend|null|false", "error"), calls);
+        assertFalse(item(popup, "Dringend").isSelected());
+        assertFalse(item(popup, "Dringend: alt").isSelected());
+        assertTrue(lastActive.isEmpty());
     }
 }

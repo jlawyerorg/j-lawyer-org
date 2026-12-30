@@ -804,35 +804,29 @@ public class TagMenu {
 
     private void toggle(StayOpenCheckBoxMenuItem item, TagMenuEntry entry) {
         boolean active = item.isSelected();
+        boolean removedFirst = false;
         try {
             if (active && entry.getValue() == null && this.hasSelectedSibling(item, entry)) {
                 // the server keeps the value of a tag that is set again without a value
                 this.setter.setTag(entry.getName(), null, false);
+                removedFirst = true;
             }
             this.setter.setTag(entry.getName(), active ? entry.getValue() : null, active);
         } catch (Throwable t) {
             log.error("Error setting tag", t);
             item.setSelected(!active);
+            if (removedFirst) {
+                // the old value is gone on the server
+                this.deselectSiblings(item, entry);
+                this.onChange.accept(this.getActiveEntries());
+            }
             this.showError(t);
             return;
         }
 
         // a tag has at most one value: the new one replaced the others
-        List<TagMenuEntry> activeEntries = new ArrayList<>();
-        for (Component c : this.popup.getComponents()) {
-            if (!(c instanceof StayOpenCheckBoxMenuItem)) {
-                continue;
-            }
-            StayOpenCheckBoxMenuItem other = (StayOpenCheckBoxMenuItem) c;
-            TagMenuEntry otherEntry = (TagMenuEntry) other.getClientProperty(PROP_ENTRY);
-            if (other != item && otherEntry.getName().equals(entry.getName())) {
-                other.setSelected(false);
-            }
-            if (other.isSelected()) {
-                activeEntries.add(otherEntry);
-            }
-        }
-        this.onChange.accept(activeEntries);
+        this.deselectSiblings(item, entry);
+        this.onChange.accept(this.getActiveEntries());
 
         // depending on the look and feel the click has closed the menu
         if (this.anchor != null && !this.popup.isVisible() && this.anchor.isShowing()) {
@@ -840,10 +834,41 @@ public class TagMenu {
         }
     }
 
-    private boolean hasSelectedSibling(StayOpenCheckBoxMenuItem item, TagMenuEntry entry) {
+    private List<StayOpenCheckBoxMenuItem> getItems() {
+        List<StayOpenCheckBoxMenuItem> items = new ArrayList<>();
         for (Component c : this.popup.getComponents()) {
-            if (c != item && c instanceof StayOpenCheckBoxMenuItem && ((StayOpenCheckBoxMenuItem) c).isSelected()
-                    && ((TagMenuEntry) ((StayOpenCheckBoxMenuItem) c).getClientProperty(PROP_ENTRY)).getName().equals(entry.getName())) {
+            if (c instanceof StayOpenCheckBoxMenuItem) {
+                items.add((StayOpenCheckBoxMenuItem) c);
+            }
+        }
+        return items;
+    }
+
+    private static TagMenuEntry entryOf(StayOpenCheckBoxMenuItem item) {
+        return (TagMenuEntry) item.getClientProperty(PROP_ENTRY);
+    }
+
+    private List<TagMenuEntry> getActiveEntries() {
+        List<TagMenuEntry> active = new ArrayList<>();
+        for (StayOpenCheckBoxMenuItem mi : this.getItems()) {
+            if (mi.isSelected()) {
+                active.add(entryOf(mi));
+            }
+        }
+        return active;
+    }
+
+    private void deselectSiblings(StayOpenCheckBoxMenuItem item, TagMenuEntry entry) {
+        for (StayOpenCheckBoxMenuItem mi : this.getItems()) {
+            if (mi != item && entryOf(mi).getName().equals(entry.getName())) {
+                mi.setSelected(false);
+            }
+        }
+    }
+
+    private boolean hasSelectedSibling(StayOpenCheckBoxMenuItem item, TagMenuEntry entry) {
+        for (StayOpenCheckBoxMenuItem mi : this.getItems()) {
+            if (mi != item && mi.isSelected() && entryOf(mi).getName().equals(entry.getName())) {
                 return true;
             }
         }
