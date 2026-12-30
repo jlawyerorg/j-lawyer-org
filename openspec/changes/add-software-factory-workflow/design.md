@@ -91,7 +91,7 @@ Entscheidung des Maintainers vom 29.12.2026. Auf dem Server wird auch viel in pr
 *Verworfen:* eigenes Maschinenkonto, eingeschränkter Token mit Deploy Key, GitHub App. Alle drei wären kostenlos und lassen sich später nachrüsten, ohne den Ablauf zu ändern.
 
 ### 10. Start per Label über ein eigenes Skript
-Ein Timer auf dem Server ruft alle fünf Minuten `scripts/factory-start.sh` auf. Das Skript arbeitet ohne KI und verbraucht im Leerlauf keine Tokens. Es startet nur, wenn das Issue offen ist, der Maintainer das Label gesetzt hat, der Issue-Text danach unverändert blieb und beide Grenzen Platz lassen.
+Ein Timer auf dem Server ruft alle fünf Minuten `scripts/factory-start.py` auf. Das Skript arbeitet ohne KI und verbraucht im Leerlauf keine Tokens. Es startet nur, wenn das Issue offen ist, der Maintainer das Label gesetzt hat, der Issue-Text danach unverändert blieb und beide Grenzen Platz lassen.
 
 Freigegebene Issues nimmt das Skript in das GitHub-Projekt der laufenden Version auf, Status `Queued`. Das übernimmt das Skript statt der eingebauten Projekt-Automatik, damit Label-Prüfung und Statuswechsel an einer Stelle liegen und auch Issues erfasst werden, die schon im Projekt stehen. Projekt und Status sind Konfiguration, weil das Projekt je Version wechselt.
 

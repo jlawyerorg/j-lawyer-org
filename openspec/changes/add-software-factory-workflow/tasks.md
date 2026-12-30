@@ -31,9 +31,9 @@
 - [x] 3.8 `CLAUDE.md`: kurzer Verweis auf `/factory:job` außerhalb des von OpenSpec verwalteten Blocks
 
 ## 4. Start per Label (nach 3; scharf geschaltet erst nach 5.2)
-- [ ] 4.1 `scripts/factory-start.sh` mit Probelauf (`--dry-run`) anlegen; Grenzen, Maintainer-Login, GitHub-Projekt und Zuordnung der Repositories aus einer Konfigurationsdatei auf dem Server lesen
-- [ ] 4.2 Automatische Tests mit nachgestellten Antworten von `gh` und Orca: fremdes Label, nach dem Label geänderter Text, Grenze erreicht, zwei Läufe gleichzeitig, unbekanntes Repository-Label, fehlgeschlagener Start, Issue noch nicht oder mit anderem Status im Projekt, Projekt nicht erreichbar
-- [ ] 4.3 Maintainer: Labels `factory`, `factory-aktiv` und `factory-fehler` sowie neutrale Labels für weitere Repositories anlegen
+- [x] 4.1 `scripts/factory-start.py` mit Probelauf (`--dry-run`) anlegen; Grenzen, Maintainer-Login, GitHub-Projekt und Zuordnung der Repositories aus einer Konfigurationsdatei auf dem Server lesen
+- [x] 4.2 Automatische Tests mit nachgestellten Antworten von `gh` und Orca: fremdes Label, nach dem Label geänderter Text, Grenze erreicht, zwei Läufe gleichzeitig, unbekanntes Repository-Label, fehlgeschlagener Start, Issue noch nicht oder mit anderem Status im Projekt, Projekt nicht erreichbar
+- [x] 4.3 Maintainer: Labels `factory`, `factory-aktiv` und `factory-fehler` sowie neutrale Labels für weitere Repositories anlegen (neutrale Labels für weitere Repositories folgen mit 2.6)
 - [ ] 4.4 Maintainer: Auftrag der bestehenden Issue-Triage so ergänzen, dass sie diese Labels nie setzt; mit einem Test-Issue prüfen, dessen Text dazu auffordert
 - [ ] 4.5 systemd-User-Timer auf dem Server einrichten, zunächst nur mit `--dry-run`
 
@@ -42,6 +42,7 @@
 - [ ] 5.2 Auftrag 2, Start von Hand: OpenSpec-Change `fix-duplicate-attachment-ids` (kein Issue vorhanden); Dateipfade im Vorschlag an das Maven-Layout anpassen
 - [ ] 5.3 Auftrag 3, Start per Label: #3215 (Etikett über Desktop direkt entfernen können); der Agent schreibt zuerst einen Vorschlag und wartet auf Freigabe, Abnahme am Desktop über den Draft-PR. Der Maintainer ergänzt vorher den leeren Issue-Text
 - [ ] 5.4 Je Auftrag im PR festhalten: Befunde (angenommen/abgelehnt), Korrekturrunden, Dauer, Tokenverbrauch und Spitzenverbrauch an RAM, soweit ablesbar
+  - #3553 (PR #3906, 30.12.2026): rund 35 Minuten vom Start bis zum Draft-PR, 15:52 Minuten reine Modellzeit, 1:31 Stunden Sitzungsdauer einschließlich Wartezeit; 114.500 Ausgabe-Token, rechnerisch 10,55 $ nach Listenpreis; RAM nicht gemessen; Merge vor Abschluss der CI auf dem letzten Commit (nachträglich grün), Regel in `/factory:job` ergänzt; Abnahme unter Windows noch nicht bestätigt
 - [ ] 5.5 Beim ersten passenden Issue einen Auftrag über zwei Repositories durchführen; er gehört nicht zu den drei Pilotaufträgen und hält die Auswertung nicht auf
 
 ## 6. Auswertung (vier Wochen nach dem letzten Merge)
