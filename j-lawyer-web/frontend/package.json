@@ -39,7 +39,7 @@
     "@tiptap/extension-text-style": "2.27.3",
     "@tiptap/extension-underline": "2.27.3",
     "@tiptap/pm": "2.27.3",
-    "@tiptap/starter-kit": "2.27.3",
+    "@tiptap/starter-kit": "3.35.3",
     "rxjs": "7.8.2",
     "tslib": "2.9.1",
     "zone.js": "0.16.4"
