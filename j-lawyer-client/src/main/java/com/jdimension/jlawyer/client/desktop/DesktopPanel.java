@@ -2800,6 +2800,47 @@ public class DesktopPanel extends javax.swing.JPanel implements ThemeableEditor,
     }
 
     /**
+     * Displays changed tags on all entries of the given case or document. This method must be
+     * called on the EDT.
+     *
+     * @param caseId the case, or null if the tags of a document were changed
+     * @param documentId the document, or null if the tags of a case were changed
+     * @param tags display texts of the active tags
+     */
+    void updateDisplayedTags(String caseId, String documentId, ArrayList<String> tags) {
+        if (caseId != null) {
+            // the search in the due entries renders from the cache
+            for (ReviewDueEntry entry : this.cachedDueEntries) {
+                if (caseId.equals(entry.getArchiveFileId())) {
+                    entry.setTags(new ArrayList<>(tags));
+                }
+            }
+        }
+        updateDisplayedTags(this, caseId, documentId, tags);
+    }
+
+    private static void updateDisplayedTags(java.awt.Container container, String caseId, String documentId, ArrayList<String> tags) {
+        for (Component c : container.getComponents()) {
+            if (c instanceof DesktopTagTarget) {
+                if (((DesktopTagTarget) c).showsTagsOf(caseId, documentId)) {
+                    ((DesktopTagTarget) c).tagsChanged(new ArrayList<>(tags));
+                }
+            } else if (c instanceof java.awt.Container) {
+                updateDisplayedTags((java.awt.Container) c, caseId, documentId, tags);
+            }
+        }
+    }
+
+    /**
+     * Reloads the tagged entries after tags were changed on the desktop, the user stays in place.
+     */
+    void reloadTaggedAfterTagChange() {
+        TaggedTimerTask taggedTask = new TaggedTimerTask(this, this.tabPaneTagged, this.pnlTagged, this.cmdTagFilter, this.cmdDocumentTagFilter, this.popTagFilter, this.popDocumentTagFilter, true);
+        taggedTask.setAfterTagChange(true);
+        new Thread(taggedTask, "reload-tagged").start();
+    }
+
+    /**
      * Builds a group key for grouping entries by event type, case ID, and day.
      */
     private String buildDueGroupKey(ReviewDueEntry entry) {
