@@ -32,4 +32,4 @@
 - [x] 6.4 Manual (maintainer): with identical filenames, save attachments from an IMAP mailbox; open and save attachments from a .msg in a case; remove the second attachment from an .eml in a case; convert an .eml to PDF
 - [x] 6.5 Manual (maintainer): calendar invitations are still recognised
 - [x] 6.6 Manual (maintainer): download an IMAP attachment via REST v7 by position and by filename
-- [ ] 6.7 Manual: inline CID images are not listed
+- [x] 6.7 Manual (maintainer): inline CID images are not listed
