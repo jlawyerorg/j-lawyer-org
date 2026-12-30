@@ -669,6 +669,7 @@ package com.jdimension.jlawyer.client.utils;
  */
 import com.jdimension.jlawyer.client.mail.EmailUtils;
 import com.jdimension.jlawyer.client.utils.convert.ParserUtil;
+import com.jdimension.jlawyer.email.AttachmentInfo;
 import com.jdimension.jlawyer.email.CommonMailUtils;
 import java.io.*;
 import java.nio.file.Files;
@@ -691,11 +692,12 @@ public class EmailToPDFConverter {
         byte[] content=FileUtils.readFile(file);
         MimeMessage message = new MimeMessage(null, new ByteArrayInputStream(content));
         
-        List<String> attachmentNames=EmailUtils.getAttachmentNames(message.getContent());
+        List<AttachmentInfo> attachments=EmailUtils.getAttachmentInfo(message.getContent());
         FileConverter conv=FileConverter.getInstance();
         List<String> attachmentsAsPdf=new ArrayList<>();
-        for(String att: attachmentNames) {
-            byte[] attData=EmailUtils.getAttachmentBytes(att, message);
+        for(AttachmentInfo info: attachments) {
+            String att=info.getFileName();
+            byte[] attData=EmailUtils.readContent(info.getPart());
             File attFile=File.createTempFile("eml-attachment-to-pdf", att);
             attFile.deleteOnExit();
             FileOutputStream fout=new FileOutputStream(attFile);
@@ -787,7 +789,7 @@ public class EmailToPDFConverter {
         } else if (part.isMimeType("image/*")) {
             // Add the image to the PDF document
             try {
-            PDImageXObject image = PDImageXObject.createFromByteArray(document, part.getInputStream().readAllBytes(), null);
+            PDImageXObject image = PDImageXObject.createFromByteArray(document, EmailUtils.readContent(part), null);
             float scale = 0.5f;
             contentStream.drawImage(image, 100, yPosition - (image.getHeight() * scale) - 15, image.getWidth() * scale, image.getHeight() * scale);
             yPosition -= (image.getHeight() * scale) + 15;

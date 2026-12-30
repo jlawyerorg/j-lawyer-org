@@ -599,7 +599,7 @@ public class EmailEndpointV7 implements EmailEndpointLocalV7 {
      *
      * @param mailboxId mailbox ID
      * @param messageRef opaque message reference
-     * @param attachmentId attachment ID
+     * @param attachmentId attachment ID as returned with the message; for IMAP mailboxes, the attachment name is accepted as well and yields the first attachment with that name
      * @response 401 User not authorized
      * @response 403 User not authenticated / no mailbox access
      */

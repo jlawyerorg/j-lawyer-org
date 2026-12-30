@@ -802,7 +802,6 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
             + "</body></html>";
     private MessageContainer emlMsgContainer = null;
     private volatile long serverBasedLoadId = 0;
-    private java.util.List<com.jdimension.jlawyer.services.MailAttachmentDTO> serverAttachments = null;
     private OutlookMessage outlookMsgContainer = null;
     private ArchiveFileBean caseContext = null;
     private String cachedHtml = null;
@@ -1002,7 +1001,6 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
 
     public void clear() {
         this.emlMsgContainer = null;
-        this.serverAttachments = null;
 
         this.lblSentDate.setText(" ");
         this.lblSubject.setText(" ");
@@ -1038,36 +1036,21 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
         this.lblCalendarEntry.setCursor(null);
 
         try {
-            String icsAttachmentName = null;
+            AttachmentListEntry icsAttachment = null;
             DefaultListModel model = (DefaultListModel) this.lstAttachments.getModel();
             for (int i = 0; i < model.getSize(); i++) {
-                String name = model.getElementAt(i).toString();
-                if (name.toLowerCase().endsWith(".ics")) {
-                    icsAttachmentName = name;
+                AttachmentListEntry entry = (AttachmentListEntry) model.getElementAt(i);
+                if (entry.getDisplayName().toLowerCase().endsWith(".ics")) {
+                    icsAttachment = entry;
                     break;
                 }
             }
 
-            if (icsAttachmentName == null) {
+            if (icsAttachment == null) {
                 return;
             }
 
-            byte[] data = null;
-            if (this.emlMsgContainer != null && this.emlMsgContainer.isServerBased()) {
-                // ICS bytes are eagerly loaded — look in cached serverAttachments
-                if (this.serverAttachments != null) {
-                    for (com.jdimension.jlawyer.services.MailAttachmentDTO att : this.serverAttachments) {
-                        if (icsAttachmentName.equals(att.getName()) && att.getContent() != null) {
-                            data = att.getContent();
-                            break;
-                        }
-                    }
-                }
-            } else if (this.emlMsgContainer != null) {
-                data = EmailUtils.getAttachmentBytes(icsAttachmentName, this.emlMsgContainer);
-            } else if (this.outlookMsgContainer != null) {
-                data = EmailUtils.getOutlookAttachments(this.outlookMsgContainer).get(icsAttachmentName);
-            }
+            byte[] data = loadAttachmentContent(icsAttachment);
 
             if (data == null || data.length == 0) {
                 return;
@@ -1099,7 +1082,7 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
                 this.icsEndDate = event.getEndDate().getDate();
             }
 
-            String displaySummary = this.icsSummary != null ? this.icsSummary : icsAttachmentName;
+            String displaySummary = this.icsSummary != null ? this.icsSummary : icsAttachment.getDisplayName();
             String hexBlue = String.format("#%02x%02x%02x", DefaultColorTheme.COLOR_LOGO_BLUE.getRed(), DefaultColorTheme.COLOR_LOGO_BLUE.getGreen(), DefaultColorTheme.COLOR_LOGO_BLUE.getBlue());
 
             StringBuilder dateInfo = new StringBuilder();
@@ -1235,6 +1218,9 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
 
         this.outlookMsgContainer = om;
 
+        // entries refer to attachments by position, so none of the previous message may remain if loading fails
+        ((DefaultListModel) this.lstAttachments.getModel()).removeAllElements();
+
         try {
             setOutlookMessageImpl(this, om, lblSubject, lblSentDate, lblTo, lblCC, lblBCC, lblFrom, lstAttachments);
             this.detectAndShowIcsAttachment();
@@ -1255,6 +1241,9 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
     public boolean setMessage(MessageContainer msgC, MailboxSetup ms) {
 
         this.emlMsgContainer = msgC;
+
+        // entries refer to attachments by position, so none of the previous message may remain if loading fails
+        ((DefaultListModel) this.lstAttachments.getModel()).removeAllElements();
 
         // Server-based path: load message and attachments via EJB
         if (msgC.isServerBased()) {
@@ -1420,8 +1409,8 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
         ((DefaultListModel) lstAttachments.getModel()).removeAllElements();
         if (copiedMsg.isMimeType("multipart/*")) {
             ArrayList<String> attachments = EmailUtils.getAttachmentNames(copiedMsg.getContent());
-            for (String name : attachments) {
-                ((DefaultListModel) lstAttachments.getModel()).addElement(name);
+            for (int i = 0; i < attachments.size(); i++) {
+                ((DefaultListModel) lstAttachments.getModel()).addElement(new AttachmentListEntry(attachments.get(i), i));
             }
         }
 
@@ -1637,8 +1626,9 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
 
         ((DefaultListModel) lstAttachments.getModel()).removeAllElements();
 
-        for (String attFileName : EmailUtils.getOutlookAttachments(msg).keySet()) {
-            ((DefaultListModel) lstAttachments.getModel()).addElement(attFileName);
+        List<Map.Entry<String, byte[]>> outlookAttachments = EmailUtils.getOutlookAttachmentList(msg);
+        for (int i = 0; i < outlookAttachments.size(); i++) {
+            ((DefaultListModel) lstAttachments.getModel()).addElement(new AttachmentListEntry(outlookAttachments.get(i).getKey(), i));
         }
 
         String htmlContent = msg.getBodyHTML();
@@ -2112,23 +2102,13 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
         // on macOS, Control+click opens the context menu - it must not open the attachment
         if (evt.getClickCount() == 2 && evt.getButton() == MouseEvent.BUTTON1 && !(SystemUtils.isMacOs() && evt.isControlDown()) && this.lstAttachments.getSelectedValue() != null) {
             try {
-                byte[] data = null;
-                if (this.emlMsgContainer != null && this.emlMsgContainer.isServerBased()) {
-                    // Server-based: fetch single attachment content on demand
-                    String attName = this.lstAttachments.getSelectedValue().toString();
-                    try {
-                        data = loadSingleAttachmentContent(attName);
-                    } catch (Exception ex2) {
-                        log.error("Error fetching attachment from server", ex2);
-                    }
-                } else if (this.emlMsgContainer != null) {
-                    data = EmailUtils.getAttachmentBytes(this.lstAttachments.getSelectedValue().toString(), this.emlMsgContainer);
-                } else {
-                    data = EmailUtils.getOutlookAttachments(this.outlookMsgContainer).get(this.lstAttachments.getSelectedValue().toString());
-                }
+                AttachmentListEntry entry = (AttachmentListEntry) this.lstAttachments.getSelectedValue();
+                String attName = entry.getDisplayName();
+                byte[] data = loadAttachmentContent(entry);
 
-                ReadOnlyDocumentStore store = new ReadOnlyDocumentStore("mailattachment-" + this.lstAttachments.getSelectedValue().toString(), this.lstAttachments.getSelectedValue().toString());
-                Launcher launcher = LauncherFactory.getLauncher(this.lstAttachments.getSelectedValue().toString(), data, store, EditorsRegistry.getInstance().getMainWindow());
+                // the index keeps attachments with identical names apart when checking for open documents
+                ReadOnlyDocumentStore store = new ReadOnlyDocumentStore("mailattachment-" + entry.getIndex() + "-" + attName, attName);
+                Launcher launcher = LauncherFactory.getLauncher(attName, data, store, EditorsRegistry.getInstance().getMainWindow());
                 launcher.launch(false);
             } catch (Exception ex) {
                 log.error("Error opening attachment", ex);
@@ -2149,20 +2129,12 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
             return;
         }
 
+        final List<AttachmentListEntry> entries = getSelectedAttachments();
         final List<String> names = new ArrayList<>();
-        for (Object selected : this.lstAttachments.getSelectedValuesList()) {
-            names.add(selected.toString());
+        for (AttachmentListEntry entry : entries) {
+            names.add(entry.getDisplayName());
         }
-        AttachmentSaveHelper.saveAttachmentsLocally(this, names, index -> {
-            String attName = names.get(index);
-            if (this.emlMsgContainer != null && this.emlMsgContainer.isServerBased()) {
-                return loadSingleAttachmentContent(attName);
-            } else if (this.emlMsgContainer != null) {
-                return EmailUtils.getAttachmentBytes(attName, this.emlMsgContainer);
-            } else {
-                return EmailUtils.getOutlookAttachments(this.outlookMsgContainer).get(attName);
-            }
-        });
+        AttachmentSaveHelper.saveAttachmentsLocally(this, names, index -> loadAttachmentContent(entries.get(index)));
     }//GEN-LAST:event_mnuSaveAsFileActionPerformed
 
     private void mnuSearchSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuSearchSaveActionPerformed
@@ -2194,20 +2166,11 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
                 JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
                 ArchiveFileServiceRemote afs = locator.lookupArchiveFileServiceRemote();
 
-                for (Object selected : this.lstAttachments.getSelectedValuesList()) {
+                for (AttachmentListEntry entry : getSelectedAttachments()) {
 
-                    byte[] data = null;
-                    if (this.emlMsgContainer != null && this.emlMsgContainer.isServerBased()) {
-                        try {
-                            data = loadSingleAttachmentContent(selected.toString());
-                        } catch (Exception ex2) { log.error("Error fetching attachment from server", ex2); }
-                    } else if (this.emlMsgContainer != null) {
-                        data = EmailUtils.getAttachmentBytes(selected.toString(), this.emlMsgContainer);
-                    } else {
-                        data = EmailUtils.getOutlookAttachments(this.outlookMsgContainer).get(selected.toString());
-                    }
+                    byte[] data = loadAttachmentContent(entry);
 
-                    String newName = FileUtils.getNewFileName(sel, selected.toString(), true);
+                    String newName = FileUtils.getNewFileName(sel, entry.getDisplayName(), true);
                     if (newName == null) {
                         return;
                     }
@@ -2307,9 +2270,9 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
                 return;
             }
 
-            List<String> selectedAttachments = new ArrayList<>();
-            for (Object selected : this.lstAttachments.getSelectedValuesList()) {
-                selectedAttachments.add(selected.toString());
+            List<Integer> selectedAttachments = new ArrayList<>();
+            for (AttachmentListEntry entry : getSelectedAttachments()) {
+                selectedAttachments.add(entry.getIndex());
             }
 
             MimeMessage originalMessage = (MimeMessage) emlMsgContainer.getMessage();
@@ -2765,39 +2728,30 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
         }
     }
 
-    private byte[] loadSingleAttachmentContent(String attName) throws Exception {
-        // First check if bytes are already present in cached metadata (inline / .ics)
-        if (this.serverAttachments != null) {
-            for (com.jdimension.jlawyer.services.MailAttachmentDTO att : this.serverAttachments) {
-                if (attName.equals(att.getName()) && att.getContent() != null) {
-                    return att.getContent();
-                }
-            }
-            // Fetch single attachment on demand by attachmentId
-            for (com.jdimension.jlawyer.services.MailAttachmentDTO att : this.serverAttachments) {
-                if (attName.equals(att.getName())) {
-                    com.jdimension.jlawyer.client.settings.ClientSettings settings = com.jdimension.jlawyer.client.settings.ClientSettings.getInstance();
-                    com.jdimension.jlawyer.services.JLawyerServiceLocator locator = com.jdimension.jlawyer.services.JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-                    com.jdimension.jlawyer.services.MailAttachmentDTO full = locator.lookupEmailServiceRemote().getAttachmentContent(
-                            this.emlMsgContainer.getMailboxId(), this.emlMsgContainer.getMessageRef(), att.getAttachmentId());
-                    // Cache the loaded bytes for subsequent access
-                    att.setContent(full.getContent());
-                    return full.getContent();
-                }
-            }
+    private List<AttachmentListEntry> getSelectedAttachments() {
+        List<AttachmentListEntry> entries = new ArrayList<>();
+        for (Object selected : this.lstAttachments.getSelectedValuesList()) {
+            entries.add((AttachmentListEntry) selected);
         }
-        // Fallback: load all attachments (legacy path)
-        com.jdimension.jlawyer.client.settings.ClientSettings settings = com.jdimension.jlawyer.client.settings.ClientSettings.getInstance();
-        com.jdimension.jlawyer.services.JLawyerServiceLocator locator = com.jdimension.jlawyer.services.JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-        java.util.List<com.jdimension.jlawyer.services.MailAttachmentDTO> atts = locator.lookupEmailServiceRemote().getAttachments(this.emlMsgContainer.getMailboxId(), this.emlMsgContainer.getMessageRef());
-        if (atts != null) {
-            for (com.jdimension.jlawyer.services.MailAttachmentDTO att : atts) {
-                if (attName.equals(att.getName())) {
-                    return att.getContent();
-                }
+        return entries;
+    }
+
+    private byte[] loadAttachmentContent(AttachmentListEntry entry) throws Exception {
+        com.jdimension.jlawyer.services.MailAttachmentDTO att = entry.getServerAttachment();
+        if (att != null) {
+            // bytes may already be present in the metadata (inline / .ics) or from a previous access
+            if (att.getContent() == null) {
+                ClientSettings settings = ClientSettings.getInstance();
+                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+                att.setContent(locator.lookupEmailServiceRemote().getAttachmentContent(
+                        entry.getMailboxId(), entry.getMessageRef(), entry.getAttachmentId()).getContent());
             }
+            return att.getContent();
+        } else if (this.emlMsgContainer != null) {
+            return EmailUtils.getAttachmentBytes(entry.getIndex(), this.emlMsgContainer);
+        } else {
+            return EmailUtils.getOutlookAttachmentList(this.outlookMsgContainer).get(entry.getIndex()).getValue();
         }
-        return null;
     }
 
     private boolean setMessageServerBased(MessageContainer msgC, long loadId) {
@@ -2842,9 +2796,10 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
 
             java.util.List<com.jdimension.jlawyer.services.MailAttachmentDTO> attachments = dto.getAttachments();
 
-            javax.swing.DefaultListModel<String> attModel = new javax.swing.DefaultListModel<>();
+            javax.swing.DefaultListModel<AttachmentListEntry> attModel = new javax.swing.DefaultListModel<>();
             if (attachments != null) {
-                for (com.jdimension.jlawyer.services.MailAttachmentDTO att : attachments) {
+                for (int i = 0; i < attachments.size(); i++) {
+                    com.jdimension.jlawyer.services.MailAttachmentDTO att = attachments.get(i);
                     if (att.isInline() && att.getContentId() != null) {
                         cids.put(att.getContentId(), att.getContent());
                     }
@@ -2853,7 +2808,7 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
                         continue;
                     }
                     if (att.getName() != null) {
-                        attModel.addElement(att.getName());
+                        attModel.addElement(new AttachmentListEntry(att, i, msgC.getMailboxId(), msgC.getMessageRef()));
                     }
                 }
             }
@@ -2861,12 +2816,9 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
             // Check again if user has navigated away during attachment loading
             if (loadId != serverBasedLoadId) return false;
 
-            // Store attachments for on-demand content loading
-            this.serverAttachments = attachments;
-
             // All data loaded — now update UI on EDT
             final com.jdimension.jlawyer.services.MailMessageDTO finalDto = dto;
-            final javax.swing.DefaultListModel<String> finalAttModel = attModel;
+            final javax.swing.DefaultListModel<AttachmentListEntry> finalAttModel = attModel;
             final java.util.List<com.jdimension.jlawyer.services.MailAttachmentDTO> finalAttachments = attachments;
             final boolean finalWasUnread = wasUnread;
             final MessageContainer finalMsgC = msgC;

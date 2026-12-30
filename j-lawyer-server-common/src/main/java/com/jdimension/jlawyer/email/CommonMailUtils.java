@@ -1105,10 +1105,10 @@ public class CommonMailUtils {
                     if (wrapped != null) {
                         attachmentInfos.addAll(getAttachmentInfo(wrapped));
                     } else if (part.getFileName() != null) {
-                        attachmentInfos.add(new AttachmentInfo(decodeText(part.getFileName()), false));
+                        attachmentInfos.add(new AttachmentInfo(decodeText(part.getFileName()), false, part));
                     } else {
                         if (part.getContentType().toLowerCase().contains("message/rfc822")) {
-                            attachmentInfos.add(new AttachmentInfo("Nachricht_" + part.getSize() + ".eml", false));
+                            attachmentInfos.add(new AttachmentInfo("Nachricht_" + part.getSize() + ".eml", false, part));
                         }
                     }
                 } else if (Part.INLINE.equalsIgnoreCase(disposition)) {
@@ -1119,10 +1119,10 @@ public class CommonMailUtils {
                         if (inlineContent instanceof Multipart) {
                             attachmentInfos.addAll(getAttachmentInfo(inlineContent));
                         } else if (part.getFileName() != null) {
-                            attachmentInfos.add(new AttachmentInfo(decodeText(part.getFileName()), true));
+                            attachmentInfos.add(new AttachmentInfo(decodeText(part.getFileName()), true, part));
                         }
                     } else if (part.getFileName() != null) {
-                        attachmentInfos.add(new AttachmentInfo(decodeText(part.getFileName()), true));
+                        attachmentInfos.add(new AttachmentInfo(decodeText(part.getFileName()), true, part));
                     }
 
                 } else {

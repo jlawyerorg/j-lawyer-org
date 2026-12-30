@@ -19,3 +19,11 @@ The email client SHALL uniquely identify each attachment in a message regardless
 #### Scenario: Attachment display shows original filenames
 - **WHEN** a message contains multiple attachments with the same filename
 - **THEN** the attachment list SHALL display the original filename for each attachment without modification
+
+#### Scenario: Removing one of several attachments with identical filenames
+- **WHEN** a user removes the second of two attachments both named "scan.pdf" from a message stored in a case
+- **THEN** the new message SHALL still contain the first attachment and SHALL NOT contain the second
+
+#### Scenario: Converting a message with identical attachment filenames to PDF
+- **WHEN** a message containing two attachments both named "scan.pdf" with different content is converted to PDF
+- **THEN** the PDF SHALL contain the content of both attachments
