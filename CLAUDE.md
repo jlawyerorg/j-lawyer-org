@@ -269,6 +269,13 @@ Each EJB service has two interfaces:
   backup (`datadirectory`, `backupdirectory`, `mysqlpwd`; dumps the local database)
 - EJB tests are in `j-lawyer-server/j-lawyer-server-ejb/test/`
 
+### Jobs with Evidence (`/factory:job`)
+
+`/factory:job #<issue>` or `/factory:job <change-id>` takes one job from the source to a draft pull
+request, in its own worktree, with fresh reviewers and an evidence table. The rules are in
+`.claude/commands/factory/job.md`. Using it is optional; approvals for push, pull request and merge
+stay with the maintainer.
+
 ## Common Tasks
 
 ### Adding a New REST Endpoint

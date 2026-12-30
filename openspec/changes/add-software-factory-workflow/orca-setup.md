@@ -46,9 +46,9 @@ Agenten laufen auf dem Server weiter, wenn der Desktop aus ist. Umgekehrt gilt: 
 | Plattenplatz | 46 GB frei |
 | cgroup v2 und Linger | vorhanden; Speichergrenzen gesetzt und in einem neuen Terminal bestätigt |
 | `gh`-Login | Scopes `repo`, `workflow`, `project` vorhanden |
-| Claude-Rechte | Regeln aus Abschnitt 4 eingetragen, Wirkung noch nicht erprobt; `~/.claude/CLAUDE.md` fehlt |
-| Hauptordner | auf `master` umgestellt; `maven-repo/` enthielt `jboss-client.jar` von WildFly 15 und muss neu befüllt werden |
-| Berechtigungsmodus der Agenten in Orca | über die CLI nicht prüfbar; laut Maintainer auf „Genehmigen lassen“ gestellt |
+| Claude-Rechte | Regeln aus Abschnitt 4 eingetragen und erprobt: Commit läuft, Push, PR und Merge werden nachgefragt, Force-Push wird abgelehnt; `~/.claude/CLAUDE.md` fehlt |
+| Hauptordner | auf `master` umgestellt; `maven-repo/` neu befüllt, es enthielt `jboss-client.jar` von WildFly 15 |
+| Berechtigungsmodus der Agenten in Orca | steht auf „Auto“; neue Agenten starten mit `--permission-mode auto` |
 
 ## 2. Desktop einrichten
 
@@ -83,11 +83,11 @@ Environment=ORCA_TERMINAL_MEMORY_SWAP_MAX=0
 Environment=MAVEN_OPTS=-Xmx2g
 ```
 
-`5G` und `2g` sind Startwerte für 8 GB und im Pilot zu überprüfen. Die Terminalgrenzen gelten erst, wenn auch der Terminal-Prozess von Orca neu startet, am einfachsten nach einem Neustart des Servers. Voraussetzung sind cgroup v2 und `loginctl enable-linger <benutzer>`. `serve service uninstall` löscht solche Anpassungen.
+`5G` und `2g` sind Startwerte für 8 GB und im Pilot zu überprüfen. Gemessen am 30.12.2026: `verify` für `j-lawyer-server-ejb` und `j-lawyer-client` samt Abhängigkeiten dauerte 6:05 Minuten, das Terminal belegte höchstens 3,3 GB einschließlich Dateicache. Die Terminalgrenzen gelten erst, wenn auch der Terminal-Prozess von Orca neu startet, am einfachsten nach einem Neustart des Servers. Voraussetzung sind cgroup v2 und `loginctl enable-linger <benutzer>`. `serve service uninstall` löscht solche Anpassungen.
 
 ### Orca-Einstellungen
 
-In den Settings oben den **Server** als Host wählen, sonst ändert man den Desktop.
+In der Kopfzeile der Settings den **Server** als Host wählen (kleine Auswahlliste ohne Beschriftung), sonst ändert man den Desktop. Kontrolle: Neue Agenten zeigen „auto mode on“, nicht „bypass permissions on“.
 
 | Einstellung | Wert | Grund |
 |---|---|---|
@@ -176,6 +176,7 @@ maven-repo
 - **Keine Scheinänderung:** Das Skript schreibt relative Pfade in sortierter Reihenfolge in die eingecheckte Datei `scripts/lib-gav-map.txt`. `git diff --exit-code` am Ende des Setups deckt einen Rückfall auf.
 - **Zwei Fassungen von `jboss-client.jar`:** Sie teilen sich dieselben Koordinaten. Durch die Sortierung gewinnt überall die aus `j-lawyer-client/lib`. Ein früher befülltes `maven-repo/` kann noch eine andere enthalten; im Zweifel löschen und neu befüllen, ebenso `~/.m2/repository/jlawyer/thirdparty/jboss-client`.
 - Orca verwirft die ganze `orca.yaml` bei einem YAML-Fehler oder doppelten Schlüssel, unter Umständen ohne deutliche Meldung. Nach jeder Änderung mit einem Wegwerf-Worktree testen.
+- Bei der Probe über die CLI entstanden nur die Tabs „Auftrag“ und „Setup“; der Tab „Status“ aus `defaultTabs` erschien nicht.
 - Beim ersten Mal verlangt Orca eine Bestätigung der Befehle aus `orca.yaml`.
 
 **Gedächtnis:** Was Claude Code auf dem Desktop gelernt hat (etwa „nur eigene Dateien stagen“), kennt der Server nicht. Verbindliche Regeln müssen deshalb in `/factory:job` oder `CLAUDE.md` stehen.
