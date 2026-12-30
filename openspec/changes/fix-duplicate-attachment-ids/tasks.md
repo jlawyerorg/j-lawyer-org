@@ -29,6 +29,7 @@
 - [x] 6.1 Automated: IMAP extraction with identical and unique filenames, inline CID image, ICS; lookup by index and by filename
 - [x] 6.2 Automated: local EML retrieval and removal by index, Outlook MSG with identical filenames
 - [x] 6.3 Manual (maintainer): with identical filenames, open attachments from an IMAP mailbox; open and save attachments from an .eml in a case
-- [ ] 6.4 Manual: with identical filenames, save attachments from an IMAP mailbox; open and save attachments from a .msg in a case; remove the second attachment from an .eml in a case; convert an .eml to PDF
-- [ ] 6.5 Manual: inline CID images are not listed, calendar invitations are still recognised
-- [ ] 6.6 Manual: download an IMAP attachment via REST v7 by position and by filename
+- [x] 6.4 Manual (maintainer): with identical filenames, save attachments from an IMAP mailbox; open and save attachments from a .msg in a case; remove the second attachment from an .eml in a case; convert an .eml to PDF
+- [x] 6.5 Manual (maintainer): calendar invitations are still recognised
+- [x] 6.6 Manual (maintainer): download an IMAP attachment via REST v7 by position and by filename
+- [ ] 6.7 Manual: inline CID images are not listed
