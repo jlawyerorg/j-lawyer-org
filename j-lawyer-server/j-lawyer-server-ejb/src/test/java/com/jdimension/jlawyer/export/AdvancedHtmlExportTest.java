@@ -668,7 +668,6 @@ import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.CaseFolder;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
 import com.jdimension.jlawyer.services.CalendarServiceLocal;
-import com.jdimension.jlawyer.server.utils.ServerFileUtils;
 import java.io.File;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -684,7 +683,9 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.junit.Assert;
 import org.junit.Assume;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 /**
  * Tests that a case export only contains file names that can be unpacked on Windows, and that the
@@ -701,9 +702,12 @@ public class AdvancedHtmlExportTest {
         "\u00fc".repeat(5) + "a".repeat(237) + ",b.pdf", "Vermerk 2.pdf",
         "\u00fc".repeat(5) + "a".repeat(237) + " b.pdf"};
 
+    @Rule
+    public TemporaryFolder tempFolder = new TemporaryFolder();
+
     @Test
     public void testExportContainsOnlyPortableNames() throws Exception {
-        exportAndVerify();
+        exportAndVerify(tempFolder.getRoot());
     }
 
     /**
@@ -715,30 +719,27 @@ public class AdvancedHtmlExportTest {
         Assume.assumeTrue("the locale variables only determine the file name encoding on Linux",
                 System.getProperty("os.name").toLowerCase().contains("linux"));
 
-        File output = File.createTempFile("export-child", ".log");
-        try {
-            ProcessBuilder pb = new ProcessBuilder(
-                    System.getProperty("java.home") + File.separator + "bin" + File.separator + "java",
-                    "-cp", System.getProperty("java.class.path"), AdvancedHtmlExportTest.class.getName());
-            pb.environment().put("LC_ALL", "C");
-            pb.redirectErrorStream(true);
-            pb.redirectOutput(output);
-            Process child = pb.start();
-            boolean finished = child.waitFor(120, TimeUnit.SECONDS);
-            if (!finished) {
-                child.destroyForcibly();
-            }
-            String log = new String(Files.readAllBytes(output.toPath()), StandardCharsets.UTF_8);
-            Assert.assertTrue("timeout: " + log, finished);
-            Assert.assertEquals(log, 0, child.exitValue());
-        } finally {
-            output.delete();
+        File output = tempFolder.newFile("export-child.log");
+        File exportDir = tempFolder.newFolder("export");
+        ProcessBuilder pb = new ProcessBuilder(
+                System.getProperty("java.home") + File.separator + "bin" + File.separator + "java",
+                "-cp", System.getProperty("java.class.path"), AdvancedHtmlExportTest.class.getName(), exportDir.getPath());
+        pb.environment().put("LC_ALL", "C");
+        pb.redirectErrorStream(true);
+        pb.redirectOutput(output);
+        Process child = pb.start();
+        boolean finished = child.waitFor(120, TimeUnit.SECONDS);
+        if (!finished) {
+            child.destroyForcibly();
         }
+        String log = new String(Files.readAllBytes(output.toPath()), StandardCharsets.UTF_8);
+        Assert.assertTrue("timeout: " + log, finished);
+        Assert.assertEquals(log, 0, child.exitValue());
     }
 
     public static void main(String[] args) throws Exception {
         Assert.assertFalse("child JVM must not use UTF-8 file names", "UTF-8".equalsIgnoreCase(System.getProperty("sun.jnu.encoding")));
-        exportAndVerify();
+        exportAndVerify(new File(args[0]));
     }
 
     @Test
@@ -757,22 +758,18 @@ public class AdvancedHtmlExportTest {
 
     @Test
     public void testCasesWithSamePortableFolderNameAreExportedSeparately() throws Exception {
-        File tmp = Files.createTempDirectory("export-test").toFile();
-        try {
-            AdvancedHtmlExport export = new AdvancedHtmlExport(tmp.getPath(), caseService(new ArrayList<>()), calendarService());
-            String first = export.export(newCase("12:24", "Meier"), null);
-            String second = export.export(newCase("12*24", "Meier"), null);
-            Assert.assertEquals("12_24_Meier", new File(first).getName());
-            Assert.assertEquals("12_24_Meier_2", new File(second).getName());
-            Assert.assertTrue(new File(second, "index.html").exists());
+        File tmp = tempFolder.getRoot();
+        AdvancedHtmlExport export = new AdvancedHtmlExport(tmp.getPath(), caseService(new ArrayList<>()), calendarService());
+        String first = export.export(newCase("12:24", "Meier"), null);
+        String second = export.export(newCase("12*24", "Meier"), null);
+        Assert.assertEquals("12_24_Meier", new File(first).getName());
+        Assert.assertEquals("12_24_Meier_2", new File(second).getName());
+        Assert.assertTrue(new File(second, "index.html").exists());
 
-            // the longest possible folder name still gets its counter
-            export.export(newCase("12:24", "M".repeat(249)), null);
-            String longName = new File(export.export(newCase("12*24", "M".repeat(249)), null)).getName();
-            Assert.assertEquals("12_24_" + "M".repeat(247) + "_2", longName);
-        } finally {
-            ServerFileUtils.getInstance().deleteRecursively(tmp);
-        }
+        // the longest possible folder name still gets its counter
+        export.export(newCase("12:24", "M".repeat(249)), null);
+        String longName = new File(export.export(newCase("12*24", "M".repeat(249)), null)).getName();
+        Assert.assertEquals("12_24_" + "M".repeat(247) + "_2", longName);
     }
 
     private static ArchiveFileServiceLocal caseService(List<ArchiveFileDocumentsBean> documents) {
@@ -801,7 +798,7 @@ public class AdvancedHtmlExportTest {
         return aCase;
     }
 
-    private static void exportAndVerify() throws Exception {
+    private static void exportAndVerify(File tmp) throws Exception {
         CaseFolder folder = new CaseFolder();
         folder.setId("folder1");
         folder.setName("Schrifts\u00e4tze\nGericht.");
@@ -824,37 +821,32 @@ public class AdvancedHtmlExportTest {
             documents.add(d);
         }
 
-        File tmp = Files.createTempDirectory("export-test").toFile();
-        try {
-            String exportPath = new AdvancedHtmlExport(tmp.getPath(), caseService(documents), calendarService()).export(aCase, null);
-            File zip = new File(tmp, "export.zip");
-            AdvancedHtmlExport.zipDirectory(exportPath, zip.getPath());
+        String exportPath = new AdvancedHtmlExport(tmp.getPath(), caseService(documents), calendarService()).export(aCase, null);
+        File zip = new File(tmp, "export.zip");
+        AdvancedHtmlExport.zipDirectory(exportPath, zip.getPath());
 
-            String caseDir = new File(exportPath).getName();
-            Set<String> entries = new HashSet<>();
-            String indexHtml = null;
-            try (ZipFile zf = new ZipFile(zip)) {
-                for (ZipEntry e : java.util.Collections.list(zf.entries())) {
-                    entries.add(e.getName());
-                    for (String segment : e.getName().split("/")) {
-                        assertValidOnWindows(segment);
-                    }
+        String caseDir = new File(exportPath).getName();
+        Set<String> entries = new HashSet<>();
+        String indexHtml = null;
+        try (ZipFile zf = new ZipFile(zip)) {
+            for (ZipEntry e : java.util.Collections.list(zf.entries())) {
+                entries.add(e.getName());
+                for (String segment : e.getName().split("/")) {
+                    assertValidOnWindows(segment);
                 }
-                indexHtml = new String(zf.getInputStream(zf.getEntry(caseDir + "/index.html")).readAllBytes(), StandardCharsets.UTF_8);
             }
-
-            Matcher links = Pattern.compile("const FILE_LINKS = \\{(.*?)\\};").matcher(indexHtml);
-            Assert.assertTrue(links.find());
-            Set<String> linkedFiles = new HashSet<>();
-            Matcher link = Pattern.compile("\"(doc\\d+)\":\"([^\"]*)\"").matcher(links.group(1));
-            while (link.find()) {
-                Assert.assertTrue("link without file: " + link.group(2), entries.contains(caseDir + "/" + link.group(2)));
-                linkedFiles.add(link.group(2));
-            }
-            Assert.assertEquals("every document needs a link to a file of its own", DOCUMENT_NAMES.length, linkedFiles.size());
-        } finally {
-            ServerFileUtils.getInstance().deleteRecursively(tmp);
+            indexHtml = new String(zf.getInputStream(zf.getEntry(caseDir + "/index.html")).readAllBytes(), StandardCharsets.UTF_8);
         }
+
+        Matcher links = Pattern.compile("const FILE_LINKS = \\{(.*?)\\};").matcher(indexHtml);
+        Assert.assertTrue(links.find());
+        Set<String> linkedFiles = new HashSet<>();
+        Matcher link = Pattern.compile("\"(doc\\d+)\":\"([^\"]*)\"").matcher(links.group(1));
+        while (link.find()) {
+            Assert.assertTrue("link without file: " + link.group(2), entries.contains(caseDir + "/" + link.group(2)));
+            linkedFiles.add(link.group(2));
+        }
+        Assert.assertEquals("every document needs a link to a file of its own", DOCUMENT_NAMES.length, linkedFiles.size());
     }
 
     private static void assertValidOnWindows(String name) {
