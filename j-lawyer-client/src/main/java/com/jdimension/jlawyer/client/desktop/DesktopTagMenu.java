@@ -756,7 +756,7 @@ final class DesktopTagMenu {
                 tagLine.setIcon(new ImageIcon(DesktopTagMenu.class.getResource("/icons16/material/baseline_label_white_36dp.png")));
                 break;
             case OUTLINE:
-                tagLine.setIcon(new ImageIcon(DesktopTagMenu.class.getResource("/icons16/material/baseline_label_outline_blue_36dp.png")));
+                tagLine.setIcon(new ImageIcon(DesktopTagMenu.class.getResource("/icons16/material/baseline_label_outline_white_36dp.png")));
                 break;
             default:
                 tagLine.setIcon(null);
