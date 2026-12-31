@@ -814,7 +814,7 @@ public class RestfulUserV6 {
         u.setBeaCertificatePresent(au.hasBeaCertificate());
 
         u.setDropscanApiToken(""); // never expose the stored token
-        u.setDropscanApiTokenSet(au.getDropscanApiToken() != null && !au.getDropscanApiToken().isEmpty());
+        u.setDropscanApiTokenSet(au.hasDropscanApiToken());
         u.setDropscanScanboxes(au.getDropscanScanboxes());
 
         return u;

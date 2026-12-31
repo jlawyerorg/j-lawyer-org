@@ -721,10 +721,10 @@ public interface SecurityServiceRemote {
     List<MailboxSetup> getMailboxesForUser(String principalId) throws Exception;
 
     /**
-     * Returns all users having a role. beA certificate and certificate password are only
-     * included for the calling user and for administrators (see
-     * {@link AppUserBean#isBeaCredentialsWithheld()}). Personal settings are only
-     * included for the calling user.
+     * Returns all users having a role. Credentials for external services (beA, cloud, VoIP,
+     * E-POST, Dropscan) are only included for the calling user and for administrators (see
+     * {@link AppUserBean#isCredentialsWithheld()}), personal settings only for the calling user. The hash
+     * of the login password is never included.
      *
      * @param role the role name
      * @return the users
@@ -745,10 +745,10 @@ public interface SecurityServiceRemote {
     void setMailboxSettings(MailboxSetup mailbox, Properties settings);
 
     /**
-     * Returns all users that can send and receive instant messages. beA certificate and certificate password are only
-     * included for the calling user and for administrators (see
-     * {@link AppUserBean#isBeaCredentialsWithheld()}). Personal settings are only
-     * included for the calling user.
+     * Returns all users that can send and receive instant messages. Credentials for external services (beA, cloud, VoIP,
+     * E-POST, Dropscan) are only included for the calling user and for administrators (see
+     * {@link AppUserBean#isCredentialsWithheld()}), personal settings only for the calling user. The hash
+     * of the login password is never included.
      *
      * @return the users
      * @throws Exception if the users cannot be determined

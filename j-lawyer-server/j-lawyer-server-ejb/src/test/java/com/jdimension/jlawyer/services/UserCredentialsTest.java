@@ -24,7 +24,7 @@ import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBeanFacadeLocal;
 import com.jdimension.jlawyer.persistence.CaseSyncSettings;
 import com.jdimension.jlawyer.persistence.CaseSyncSettingsFacadeLocal;
-import com.jdimension.jlawyer.security.Crypto;
+import com.jdimension.jlawyer.persistence.ServerSettingsBeanFacadeLocal;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -46,12 +46,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 /**
- * beA certificate and certificate password in user data.
+ * Credentials in user data.
  */
-public class UserBeaCredentialsTest {
+public class UserCredentialsTest {
 
     private static final byte[] CERT = {1, 2, 3};
     private static final String PWD = "encrypted";
+    private static final List<Object> SECRETS = Arrays.asList(Arrays.toString(CERT), PWD, "cloud", "voip", "epost", "epostsecret", "dropscan");
 
     private AppUserBean owner;
     private String caller;
@@ -68,6 +69,11 @@ public class UserBeaCredentialsTest {
         owner.setPassword("hash");
         owner.setBeaCertificate(CERT);
         owner.setBeaCertificatePassword(PWD);
+        owner.setCloudPassword("cloud");
+        owner.setVoipPassword("voip");
+        owner.setEpostPassword("epost");
+        owner.setEpostSecret("epostsecret");
+        owner.setDropscanApiToken("dropscan");
         ArchiveFileBean caseBean = new ArchiveFileBean("case");
         sync = new CaseSyncSettings("sync");
         sync.setArchiveFileKey(caseBean);
@@ -123,9 +129,9 @@ public class UserBeaCredentialsTest {
             as(c[0], c[1]);
             for (Map.Entry<String, Callable<AppUserBean>> r : reads.entrySet()) {
                 AppUserBean u = r.getValue().call();
-                assertArrayEquals(r.getKey(), CERT, u.getBeaCertificate());
-                assertEquals(r.getKey(), PWD, u.getBeaCertificatePassword());
-                assertFalse(r.getKey(), u.isBeaCredentialsWithheld());
+                assertEquals(r.getKey(), SECRETS, secrets(u));
+                assertFalse(r.getKey(), u.isCredentialsWithheld());
+                assertNull(r.getKey(), u.getPassword());
             }
         }
     }
@@ -135,22 +141,24 @@ public class UserBeaCredentialsTest {
         as("other", "loginRole");
         for (Map.Entry<String, Callable<AppUserBean>> r : reads.entrySet()) {
             AppUserBean u = r.getValue().call();
-            assertNull(r.getKey(), u.getBeaCertificate());
-            assertNull(r.getKey(), u.getBeaCertificatePassword());
-            assertTrue(r.getKey(), u.isBeaCredentialsWithheld());
+            assertEquals(r.getKey(), Collections.nCopies(SECRETS.size(), null), secrets(u));
+            assertNull(r.getKey(), u.getPassword());
+            assertTrue(r.getKey(), u.isCredentialsWithheld());
             assertTrue(r.getKey(), u.hasBeaCertificate());
+            assertTrue(r.getKey(), u.hasDropscanApiToken());
             assertEquals(r.getKey(), "Owner", u.getDisplayName());
             // the entities themselves stay untouched
-            assertArrayEquals(r.getKey(), CERT, owner.getBeaCertificate());
-            assertEquals(r.getKey(), PWD, owner.getBeaCertificatePassword());
+            assertEquals(r.getKey(), SECRETS, secrets(owner));
+            assertEquals(r.getKey(), "hash", owner.getPassword());
             assertSame(r.getKey(), owner, sync.getUser());
         }
     }
 
     @Test
     public void copyKeepsAllOtherFieldsAndMarkerIsSerialized() throws Exception {
-        List<String> changed = Arrays.asList("beaCertificate", "beaCertificatePassword", "beaCredentialsWithheld", "withheldBeaCertificatePresent");
-        AppUserBean copy = owner.copyWithoutBeaCredentials();
+        List<String> changed = Arrays.asList("beaCertificate", "beaCertificatePassword", "cloudPassword", "voipPassword", "epostPassword",
+                "epostSecret", "dropscanApiToken", "credentialsWithheld", "withheldBeaCertificatePresent", "withheldDropscanApiTokenPresent");
+        AppUserBean copy = owner.copyWithoutCredentials();
         for (Field f : AppUserBean.class.getDeclaredFields()) {
             if (!Modifier.isStatic(f.getModifiers()) && !changed.contains(f.getName())) {
                 f.setAccessible(true);
@@ -158,35 +166,44 @@ public class UserBeaCredentialsTest {
             }
         }
         AppUserBean received = transfer(copy);
-        assertTrue(received.isBeaCredentialsWithheld());
+        assertTrue(received.isCredentialsWithheld());
         assertTrue(received.hasBeaCertificate());
-        assertTrue(new AppUserBean("x").copyWithoutBeaCredentials().isBeaCredentialsWithheld());
-        assertFalse(new AppUserBean("x").copyWithoutBeaCredentials().hasBeaCertificate());
+        assertTrue(new AppUserBean("x").copyWithoutCredentials().isCredentialsWithheld());
+        assertFalse(new AppUserBean("x").copyWithoutCredentials().hasBeaCertificate());
     }
 
     @Test
-    public void savingWithheldCopyKeepsStoredCredentials() throws Exception {
-        for (String pwd : new String[]{null, Crypto.encrypt("")}) {
-            AppUserBean u = loadAsOther();
-            u.setBeaCertificate(null);
-            u.setBeaCertificatePassword(pwd);
-            u.setDisplayName("Changed");
-            AppUserBean result = saveAsAdmin(u);
-            assertArrayEquals(CERT, saved.getBeaCertificate());
-            assertEquals(PWD, saved.getBeaCertificatePassword());
-            assertEquals("Changed", saved.getDisplayName());
-            assertFalse(result.isBeaCredentialsWithheld());
-        }
-    }
-
-    @Test
-    public void newCertificateIsSavedOnWithheldCopy() throws Exception {
-        AppUserBean u = loadAsOther();
+    public void copyWithoutCredentialsCannotBeSaved() throws Exception {
+        as("other", "loginRole");
+        AppUserBean u = system.getUser("owner");
+        // even if some credentials have been entered again
         u.setBeaCertificate(new byte[]{9});
         u.setBeaCertificatePassword("new");
-        saveAsAdmin(u);
-        assertArrayEquals(new byte[]{9}, saved.getBeaCertificate());
-        assertEquals("new", saved.getBeaCertificatePassword());
+        assertThrows(Exception.class, () -> saveAsAdmin(u));
+        assertNull(saved);
+    }
+
+    @Test
+    public void administratorSavesCompleteUser() throws Exception {
+        as("admin", "adminRole");
+        AppUserBean u = transfer(system.getUser("owner"));
+        u.setDisplayName("Changed");
+        AppUserBean result = saveAsAdmin(u);
+        assertEquals("Changed", saved.getDisplayName());
+        assertEquals(SECRETS, secrets(saved));
+        assertEquals("hash", saved.getPassword());
+        assertEquals(SECRETS, secrets(result));
+        assertNull(result.getPassword());
+    }
+
+    @Test
+    public void createdUserIsReturnedWithoutPasswordHash() throws Exception {
+        as("admin", "adminRole");
+        inject(system, "settingsFacade", fake(ServerSettingsBeanFacadeLocal.class, (m, a) -> null));
+        AppUserBean u = new AppUserBean("new");
+        u.setPassword("secret");
+        assertNull(system.createUser(u, new ArrayList<>()).getPassword());
+        assertNotNull(u.getPassword());
     }
 
     @Test
@@ -200,9 +217,9 @@ public class UserBeaCredentialsTest {
         assertNull(saved.getBeaCertificatePassword());
     }
 
-    private AppUserBean loadAsOther() throws Exception {
-        as("other", "loginRole");
-        return transfer(system.getUser("owner"));
+    private static List<Object> secrets(AppUserBean u) {
+        return Arrays.asList(u.getBeaCertificate() == null ? null : Arrays.toString(u.getBeaCertificate()), u.getBeaCertificatePassword(),
+                u.getCloudPassword(), u.getVoipPassword(), u.getEpostPassword(), u.getEpostSecret(), u.getDropscanApiToken());
     }
 
     private AppUserBean saveAsAdmin(AppUserBean u) throws Exception {

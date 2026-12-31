@@ -704,22 +704,27 @@ public class SecurityUtils {
     }
 
     /**
-     * Returns a user the way the caller may see it: personal settings are only included for the user
-     * itself, beA certificate and certificate password also for administrators.
+     * Returns a user the way the caller may see it: the hash of the login password is never
+     * included, personal settings only for the user itself, credentials for external services (beA,
+     * cloud, VoIP, E-POST, Dropscan) for the user itself and for administrators.
      *
      * @param user the user, may be null and may be a managed entity (it is never changed)
      * @param context the context of the current call
-     * @return the user itself, or a copy without the data the caller may not see
+     * @return a copy without the data the caller may not see, null if there is no user
      */
     public static AppUserBean userForCaller(AppUserBean user, SessionContext context) {
-        if (user == null || isCaller(user.getPrincipalId(), context)) {
-            return user;
+        if (user == null) {
+            return null;
         }
-        AppUserBean copy = user.copyWithoutSettings();
+        AppUserBean copy = user.copyWithoutPassword();
+        if (isCaller(user.getPrincipalId(), context)) {
+            return copy;
+        }
+        copy = copy.copyWithoutSettings();
         if (context.isCallerInRole("adminRole") || context.isCallerInRole("sysAdminRole")) {
             return copy;
         }
-        return copy.copyWithoutBeaCredentials();
+        return copy.copyWithoutCredentials();
     }
 
     /**

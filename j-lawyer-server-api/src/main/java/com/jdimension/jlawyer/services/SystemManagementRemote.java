@@ -721,10 +721,10 @@ public interface SystemManagementRemote {
     public void clearCurrentBackup();
 
     /**
-     * Returns all users. beA certificate and certificate password are only
-     * included for the calling user and for administrators (see
-     * {@link AppUserBean#isBeaCredentialsWithheld()}). Personal settings are only
-     * included for the calling user.
+     * Returns all users. Credentials for external services (beA, cloud, VoIP,
+     * E-POST, Dropscan) are only included for the calling user and for administrators (see
+     * {@link AppUserBean#isCredentialsWithheld()}), personal settings only for the calling user. The hash
+     * of the login password is never included.
      *
      * @return all users
      */
@@ -736,13 +736,15 @@ public interface SystemManagementRemote {
 
     /**
      * Updates a user and replaces its roles. Requires administrator rights. The login password is not
-     * changed. If the user was loaded without beA credentials, the stored ones are kept unless a new
-     * certificate is set. Personal settings are not changed.
+     * changed. Personal settings are not changed either.
+     * A user that was loaded without credentials (see {@link AppUserBean#isCredentialsWithheld()}) is
+     * refused.
      *
      * @param user the user to update
      * @param roles all roles of the user
      * @return the updated user
-     * @throws Exception if the user does not exist or may not be changed by the caller
+     * @throws Exception if the user does not exist, was not loaded completely or may not be changed by
+     * the caller
      */
     AppUserBean updateUser(AppUserBean user, List<AppRoleBean> roles) throws Exception;
 
@@ -805,10 +807,10 @@ public interface SystemManagementRemote {
     HashMap<String, AppOptionGroupBean[]> getOptionGroupsByPrefix(String prefix);
 
     /**
-     * Returns a user. beA certificate and certificate password are only
-     * included for the calling user and for administrators (see
-     * {@link AppUserBean#isBeaCredentialsWithheld()}). Personal settings are only
-     * included for the calling user.
+     * Returns a user. Credentials for external services (beA, cloud, VoIP,
+     * E-POST, Dropscan) are only included for the calling user and for administrators (see
+     * {@link AppUserBean#isCredentialsWithheld()}), personal settings only for the calling user. The hash
+     * of the login password is never included.
      *
      * @param principalId the login name
      * @return the user, or {@code null} if there is none

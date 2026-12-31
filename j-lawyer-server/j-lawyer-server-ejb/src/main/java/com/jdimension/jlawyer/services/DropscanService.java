@@ -173,7 +173,7 @@ public class DropscanService implements DropscanServiceRemote, DropscanServiceLo
 
     @Override
     public List<DropscanScanbox> getScanboxesForUser(String principalId) throws Exception {
-        AppUserBean user = this.sysMan.getUser(principalId);
+        AppUserBean user = this.sysMan.getUserUnrestricted(principalId);
         DropscanApiClient client = getClientForUser(user);
         return filterAllowed(client.getScanboxes(), user);
     }
@@ -202,7 +202,7 @@ public class DropscanService implements DropscanServiceRemote, DropscanServiceLo
 
     @Override
     public List<DropscanMailing> getMailingsForUser(String principalId, String scanboxId, String status) throws Exception {
-        AppUserBean user = this.sysMan.getUser(principalId);
+        AppUserBean user = this.sysMan.getUserUnrestricted(principalId);
         assertScanboxAllowed(user, scanboxId);
         DropscanApiClient client = getClientForUser(user);
         List<DropscanMailing> mailings = client.getMailings(scanboxId, status, null);

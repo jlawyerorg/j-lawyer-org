@@ -728,11 +728,13 @@ public class AppUserBean implements Serializable, Cloneable {
     private byte[] beaCertificate;
     @Column(name = "beaCertificatePassword")
     private String beaCertificatePassword;
-    // not persisted, but serialized: tells the server that a copy came without the beA credentials
+    // not persisted, but serialized: tells the server that a copy came without the credentials
     @Transient
-    private boolean beaCredentialsWithheld = false;
+    private boolean credentialsWithheld = false;
     @Transient
     private boolean withheldBeaCertificatePresent = false;
+    @Transient
+    private boolean withheldDropscanApiTokenPresent = false;
 
     @Column(name = "abbreviation")
     private String abbreviation;
@@ -858,18 +860,37 @@ public class AppUserBean implements Serializable, Cloneable {
     }
 
     /**
-     * Returns a copy of this user without beA certificate and certificate password. The copy is
-     * marked accordingly, see {@link #isBeaCredentialsWithheld()}. This instance is not changed - it
-     * may be a managed entity.
+     * Returns a copy of this user without the credentials for external services: beA certificate and
+     * certificate password, cloud, VoIP and E-POST passwords, E-POST secret and Dropscan token. The copy
+     * is marked accordingly, see {@link #isCredentialsWithheld()}. This instance is not changed - it may
+     * be a managed entity.
      *
      * @return the copy
      */
-    public AppUserBean copyWithoutBeaCredentials() {
+    public AppUserBean copyWithoutCredentials() {
         AppUserBean copy = this.copy();
         copy.withheldBeaCertificatePresent = this.hasBeaCertificate();
-        copy.beaCredentialsWithheld = true;
+        copy.withheldDropscanApiTokenPresent = this.hasDropscanApiToken();
+        copy.credentialsWithheld = true;
         copy.beaCertificate = null;
         copy.beaCertificatePassword = null;
+        copy.cloudPassword = null;
+        copy.voipPassword = null;
+        copy.epostPassword = null;
+        copy.epostSecret = null;
+        copy.dropscanApiToken = null;
+        return copy;
+    }
+
+    /**
+     * Returns a copy of this user without the hash of the login password. This instance is not changed -
+     * it may be a managed entity.
+     *
+     * @return the copy
+     */
+    public AppUserBean copyWithoutPassword() {
+        AppUserBean copy = this.copy();
+        copy.password = null;
         return copy;
     }
 
@@ -894,29 +915,18 @@ public class AppUserBean implements Serializable, Cloneable {
     }
 
     /**
-     * Completes a user that was loaded without beA credentials with the stored ones, unless a new
-     * certificate has been set in the meantime. Does nothing for users that were loaded completely.
-     *
-     * @param stored the stored user
+     * @return true if this is a copy without the credentials for external services, regardless of whether
+     * any are stored. Such a copy cannot be saved.
      */
-    public void restoreWithheldBeaCredentials(AppUserBean stored) {
-        if (!this.beaCredentialsWithheld) {
-            return;
-        }
-        if (this.beaCertificate == null) {
-            this.beaCertificate = stored.beaCertificate;
-            this.beaCertificatePassword = stored.beaCertificatePassword;
-        }
-        this.beaCredentialsWithheld = false;
-        this.withheldBeaCertificatePresent = false;
+    public boolean isCredentialsWithheld() {
+        return credentialsWithheld;
     }
 
     /**
-     * @return true if this is a copy without beA certificate and certificate password, regardless of
-     * whether any are stored
+     * @return true if a Dropscan token is stored for this user, even if this copy does not contain it
      */
-    public boolean isBeaCredentialsWithheld() {
-        return beaCredentialsWithheld;
+    public boolean hasDropscanApiToken() {
+        return (this.dropscanApiToken != null && !this.dropscanApiToken.isEmpty()) || this.withheldDropscanApiTokenPresent;
     }
 
     /**

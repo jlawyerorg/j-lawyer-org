@@ -1143,12 +1143,17 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
             this.roleBeanFacade.create(r);
         }
 
-        return user;
+        return SecurityUtils.userForCaller(user, this.context);
     }
 
     @Override
     @RolesAllowed({"adminRole"})
     public AppUserBean updateUser(AppUserBean user, List<AppRoleBean> roles) throws Exception {
+
+        if (user.isCredentialsWithheld()) {
+            // loaded before the caller became an administrator - saving would clear the stored credentials
+            throw new Exception("Die Daten des Nutzers " + user.getPrincipalId() + " wurden nicht vollständig geladen und können daher nicht gespeichert werden. Bitte die Nutzerverwaltung schließen und erneut öffnen.");
+        }
 
         AppUserBean outdated = this.userBeanFacade.findByPrincipalId(user.getPrincipalId());
         if (outdated == null) {
@@ -1199,8 +1204,6 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
         // preserve current password hash
         user.setPassword(outdated.getPassword());
 
-        // a user that was loaded without beA credentials must not clear the stored ones
-        user.restoreWithheldBeaCredentials(outdated);
         // personal settings are only changed by the user itself, see setUserSettings
         user.setSettings(outdated.getSettings());
 
