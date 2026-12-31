@@ -729,6 +729,9 @@ public class UserAdministrationDialog extends javax.swing.JDialog {
 
     private byte[] currentCertificate = null;
 
+    // the user whose data is completely shown in the dialog, null while loading or if loading failed
+    private AppUserBean loadedUser = null;
+
     /**
      * Creates new form OptionGroupConfigurationDialog
      *
@@ -2302,6 +2305,9 @@ public class UserAdministrationDialog extends javax.swing.JDialog {
         txtTaxNr.setText("");
         txtUstId.setText("");
 
+        // the fields are empty now and must not be saved for a user that is still selected
+        this.lstUsers.clearSelection();
+
         this.txtUser.requestFocus();
     }//GEN-LAST:event_cmdAddActionPerformed
 
@@ -2346,9 +2352,19 @@ public class UserAdministrationDialog extends javax.swing.JDialog {
 
     private void lstUsersValueChanged(javax.swing.event.ListSelectionEvent evt) {//GEN-FIRST:event_lstUsersValueChanged
         AppUserBean u = (AppUserBean) this.lstUsers.getSelectedValue();
+        this.loadedUser = null;
         if (u != null) {
             ClientSettings settings = ClientSettings.getInstance();
             try {
+                // first of all, so that the certificate of a previously selected user is never kept
+                this.currentCertificate = u.getBeaCertificate();
+                try {
+                    this.pwdBeaCertificatePassword.setText(CryptoProvider.defaultCrypto().decrypt(u.getBeaCertificatePassword()));
+                } catch (Throwable t) {
+                    log.warn("Unable to decrypt beA certificate password, might be empty", t);
+                    this.pwdBeaCertificatePassword.setText("");
+                }
+
                 JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
                 SystemManagementRemote mgmt = locator.lookupSystemManagementRemote();
 
@@ -2387,8 +2403,12 @@ public class UserAdministrationDialog extends javax.swing.JDialog {
                 this.pnlCloudConnection.setCloudPort(u.getCloudPort());
                 this.pnlCloudConnection.setCloudUser(u.getCloudUser());
                 this.pnlCloudConnection.setCloudPassword("");
-                if (u.getCloudPassword() != null && !"".equals(u.getCloudPassword())) {
-                    this.pnlCloudConnection.setCloudPassword(CryptoProvider.defaultCrypto().decrypt(u.getCloudPassword()));
+                try {
+                    if (u.getCloudPassword() != null && !"".equals(u.getCloudPassword())) {
+                        this.pnlCloudConnection.setCloudPassword(CryptoProvider.defaultCrypto().decrypt(u.getCloudPassword()));
+                    }
+                } catch (Throwable t) {
+                    log.warn("Unable to decrypt cloud password", t);
                 }
                 this.pnlCloudConnection.setSsl(u.isCloudSsl());
 
@@ -2466,14 +2486,6 @@ public class UserAdministrationDialog extends javax.swing.JDialog {
                 txtTaxNr.setText(u.getTaxNr());
                 txtUstId.setText(u.getTaxVatId());
 
-                try {
-                    this.pwdBeaCertificatePassword.setText(CryptoProvider.defaultCrypto().decrypt(u.getBeaCertificatePassword()));
-                } catch (Throwable t) {
-                    log.warn("Unable to decrypt beA certificate password, might be empty", t);
-                    this.pwdBeaCertificatePassword.setText("");
-                }
-                this.currentCertificate = u.getBeaCertificate();
-
                 if (u.getBeaCertificate() == null) {
                     this.taBeaCertificate.setText("kein Zertifikat hinterlegt");
                 } else {
@@ -2536,6 +2548,8 @@ public class UserAdministrationDialog extends javax.swing.JDialog {
                         }
                     }
                 }
+
+                this.loadedUser = u;
 
             } catch (Exception ex) {
                 log.error("Error connecting to server", ex);
@@ -2601,6 +2615,12 @@ public class UserAdministrationDialog extends javax.swing.JDialog {
     }//GEN-LAST:event_lstUsersValueChanged
 
     private void cmdSaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdSaveActionPerformed
+        if (this.lstUsers.getSelectedValue() != null && this.lstUsers.getSelectedValue() != this.loadedUser) {
+            // the fields may be empty or still contain data of another user
+            JOptionPane.showMessageDialog(this, "Die Daten des Nutzers wurden nicht vollständig geladen und können daher nicht gespeichert werden." + System.lineSeparator() + "Bitte einen anderen Nutzer auswählen und danach diesen Nutzer erneut öffnen.", "Hinweis", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
         boolean valid = true;
         if (this.currentCertificate != null && "".equals(this.pwdBeaCertificatePassword.getText().trim())) {
             valid = false;
