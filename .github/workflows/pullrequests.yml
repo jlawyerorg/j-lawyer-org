@@ -23,7 +23,23 @@ concurrency:
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
+  # Quick rules that need no build: compact license header in new and changed Java files,
+  # completed OpenSpec changes are archived
+  rules:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the scripts compare with the merge base of the target branch
+      - name: Test the rule scripts
+        run: python3 scripts/tests/pr_rules_test.py
+      - name: Check license headers
+        run: python3 scripts/license-header.py --check --base "origin/$GITHUB_BASE_REF"
+      - name: Check that completed OpenSpec changes are archived
+        if: always()
+        run: python3 scripts/openspec-archive-check.py --base "origin/$GITHUB_BASE_REF"
+
   build:
     # The type of runner that the job will run on
     runs-on: ubuntu-latest

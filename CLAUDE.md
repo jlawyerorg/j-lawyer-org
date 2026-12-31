@@ -315,4 +315,6 @@ stay with the maintainer.
 - Contributing Guidelines: See CONTRIBUTING.md
 - License: AGPLv3 (see LICENSE file)
 - Always add JavaDoc comments when changing an EJB remote interface (class in j-lawyer-server-api, ending with "Remote" in the class name). Always use english for JavaDoc comments.
+- Every new or changed Java file carries the compact AGPLv3 header, not the full license text. Run `scripts/license-header.py` before pushing; it covers all files changed since `origin/master`. Notices of other authors stay. Pull requests fail without the header.
+- Archive an OpenSpec change in the pull request that completes it, after the maintainer's acceptance and before the merge (`openspec archive <id> --yes`). Pull requests fail if all tasks of a touched change are done but it is not archived.
 - When making changes to UI classes that have a corresponding .form file, make sure to consistently update the .form file - I want to continue to use Netbeans GUI builder for the impacted classes.
