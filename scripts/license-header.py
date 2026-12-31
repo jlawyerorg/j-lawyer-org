@@ -41,8 +41,8 @@ OWN_HOLDER = re.compile(r"(\d{4},? )?(Jens Kutschke|j-lawyer\.org|Free Software 
 
 
 def words(comment):
-    text = re.sub(r"^\s*/\*+|\*+/\s*$", " ", comment)
-    return " ".join(re.sub(r"^[ \t]*\*+", " ", text, flags=re.M).split())
+    text = comment.strip().removeprefix("/").removesuffix("/")
+    return " ".join(" ".join(line.strip().strip("*") for line in text.splitlines()).split())
 
 
 STANDARD = words(HEADER)
@@ -89,7 +89,10 @@ def process(path, check):
     """Returns the state of the file; writes the header unless check is set."""
     source = path.read_bytes().decode("utf-8")
     comment = re.match(r"\ufeff?\s*(/\*.*?\*/)", source, re.S)
-    state = classify(comment.group(1)) if comment else INSERT
+    if comment:
+        state = classify(comment.group(1))
+    else:  # an opened comment without an end needs a look, everything else has no comment
+        state = MANUAL if source.lstrip("\ufeff \t\r\n").startswith("/*") else INSERT
     if state in (REPLACE, INSERT) and not check:
         header = HEADER.replace("\n", "\r\n") if "\r\n" in source else HEADER
         newline = "\r\n" if "\r\n" in source else "\n"
@@ -106,8 +109,15 @@ def git(*arguments):
     return subprocess.run(["git", "-C", str(ROOT), *arguments], check=True, capture_output=True, text=True).stdout
 
 
+def git_ref(value):
+    """Accepts branch names and commit ids only, so that the value cannot act as a git option."""
+    if not re.fullmatch(r"\w[\w./-]*", value):
+        raise argparse.ArgumentTypeError(f"not a branch or commit: {value}")
+    return value
+
+
 def changed_files(base):
-    start = git("merge-base", base, "HEAD").strip()
+    start = git("merge-base", "--end-of-options", base, "HEAD").strip()
     fields = git("diff", "--name-status", "-z", "-M", "--diff-filter=ACMR", start).split("\0")
     files = []
     while len(fields) > 1:
@@ -122,7 +132,7 @@ def changed_files(base):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--base", default="origin/master")
+    parser.add_argument("--base", type=git_ref, default="origin/master")
     parser.add_argument("files", nargs="*", type=Path)
     options = parser.parse_args()
     failed = 0
@@ -132,7 +142,7 @@ def main():
             print(f"kept, notice of another author: {path}")
         elif state == MANUAL:
             failed += 1
-            print(f"please fix by hand, the first comment mixes a license notice with other text: {path}")
+            print(f"please fix by hand, the first comment mixes a license notice with other text or is not closed: {path}")
         elif state != OK:
             failed += options.check
             print(f"{'header missing' if options.check else 'header set'}: {path}")

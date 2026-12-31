@@ -20,10 +20,17 @@ def git(*arguments):
     return subprocess.run(["git", *arguments], check=True, capture_output=True, text=True).stdout
 
 
+def git_ref(value):
+    """Accepts branch names and commit ids only, so that the value cannot act as a git option."""
+    if not re.fullmatch(r"\w[\w./-]*", value):
+        raise argparse.ArgumentTypeError(f"not a branch or commit: {value}")
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--base", default="origin/master")
-    base = git("merge-base", parser.parse_args().base, "HEAD").strip()
+    parser.add_argument("--base", type=git_ref, default="origin/master")
+    base = git("merge-base", "--end-of-options", parser.parse_args().base, "HEAD").strip()
     root = Path(git("rev-parse", "--show-toplevel").strip())
     changes = root / "openspec" / "changes"
     names = git("-C", str(root), "diff", "--name-only", "-z", "--no-renames", base, "--", "openspec/changes").split("\0")

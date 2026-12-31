@@ -123,6 +123,17 @@ class RulesTest(unittest.TestCase):
             self.assertIn("by hand", self.header(expected=1))
             self.assertEqual(notice + CODE, self.read("Neu.java"))
 
+    def test_unclosed_header_is_never_touched(self):
+        notice = "/*\n * Copyright (C) j-lawyer.org\n * Licensed under the GNU Affero General Public License, version 3.\n"
+        for code in (CODE, "package a;\nclass A {}\n"):  # with and without a later comment end
+            self.write("Neu.java", notice + code)
+            self.assertIn("by hand", self.header(expected=1))
+            self.assertEqual(notice + code, self.read("Neu.java"))
+
+    def test_base_cannot_be_an_option(self):
+        for script in ("license-header.py", "openspec-archive-check.py"):
+            self.call(script, "--base=--all", expected=2)
+
     def test_completed_change_must_be_archived(self):
         self.assertEqual("", self.call("openspec-archive-check.py"))
         self.write("openspec/changes/neu/design.md", "x\n")
