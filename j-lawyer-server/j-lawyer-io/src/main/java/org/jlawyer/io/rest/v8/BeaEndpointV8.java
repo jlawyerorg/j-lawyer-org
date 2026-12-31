@@ -664,7 +664,13 @@ public class BeaEndpointV8 implements BeaEndpointLocalV8 {
             // 3) sender name -> matching contacts -> their cases
             List<RestfulSuggestedContactV7> contacts = new ArrayList<>();
             if (!senderName.isEmpty()) {
-                AddressBean[] hits = addresses.searchSimple(senderName);
+                AddressBean[] hits = null;
+                for (String term : senderSearchTerms(senderName)) {
+                    hits = addresses.searchSimple(term);
+                    if (hits != null && hits.length > 0) {
+                        break;
+                    }
+                }
                 if (hits != null) {
                     Set<String> seenContacts = new HashSet<>();
                     for (AddressBean h : hits) {
@@ -697,6 +703,26 @@ public class BeaEndpointV8 implements BeaEndpointLocalV8 {
             log.error("can not compute beA case suggestions", ex);
             return RestErrorResponses.serverError(ex);
         }
+    }
+
+    /**
+     * Search terms for finding the sender among the contacts, in the order they are to be tried.
+     * beAstie delivers persons as "Surname, First name (postal code city)", older versions as the
+     * surname only. The contact search compares the term with single columns, so the full name of a
+     * person never matches and the part before the first comma is the fallback.
+     */
+    static List<String> senderSearchTerms(String senderName) {
+        List<String> terms = new ArrayList<>();
+        String fullName = senderName != null ? senderName.trim() : "";
+        if (!fullName.isEmpty()) {
+            terms.add(fullName);
+            int comma = fullName.indexOf(',');
+            String beforeComma = comma > 0 ? fullName.substring(0, comma).trim() : "";
+            if (!beforeComma.isEmpty()) {
+                terms.add(beforeComma);
+            }
+        }
+        return terms;
     }
 
     /** Adds a case to the deduplicated suggestion map (first source wins; null/duplicate ignored). */
