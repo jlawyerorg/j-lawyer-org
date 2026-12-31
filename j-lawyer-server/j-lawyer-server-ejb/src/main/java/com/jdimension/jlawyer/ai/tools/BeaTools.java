@@ -1046,7 +1046,7 @@ public class BeaTools implements ServerToolHandler {
     // move_bea_message_to_folder
     // =========================================================================
 
-    private String executeMove(JsonObject args, BeaServiceLocal bea) throws Exception {
+    String executeMove(JsonObject args, BeaServiceLocal bea) throws Exception {
         String safeId = CaseFiling.stringArg(args, "safeId");
         String messageId = CaseFiling.stringArg(args, "messageId");
         if (safeId == null || safeId.trim().isEmpty() || messageId == null || messageId.trim().isEmpty()) {
@@ -1092,6 +1092,10 @@ public class BeaTools implements ServerToolHandler {
                 }
                 created = true;
             }
+        }
+        // moving to the trash is a deletion, that is left to the user
+        if (BeaFolder.TYPE_TRASH.equals(target.getType())) {
+            return ToolJson.error("beA-Nachrichten können mit diesem Werkzeug nicht in den Papierkorb verschoben werden.");
         }
         bea.moveMessage(safeId, messageId.trim(), target.getId());
         return "{\"success\": true, \"safeId\": \"" + ToolJson.escapeJson(safeId) + "\", \"messageId\": \"" + ToolJson.escapeJson(messageId.trim())

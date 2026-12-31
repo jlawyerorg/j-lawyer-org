@@ -685,6 +685,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -1066,7 +1067,14 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
 
     @Override
     public boolean moveMessage(String safeId, String messageId, long targetFolderId) throws Exception {
-        List<BeaFolder> folders = getFolders(safeId);
+        List<BeaFolder> folders;
+        try {
+            folders = getFolders(safeId);
+        } catch (Exception ex) {
+            // the folder list is only needed to recognize the trash, other moves must not depend on it
+            log.warn("Could not load folders of " + safeId + ", moving message " + messageId + " without checking for the trash", ex);
+            folders = Collections.emptyList();
+        }
         boolean toTrash = folders.stream().anyMatch(f -> f.getId() == targetFolderId && BeaFolder.TYPE_TRASH.equals(f.getType()));
         // beA only moves messages within a root folder, the trash is reached by deleting the message
         if (toTrash && !isInFolderTree(safeId, messageId, targetFolderId, folders)) {

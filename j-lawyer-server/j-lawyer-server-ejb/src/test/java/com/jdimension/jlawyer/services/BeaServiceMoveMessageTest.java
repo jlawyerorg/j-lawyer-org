@@ -122,6 +122,13 @@ public class BeaServiceMoveMessageTest {
     }
 
     @Test
+    public void unavailableFolderListDoesNotPreventMoving() throws Exception {
+        failures.put("GET " + POSTBOX + "/folders", 500);
+        assertTrue(service.moveMessage("SAFE", "4711", 2));
+        assertEquals(Collections.singletonList("PUT " + MESSAGE + "/move {\"targetFolderId\":2}"), changes());
+    }
+
+    @Test
     public void failedDeletionIsReported() {
         failures.put("DELETE " + MESSAGE, 500);
         Exception ex = assertThrows(Exception.class, () -> service.moveMessage("SAFE", "4711", 9));
