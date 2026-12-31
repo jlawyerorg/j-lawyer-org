@@ -723,7 +723,8 @@ public interface SystemManagementRemote {
     /**
      * Returns all users. beA certificate and certificate password are only
      * included for the calling user and for administrators (see
-     * {@link AppUserBean#isBeaCredentialsWithheld()}).
+     * {@link AppUserBean#isBeaCredentialsWithheld()}). Personal settings are only
+     * included for the calling user.
      *
      * @return all users
      */
@@ -736,7 +737,7 @@ public interface SystemManagementRemote {
     /**
      * Updates a user and replaces its roles. Requires administrator rights. The login password is not
      * changed. If the user was loaded without beA credentials, the stored ones are kept unless a new
-     * certificate is set.
+     * certificate is set. Personal settings are not changed.
      *
      * @param user the user to update
      * @param roles all roles of the user
@@ -806,7 +807,8 @@ public interface SystemManagementRemote {
     /**
      * Returns a user. beA certificate and certificate password are only
      * included for the calling user and for administrators (see
-     * {@link AppUserBean#isBeaCredentialsWithheld()}).
+     * {@link AppUserBean#isBeaCredentialsWithheld()}). Personal settings are only
+     * included for the calling user.
      *
      * @param principalId the login name
      * @return the user, or {@code null} if there is none
@@ -823,9 +825,32 @@ public interface SystemManagementRemote {
 
     String getServerVersion();
 
+    /**
+     * Returns the personal settings of the calling user. Settings of other users are not available, an
+     * EJBAccessException is thrown - see {@link #getUserAvatar(String)} for their avatar.
+     *
+     * @param user the calling user (only the principal id is used)
+     * @return the settings, empty if none are set
+     */
     Properties getUserSettings(AppUserBean user);
 
+    /**
+     * Replaces the personal settings of the calling user. Settings of other users cannot be changed, an
+     * EJBAccessException is thrown.
+     *
+     * @param user the calling user (only the principal id is used)
+     * @param settings the settings to store
+     */
     void setUserSettings(AppUserBean user, Properties settings);
+
+    /**
+     * Returns the name of the avatar image a user has chosen. Available for all users.
+     *
+     * @param principalId the login name of the user
+     * @return the file name of the avatar, empty if the user has not chosen one, {@code null} if there
+     * is no such user
+     */
+    String getUserAvatar(String principalId);
 
     String getServerIpV4() throws Exception;
 

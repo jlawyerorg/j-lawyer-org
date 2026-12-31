@@ -723,7 +723,8 @@ public interface SecurityServiceRemote {
     /**
      * Returns all users having a role. beA certificate and certificate password are only
      * included for the calling user and for administrators (see
-     * {@link AppUserBean#isBeaCredentialsWithheld()}).
+     * {@link AppUserBean#isBeaCredentialsWithheld()}). Personal settings are only
+     * included for the calling user.
      *
      * @param role the role name
      * @return the users
@@ -746,7 +747,8 @@ public interface SecurityServiceRemote {
     /**
      * Returns all users that can send and receive instant messages. beA certificate and certificate password are only
      * included for the calling user and for administrators (see
-     * {@link AppUserBean#isBeaCredentialsWithheld()}).
+     * {@link AppUserBean#isBeaCredentialsWithheld()}). Personal settings are only
+     * included for the calling user.
      *
      * @return the users
      * @throws Exception if the users cannot be determined

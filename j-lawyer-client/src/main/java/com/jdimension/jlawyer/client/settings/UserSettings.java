@@ -711,6 +711,7 @@ public class UserSettings extends UserSettingsKeys {
     private Hashtable<String, List<MailboxSetup>> userMailboxes = new Hashtable<>();
 
     private ArrayList<String> invalidUsers = new ArrayList<>();
+    private static final String DEFAULT_AVATAR = "identity.png";
 
     /**
      * Creates a new instance of ClientSettings
@@ -1133,29 +1134,30 @@ public class UserSettings extends UserSettingsKeys {
         try {
             JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
             mgmt = locator.lookupSystemManagementRemote();
-            AppUserBean aub = null;
-            try {
-                aub = mgmt.getUser(principalId);
-            } catch (Throwable nre) {
-                // not found
-            }
-            if (aub == null) {
+            String avatar = mgmt.getUserAvatar(principalId);
+            if (avatar == null) {
                 // user might have been removed
                 this.invalidUsers.add(principalId);
                 return;
             }
-            Properties p = mgmt.getUserSettings(aub);
-            String avatar = p.getProperty(USER_AVATAR);
-            if (avatar == null || "".equalsIgnoreCase(avatar)) {
-                avatar = "identity.png";
+            if (avatar.isEmpty()) {
+                avatar = DEFAULT_AVATAR;
             }
-            this.userIconsBig.put(principalId, new ImageIcon(getClass().getResource("/avatar32/" + avatar)));
-            this.userIconsSmall.put(principalId, new ImageIcon(getClass().getResource("/avatar16/" + avatar)));
+            this.cacheUserIcons(principalId, avatar);
         } catch (Throwable t) {
-            // just ignore - user could have been deleted
-            // also, having no icon is not a big issue - but the logging of the error can cause some performance issues because it is invoked frequently
-
+            // having no individual icon is not a big issue - cache the default one, because this is invoked
+            // frequently and would call the server each time otherwise
+            log.warn("Unable to load avatar of user " + principalId + ", using default", t);
+            this.cacheUserIcons(principalId, DEFAULT_AVATAR);
         }
+    }
+
+    private void cacheUserIcons(String principalId, String avatar) {
+        // load both before caching any of them
+        ImageIcon big = new ImageIcon(getClass().getResource("/avatar32/" + avatar));
+        ImageIcon small = new ImageIcon(getClass().getResource("/avatar16/" + avatar));
+        this.userIconsSmall.put(principalId, small);
+        this.userIconsBig.put(principalId, big);
     }
 
     /**

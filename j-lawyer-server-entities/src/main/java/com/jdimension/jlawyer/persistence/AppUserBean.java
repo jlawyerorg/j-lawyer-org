@@ -865,13 +865,29 @@ public class AppUserBean implements Serializable, Cloneable {
      * @return the copy
      */
     public AppUserBean copyWithoutBeaCredentials() {
+        AppUserBean copy = this.copy();
+        copy.withheldBeaCertificatePresent = this.hasBeaCertificate();
+        copy.beaCredentialsWithheld = true;
+        copy.beaCertificate = null;
+        copy.beaCertificatePassword = null;
+        return copy;
+    }
+
+    /**
+     * Returns a copy of this user without the personal settings. This instance is not changed - it may
+     * be a managed entity.
+     *
+     * @return the copy
+     */
+    public AppUserBean copyWithoutSettings() {
+        AppUserBean copy = this.copy();
+        copy.settings = null;
+        return copy;
+    }
+
+    private AppUserBean copy() {
         try {
-            AppUserBean copy = (AppUserBean) super.clone();
-            copy.withheldBeaCertificatePresent = this.hasBeaCertificate();
-            copy.beaCredentialsWithheld = true;
-            copy.beaCertificate = null;
-            copy.beaCertificatePassword = null;
-            return copy;
+            return (AppUserBean) super.clone();
         } catch (CloneNotSupportedException ex) {
             throw new IllegalStateException(ex);
         }

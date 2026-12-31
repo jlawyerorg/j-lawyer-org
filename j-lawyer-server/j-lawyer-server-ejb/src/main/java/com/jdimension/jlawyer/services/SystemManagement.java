@@ -682,6 +682,7 @@ import com.jdimension.jlawyer.server.services.MonitoringSnapshot;
 import com.jdimension.jlawyer.server.services.ServerInformation;
 import com.jdimension.jlawyer.server.services.settings.ServerSettingsKeys;
 import com.jdimension.jlawyer.server.services.settings.SettingRole;
+import com.jdimension.jlawyer.server.services.settings.UserSettingsKeys;
 import com.jdimension.jlawyer.server.services.settings.ServerSettingsAccessCatalog;
 import com.jdimension.jlawyer.server.utils.SecurityUtils;
 import com.jdimension.jlawyer.server.utils.FileNameGenerator;
@@ -1200,6 +1201,8 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
 
         // a user that was loaded without beA credentials must not clear the stored ones
         user.restoreWithheldBeaCredentials(outdated);
+        // personal settings are only changed by the user itself, see setUserSettings
+        user.setSettings(outdated.getSettings());
 
         // Das EDA-Kürzel wird großgeschrieben abgelegt, damit "fsr" und "FSR" nicht zwei Zähler
         // ergeben, und seine Form wird hier geprüft: ein zweibuchstabiges Kürzel ergäbe einen zu
@@ -1222,7 +1225,7 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
 
         this.flushUserCache(user.getPrincipalId());
 
-        return user;
+        return SecurityUtils.userForCaller(user, this.context);
     }
 
     private void flushUserCache(String principalId) {
@@ -1807,9 +1810,32 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
     @Override
     @RolesAllowed({"loginRole"})
     public Properties getUserSettings(AppUserBean user) {
-        AppUserBean currentValues = this.userBeanFacade.findByPrincipalId(user.getPrincipalId());
+        this.requireOwnAccount(user);
+        return this.readUserSettings(this.userBeanFacade.findByPrincipalId(user.getPrincipalId()));
+    }
 
-        byte[] settingBytes = currentValues.getSettings();
+    @Override
+    @RolesAllowed({"loginRole"})
+    public String getUserAvatar(String principalId) {
+        AppUserBean user = this.userBeanFacade.findByPrincipalId(principalId);
+        if (user == null) {
+            return null;
+        }
+        return this.readUserSettings(user).getProperty(UserSettingsKeys.USER_AVATAR, "");
+    }
+
+    /**
+     * Throws if a user is not the caller. This also applies to administrators.
+     */
+    private void requireOwnAccount(AppUserBean user) {
+        if (user == null || !SecurityUtils.isCaller(user.getPrincipalId(), this.context)) {
+            log.warn("user " + this.context.getCallerPrincipal().getName() + " is not allowed to access the settings of " + (user == null ? null : user.getPrincipalId()));
+            throw new EJBAccessException("Keine Berechtigung für die Einstellungen eines anderen Nutzers");
+        }
+    }
+
+    private Properties readUserSettings(AppUserBean user) {
+        byte[] settingBytes = user.getSettings();
         Properties settings = new Properties();
         if (settingBytes != null) {
             ByteArrayInputStream in = new ByteArrayInputStream(settingBytes);
@@ -1828,6 +1854,7 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
     @Override
     @RolesAllowed({"loginRole"})
     public void setUserSettings(AppUserBean user, Properties settings) {
+        this.requireOwnAccount(user);
         AppUserBean currentValues = this.userBeanFacade.findByPrincipalId(user.getPrincipalId());
 
         byte[] settingBytes = new byte[0];

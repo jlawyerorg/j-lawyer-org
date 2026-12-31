@@ -692,19 +692,34 @@ public class SecurityUtils {
     private static Logger log = Logger.getLogger(SecurityUtils.class.getName());
 
     /**
-     * Returns a user the way the caller may see it: beA certificate and certificate password are only
-     * included for the user itself and for administrators.
+     * Whether a user is the caller. Trailing spaces are ignored, as the database does when the user
+     * logs in.
+     *
+     * @param principalId the login name of the user, may be null
+     * @param context the context of the current call
+     * @return true if it is the caller
+     */
+    public static boolean isCaller(String principalId, SessionContext context) {
+        return principalId != null && principalId.stripTrailing().equals(context.getCallerPrincipal().getName().stripTrailing());
+    }
+
+    /**
+     * Returns a user the way the caller may see it: personal settings are only included for the user
+     * itself, beA certificate and certificate password also for administrators.
      *
      * @param user the user, may be null and may be a managed entity (it is never changed)
      * @param context the context of the current call
-     * @return the user itself, or a copy without the beA credentials
+     * @return the user itself, or a copy without the data the caller may not see
      */
     public static AppUserBean userForCaller(AppUserBean user, SessionContext context) {
-        if (user == null || context.isCallerInRole("adminRole") || context.isCallerInRole("sysAdminRole")
-                || context.getCallerPrincipal().getName().equals(user.getPrincipalId())) {
+        if (user == null || isCaller(user.getPrincipalId(), context)) {
             return user;
         }
-        return user.copyWithoutBeaCredentials();
+        AppUserBean copy = user.copyWithoutSettings();
+        if (context.isCallerInRole("adminRole") || context.isCallerInRole("sysAdminRole")) {
+            return copy;
+        }
+        return copy.copyWithoutBeaCredentials();
     }
 
     /**

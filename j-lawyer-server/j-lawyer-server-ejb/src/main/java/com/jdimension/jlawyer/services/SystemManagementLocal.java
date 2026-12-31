@@ -906,7 +906,8 @@ public interface SystemManagementLocal {
      * Returns the per-user settings ({@link java.util.Properties}) of the given user. Already
      * implemented for the remote interface; exposed on the local interface so the self-service
      * profile REST endpoint can read the caller's own settings (notifications, default case groups,
-     * …). Only {@link AppUserBean#getPrincipalId()} of the argument is used to look up the record.
+     * …). Only {@link AppUserBean#getPrincipalId()} of the argument is used to look up the record. Only
+     * possible for the own account, otherwise an EJBAccessException is thrown.
      *
      * @param user the user whose settings to read (only the principal id is used)
      * @return the stored settings (empty when none are set)
@@ -917,7 +918,7 @@ public interface SystemManagementLocal {
      * Replaces the per-user settings of the given user. Already implemented for the remote interface;
      * exposed on the local interface so the self-service profile REST endpoint can persist the
      * caller's own settings. Only {@link AppUserBean#getPrincipalId()} of the argument is used to
-     * locate the record.
+     * locate the record. Only possible for the own account, otherwise an EJBAccessException is thrown.
      *
      * @param user the user whose settings to write (only the principal id is used)
      * @param settings the settings to store
