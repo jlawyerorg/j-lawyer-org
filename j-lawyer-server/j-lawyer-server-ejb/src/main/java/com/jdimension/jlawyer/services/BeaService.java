@@ -1066,11 +1066,38 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
 
     @Override
     public boolean moveMessage(String safeId, String messageId, long targetFolderId) throws Exception {
+        List<BeaFolder> folders = getFolders(safeId);
+        boolean toTrash = folders.stream().anyMatch(f -> f.getId() == targetFolderId && BeaFolder.TYPE_TRASH.equals(f.getType()));
+        // beA only moves messages within a root folder, the trash is reached by deleting the message
+        if (toTrash && !isInFolderTree(safeId, messageId, targetFolderId, folders)) {
+            deleteMessage(safeId, messageId);
+            return true;
+        }
         String jsonBody = Json.createObjectBuilder()
                 .add("targetFolderId", targetFolderId)
                 .build().toString();
         authenticatedPut("/api/v1/postboxes/" + encode(safeId) + "/messages/" + encode(messageId) + "/move", jsonBody, TIMEOUT_30S);
         return true;
+    }
+
+    /**
+     * Checks whether a message is located in the given folder or any of its sub folders.
+     */
+    private boolean isInFolderTree(String safeId, String messageId, long rootFolderId, List<BeaFolder> folders) throws Exception {
+        List<Long> tree = new ArrayList<>();
+        tree.add(rootFolderId);
+        for (int i = 0; i < tree.size(); i++) {
+            long folderId = tree.get(i);
+            if (getMessageIds(safeId, folderId).contains(messageId)) {
+                return true;
+            }
+            for (BeaFolder f : folders) {
+                if (f.getParentId() == folderId && !tree.contains(f.getId())) {
+                    tree.add(f.getId());
+                }
+            }
+        }
+        return false;
     }
 
     @Override

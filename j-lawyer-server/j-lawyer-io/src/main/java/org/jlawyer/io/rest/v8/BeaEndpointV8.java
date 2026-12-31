@@ -916,7 +916,7 @@ public class BeaEndpointV8 implements BeaEndpointLocalV8 {
     }
 
     /**
-     * Moves a message to a different folder.
+     * Moves a message to a different folder. If the target is the trash folder, the message is put into the trash.
      *
      * @param safeId the Safe-ID of the postbox
      * @param messageId the message ID to move
@@ -930,7 +930,7 @@ public class BeaEndpointV8 implements BeaEndpointLocalV8 {
     @Consumes(MediaType.APPLICATION_JSON)
     @Path("/postboxes/{safeId}/messages/{messageId}/move")
     @RolesAllowed({"loginRole"})
-    @io.swagger.annotations.ApiOperation(value="Moves a message to a different folder.", response=Boolean.class)
+    @io.swagger.annotations.ApiOperation(value="Moves a message to a different folder. If the target is the trash folder, the message is put into the trash.", response=Boolean.class)
     public Response moveMessage(@PathParam("safeId") String safeId, @PathParam("messageId") String messageId, @io.swagger.annotations.ApiParam BeaMoveMessageRequest request) {
         try {
             InitialContext ic = new InitialContext();

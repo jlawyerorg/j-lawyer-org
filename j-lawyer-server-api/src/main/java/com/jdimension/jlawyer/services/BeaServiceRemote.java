@@ -943,7 +943,11 @@ public interface BeaServiceRemote {
     boolean restoreMessage(String safeId, String messageId) throws Exception;
 
     /**
-     * Moves a message to a different folder.
+     * Moves a message to a different folder. beA only moves messages within a
+     * root folder (e.g. the inbox and its sub folders). If the target is the
+     * trash folder and the message is located outside of the trash, the message
+     * is put into the trash the same way as by
+     * {@link #deleteMessage(String, String)}.
      *
      * @param safeId the Safe-ID of the postbox
      * @param messageId the message ID to move
