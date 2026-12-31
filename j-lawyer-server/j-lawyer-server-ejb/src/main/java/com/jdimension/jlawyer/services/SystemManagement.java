@@ -2376,6 +2376,7 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
         if (fileName == null || "".equals(fileName)) {
             throw new Exception("Dokumentname darf nicht leer sein!");
         }
+        ServerFileUtils.requireSimpleName(fileName);
 
         ServerSettingsBean mode = settingsFacade.find("jlawyer.server.observe.directory");
         if (mode == null || "".equals(mode.getSettingValue())) {
