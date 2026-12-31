@@ -743,6 +743,7 @@ public class ReviewsDueTimerTask extends java.util.TimerTask {
             return;
         }
 
+        final long queryStart = System.nanoTime();
         ArrayList<ReviewDueEntry> entries = new ArrayList<>();
 
         // Check if compact view is enabled - skip loading tags if true
@@ -934,6 +935,7 @@ public class ReviewsDueTimerTask extends java.util.TimerTask {
                     entriesCallback.accept(entriesCopy);
                 }
                 desktopPanel.renderDueEntries(list, compactView, true);
+                desktopPanel.reapplyTagChanges(queryStart);
                 dataLoaded = true;
             });
         }

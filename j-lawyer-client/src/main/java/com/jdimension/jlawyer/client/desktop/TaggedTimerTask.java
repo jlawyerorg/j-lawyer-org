@@ -695,7 +695,7 @@ import org.apache.log4j.Logger;
 public class TaggedTimerTask extends java.util.TimerTask {
 
     private static final Logger log = Logger.getLogger(TaggedTimerTask.class.getName());
-    private static boolean running = false;
+    private static final SingleRunGuard RUNS = new SingleRunGuard();
     private Component owner;
     private JPanel resultUI;
     private boolean ignoreCurrentEditor = false;
@@ -708,6 +708,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
     
     private volatile boolean stopped = false;
     private volatile boolean dataLoaded = false;
+    private boolean afterTagChange = false;
 
     public void stop() {
         stopped = true;
@@ -899,21 +900,32 @@ public class TaggedTimerTask extends java.util.TimerTask {
         }
     }
 
+    /**
+     * @param afterTagChange true for the reload after tags were changed on the desktop: it must
+     * not get lost if another run is active, and the scroll position is kept
+     */
+    public void setAfterTagChange(boolean afterTagChange) {
+        this.afterTagChange = afterTagChange;
+    }
+
     @Override
     public void run() {
-
-        if (running == true) {
+        if (!RUNS.tryStart(this.afterTagChange ? this : null)) {
             return;
         }
+        try {
+            this.refresh();
+        } finally {
+            Runnable followUp = RUNS.finish();
+            if (followUp != null) {
+                new Thread(followUp, "reload-tagged").start();
+            }
+        }
+    }
 
-        running = true;
+    private void refresh() {
 
         if (stopped) return;
-
-        String selectedTabTitle=null;
-        if(this.tagsPane.getSelectedIndex()>-1)
-            selectedTabTitle=ComponentUtils.getTabBaseTitle(this.tagsPane, this.tagsPane.getSelectedIndex());
-                
 
         List<ArchiveFileBean> myNewList = null;
         List<ArchiveFileBean> filteredList = new ArrayList<>();
@@ -983,7 +995,6 @@ public class TaggedTimerTask extends java.util.TimerTask {
             }
 
             if (lastFilterTags.length == 0 && lastFilterDocumentTags.length == 0) {
-                running = false;
                 return;
             }
 
@@ -991,7 +1002,6 @@ public class TaggedTimerTask extends java.util.TimerTask {
             if (reg.isEditorActive(DesktopPanel.class.getName()) && dataLoaded) {
                 if (!this.ignoreCurrentEditor) {
                     // do not refresh if desktop is active - this might interrupt user interactions
-                    running = false;
                     return;
                 }
             }
@@ -1073,12 +1083,10 @@ public class TaggedTimerTask extends java.util.TimerTask {
                 // could be a SQL error or whatever - display to user
                 ThreadUtils.showErrorDialog(this.owner, java.text.MessageFormat.format(java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/desktop/TaggedTimerTask").getString("msg.connectionerror"), new Object[]{ex.getMessage()}), java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/desktop/TaggedTimerTask").getString("msg.error"));
             }
-            running = false;
             return;
         } catch (Throwable ex) {
             log.error("Error connecting to server", ex);
             ThreadUtils.showErrorDialog(this.owner, java.text.MessageFormat.format(java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/desktop/TaggedTimerTask").getString("msg.connectionerror"), new Object[]{ex.getMessage()}), java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/desktop/TaggedTimerTask").getString("msg.error"));
-            running = false;
             return;
         }
 
@@ -1087,7 +1095,6 @@ public class TaggedTimerTask extends java.util.TimerTask {
             final List<ArchiveFileDocumentsBean> l2 = myNewDocumentList;
             final String[] caseTags = lastFilterTags.clone();
             final String[] docTags = lastFilterDocumentTags.clone();
-            final String reselectTabWithTitle=selectedTabTitle;
 
             // total number of elements per tag and in total - covering all elements, not only the rendered ones
             final HashMap<String, Integer> countsByTag = new HashMap<>();
@@ -1112,6 +1119,15 @@ public class TaggedTimerTask extends java.util.TimerTask {
                     new Runnable() {
                         @Override
                         public void run() {
+
+                            // the entries stay in place while the user edits their tags
+                            if (DesktopTagMenu.deferReload()) {
+                                return;
+                            }
+
+                            final String shownTab = ComponentUtils.getSelectedTabBaseTitle(tagsPane);
+                            final int scrollValue = tagsPane.getSelectedComponent() instanceof JScrollPane
+                                    ? ((JScrollPane) tagsPane.getSelectedComponent()).getVerticalScrollBar().getValue() : 0;
 
                             resultUI.removeAll();
 
@@ -1265,15 +1281,27 @@ public class TaggedTimerTask extends java.util.TimerTask {
 
                             // reselect the tab that was active before the refresh
                             int selectTabIndex=-1;
-                            if(reselectTabWithTitle!=null) {
-                                selectTabIndex = ComponentUtils.indexOfTabByBaseTitle(tagsPane, reselectTabWithTitle);
+                            if(shownTab!=null) {
+                                selectTabIndex = ComponentUtils.indexOfTabByBaseTitle(tagsPane, shownTab);
                             }
                             if(selectTabIndex>-1) {
                                 tagsPane.setSelectedIndex(selectTabIndex);
                             }
 
+                            tagsPane.revalidate();
+                            tagsPane.repaint();
+
+                            // same list as before: stay at the same position, clamped if the list got shorter
+                            if (afterTagChange && shownTab != null && shownTab.equals(ComponentUtils.getSelectedTabBaseTitle(tagsPane))
+                                    && tagsPane.getSelectedComponent() instanceof JScrollPane) {
+                                final JScrollPane sp = (JScrollPane) tagsPane.getSelectedComponent();
+                                SwingUtilities.invokeLater(() -> {
+                                    sp.validate();
+                                    sp.getVerticalScrollBar().setValue(scrollValue);
+                                });
+                            }
+
                             dataLoaded = true;
-                            running = false;
                         }
 
                         private void addTagsTab(String tagName) {
@@ -1310,10 +1338,8 @@ public class TaggedTimerTask extends java.util.TimerTask {
                             }
                         }
                     });
-            running = false;
         } catch (Throwable t) {
             log.error(t);
-            running = false;
         }
 
     }

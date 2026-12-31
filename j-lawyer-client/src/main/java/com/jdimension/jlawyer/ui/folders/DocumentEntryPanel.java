@@ -671,7 +671,6 @@ import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.utils.FileUtils;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.client.utils.DateUtils;
-import com.jdimension.jlawyer.client.utils.StringUtils;
 import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.DocumentTagsBean;
@@ -679,7 +678,8 @@ import com.jdimension.jlawyer.persistence.Invoice;
 import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
 import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
-import com.jdimension.jlawyer.ui.StayOpenCheckBoxMenuItem;
+import com.jdimension.jlawyer.ui.tagging.TagMenu;
+import com.jdimension.jlawyer.ui.tagging.TagMenuEntry;
 import com.jdimension.jlawyer.ui.tagging.TagUtils;
 import java.awt.Color;
 import java.awt.dnd.DnDConstants;
@@ -701,13 +701,10 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import javax.swing.Icon;
 import javax.swing.JButton;
-import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JOptionPane;
-import javax.swing.JPopupMenu;
 import org.apache.log4j.Logger;
 import themes.colors.DefaultColorTheme;
 import themes.colors.HighlightPicker;
@@ -1377,82 +1374,40 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
     // toggles the tag right away, the menu stays open for further changes.
     private void showTagsPopup() {
         ClientSettings settings = ClientSettings.getInstance();
-
-        ArrayList<String> entries = new ArrayList<>();
-        final Set<String> mvTagNames = new HashSet<>();
         HashMap<String, AppOptionGroupBean[]> mvTagDefs = settings.getDocumentMvTagDefs();
+        Set<String> mvTagNames = new HashSet<>();
         if (mvTagDefs != null) {
-            for (Map.Entry<String, AppOptionGroupBean[]> e : mvTagDefs.entrySet()) {
-                String tagName = e.getKey().substring(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX.length());
-                mvTagNames.add(tagName);
-                if (e.getValue() != null) {
-                    for (AppOptionGroupBean value : e.getValue()) {
-                        String entry = tagName + ": " + value.getValue();
-                        if (!entries.contains(entry)) {
-                            entries.add(entry);
-                        }
-                    }
-                }
+            for (String group : mvTagDefs.keySet()) {
+                mvTagNames.add(group.substring(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX.length()));
             }
         }
-        AppOptionGroupBean[] tagDtos = settings.getDocumentTagDtos();
-        if (tagDtos != null) {
-            for (AppOptionGroupBean t : tagDtos) {
-                if (!mvTagNames.contains(t.getValue()) && !entries.contains(t.getValue())) {
-                    entries.add(t.getValue());
-                }
-            }
-        }
-        // active tags that are not configured (anymore) can still be removed
+        List<TagMenuEntry> active = new ArrayList<>();
         for (String t : this.tags) {
-            if (!mvTagNames.contains(t) && !entries.contains(t)) {
-                entries.add(t);
+            String[] listTag = TagUtils.splitListTag(t, mvTagNames);
+            if (listTag != null) {
+                active.add(new TagMenuEntry(listTag[0], listTag[1]));
+            } else if (!mvTagNames.contains(t)) {
+                active.add(new TagMenuEntry(t, null));
             }
         }
-        StringUtils.sortIgnoreCase(entries);
 
-        JPopupMenu popup = new JPopupMenu();
-        if (entries.isEmpty()) {
-            javax.swing.JMenuItem none = new javax.swing.JMenuItem("keine Dokumentetiketten konfiguriert");
-            none.setEnabled(false);
-            popup.add(none);
-        }
-        for (String entry : entries) {
-            StayOpenCheckBoxMenuItem mi = new StayOpenCheckBoxMenuItem(entry, this.tags.contains(entry));
-            mi.addActionListener(e -> this.toggleTag(mi, mvTagNames, popup));
-            popup.add(mi);
-        }
-        popup.show(this.lblTags, 0, this.lblTags.getHeight());
+        TagMenu menu = new TagMenu(null,
+                TagMenu.buildEntries(settings.getDocumentTagDtos(), mvTagDefs, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX, active),
+                active, "keine Dokumentetiketten konfiguriert", this::setTag, changed -> {
+                    if (this.caseContainer != null) {
+                        this.caseContainer.documentTagsChanged(this.document.getId());
+                    }
+                }, this.lblTags);
+        menu.setErrorPrefix("Fehler beim Setzen des Dokumentetiketts: ");
+        menu.show();
     }
 
-    private void toggleTag(JCheckBoxMenuItem item, Set<String> mvTagNames, JPopupMenu popup) {
-        boolean active = item.isSelected();
-        try {
-            DocumentTagsBean tagBean = new DocumentTagsBean();
-            String[] listTag = TagUtils.splitListTag(item.getText(), mvTagNames);
-            if (listTag != null) {
-                // list tag: activating a value replaces the current one, deactivating removes the tag
-                tagBean.setTagName(listTag[0]);
-                tagBean.setTagValue(active ? listTag[1] : null);
-            } else {
-                tagBean.setTagName(item.getText());
-            }
-            ClientSettings settings = ClientSettings.getInstance();
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            locator.lookupArchiveFileServiceRemote().setDocumentTag(this.document.getId(), tagBean, active);
-            TagUtils.deselectListTagSiblings(popup, item, mvTagNames);
-        } catch (Throwable t) {
-            log.error("Error setting document tag", t);
-            item.setSelected(!active);
-            JOptionPane.showMessageDialog(EditorsRegistry.getInstance().getMainWindow(), "Fehler beim Setzen des Dokumentetiketts: " + t.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        if (this.caseContainer != null) {
-            this.caseContainer.documentTagsChanged(this.document.getId());
-        }
-        if (!popup.isVisible() && this.lblTags.isShowing()) {
-            popup.show(this.lblTags, 0, this.lblTags.getHeight());
-        }
+    private void setTag(String name, String value, boolean active) throws Exception {
+        DocumentTagsBean tagBean = new DocumentTagsBean();
+        tagBean.setTagName(name);
+        tagBean.setTagValue(value);
+        JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(ClientSettings.getInstance().getLookupProperties());
+        locator.lookupArchiveFileServiceRemote().setDocumentTag(this.document.getId(), tagBean, active);
     }
 
     // the tag symbol is green if the document has tags, its tooltip lists them

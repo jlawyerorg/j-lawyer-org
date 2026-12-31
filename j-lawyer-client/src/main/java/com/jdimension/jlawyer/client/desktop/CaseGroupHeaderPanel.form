@@ -105,6 +105,9 @@
             </Property>
             <Property name="text" type="java.lang.String" value=" "/>
           </Properties>
+          <Events>
+            <EventHandler event="mouseClicked" listener="java.awt.event.MouseListener" parameters="java.awt.event.MouseEvent" handler="lblTagsMouseClicked"/>
+          </Events>
         </Component>
         <Component class="javax.swing.JLabel" name="lblDropIndicator">
           <Properties>

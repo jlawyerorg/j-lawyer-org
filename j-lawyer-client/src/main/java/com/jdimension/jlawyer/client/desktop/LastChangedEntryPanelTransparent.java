@@ -680,6 +680,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.Image;
+import java.util.ArrayList;
 import javax.swing.JOptionPane;
 import org.apache.log4j.Logger;
 
@@ -687,7 +688,7 @@ import org.apache.log4j.Logger;
  *
  * @author jens
  */
-public class LastChangedEntryPanelTransparent extends javax.swing.JPanel implements CaseDropTarget {
+public class LastChangedEntryPanelTransparent extends javax.swing.JPanel implements CaseDropTarget, DesktopTagTarget {
 
     private static final Logger log = Logger.getLogger(LastChangedEntryPanelTransparent.class.getName());
     private LastChangedEntry e = null;
@@ -781,21 +782,30 @@ public class LastChangedEntryPanelTransparent extends javax.swing.JPanel impleme
         String tooltip = "<html><b>" + e.getFileNumber() + " " + StringUtils.nonNull(e.getName()) + "</b><br/>" + StringUtils.nonNull(e.getReason()) + "<br/>" + StringUtils.nonNull(lawyerCaption) + ": " + StringUtils.nonNull(e.getLawyer()) + "</html>";
         this.lblDescription.setToolTipText(tooltip);
 
-        this.lblTags.setText("");
-        if (e.getTags() != null) {
-            String tagList = TagUtils.getTagList(e.getTags());
-            String shortenedTagList = tagList;
-            if (shortenedTagList.length() > 105) {
-                shortenedTagList = shortenedTagList.substring(0, 105) + "...";
-            }
+        this.updateTagLine();
 
-            this.lblTags.setText(shortenedTagList);
-            this.lblTags.setToolTipText(tagList);
-            if (this.lblTags.getText().length() > 0) {
-                this.lblTags.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_label_white_36dp.png")));
-            }
+    }
+
+    private void updateTagLine() {
+        ArrayList<String> tags = e.getTags() == null ? new ArrayList<>() : e.getTags();
+        String tagList = TagUtils.getTagList(tags);
+        this.lblTags.setToolTipText(tagList);
+        if (tagList.length() > 105) {
+            tagList = tagList.substring(0, 105) + "...";
         }
+        this.lblTags.setText(tagList);
+        DesktopTagMenu.decorate(this.lblTags, !tags.isEmpty(), DesktopTagMenu.isEditable(e.isArchived(), false));
+    }
 
+    @Override
+    public boolean showsTagsOf(String caseId, String documentId) {
+        return this.e != null && DesktopTagMenu.showsTagsOf(this.e.getId(), null, caseId, documentId);
+    }
+
+    @Override
+    public void tagsChanged(ArrayList<String> tags) {
+        this.e.setTags(tags);
+        this.updateTagLine();
     }
 
     /**
@@ -851,6 +861,9 @@ public class LastChangedEntryPanelTransparent extends javax.swing.JPanel impleme
         lblTags.setFont(lblTags.getFont().deriveFont(lblTags.getFont().getStyle() & ~java.awt.Font.BOLD, lblTags.getFont().getSize()-2));
         lblTags.setText(" ");
         lblTags.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                lblTagsMouseClicked(evt);
+            }
             public void mouseEntered(java.awt.event.MouseEvent evt) {
                 lblTagsMouseEntered(evt);
             }
@@ -986,6 +999,12 @@ public class LastChangedEntryPanelTransparent extends javax.swing.JPanel impleme
         highlight(true);
 
     }//GEN-LAST:event_lblTagsMouseEntered
+
+    private void lblTagsMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblTagsMouseClicked
+        if (this.e != null && DesktopTagMenu.isEditable(this.e.isArchived(), false)) {
+            DesktopTagMenu.showForCase(evt, this.lblTags, this.e.getId(), this.e.getFileNumber());
+        }
+    }//GEN-LAST:event_lblTagsMouseClicked
 
     private void lblTagsMouseExited(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblTagsMouseExited
         highlight(false);

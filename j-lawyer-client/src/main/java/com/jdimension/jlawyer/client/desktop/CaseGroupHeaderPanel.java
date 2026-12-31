@@ -39,7 +39,7 @@ import org.apache.log4j.Logger;
  *
  * @author jens
  */
-public class CaseGroupHeaderPanel extends javax.swing.JPanel implements CaseDropTarget {
+public class CaseGroupHeaderPanel extends javax.swing.JPanel implements CaseDropTarget, DesktopTagTarget {
 
     private static final Logger log = Logger.getLogger(CaseGroupHeaderPanel.class.getName());
 
@@ -48,7 +48,10 @@ public class CaseGroupHeaderPanel extends javax.swing.JPanel implements CaseDrop
     // Same background color as entry panels
 
     private String archiveFileId = null;
+    private String archiveFileNumber = null;
+    private ArrayList<String> tags = null;
     private boolean archived = false;
+    private boolean compactView = true;
 
     /**
      * Creates new form CaseGroupHeaderPanel
@@ -103,6 +106,7 @@ public class CaseGroupHeaderPanel extends javax.swing.JPanel implements CaseDrop
      */
     public void setGroupInfo(String archiveFileId, String archiveFileNumber, String archiveFileName, String archiveFileReason, Date dueDate, ArrayList<String> tags) {
         this.archiveFileId = archiveFileId;
+        this.archiveFileNumber = archiveFileNumber;
 
         String dateStr = "";
         if (dueDate != null) {
@@ -136,19 +140,36 @@ public class CaseGroupHeaderPanel extends javax.swing.JPanel implements CaseDrop
         this.lblCaseInfo.setText(displayText.toString());
         this.lblCaseInfo.setToolTipText(archiveFileNumber + " - " + archiveFileName + (archiveFileReason != null ? " - " + archiveFileReason : ""));
 
-        // Set tags
-        this.lblTags.setText("");
-        this.lblTags.setIcon(null);
-        if (tags != null && !tags.isEmpty()) {
-            String tagList = TagUtils.getTagList(tags);
-            String shortenedTagList = tagList;
-            if (shortenedTagList.length() > 105) {
-                shortenedTagList = shortenedTagList.substring(0, 105) + "...";
-            }
-            this.lblTags.setText(shortenedTagList);
-            this.lblTags.setToolTipText(tagList);
-            this.lblTags.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_label_white_36dp.png")));
+        this.tags = tags;
+        this.compactView = compactView;
+        this.updateTagLine();
+    }
+
+    // the compact view shows no tags and offers no menu
+    private void updateTagLine() {
+        ArrayList<String> shownTags = this.compactView || this.tags == null ? new ArrayList<>() : this.tags;
+        String tagList = TagUtils.getTagList(shownTags);
+        this.lblTags.setToolTipText(tagList);
+        if (tagList.length() > 105) {
+            tagList = tagList.substring(0, 105) + "...";
         }
+        this.lblTags.setText(tagList);
+        DesktopTagMenu.decorate(this.lblTags, !shownTags.isEmpty(), this.isTagEditingAllowed());
+    }
+
+    private boolean isTagEditingAllowed() {
+        return DesktopTagMenu.isEditable(this.archived, this.compactView);
+    }
+
+    @Override
+    public boolean showsTagsOf(String caseId, String documentId) {
+        return !this.compactView && DesktopTagMenu.showsTagsOf(this.archiveFileId, null, caseId, documentId);
+    }
+
+    @Override
+    public void tagsChanged(ArrayList<String> tags) {
+        this.tags = tags;
+        this.updateTagLine();
     }
 
     /**
@@ -157,6 +178,7 @@ public class CaseGroupHeaderPanel extends javax.swing.JPanel implements CaseDrop
      */
     public void setArchived(boolean archived) {
         this.archived = archived;
+        this.updateTagLine();
     }
 
     @Override
@@ -260,6 +282,11 @@ public class CaseGroupHeaderPanel extends javax.swing.JPanel implements CaseDrop
 
         lblTags.setFont(lblTags.getFont().deriveFont(lblTags.getFont().getSize()-2f));
         lblTags.setText(" ");
+        lblTags.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                lblTagsMouseClicked(evt);
+            }
+        });
 
         lblDropIndicator.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 0, 6));
 
@@ -305,6 +332,12 @@ public class CaseGroupHeaderPanel extends javax.swing.JPanel implements CaseDrop
                 .addGap(0, 0, 0))
         );
     }// </editor-fold>//GEN-END:initComponents
+
+    private void lblTagsMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblTagsMouseClicked
+        if (this.isTagEditingAllowed()) {
+            DesktopTagMenu.showForCase(evt, this.lblTags, this.archiveFileId, this.archiveFileNumber);
+        }
+    }//GEN-LAST:event_lblTagsMouseClicked
 
     private void lblCaseInfoMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_lblCaseInfoMouseClicked
         navigateToCase();
