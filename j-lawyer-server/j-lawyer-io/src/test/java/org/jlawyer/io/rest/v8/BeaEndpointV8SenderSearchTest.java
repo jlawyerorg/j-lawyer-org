@@ -38,9 +38,11 @@ public class BeaEndpointV8SenderSearchTest {
     }
 
     @Test
-    public void organisationWithCommaIsSearchedInFullFirst() {
-        Assert.assertEquals(Arrays.asList("Muster, Beispiel & Partner", "Muster"),
+    public void organisationWithCommaIsOnlySearchedInFull() {
+        Assert.assertEquals(Collections.singletonList("Muster, Beispiel & Partner"),
                 BeaEndpointV8.senderSearchTerms("Muster, Beispiel & Partner"));
+        Assert.assertEquals(Collections.singletonList("Muster, Beispiel & Partner (mbB)"),
+                BeaEndpointV8.senderSearchTerms("Muster, Beispiel & Partner (mbB)"));
     }
 
     @Test

@@ -709,17 +709,16 @@ public class BeaEndpointV8 implements BeaEndpointLocalV8 {
      * Search terms for finding the sender among the contacts, in the order they are to be tried.
      * beAstie delivers persons as "Surname, First name (postal code city)", older versions as the
      * surname only. The contact search compares the term with single columns, so the full name of a
-     * person never matches and the part before the first comma is the fallback.
+     * person never matches and the surname is the fallback. Organisations may contain a comma as
+     * well, hence the check for the postal code.
      */
     static List<String> senderSearchTerms(String senderName) {
         List<String> terms = new ArrayList<>();
         String fullName = senderName != null ? senderName.trim() : "";
         if (!fullName.isEmpty()) {
             terms.add(fullName);
-            int comma = fullName.indexOf(',');
-            String beforeComma = comma > 0 ? fullName.substring(0, comma).trim() : "";
-            if (!beforeComma.isEmpty()) {
-                terms.add(beforeComma);
+            if (fullName.matches("[^,]+,.+\\(\\d{4,5}\\b[^()]*\\)")) {
+                terms.add(fullName.substring(0, fullName.indexOf(',')).trim());
             }
         }
         return terms;
