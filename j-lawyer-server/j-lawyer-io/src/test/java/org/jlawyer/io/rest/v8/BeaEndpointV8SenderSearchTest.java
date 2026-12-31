@@ -38,6 +38,22 @@ public class BeaEndpointV8SenderSearchTest {
     }
 
     @Test
+    public void cityWithParenthesesAndShortPostalCode() {
+        Assert.assertEquals(Arrays.asList("Mustermann, Erika (15230 Frankfurt (Oder))", "Mustermann"),
+                BeaEndpointV8.senderSearchTerms("Mustermann, Erika (15230 Frankfurt (Oder))"));
+        Assert.assertEquals(Arrays.asList("Mustermann, Erika (1010 Wien)", "Mustermann"),
+                BeaEndpointV8.senderSearchTerms("Mustermann, Erika (1010 Wien)"));
+        Assert.assertEquals(Arrays.asList("Mustermann, Erika (12345)", "Mustermann"),
+                BeaEndpointV8.senderSearchTerms("Mustermann, Erika (12345)"));
+    }
+
+    @Test
+    public void personWithoutPostalCodeIsOnlySearchedInFull() {
+        Assert.assertEquals(Collections.singletonList("Mustermann, Erika (Musterstadt)"),
+                BeaEndpointV8.senderSearchTerms("Mustermann, Erika (Musterstadt)"));
+    }
+
+    @Test
     public void organisationWithCommaIsOnlySearchedInFull() {
         Assert.assertEquals(Collections.singletonList("Muster, Beispiel & Partner"),
                 BeaEndpointV8.senderSearchTerms("Muster, Beispiel & Partner"));

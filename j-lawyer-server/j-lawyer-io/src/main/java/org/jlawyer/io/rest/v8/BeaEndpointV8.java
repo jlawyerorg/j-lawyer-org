@@ -710,14 +710,15 @@ public class BeaEndpointV8 implements BeaEndpointLocalV8 {
      * beAstie delivers persons as "Surname, First name (postal code city)", older versions as the
      * surname only. The contact search compares the term with single columns, so the full name of a
      * person never matches and the surname is the fallback. Organisations may contain a comma as
-     * well, hence the check for the postal code.
+     * well, hence the check for the postal code; persons delivered without one are deliberately only
+     * searched by their full name.
      */
     static List<String> senderSearchTerms(String senderName) {
         List<String> terms = new ArrayList<>();
         String fullName = senderName != null ? senderName.trim() : "";
         if (!fullName.isEmpty()) {
             terms.add(fullName);
-            if (fullName.matches("[^,]+,.+\\(\\d{4,5}\\b[^()]*\\)")) {
+            if (fullName.matches("[^,]+,[^(]+\\(\\d{4,5}\\b.*\\)")) {
                 terms.add(fullName.substring(0, fullName.indexOf(',')).trim());
             }
         }
