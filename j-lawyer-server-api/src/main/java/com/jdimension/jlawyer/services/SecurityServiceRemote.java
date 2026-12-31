@@ -720,6 +720,15 @@ public interface SecurityServiceRemote {
     List<CalendarSetup> getCalendarsForUser(String principalId) throws Exception;
     List<MailboxSetup> getMailboxesForUser(String principalId) throws Exception;
 
+    /**
+     * Returns all users having a role. beA certificate and certificate password are only
+     * included for the calling user and for administrators (see
+     * {@link AppUserBean#isBeaCredentialsWithheld()}).
+     *
+     * @param role the role name
+     * @return the users
+     * @throws Exception if the users cannot be determined
+     */
     List<AppUserBean> getUsersHavingRole(String role) throws Exception;
     
     List<MailboxSetup> getAllMailboxSetups();
@@ -734,6 +743,14 @@ public interface SecurityServiceRemote {
 
     void setMailboxSettings(MailboxSetup mailbox, Properties settings);
 
+    /**
+     * Returns all users that can send and receive instant messages. beA certificate and certificate password are only
+     * included for the calling user and for administrators (see
+     * {@link AppUserBean#isBeaCredentialsWithheld()}).
+     *
+     * @return the users
+     * @throws Exception if the users cannot be determined
+     */
     List<AppUserBean> getMessagingEnabledUsers() throws Exception;
 
     List<ArchiveFileBean> getCasesByGroup(String groupId) throws Exception;

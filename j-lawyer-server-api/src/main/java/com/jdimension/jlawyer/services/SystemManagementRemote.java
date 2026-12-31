@@ -720,12 +720,29 @@ public interface SystemManagementRemote {
     
     public void clearCurrentBackup();
 
+    /**
+     * Returns all users. beA certificate and certificate password are only
+     * included for the calling user and for administrators (see
+     * {@link AppUserBean#isBeaCredentialsWithheld()}).
+     *
+     * @return all users
+     */
     List<AppUserBean> getUsers();
 
     List<AppRoleBean> getRoles(String principalId);
 
     AppUserBean createUser(AppUserBean user, List<AppRoleBean> roles) throws Exception;
 
+    /**
+     * Updates a user and replaces its roles. Requires administrator rights. The login password is not
+     * changed. If the user was loaded without beA credentials, the stored ones are kept unless a new
+     * certificate is set.
+     *
+     * @param user the user to update
+     * @param roles all roles of the user
+     * @return the updated user
+     * @throws Exception if the user does not exist or may not be changed by the caller
+     */
     AppUserBean updateUser(AppUserBean user, List<AppRoleBean> roles) throws Exception;
 
     void deleteUser(String principalId) throws Exception;
@@ -786,6 +803,14 @@ public interface SystemManagementRemote {
      */
     HashMap<String, AppOptionGroupBean[]> getOptionGroupsByPrefix(String prefix);
 
+    /**
+     * Returns a user. beA certificate and certificate password are only
+     * included for the calling user and for administrators (see
+     * {@link AppUserBean#isBeaCredentialsWithheld()}).
+     *
+     * @param principalId the login name
+     * @return the user, or {@code null} if there is none
+     */
     AppUserBean getUser(String principalId);
 
     MonitoringSnapshot getMonitoringSnapshot();

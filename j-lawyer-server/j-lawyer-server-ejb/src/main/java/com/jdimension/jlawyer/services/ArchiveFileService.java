@@ -6637,10 +6637,20 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             return new ArrayList<>();
         }
 
-        List<CaseSyncSettings> resultList = this.caseSyncFacade.findByCase(afb);
-        for (CaseSyncSettings s : resultList) {
-            // eager load
-            AppUserBean user = s.getUser();
+        return this.caseSyncsForCaller(this.caseSyncFacade.findByCase(afb));
+    }
+
+    /**
+     * Copies sync settings, with the users the way the caller may see them. The managed entities are
+     * not changed.
+     */
+    private List<CaseSyncSettings> caseSyncsForCaller(List<CaseSyncSettings> syncs) {
+        List<CaseSyncSettings> resultList = new ArrayList<>(syncs.size());
+        for (CaseSyncSettings s : syncs) {
+            CaseSyncSettings copy = new CaseSyncSettings(s.getId());
+            copy.setArchiveFileKey(s.getArchiveFileKey());
+            copy.setUser(SecurityUtils.userForCaller(s.getUser(), this.context));
+            resultList.add(copy);
         }
         return resultList;
     }
@@ -6653,12 +6663,7 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
             return new ArrayList<>();
         }
 
-        List<CaseSyncSettings> resultList = this.caseSyncFacade.findByUser(au);
-        for (CaseSyncSettings s : resultList) {
-            // eager load
-            ArchiveFileBean afb = s.getArchiveFileKey();
-        }
-        return resultList;
+        return this.caseSyncsForCaller(this.caseSyncFacade.findByUser(au));
     }
 
     private void migrateDocument(String dir, String docId, String docName) {

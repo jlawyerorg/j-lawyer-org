@@ -683,6 +683,7 @@ import com.jdimension.jlawyer.server.services.ServerInformation;
 import com.jdimension.jlawyer.server.services.settings.ServerSettingsKeys;
 import com.jdimension.jlawyer.server.services.settings.SettingRole;
 import com.jdimension.jlawyer.server.services.settings.ServerSettingsAccessCatalog;
+import com.jdimension.jlawyer.server.utils.SecurityUtils;
 import com.jdimension.jlawyer.server.utils.FileNameGenerator;
 import com.jdimension.jlawyer.server.utils.InvalidSchemaPatternException;
 import com.jdimension.jlawyer.server.utils.ServerFileUtils;
@@ -1066,7 +1067,7 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
     @Override
     @RolesAllowed({"loginRole"})
     public List<AppUserBean> getUsers() {
-        return this.userBeanFacade.findAll();
+        return SecurityUtils.usersForCaller(this.userBeanFacade.findAll(), this.context);
 
     }
 
@@ -1196,6 +1197,9 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
         // no password change via updateUser, only by using updatePassword service
         // preserve current password hash
         user.setPassword(outdated.getPassword());
+
+        // a user that was loaded without beA credentials must not clear the stored ones
+        user.restoreWithheldBeaCredentials(outdated);
 
         // Das EDA-Kürzel wird großgeschrieben abgelegt, damit "fsr" und "FSR" nicht zwei Zähler
         // ergeben, und seine Form wird hier geprüft: ein zweibuchstabiges Kürzel ergäbe einen zu
@@ -1407,7 +1411,7 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
     @Override
     @RolesAllowed({"loginRole"})
     public AppUserBean getUser(String principalId) {
-        return this.userBeanFacade.findByPrincipalId(principalId);
+        return SecurityUtils.userForCaller(this.userBeanFacade.findByPrincipalId(principalId), this.context);
     }
 
     @Override

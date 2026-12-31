@@ -811,7 +811,7 @@ public class RestfulUserV6 {
         u.setCloudUser(au.getCloudUser());
         u.setCloudPath(au.getCloudPath());
         u.setCloudPassword(""); // never expose the stored password
-        u.setBeaCertificatePresent(au.getBeaCertificate() != null && au.getBeaCertificate().length > 0);
+        u.setBeaCertificatePresent(au.hasBeaCertificate());
 
         u.setDropscanApiToken(""); // never expose the stored token
         u.setDropscanApiTokenSet(au.getDropscanApiToken() != null && !au.getDropscanApiToken().isEmpty());

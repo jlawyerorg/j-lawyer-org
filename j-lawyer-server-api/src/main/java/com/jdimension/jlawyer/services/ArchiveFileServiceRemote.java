@@ -1220,6 +1220,13 @@ public interface ArchiveFileServiceRemote {
 
     void enableCaseSync(List<String> caseIds, String principalId, boolean enabled) throws Exception;
 
+    /**
+     * Returns the sync settings of a case, one per user syncing it. The users contain beA certificate
+     * and certificate password only for the calling user and for administrators.
+     *
+     * @param caseId the case
+     * @return the sync settings, empty if there are none
+     */
     List<CaseSyncSettings> getCaseSyncs(String caseId);
 
     DataBucket getDocumentContentBucket(String id) throws Exception;

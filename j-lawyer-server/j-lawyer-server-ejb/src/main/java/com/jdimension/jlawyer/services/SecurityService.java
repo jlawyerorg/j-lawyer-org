@@ -686,6 +686,7 @@ import com.jdimension.jlawyer.persistence.MailboxAccessFacadeLocal;
 import com.jdimension.jlawyer.persistence.MailboxSetup;
 import com.jdimension.jlawyer.persistence.MailboxSetupFacadeLocal;
 import com.jdimension.jlawyer.persistence.utils.StringGenerator;
+import com.jdimension.jlawyer.server.utils.SecurityUtils;
 import com.jdimension.jlawyer.server.utils.ServerStringUtils;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -1004,7 +1005,7 @@ public class SecurityService implements SecurityServiceRemote, SecurityServiceLo
                 }
             }
         }
-        return resultList;
+        return SecurityUtils.usersForCaller(resultList, this.sessionContext);
     }
     
     @Override
@@ -1210,7 +1211,7 @@ public class SecurityService implements SecurityServiceRemote, SecurityServiceLo
             }
             
         }
-        return resultList;
+        return SecurityUtils.usersForCaller(resultList, this.sessionContext);
     }
 
     @Override

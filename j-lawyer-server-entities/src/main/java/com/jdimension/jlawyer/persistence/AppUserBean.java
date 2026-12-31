@@ -683,7 +683,7 @@ import org.apache.log4j.Logger;
     @NamedQuery(name = "AppUserBean.findByPrincipalId", query = "SELECT a FROM AppUserBean a WHERE a.principalId = :principalId"),
     @NamedQuery(name = "AppUserBean.findByExternalId", query = "SELECT a FROM AppUserBean a WHERE a.externalId = :externalId"),
     @NamedQuery(name = "AppUserBean.findByPassword", query = "SELECT a FROM AppUserBean a WHERE a.password = :password")})
-public class AppUserBean implements Serializable {
+public class AppUserBean implements Serializable, Cloneable {
 
     private static final long serialVersionUID = 1L;
     private static final Logger log = Logger.getLogger(AppUserBean.class.getName());
@@ -728,6 +728,11 @@ public class AppUserBean implements Serializable {
     private byte[] beaCertificate;
     @Column(name = "beaCertificatePassword")
     private String beaCertificatePassword;
+    // not persisted, but serialized: tells the server that a copy came without the beA credentials
+    @Transient
+    private boolean beaCredentialsWithheld = false;
+    @Transient
+    private boolean withheldBeaCertificatePresent = false;
 
     @Column(name = "abbreviation")
     private String abbreviation;
@@ -850,6 +855,59 @@ public class AppUserBean implements Serializable {
 
     public AppUserBean(String principalId) {
         this.principalId = principalId;
+    }
+
+    /**
+     * Returns a copy of this user without beA certificate and certificate password. The copy is
+     * marked accordingly, see {@link #isBeaCredentialsWithheld()}. This instance is not changed - it
+     * may be a managed entity.
+     *
+     * @return the copy
+     */
+    public AppUserBean copyWithoutBeaCredentials() {
+        try {
+            AppUserBean copy = (AppUserBean) super.clone();
+            copy.withheldBeaCertificatePresent = this.hasBeaCertificate();
+            copy.beaCredentialsWithheld = true;
+            copy.beaCertificate = null;
+            copy.beaCertificatePassword = null;
+            return copy;
+        } catch (CloneNotSupportedException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /**
+     * Completes a user that was loaded without beA credentials with the stored ones, unless a new
+     * certificate has been set in the meantime. Does nothing for users that were loaded completely.
+     *
+     * @param stored the stored user
+     */
+    public void restoreWithheldBeaCredentials(AppUserBean stored) {
+        if (!this.beaCredentialsWithheld) {
+            return;
+        }
+        if (this.beaCertificate == null) {
+            this.beaCertificate = stored.beaCertificate;
+            this.beaCertificatePassword = stored.beaCertificatePassword;
+        }
+        this.beaCredentialsWithheld = false;
+        this.withheldBeaCertificatePresent = false;
+    }
+
+    /**
+     * @return true if this is a copy without beA certificate and certificate password, regardless of
+     * whether any are stored
+     */
+    public boolean isBeaCredentialsWithheld() {
+        return beaCredentialsWithheld;
+    }
+
+    /**
+     * @return true if a beA certificate is stored for this user, even if this copy does not contain it
+     */
+    public boolean hasBeaCertificate() {
+        return (this.beaCertificate != null && this.beaCertificate.length > 0) || this.withheldBeaCertificatePresent;
     }
 
     public boolean isVoipEnabled() {

@@ -663,6 +663,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.server.utils;
 
+import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileGroupsBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileGroupsBeanFacadeLocal;
@@ -679,6 +680,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import javax.ejb.SessionContext;
 import org.apache.log4j.Logger;
 
 /**
@@ -688,6 +690,37 @@ import org.apache.log4j.Logger;
 public class SecurityUtils {
 
     private static Logger log = Logger.getLogger(SecurityUtils.class.getName());
+
+    /**
+     * Returns a user the way the caller may see it: beA certificate and certificate password are only
+     * included for the user itself and for administrators.
+     *
+     * @param user the user, may be null and may be a managed entity (it is never changed)
+     * @param context the context of the current call
+     * @return the user itself, or a copy without the beA credentials
+     */
+    public static AppUserBean userForCaller(AppUserBean user, SessionContext context) {
+        if (user == null || context.isCallerInRole("adminRole") || context.isCallerInRole("sysAdminRole")
+                || context.getCallerPrincipal().getName().equals(user.getPrincipalId())) {
+            return user;
+        }
+        return user.copyWithoutBeaCredentials();
+    }
+
+    /**
+     * Same as {@link #userForCaller(AppUserBean, SessionContext)} for a list of users.
+     *
+     * @param users the users
+     * @param context the context of the current call
+     * @return a new list
+     */
+    public static List<AppUserBean> usersForCaller(List<AppUserBean> users, SessionContext context) {
+        List<AppUserBean> result = new ArrayList<>(users.size());
+        for (AppUserBean u : users) {
+            result.add(userForCaller(u, context));
+        }
+        return result;
+    }
 
     public static void checkGroupsForCase(String principalId, ArchiveFileBean aFile, SecurityServiceLocal securityFacade, List<ArchiveFileGroupsBean> caseGroups) throws Exception {
         if (aFile == null) {
