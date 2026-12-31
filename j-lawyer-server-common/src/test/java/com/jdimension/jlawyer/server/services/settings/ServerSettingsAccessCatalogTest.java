@@ -101,6 +101,21 @@ public class ServerSettingsAccessCatalogTest {
     }
 
     @Test
+    public void everyKeyConstantIsValid() throws Exception {
+        for (Field f : ServerSettingsAccessCatalog.getKeyConstants()) {
+            Assert.assertTrue(f.getName(), ServerSettingsAccessCatalog.isValidKey((String) f.get(null)));
+        }
+    }
+
+    @Test
+    public void keysWithSurroundingWhitespaceAreInvalid() {
+        String key = ServerSettingsKeys.SERVERCONF_SCANNER_SERVERDIR;
+        for (String k : new String[]{key + " ", key + "  ", " " + key, key + "\t", key + "\n", " ", "", null}) {
+            Assert.assertFalse("'" + k + "'", ServerSettingsAccessCatalog.isValidKey(k));
+        }
+    }
+
+    @Test
     public void passwordKeysAreSecrets() {
         String[] secrets = {
             ServerSettingsKeys.SERVERCONF_BACKUP_DBPWD,

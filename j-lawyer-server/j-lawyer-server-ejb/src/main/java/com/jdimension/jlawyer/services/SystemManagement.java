@@ -1306,7 +1306,7 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
     @Override
     @RolesAllowed({"loginRole"})
     public ServerSettingsBean getSetting(String key) {
-        ServerSettingsAccessCatalog.Rule rule = ServerSettingsAccessCatalog.resolve(key);
+        ServerSettingsAccessCatalog.Rule rule = this.resolveSettingRule(key);
         this.requireSettingRole(rule.getRead(), key, "read");
         ServerSettingsBean b = this.settingsFacade.find(key);
         if (b != null && rule.isSecret()) {
@@ -1321,7 +1321,7 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
     @Override
     @RolesAllowed({"loginRole"})
     public boolean hasSetting(String key) {
-        ServerSettingsAccessCatalog.Rule rule = ServerSettingsAccessCatalog.resolve(key);
+        ServerSettingsAccessCatalog.Rule rule = this.resolveSettingRule(key);
         this.requireSettingRole(rule.getRead(), key, "read");
         ServerSettingsBean b = this.settingsFacade.find(key);
         return b != null && b.getSettingValue() != null && !b.getSettingValue().isEmpty();
@@ -1337,6 +1337,20 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
     @PermitAll
     public boolean setSettingUnrestricted(String key, String value) {
         return this.storeSetting(key, value);
+    }
+
+    /**
+     * Returns the access rules of a setting, after checking that the key is well-formed.
+     *
+     * @param key the setting key
+     * @return the access rules, never null
+     */
+    private ServerSettingsAccessCatalog.Rule resolveSettingRule(String key) {
+        if (!ServerSettingsAccessCatalog.isValidKey(key)) {
+            log.warn("rejected invalid server setting key '" + key + "'");
+            throw new EJBAccessException("Ungültiger Einstellungsschlüssel: '" + key + "'");
+        }
+        return ServerSettingsAccessCatalog.resolve(key);
     }
 
     /**
@@ -1372,7 +1386,7 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
     @Override
     @RolesAllowed({"loginRole"})
     public boolean setSetting(String key, String value) {
-        this.requireSettingRole(ServerSettingsAccessCatalog.resolve(key).getWrite(), key, "write");
+        this.requireSettingRole(this.resolveSettingRule(key).getWrite(), key, "write");
         return this.storeSetting(key, value);
     }
 

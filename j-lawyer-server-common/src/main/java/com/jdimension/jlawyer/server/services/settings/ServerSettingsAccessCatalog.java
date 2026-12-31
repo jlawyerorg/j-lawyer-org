@@ -46,6 +46,16 @@ public final class ServerSettingsAccessCatalog {
     }
 
     /**
+     * Checks the format of a setting key: not empty, no surrounding whitespace.
+     *
+     * @param key a server setting key
+     * @return true if the key is well-formed
+     */
+    public static boolean isValidKey(String key) {
+        return key != null && !key.isEmpty() && key.equals(key.trim());
+    }
+
+    /**
      * @param key a server setting key
      * @return the access rules for the key, never null
      */
