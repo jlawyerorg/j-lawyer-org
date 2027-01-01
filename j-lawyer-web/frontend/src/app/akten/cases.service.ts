@@ -53,7 +53,7 @@ interface ContactHitDto {
 }
 interface ContactPageHitDto { items?: ContactHitDto[]; }
 // GET /v6/security/users
-interface UserDto { principalId: string; displayName?: string; }
+interface UserDto { principalId: string; displayName?: string; lawyer?: boolean; }
 // v1 and v4 differ: v1 has `reason`/`dueDate`; v4 renames them to `summary`/`beginDate` and adds
 // `calendar` (the calendar-setup id). We read whichever the server provides.
 interface DueDateDto {
@@ -1022,7 +1022,7 @@ export class CasesService {
   users(): Observable<CaseUserRef[]> {
     this.users$ ??= this.http.get<UserDto[]>(USERS_V6).pipe(
       map((rows) => (rows ?? [])
-        .map((u) => ({ principalId: u.principalId, displayName: u.displayName || u.principalId }))
+        .map((u) => ({ principalId: u.principalId, displayName: u.displayName || u.principalId, lawyer: !!u.lawyer }))
         .sort((a, b) => a.displayName.localeCompare(b.displayName))),
       catchError(() => of([])),
       shareReplay(1),

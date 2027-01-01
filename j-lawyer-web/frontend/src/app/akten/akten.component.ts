@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -9,7 +9,7 @@ import { IconComponent } from '../shared/icon.component';
 import { DocumentPreviewComponent } from '../shared/document-preview.component';
 import { DocumentContentService } from '../shared/document-content.service';
 import { fileKind, kindGlyph, PreviewDoc, previewKindOf } from '../shared/document-preview.models';
-import { debounceTime, distinctUntilChanged, firstValueFrom, forkJoin, interval, map, of, Subject, switchMap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, filter, firstValueFrom, forkJoin, interval, map, of, Subject, switchMap, take } from 'rxjs';
 import { CaseFilter, CasesService } from './cases.service';
 import { PinsService } from '../shell/pins.service';
 import { CaseEditorComponent } from './case-editor.component';
@@ -44,6 +44,14 @@ import { LINKED_DOCS_TOOLTIP_MAX, linkedDocsTooltip } from '../calendar/linked-d
 import { AuthService } from '../core/auth/auth.service';
 import { ConfiguredTags, TagDefinition } from '../shared/tag-definition.models';
 import { TagDefinitionService } from '../shared/tag-definition.service';
+import { ProfileService } from '../settings/profile.service';
+import { EmailComposeComponent } from '../communication/email-compose.component';
+import { EmailService } from '../communication/email.service';
+import { Mailbox } from '../communication/email.models';
+import { BeaComposeComponent } from '../bea/bea-compose.component';
+import { BeaService } from '../bea/bea.service';
+import { ContactsService } from '../contacts/contacts.service';
+import { RecipientSuggestion } from '../contacts/contact.models';
 import {
   AccountEntry, AccountEntryWrite, CaseDetail, CaseDocument, CaseGroup, CaseHistoryEntry, CaseInvoice, CaseLink, CaseMessage,
   CaseOverview, CasePayment, CaseTag, CaseTimesheet, CaseWrite, CORRESPONDENT_IN, CORRESPONDENT_OUT, docDisplayTitle, DocFolder, DocSortKey, DueDate, InvoicePool, InvoiceType, InvoiceWrite,
@@ -99,7 +107,7 @@ interface TimesheetView extends CaseTimesheet {
     TimesheetEditorComponent, TimesheetDetailComponent, PositionEditorComponent, AccountEntryEditorComponent,
     InvoiceEditorComponent, InvoicePositionsComponent, PaymentEditorComponent, DocumentActionsComponent, OfficeEditorComponent,
     DocumentBulkBarComponent, CaseTimelineComponent, DocumentMetadataDialogComponent, DocumentMessagesDialogComponent,
-    DocumentFromTemplateComponent],
+    DocumentFromTemplateComponent, EmailComposeComponent, BeaComposeComponent],
   template: `
     <div class="master-detail" [class.show-detail]="selectedId()">
       <!-- Aktenliste -->
@@ -107,7 +115,7 @@ interface TimesheetView extends CaseTimesheet {
         <header class="list-head">
           <h1>{{ 'akten.title' | transloco }}</h1>
           <span class="count">{{ cases.total() }}</span>
-          <button type="button" class="btn-primary">
+          <button type="button" class="btn-primary" (click)="openNewCase()" [disabled]="newCaseLoading()">
             <jl-icon name="plus" [size]="14" />{{ 'akten.new' | transloco }}
           </button>
         </header>
@@ -541,10 +549,13 @@ interface TimesheetView extends CaseTimesheet {
                       <jl-icon name="camera" [size]="16" /> {{ 'akten.docs.capturePhoto' | transloco }}
                     </button>
                     @if (docUploadError()) { <p class="up-error">{{ 'akten.docs.uploadError' | transloco }}</p> }
+                    @if (sendError()) { <p class="up-error">{{ sendError() }}</p> }
+                    @if (sendPreparing()) { <p class="muted">{{ 'akten.docs.bulk.sendPreparing' | transloco }}</p> }
                     @if (selectedDocs().length) {
                       <jl-document-bulk-bar [docs]="selectedDocs()" [caseId]="selectedId() ?? ''" [folders]="docFolderOptions()"
                                             (changed)="onBulkChanged()" (clear)="clearDocSel()" (download)="downloadSelected()"
-                                            (properties)="openDocProperties(selectedDocs())" />
+                                            (properties)="openDocProperties(selectedDocs())"
+                                            (sendEmail)="startSend('email')" (sendBea)="startSend('bea')" />
                     }
                     @for (row of docRows(); track row.doc.id) {
                       @let doc = row.doc;
@@ -1133,6 +1144,18 @@ interface TimesheetView extends CaseTimesheet {
       <jl-document-preview [doc]="previewDoc()" (closed)="previewDoc.set(null)" (documentAdded)="reloadDetail()" />
     }
 
+    @if (sendDialog(); as sd) {
+      @if (sd.kind === 'email') {
+        <jl-email-compose [mailboxes]="sd.mailboxes" [mailboxId]="sd.mailboxId" mode="new"
+                          [presetCase]="sd.caseRef" [presetFolderId]="sd.folderId" [presetDocuments]="sd.docs"
+                          [recipientHints]="sd.emailHints" (sent)="onSendDone()" (closed)="sendDialog.set(null)" />
+      } @else {
+        <jl-bea-compose [senderSafeId]="sd.safeId" [senderLabel]="sd.senderLabel" mode="new"
+                        [presetCase]="sd.caseRef" [presetFolderId]="sd.folderId" [presetDocuments]="sd.docs"
+                        [recipientHints]="sd.beaHints" (sent)="onSendDone()" (draftSaved)="onSendDone()" (closed)="sendDialog.set(null)" />
+      }
+    }
+
     @if (editingCase(); as ed) {
       <jl-case-editor [caseData]="ed.data" (save)="onSaveCase($event)" (close)="editingCase.set(null)" />
     }
@@ -1328,6 +1351,11 @@ export class AktenComponent {
   private readonly calendar = inject(CalendarService);
   private readonly transloco = inject(TranslocoService);
   private readonly auth = inject(AuthService);
+  private readonly profile = inject(ProfileService);
+  private readonly emailApi = inject(EmailService);
+  private readonly beaApi = inject(BeaService);
+  private readonly contactsApi = inject(ContactsService);
+  private readonly beaState$ = toObservable(this.beaApi.sessionState);
   protected readonly tracking = inject(TimesheetTrackingService);
   private readonly customFieldsSvc = inject(CustomFieldsService);
   private readonly router = inject(Router);
@@ -1477,6 +1505,10 @@ export class AktenComponent {
   // ---- Editing state (Stammdaten / Beteiligte / Dokumente / Kalender) ----
   /** Stammdaten editor: holds the raw case DTO to edit, or null when closed. */
   protected readonly editingCase = signal<{ data: CaseWrite } | null>(null);
+  /** True while the defaults for a new case (profile, users, groups) are loading. */
+  protected readonly newCaseLoading = signal(false);
+  /** Authorized groups to apply to the case being created (profile default), set after creation. */
+  private newCaseAllowedGroups: CaseGroup[] = [];
   /** Add-party dialog open. */
   protected readonly partyAdding = signal(false);
   /** Party being edited (detail fields), or null when closed. */
@@ -2088,6 +2120,76 @@ export class AktenComponent {
     this.reloadDetail();
   }
 
+  // ----- Senden aus der Akte (E-Mail / beA mit Dokumenten als Anhang) -----
+
+  /** Open composer for "send from the case" (desktop: Dokumente per E-Mail / beA senden). */
+  protected readonly sendDialog = signal<SendDialogState | null>(null);
+  protected readonly sendPreparing = signal(false);
+  protected readonly sendError = signal<string | null>(null);
+
+  /**
+   * Opens the e-mail or beA composer for the selected documents: preset case + current folder
+   * (filing target), the documents as attachments and the parties' addresses / Safe-IDs as
+   * one-click recipients. The first configured mailbox / postbox is the sender.
+   */
+  protected startSend(kind: 'email' | 'bea'): void {
+    const c = this.selected();
+    const caseRef = this.presetCaseRef();
+    if (!c || !caseRef || this.sendPreparing()) { return; }
+    const docs = this.selectedDocs().map((d) => ({ id: d.id, name: d.name }));
+    const folderId = this.uploadTargetFolder();
+    this.sendError.set(null);
+    this.sendPreparing.set(true);
+    const addressIds = [...new Set(c.parties.map((p) => p.addressId).filter(Boolean))];
+    const parties$ = addressIds.length
+      ? forkJoin(addressIds.map((id) => this.contactsApi.sendChannels(id)))
+      : of([] as ({ name: string; emails: string[]; beaSafeId: string } | null)[]);
+    const roleOf = (i: number) => c.parties.find((p) => p.addressId === addressIds[i])?.involvementType ?? '';
+    const label = (name: string, i: number) => roleOf(i) ? `${name} (${roleOf(i)})` : name;
+
+    if (kind === 'email') {
+      forkJoin({
+        boxes: this.emailApi.listMailboxes().pipe(catchError(() => of([] as Mailbox[]))),
+        parties: parties$,
+      }).subscribe(({ boxes, parties }) => {
+        this.sendPreparing.set(false);
+        const ordered = this.emailApi.mailboxes() ?? boxes;
+        if (!ordered.length) { this.sendError.set(this.transloco.translate('akten.docs.bulk.noMailbox')); return; }
+        const hints: RecipientSuggestion[] = [];
+        parties.forEach((p, i) => p?.emails.forEach((e) => {
+          if (!hints.some((h) => h.email.toLowerCase() === e.toLowerCase())) { hints.push({ label: label(p.name, i), email: e }); }
+        }));
+        this.sendDialog.set({
+          kind, caseRef, folderId, docs, mailboxes: ordered, mailboxId: ordered[0].id, emailHints: hints,
+          safeId: '', senderLabel: '', beaHints: [],
+        });
+      });
+    } else {
+      this.beaApi.ensureSession();
+      const session$ = this.beaState$.pipe(filter((st) => st !== 'loading'), take(1));
+      forkJoin({ state: session$, parties: parties$ }).subscribe(({ state, parties }) => {
+        this.sendPreparing.set(false);
+        const box = this.beaApi.postboxes()[0];
+        if (state !== 'ok' || !box) { this.sendError.set(this.transloco.translate('akten.docs.bulk.noPostbox')); return; }
+        const hints: { safeId: string; label: string }[] = [];
+        parties.forEach((p, i) => {
+          if (p?.beaSafeId && !hints.some((h) => h.safeId === p.beaSafeId)) { hints.push({ safeId: p.beaSafeId, label: label(p.name, i) }); }
+        });
+        this.sendDialog.set({
+          kind, caseRef, folderId, docs, mailboxes: [], mailboxId: '', emailHints: [],
+          safeId: box.safeId, senderLabel: box.label, beaHints: hints,
+        });
+      });
+    }
+  }
+
+  /** After sending from the case: close, clear the selection, reload (filed message + follow-up). */
+  protected onSendDone(): void {
+    this.sendDialog.set(null);
+    this.clearDocSel();
+    this.reloadDetail();
+  }
+
   /** Downloads every selected document (client-side, one after another). */
   protected downloadSelected(): void {
     this.selectedDocs().forEach((d) => this.download(d));
@@ -2190,10 +2292,63 @@ export class AktenComponent {
     }
   }
 
-  /** Persists the edited master data, then closes and reloads the detail + list. */
+  /**
+   * Opens the master-data editor for a NEW case, prefilled like the desktop ArchiveFilePanel:
+   * notice = the profile's default notice, lawyer = the current user if they are a lawyer,
+   * assistant = the current user, owner group = the profile's default owner group. The profile's
+   * default authorized groups are applied right after creation. The file number is assigned by the
+   * server. A failing profile/user/group lookup only drops the respective default.
+   */
+  protected openNewCase(): void {
+    if (this.newCaseLoading()) { return; }
+    this.newCaseLoading.set(true);
+    forkJoin({
+      profile: this.profile.getProfile().pipe(catchError(() => of(null))),
+      users: this.cases.users(),
+      groups: this.cases.allGroups(),
+    }).subscribe(({ profile, users, groups }) => {
+      this.newCaseLoading.set(false);
+      const me = this.auth.user()?.username ?? '';
+      const settings = profile?.settings;
+      const owner = groups.find((g) => g.id === settings?.defaultOwnerGroup);
+      const allowed = new Set(settings?.defaultAllowedGroups ?? []);
+      this.newCaseAllowedGroups = groups.filter((g) => allowed.has(g.id));
+      this.editingCase.set({
+        data: {
+          notice: settings?.defaultNotice ?? '',
+          lawyer: users.find((u) => u.principalId === me)?.lawyer ? me : '',
+          assistant: me,
+          group: owner?.name ?? '',
+          archived: 0,
+          claimValue: 0,
+        },
+      });
+    });
+  }
+
+  /**
+   * Persists the edited master data, then closes and reloads the detail + list. A newly created
+   * case additionally gets the default authorized groups and is opened in the detail view.
+   */
   protected onSaveCase(data: CaseWrite): void {
+    const creating = !data.id;
     this.cases.saveCase(data).subscribe({
-      next: () => { this.editingCase.set(null); this.reloadDetail(true); },
+      next: (saved) => {
+        this.editingCase.set(null);
+        if (!creating) { this.reloadDetail(true); return; }
+        const id = saved?.id;
+        const groups = this.newCaseAllowedGroups;
+        this.newCaseAllowedGroups = [];
+        this.cases.reload();
+        if (!id) { return; }
+        const open = () => this.open(id);
+        if (groups.length) {
+          // a failure here leaves the case without the default authorized groups - still open it
+          this.cases.setAllowedGroups(id, groups).subscribe({ next: open, error: open });
+        } else {
+          open();
+        }
+      },
       error: () => undefined, // keep the dialog open on failure
     });
   }
@@ -3421,4 +3576,18 @@ function readAsBase64(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
+}
+
+/** State of the "send from the case" composer (e-mail or beA). */
+interface SendDialogState {
+  kind: 'email' | 'bea';
+  caseRef: CaseRef;
+  folderId: string;
+  docs: { id: string; name: string }[];
+  mailboxes: Mailbox[];
+  mailboxId: string;
+  emailHints: RecipientSuggestion[];
+  safeId: string;
+  senderLabel: string;
+  beaHints: { safeId: string; label: string }[];
 }

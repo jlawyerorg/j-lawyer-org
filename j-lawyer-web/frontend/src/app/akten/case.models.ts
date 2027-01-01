@@ -643,6 +643,8 @@ export interface ContactRef {
 export interface CaseUserRef {
   principalId: string;
   displayName: string;
+  /** Whether the user is a lawyer (default "Anwalt" of new cases). */
+  lawyer?: boolean;
 }
 
 /** Payload to link a contact to a case as a party (PUT /v1/cases/party/create). */

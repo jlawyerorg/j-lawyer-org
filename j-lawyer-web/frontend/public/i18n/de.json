@@ -932,7 +932,12 @@
           "date": "Erstellungsdatum für {{n}} Dokumente",
           "move": "{{n}} Dokumente verschieben",
           "label": "Etikett für {{n}} Dokumente"
-        }
+        },
+        "sendEmail": "Per E-Mail senden",
+        "sendBea": "Per beA senden",
+        "sendPreparing": "Versand wird vorbereitet …",
+        "noMailbox": "Kein E-Mail-Postfach verfügbar.",
+        "noPostbox": "Kein beA-Postfach verfügbar (beA-Anmeldung fehlgeschlagen oder nicht eingerichtet)."
       },
       "noDictionary": "Keine Etiketten konfiguriert.",
       "listLabels": "Listenetiketten",
@@ -1928,7 +1933,10 @@
       "htmlConverted": "HTML-Vorlage wurde in reinen Text umgewandelt (der Editor erstellt Text-E-Mails).",
       "confirmReplace": "Betreff und Text wurden bereits bearbeitet. Durch die Vorlage ersetzen?",
       "loadError": "Die Vorlage konnte nicht geladen werden."
-    }
+    },
+    "case": "Akte",
+    "attLoadError": "Anhang konnte nicht geladen werden: {{names}}",
+    "fileError": "Die Nachricht wurde gesendet, konnte aber nicht in der Akte {{fileNumber}} abgelegt werden."
   },
   "bulkSave": {
     "title": "In Akte speichern",
@@ -2081,7 +2089,10 @@
     "forwardHeader": "Weitergeleitete Nachricht",
     "saveDraft": "Als Entwurf speichern",
     "savingDraft": "Entwurf wird gespeichert …",
-    "draftError": "Der Entwurf konnte nicht gespeichert werden."
+    "draftError": "Der Entwurf konnte nicht gespeichert werden.",
+    "case": "Akte",
+    "changeCase": "Andere Akte wählen",
+    "casePlaceholder": "Akte suchen (Aktenzeichen, Name) …"
   },
   "beaEeb": {
     "requested": "Für diese Nachricht wurde ein Empfangsbekenntnis (eEB) angefordert.",
@@ -2263,5 +2274,13 @@
     "confirmDelete": "Ordner „{{name}}“ wirklich löschen? Das kann nicht rückgängig gemacht werden.",
     "createError": "Der Ordner „{{name}}“ konnte nicht angelegt werden.",
     "deleteError": "Der Ordner „{{name}}“ konnte nicht gelöscht werden."
+  },
+  "sendFiling": {
+    "label": "Ablage",
+    "file": "Gesendete Nachricht in Akte ablegen",
+    "folder": "Ordner",
+    "root": "Akte (oberste Ebene)",
+    "followUp": "Wiedervorlage/Frist anlegen",
+    "followUpError": "Der Kalendereintrag konnte nicht gespeichert werden."
   }
 }

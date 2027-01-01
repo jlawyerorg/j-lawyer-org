@@ -182,6 +182,21 @@ export class ContactsService {
     );
   }
 
+  /**
+   * The send channels of a contact (e-mail addresses + beA Safe-ID) — side-effect free, unlike
+   * {@link loadDetail}, for composers prefilling recipients from case parties; null on error.
+   */
+  sendChannels(id: string): Observable<{ name: string; emails: string[]; beaSafeId: string } | null> {
+    return this.http.get<ContactDto>(`${CONTACTS_V2}/${id}`).pipe(
+      map((dto) => ({
+        name: displayNameOf(dto.company ?? '', dto.firstName ?? '', dto.name ?? ''),
+        emails: [dto.email, dto.emailHome, dto.emailMisc].map((e) => (e ?? '').trim()).filter(Boolean),
+        beaSafeId: (dto.beaSafeId ?? '').trim(),
+      })),
+      catchError(() => of(null)),
+    );
+  }
+
   /** Loads a full contact (the richer v2 detail); null on error. Also stashes the raw DTO for editing. */
   loadDetail(id: string): Observable<ContactDetail | null> {
     return this.http.get<ContactDto>(`${CONTACTS_V2}/${id}`).pipe(

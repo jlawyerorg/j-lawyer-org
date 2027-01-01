@@ -11,7 +11,13 @@ import { ContactsService } from '../contacts/contacts.service';
 import { RecipientSuggestion } from '../contacts/contact.models';
 import { CasesService } from '../akten/cases.service';
 import { CaseOverview } from '../akten/case.models';
-import { CaseRef } from '../calendar/calendar.models';
+import { CaseRef, EventDraft } from '../calendar/calendar.models';
+import { CalendarService } from '../calendar/calendar.service';
+import { EventEditorComponent } from '../calendar/event-editor.component';
+import { SendFilingComponent } from '../akten/send-filing.component';
+import { fileSentMessage } from '../akten/send-filing.util';
+import { emailOrigin } from '../akten/document-origin.util';
+import { DocumentContentService } from '../shared/document-content.service';
 import { EmailService } from './email.service';
 import {
   CaseSuggestion, ComposeAttachment, ComposeMode, EmailTemplateContent, EmailTemplateInfo, Mailbox, MailMessage,
@@ -41,7 +47,7 @@ type RecipField = 'to' | 'cc' | 'bcc';
   selector: 'jl-email-compose',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule, IconComponent],
+  imports: [TranslocoModule, IconComponent, SendFilingComponent, EventEditorComponent],
   template: `
     <div class="cmp-backdrop" (click)="tryClose()"></div>
     <div class="cmp-dialog" role="dialog" aria-modal="true">
@@ -67,7 +73,7 @@ type RecipField = 'to' | 'cc' | 'bcc';
         </div>
 
         <div class="cmp-row cmp-tpl">
-          <label>{{ 'compose.tpl.label' | transloco }}</label>
+          <label>{{ 'compose.case' | transloco }}</label>
           <div class="cmp-tpl-fields">
             @if (tplCase(); as c) {
               <span class="cmp-case" [title]="c.fileNumber + ' ' + c.name">
@@ -92,15 +98,6 @@ type RecipField = 'to' | 'cc' | 'bcc';
                 }
               </div>
             }
-            <select class="cmp-tpl-sel" [disabled]="!tplCase() || tplLoading() || !templates().length"
-                    (change)="onTemplateChange($event)" [attr.aria-label]="'compose.tpl.label' | transloco">
-              <option value="" [selected]="!tplName()">
-                {{ (!templates().length ? 'compose.tpl.none' : tplCase() ? 'compose.tpl.choose' : 'compose.tpl.needCase') | transloco }}
-              </option>
-              @for (t of templates(); track t.name) {
-                <option [value]="t.name" [selected]="t.name === tplName()">{{ t.name }}{{ isHtml(t.format) ? ' (HTML)' : '' }}</option>
-              }
-            </select>
           </div>
         </div>
         @if (!tplCase() && caseHints().length) {
@@ -115,6 +112,27 @@ type RecipField = 'to' | 'cc' | 'bcc';
             </div>
           </div>
         }
+        @if (tplCase(); as c) {
+          <div class="cmp-row">
+            <label>{{ 'sendFiling.label' | transloco }}</label>
+            <jl-send-filing [caseId]="c.id" [disabled]="sending() || done()"
+                            [(file)]="fileToCase" [(folderId)]="fileFolderId" [(followUp)]="followUp" />
+          </div>
+        }
+        <div class="cmp-row cmp-tpl">
+          <label>{{ 'compose.tpl.label' | transloco }}</label>
+          <div class="cmp-tpl-fields">
+            <select class="cmp-tpl-sel" [disabled]="!tplCase() || tplLoading() || !templates().length"
+                    (change)="onTemplateChange($event)" [attr.aria-label]="'compose.tpl.label' | transloco">
+              <option value="" [selected]="!tplName()">
+                {{ (!templates().length ? 'compose.tpl.none' : tplCase() ? 'compose.tpl.choose' : 'compose.tpl.needCase') | transloco }}
+              </option>
+              @for (t of templates(); track t.name) {
+                <option [value]="t.name" [selected]="t.name === tplName()">{{ t.name }}{{ isHtml(t.format) ? ' (HTML)' : '' }}</option>
+              }
+            </select>
+          </div>
+        </div>
         @if (tplLoading()) { <p class="muted cmp-note">{{ 'compose.tpl.loading' | transloco }}</p> }
         @if (tplHtmlNote()) { <p class="muted cmp-note">{{ 'compose.tpl.htmlConverted' | transloco }}</p> }
 
@@ -138,6 +156,19 @@ type RecipField = 'to' | 'cc' | 'bcc';
             <button type="button" class="cmp-link" (click)="showCc.set(true)">{{ 'compose.addCc' | transloco }}</button>
           }
         </div>
+
+        @if (openRecipientHints().length) {
+          <div class="cmp-row">
+            <label></label>
+            <div class="cmp-chips">
+              @for (r of openRecipientHints(); track r.email) {
+                <button type="button" class="cmp-chip" (click)="addRecipient(r.email)" [title]="r.email">
+                  <span class="cmp-case-fn">+</span><span class="cmp-case-name">{{ r.label }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
 
         @if (showCc()) {
           <div class="cmp-row">
@@ -199,9 +230,14 @@ type RecipField = 'to' | 'cc' | 'bcc';
         }
 
         @if (error()) { <p class="cmp-error">{{ error() }}</p> }
+        @if (done() && filingError()) { <p class="cmp-error">{{ filingError() }}</p> }
       </div>
 
       <footer class="cmp-foot">
+        @if (done()) {
+          <span class="cmp-spacer"></span>
+          <button type="button" class="btn-primary" (click)="finish()">{{ 'compose.close' | transloco }}</button>
+        } @else {
         <label class="cmp-attach-btn" [class.disabled]="sending()">
           <jl-icon name="paperclip" [size]="15" />
           <span>{{ 'compose.attach' | transloco }}</span>
@@ -215,8 +251,12 @@ type RecipField = 'to' | 'cc' | 'bcc';
           <jl-icon name="send" [size]="15" />
           <span>{{ (sending() ? 'compose.sending' : 'compose.send') | transloco }}</span>
         </button>
+        }
       </footer>
     </div>
+    @if (followupOpen()) {
+      <jl-event-editor [presetCase]="followupCase()" (save)="onFollowupSave($event)" (close)="onFollowupClosed()" />
+    }
   `,
   styleUrl: './email-compose.component.css',
 })
@@ -226,6 +266,8 @@ export class EmailComposeComponent implements OnInit {
   private readonly transloco = inject(TranslocoService);
   private readonly cases = inject(CasesService);
   private readonly injector = inject(Injector);
+  private readonly calendar = inject(CalendarService);
+  private readonly docContent = inject(DocumentContentService);
 
   readonly mailboxes = input.required<Mailbox[]>();
   readonly mailboxId = input.required<string>();
@@ -233,6 +275,14 @@ export class EmailComposeComponent implements OnInit {
   readonly seed = input<MailMessage | null>(null);
   /** Case suggestions of the replied-to/forwarded mail — offered as one-click case picks for templates. */
   readonly caseHints = input<CaseSuggestion[]>([]);
+  /** Case to preselect (send from a case): templates resolve against it, the message is filed into it. */
+  readonly presetCase = input<CaseRef | null>(null);
+  /** Folder of {@link presetCase} the sent message is filed into ('' = root). */
+  readonly presetFolderId = input('');
+  /** Case documents to attach (loaded on open). */
+  readonly presetDocuments = input<{ id: string; name: string }[]>([]);
+  /** Addresses offered as one-click recipients (e.g. the case's parties). */
+  readonly recipientHints = input<RecipientSuggestion[]>([]);
 
   readonly sent = output<void>();
   readonly closed = output<void>();
@@ -248,6 +298,15 @@ export class EmailComposeComponent implements OnInit {
   protected readonly sending = signal(false);
   protected readonly loadingAtt = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  /** Filing into the case + follow-up after sending (desktop: "In Akte speichern", "Wiedervorlage"). */
+  protected readonly fileToCase = signal(true);
+  protected readonly fileFolderId = signal('');
+  protected readonly followUp = signal(false);
+  /** Sent (the dialog only offers "close" now); a filing failure is shown in {@link filingError}. */
+  protected readonly done = signal(false);
+  protected readonly filingError = signal<string | null>(null);
+  protected readonly followupOpen = signal(false);
 
   private inReplyTo = '';
   private references = '';
@@ -308,12 +367,29 @@ export class EmailComposeComponent implements OnInit {
     return mb ? `${mb.displayName || mb.emailAddress} <${mb.emailAddress}>` : '';
   });
 
+  /** Case for the follow-up editor — the full preset (with lawyer/assistant for the default assignee) if unchanged. */
+  protected readonly followupCase = computed(() => {
+    const c = this.tplCase();
+    const p = this.presetCase();
+    return p && c && p.id === c.id ? p : c;
+  });
+
+  /** Recipient hints that are not yet in To/Cc/Bcc. */
+  protected readonly openRecipientHints = computed(() => {
+    const present = new Set([this.to(), this.cc(), this.bcc()].join(',').split(',').map((a) => addressOf(a)).filter(Boolean));
+    return this.recipientHints().filter((r) => r.email && !present.has(addressOf(r.email)));
+  });
+
   protected readonly canSend = computed(() =>
     !!(this.to().trim() || this.cc().trim() || this.bcc().trim()));
 
   ngOnInit(): void {
     this.from.set(this.mailboxId());
+    const pc = this.presetCase();
+    if (pc) { this.tplCase.set({ id: pc.id, fileNumber: pc.fileNumber, name: pc.name }); }
+    this.fileFolderId.set(this.presetFolderId());
     this.initFromSeed();
+    this.loadPresetDocuments();
     this.autoSubject = this.subject();
     this.autoBody = this.body();
   }
@@ -364,6 +440,34 @@ export class EmailComposeComponent implements OnInit {
       this.attachments.update((list) => [...list, ...fetched]);
       this.loadingAtt.set(false);
     });
+  }
+
+  /** Fetches the preset case documents and adds them as attachments. */
+  private loadPresetDocuments(): void {
+    const docs = this.presetDocuments();
+    if (!docs.length) { return; }
+    this.loadingAtt.set(true);
+    forkJoin(docs.map((d) => this.docContent.content(d.id).pipe(
+      map((c) => ({ d, b64: c?.base64content ?? '' })),
+      catchError(() => of({ d, b64: '' }))))).subscribe((rows) => {
+      const fetched: ComposeAttachment[] = [];
+      const failed: string[] = [];
+      for (const { d, b64 } of rows) {
+        if (b64) {
+          fetched.push({
+            name: d.name, contentType: mimeOf(d.name), size: Math.floor(b64.length * 3 / 4),
+            contentBase64: b64, inline: false, contentId: '',
+          });
+        } else { failed.push(d.name); }
+      }
+      this.attachments.update((list) => [...list, ...fetched]);
+      this.loadingAtt.set(false);
+      if (failed.length) { this.error.set(this.transloco.translate('compose.attLoadError', { names: failed.join(', ') })); }
+    });
+  }
+
+  protected addRecipient(email: string): void {
+    this.to.set(mergeRecipients(this.to(), email));
   }
 
   protected onFiles(ev: Event): void {
@@ -446,6 +550,7 @@ export class EmailComposeComponent implements OnInit {
   }
 
   protected pickCase(c: { id: string; fileNumber: string; name: string }): void {
+    if (this.tplCase()?.id !== c.id) { this.fileFolderId.set(''); }
     this.tplCase.set({ id: c.id, fileNumber: c.fileNumber, name: c.name });
     this.caseTerm.set('');
     this.caseResults.set([]);
@@ -523,14 +628,67 @@ export class EmailComposeComponent implements OnInit {
       inReplyTo: this.inReplyTo,
       references: this.references,
     };
-    this.api.sendMail(this.from(), req).subscribe({
-      next: () => { this.sending.set(false); this.sent.emit(); },
+    const target = this.tplCase();
+    if (!target || !this.fileToCase()) {
+      this.api.sendMail(this.from(), req).subscribe({
+        next: () => { this.sending.set(false); this.afterSent(); },
+        error: () => { this.sending.set(false); this.error.set(this.transloco.translate('compose.error')); },
+      });
+      return;
+    }
+    this.api.sendMailReturningEml(this.from(), req).subscribe({
+      next: (eml) => this.fileSent(target, req, eml),
       error: () => { this.sending.set(false); this.error.set(this.transloco.translate('compose.error')); },
     });
   }
 
+  /** Files the sent .eml into the case; a failure there leaves the message sent and is only reported. */
+  private fileSent(target: CaseRef, req: SendMailRequest, eml: string): void {
+    const own = this.mailboxes().map((m) => m.emailAddress);
+    const fromAddr = this.mailboxes().find((m) => m.id === this.from())?.emailAddress ?? '';
+    const toList = [req.to, req.cc].join(',').split(',').map((a) => a.trim()).filter(Boolean);
+    const origin = emailOrigin(req.subject, new Date().toISOString(), fromAddr, toList, own);
+    const fail = () => {
+      this.sending.set(false);
+      this.filingError.set(this.transloco.translate('compose.fileError', { fileNumber: target.fileNumber }));
+      this.afterSent();
+    };
+    if (!eml) { fail(); return; }
+    fileSentMessage(this.cases, target.id, this.fileFolderId(), req.subject, 'E-Mail', '.eml', eml, origin).subscribe({
+      next: () => { this.sending.set(false); this.afterSent(); },
+      error: fail,
+    });
+  }
+
+  /** After a successful send: open the follow-up editor if requested, else close (unless there is something to report). */
+  private afterSent(): void {
+    this.done.set(true);
+    if (this.tplCase() && this.followUp()) { this.followupOpen.set(true); return; }
+    if (!this.filingError()) { this.sent.emit(); }
+  }
+
+  protected onFollowupSave(draft: EventDraft): void {
+    this.calendar.save(draft).subscribe({
+      next: () => this.onFollowupClosed(),
+      error: () => {
+        this.filingError.set([this.filingError(), this.transloco.translate('sendFiling.followUpError')].filter(Boolean).join(' '));
+        this.followupOpen.set(false);
+      },
+    });
+  }
+
+  protected onFollowupClosed(): void {
+    this.followupOpen.set(false);
+    if (!this.filingError()) { this.sent.emit(); }
+  }
+
+  protected finish(): void {
+    this.sent.emit();
+  }
+
   protected tryClose(): void {
-    if (this.sending()) { return; }
+    if (this.sending() || this.followupOpen()) { return; }
+    if (this.done()) { this.sent.emit(); return; }
     this.closed.emit();
   }
 
@@ -543,6 +701,20 @@ export class EmailComposeComponent implements OnInit {
 }
 
 // ---------- module-scope helpers ----------
+
+/** Best-effort MIME type from a file name (case documents carry no content type). */
+function mimeOf(name: string): string {
+  const ext = (name.split('.').pop() ?? '').toLowerCase();
+  const m: Record<string, string> = {
+    pdf: 'application/pdf', txt: 'text/plain', html: 'text/html', htm: 'text/html', eml: 'message/rfc822',
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff',
+    doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    odt: 'application/vnd.oasis.opendocument.text', ods: 'application/vnd.oasis.opendocument.spreadsheet',
+    xml: 'application/xml', zip: 'application/zip',
+  };
+  return m[ext] ?? 'application/octet-stream';
+}
 
 /** The recipient token currently being typed: everything after the last comma, trimmed. */
 function lastToken(value: string): string {

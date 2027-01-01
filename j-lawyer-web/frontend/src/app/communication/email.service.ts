@@ -12,6 +12,7 @@ import {
 
 const EMAIL_V7 = `${API_ROOT}/v7/email`;
 const TEMPLATES_V6 = `${API_ROOT}/v6/templates`;
+const EMAIL_V8 = `${API_ROOT}/v8/email`;
 /** Sentinel for a not-yet-loaded folder count (server returns -1 when includeCounts=false). */
 const COUNT_UNKNOWN = -1;
 /** Concurrency for the background per-folder count fetches (one IMAP SELECT each). */
@@ -287,6 +288,15 @@ export class EmailService {
    */
   sendMail(mailboxId: string, req: SendMailRequest): Observable<unknown> {
     return this.http.post(`${EMAIL_V7}/mailboxes/${enc(mailboxId)}/send`, req);
+  }
+
+  /**
+   * Sends like {@link sendMail} and returns the sent message as Base64 .eml
+   * (POST /v8/email/mailboxes/{id}/send-and-return) — used to file the message into a case.
+   */
+  sendMailReturningEml(mailboxId: string, req: SendMailRequest): Observable<string> {
+    return this.http.post<{ emlBase64?: string }>(`${EMAIL_V8}/mailboxes/${enc(mailboxId)}/send-and-return`, req)
+      .pipe(map((r) => r?.emlBase64 ?? ''));
   }
 
   /** All email templates (GET /v6/templates/email) — names + format; sorted by name. */

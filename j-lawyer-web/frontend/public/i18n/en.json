@@ -932,7 +932,12 @@
           "date": "Creation date for {{n}} documents",
           "move": "Move {{n}} documents",
           "label": "Label for {{n}} documents"
-        }
+        },
+        "sendEmail": "Send by e-mail",
+        "sendBea": "Send via beA",
+        "sendPreparing": "Preparing to send …",
+        "noMailbox": "No mailbox available.",
+        "noPostbox": "No beA postbox available (beA login failed or not set up)."
       },
       "noDictionary": "No labels configured.",
       "listLabels": "List labels",
@@ -1928,7 +1933,10 @@
       "htmlConverted": "The HTML template was converted to plain text (the editor composes text emails).",
       "confirmReplace": "Subject and text have already been edited. Replace them with the template?",
       "loadError": "The template could not be loaded."
-    }
+    },
+    "case": "Case",
+    "attLoadError": "Could not load attachment: {{names}}",
+    "fileError": "The message was sent but could not be filed into case {{fileNumber}}."
   },
   "bulkSave": {
     "title": "Save to case",
@@ -2081,7 +2089,10 @@
     "forwardHeader": "Forwarded message",
     "saveDraft": "Save as draft",
     "savingDraft": "Saving draft …",
-    "draftError": "The draft could not be saved."
+    "draftError": "The draft could not be saved.",
+    "case": "Case",
+    "changeCase": "Choose another case",
+    "casePlaceholder": "Search case (file number, name) …"
   },
   "beaEeb": {
     "requested": "An electronic return receipt (eEB) was requested for this message.",
@@ -2263,5 +2274,13 @@
     "confirmDelete": "Really delete folder “{{name}}”? This cannot be undone.",
     "createError": "The folder “{{name}}” could not be created.",
     "deleteError": "The folder “{{name}}” could not be deleted."
+  },
+  "sendFiling": {
+    "label": "Filing",
+    "file": "File sent message into the case",
+    "folder": "Folder",
+    "root": "Case (top level)",
+    "followUp": "Create follow-up/deadline",
+    "followUpError": "The calendar entry could not be saved."
   }
 }
