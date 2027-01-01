@@ -52,5 +52,7 @@ lost unless it is copied.
 Flyway adds the column at server start, existing data is not converted. Going back to an older server version needs
 a database backup from before the update; whether the older server accepts the newer migration has not been tested.
 
-## Open Questions
-- List tags: color per value (proposed) or one color per tag?
+## Resolved Questions
+- List tags get a color per value, not per tag (maintainer, 2027-01-01). Without a selected value a list tag keeps
+  today's neutral look: white background, light grey border, dark grey text. A selected value without a color keeps
+  today's blue.
