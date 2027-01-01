@@ -56,6 +56,10 @@ sort value, color), delete, and the same for values. Renaming and deleting take 
 one transaction; today these are several separate calls.
 - Roles stay as they are: `createOptionGroupRole` to create and change, `deleteOptionGroupRole` to delete, `adminRole`
   to also change the assigned tags.
+- Renaming an assigned simple tag keeps writing the case history and firing the tag events, as `renameTag` does today.
+  Assigned list tags are changed in bulk without both, also as today.
+- The configuration import creates simple tags with the role it requires today (`sysAdminRole`). A name that exists in
+  any spelling or kind counts as existing, so that one row cannot roll back the whole import.
 - `SystemManagement` rejects creating options in the tag groups, so that nothing is written to the old place. Reading
   these groups there returns nothing.
   - Alternative: let `SystemManagement` translate the old group names. Fewer callers to change, but the old model would
@@ -108,6 +112,7 @@ lists. `MultiValueTagConfigurationDialog` gets the sort value for the tag and th
 - List labels are always shown, colored by their selected value and neutral without one. Simple labels are shown only
   when set, in their opaque color, and keep the remove button. The selection for adding a label follows the sort value.
 - Order and text color follow the same rules as in the desktop client, also in the dark theme.
+- As today, the settings change assigned list tags along with the definition, and leave assigned simple tags alone.
 - The settings for simple tags and list tags get color and sort value. The palette is the same; it is kept in the web
   client as a constant like the other colors there.
 - Desktop tag lists of the web client stay text without color, as in the desktop client.

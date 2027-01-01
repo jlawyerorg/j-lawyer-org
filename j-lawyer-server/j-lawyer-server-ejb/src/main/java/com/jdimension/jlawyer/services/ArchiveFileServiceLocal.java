@@ -892,6 +892,10 @@ public interface ArchiveFileServiceLocal {
 
     void addCaseHistory(String newHistoryId, ArchiveFileBean dto, String description, String principalId, Date changeDate);
     
+    void renameTag(String fromName, String toName) throws Exception;
+
+    void renameDocumentTag(String fromName, String toName) throws Exception;
+
     int renameCaseTagName(String oldName, String newName);
     int renameCaseTagValue(String tagName, String oldValue, String newValue);
     int deleteCaseTagsByNameAndValue(String tagName, String tagValue);

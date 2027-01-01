@@ -22,6 +22,14 @@ Definitions of boolean and multi-value tags for cases, documents and contacts SH
 - **THEN** definition and assigned tags SHALL be changed together or not at all
 - **AND** color and sort value SHALL be kept
 
+#### Scenario: History when renaming an assigned boolean tag
+- **WHEN** an administrator renames a boolean case or document tag together with the assigned tags
+- **THEN** every affected case SHALL get a history entry with the old and the new name
+
+#### Scenario: Import of an existing tag
+- **WHEN** a configuration import contains the tag "dringend" and "Dringend" exists, as a boolean or multi-value tag
+- **THEN** the import SHALL report it as existing and continue
+
 #### Scenario: No new tags in server options
 - **WHEN** a caller tries to create an option in the option group `document.tags` through `SystemManagement`
 - **THEN** the server SHALL reject it
@@ -70,6 +78,11 @@ The REST API v8 SHALL provide operations below `/rest/v8/configuration/tags/{ent
 #### Scenario: Change a tag without touching assigned tags
 - **WHEN** a client renames a tag without requesting that assigned tags are changed
 - **THEN** only the definition SHALL be renamed
+
+#### Scenario: Create a tag with a sort value
+- **WHEN** a client creates a tag with the sort value 5
+- **THEN** the tag SHALL get the sort value 5
+- **AND** without a sort value it SHALL be placed after all tags of its kind
 
 #### Scenario: Unknown tag
 - **WHEN** a client changes or deletes a tag with an unknown ID

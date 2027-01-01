@@ -666,7 +666,6 @@ import org.json.simple.JsonObject;
 import com.jdimension.jlawyer.documents.DocumentPreview;
 import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.AddressTagsBean;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
@@ -675,8 +674,8 @@ import com.jdimension.jlawyer.persistence.ArchiveFileTagsBean;
 import com.jdimension.jlawyer.persistence.CaseFolder;
 import com.jdimension.jlawyer.persistence.DocumentTagsBean;
 import com.jdimension.jlawyer.persistence.InstantMessage;
+import com.jdimension.jlawyer.persistence.TagDefinition;
 import com.jdimension.jlawyer.pojo.PartiesTriplet;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.AddressServiceLocal;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
 import com.jdimension.jlawyer.services.DocumentMetadata;
@@ -1559,11 +1558,9 @@ public class DocumentTools implements ServerToolHandler {
         }
         boolean active = activeArg(args);
 
-        SystemManagementLocal sys = ctx.getServices().system();
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        List<TagDefinition> tagDefinitions = ctx.getServices().tagging().getTagDefinitions(TagDefinition.ENTITY_DOCUMENT);
 
-        String validationError = validateTag(tagName.trim(), tagValue, boolTags, mvGroups, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        String validationError = TagToolSupport.validate(tagName.trim(), tagValue, tagDefinitions);
         if (validationError != null) {
             return validationError;
         }
@@ -1595,11 +1592,9 @@ public class DocumentTools implements ServerToolHandler {
         }
         boolean active = activeArg(args);
 
-        SystemManagementLocal sys = ctx.getServices().system();
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
+        List<TagDefinition> tagDefinitions = ctx.getServices().tagging().getTagDefinitions(TagDefinition.ENTITY_CASE);
 
-        String validationError = validateTag(tagName.trim(), tagValue, boolTags, mvGroups, OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
+        String validationError = TagToolSupport.validate(tagName.trim(), tagValue, tagDefinitions);
         if (validationError != null) {
             return validationError;
         }
@@ -1631,11 +1626,9 @@ public class DocumentTools implements ServerToolHandler {
         }
         boolean active = activeArg(args);
 
-        SystemManagementLocal sys = ctx.getServices().system();
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_ADDRESSTAGS);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX);
+        List<TagDefinition> tagDefinitions = ctx.getServices().tagging().getTagDefinitions(TagDefinition.ENTITY_ADDRESS);
 
-        String validationError = validateTag(tagName.trim(), tagValue, boolTags, mvGroups, OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX);
+        String validationError = TagToolSupport.validate(tagName.trim(), tagValue, tagDefinitions);
         if (validationError != null) {
             return validationError;
         }
@@ -1654,96 +1647,6 @@ public class DocumentTools implements ServerToolHandler {
         addrSvc.setTag(contactId.trim(), tag, active);
 
         return tagResult("contactId", contactId, tagName, tagValue, active);
-    }
-
-    private static String buildTagListJson(AppOptionGroupBean[] boolTags, HashMap<String, AppOptionGroupBean[]> mvGroups, String mvPrefix) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("{\"booleanTags\": [");
-        if (boolTags != null) {
-            for (int i = 0; i < boolTags.length; i++) {
-                if (i > 0) {
-                    sb.append(", ");
-                }
-                sb.append("\"").append(ToolJson.escapeJson(boolTags[i].getValue())).append("\"");
-            }
-        }
-        sb.append("], \"multiValueTags\": [");
-        if (mvGroups != null) {
-            boolean first = true;
-            for (Map.Entry<String, AppOptionGroupBean[]> entry : mvGroups.entrySet()) {
-                if (!first) {
-                    sb.append(", ");
-                }
-                first = false;
-                String tagName = entry.getKey().substring(mvPrefix.length());
-                sb.append("{\"name\": \"").append(ToolJson.escapeJson(tagName)).append("\"");
-                sb.append(", \"values\": [");
-                AppOptionGroupBean[] vals = entry.getValue();
-                if (vals != null) {
-                    for (int i = 0; i < vals.length; i++) {
-                        if (i > 0) {
-                            sb.append(", ");
-                        }
-                        sb.append("\"").append(ToolJson.escapeJson(vals[i].getValue())).append("\"");
-                    }
-                }
-                sb.append("]}");
-            }
-        }
-        sb.append("]}");
-        return sb.toString();
-    }
-
-    private static String allowedValuesJson(AppOptionGroupBean[] allowedVals) {
-        StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < allowedVals.length; i++) {
-            if (i > 0) {
-                sb.append(", ");
-            }
-            sb.append("\"").append(ToolJson.escapeJson(allowedVals[i].getValue())).append("\"");
-        }
-        return sb.append("]").toString();
-    }
-
-    private static String validateTag(String tagName, String tagValue, AppOptionGroupBean[] boolTags,
-            HashMap<String, AppOptionGroupBean[]> mvGroups, String mvPrefix) {
-        // boolean tag
-        if (boolTags != null) {
-            for (AppOptionGroupBean b : boolTags) {
-                if (tagName.equals(b.getValue())) {
-                    if (tagValue != null && !tagValue.trim().isEmpty()) {
-                        return "{\"error\": \"Etikett '" + ToolJson.escapeJson(tagName)
-                                + "' ist ein einfaches Etikett und akzeptiert keinen Wert (tagValue). tagValue weglassen oder null setzen.\"}";
-                    }
-                    return null;
-                }
-            }
-        }
-
-        // multi value tag
-        if (mvGroups != null) {
-            AppOptionGroupBean[] allowedVals = mvGroups.get(mvPrefix + tagName);
-            if (allowedVals != null) {
-                if (tagValue == null || tagValue.trim().isEmpty()) {
-                    return "{\"error\": \"Etikett '" + ToolJson.escapeJson(tagName)
-                            + "' ist ein Mehrwert-Etikett und benötigt einen tagValue.\", \"allowedValues\": "
-                            + allowedValuesJson(allowedVals) + "}";
-                }
-                for (AppOptionGroupBean v : allowedVals) {
-                    if (tagValue.trim().equals(v.getValue())) {
-                        return null;
-                    }
-                }
-                return "{\"error\": \"Wert '" + ToolJson.escapeJson(tagValue.trim())
-                        + "' ist nicht erlaubt für Etikett '" + ToolJson.escapeJson(tagName)
-                        + "'.\", \"allowedValues\": " + allowedValuesJson(allowedVals) + "}";
-            }
-        }
-
-        // unknown tag - return the available ones
-        String availableTags = buildTagListJson(boolTags, mvGroups, mvPrefix);
-        return "{\"error\": \"Etikett '" + ToolJson.escapeJson(tagName)
-                + "' existiert nicht.\", \"availableTags\": " + availableTags + "}";
     }
 
     // =========================================================================

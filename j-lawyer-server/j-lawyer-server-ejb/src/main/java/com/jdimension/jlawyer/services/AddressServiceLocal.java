@@ -710,6 +710,8 @@ public interface AddressServiceLocal {
     
     public List<AddressBean> similaritySearch(AddressBean candidate, float minimumSimilarityPercentage) throws Exception;
 
+    void renameTag(String fromName, String toName) throws Exception;
+
     int renameContactTagName(String oldName, String newName);
     int renameContactTagValue(String tagName, String oldValue, String newValue);
     int deleteContactTagsByNameAndValue(String tagName, String tagValue);
