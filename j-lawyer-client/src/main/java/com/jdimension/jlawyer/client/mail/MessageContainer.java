@@ -666,16 +666,13 @@ package com.jdimension.jlawyer.client.mail;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.services.MailMessageDTO;
-import javax.mail.Flags;
-import javax.mail.Folder;
 import javax.mail.Message;
 import javax.mail.MessagingException;
 import org.apache.log4j.Logger;
 
 /**
- * Wraps either a MailMessageDTO (server-side unified service) or a legacy
- * javax.mail.Message for display in the mail table. New code should use
- * the DTO-based constructor and getMessageDTO()/getMessageRef()/getMailboxId().
+ * Wraps either a MailMessageDTO (message in a mailbox, accessed through the
+ * server) or a javax.mail.Message that was read from a local EML file.
  *
  * @author jens
  */
@@ -684,12 +681,12 @@ public class MessageContainer {
     private static final Logger log = Logger.getLogger(MessageContainer.class.getName());
     private MailMessageDTO messageDTO;
     private String mailboxId;
-    private Message message; // legacy - will be removed after full client migration
+    private Message message; // local EML file only
     private boolean read = true;
     private String subject = null;
 
     /**
-     * New DTO-based constructor. Use this for server-side unified mail service.
+     * Creates a container for a message in a mailbox.
      */
     public MessageContainer(MailMessageDTO dto, String mailboxId) {
         this.messageDTO = dto;
@@ -700,10 +697,8 @@ public class MessageContainer {
     }
 
     /**
-     * Legacy constructor for backward compatibility during migration.
-     * @deprecated Use the DTO-based constructor instead.
+     * Creates a container for a message that was read from a local EML file.
      */
-    @Deprecated
     public MessageContainer(Message msg, String subject, boolean seen) {
         this.message = msg;
         this.messageDTO = null;
@@ -718,7 +713,7 @@ public class MessageContainer {
     }
 
     /**
-     * @return the message DTO, or null if this is a legacy container
+     * @return the message DTO, or null if this is a local message
      */
     public MailMessageDTO getMessageDTO() {
         return messageDTO;
@@ -740,25 +735,22 @@ public class MessageContainer {
     }
 
     /**
-     * @return the mailbox ID, or null if this is a legacy container
+     * @return the mailbox ID, or null if this is a local message
      */
     public String getMailboxId() {
         return mailboxId;
     }
 
     /**
-     * @return true if this container uses the new DTO-based model
+     * @return true if the message is in a mailbox, false if it was read from a local EML file
      */
     public boolean isServerBased() {
         return messageDTO != null;
     }
 
     /**
-     * Legacy method for backward compatibility during migration.
-     * @deprecated Use getMessageDTO() and server EJB calls instead.
-     * @return the javax.mail.Message, or null if this is a DTO-based container
+     * @return the message read from a local EML file, or null if the message is in a mailbox
      */
-    @Deprecated
     public Message getMessage() {
         return message;
     }
@@ -771,8 +763,8 @@ public class MessageContainer {
     }
 
     /**
-     * Marks the message as read or unread. Uses the server EJB for DTO-based
-     * containers, or direct IMAP flag manipulation for legacy containers.
+     * Marks the message as read or unread. For a message in a mailbox, the
+     * status is changed on the server as well.
      */
     public void setRead(boolean read) throws MessagingException {
         if (isServerBased()) {
@@ -786,19 +778,7 @@ public class MessageContainer {
                 throw new MessagingException("Failed to mark message as read/unread", ex);
             }
         } else {
-            // Legacy path
-            if (!this.message.getFolder().isOpen()) {
-                this.message.getFolder().open(Folder.READ_WRITE);
-            }
-            this.message.setFlag(Flags.Flag.SEEN, read);
             this.read = read;
-            if (this.message.getFolder().isOpen() && !EmailUtils.isInbox(this.message.getFolder())) {
-                try {
-                    EmailUtils.closeIfIMAP(this.message.getFolder());
-                } catch (Exception ex) {
-                    log.error(ex);
-                }
-            }
         }
     }
 }
