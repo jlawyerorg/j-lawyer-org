@@ -37,7 +37,7 @@ CONSTRAINT `pk_tag_definition_values` PRIMARY KEY (`id`),
 CONSTRAINT `fk_tagdefvalue_definition` FOREIGN KEY (definition_id) REFERENCES tag_definitions(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 ```
-plus an index on `tag_definitions(entity_type)`, as `V4_0_0_3__TagDefinitions.sql`.
+plus an index on `tag_definitions(entity_type)`, as `V4_1_0_0__TagDefinitions.sql`.
 
 - One table for simple and list tags, because their names must be unique together and both have a sort value.
 - No unique index: the service checks names. Inconsistent existing data must not keep the server from starting.

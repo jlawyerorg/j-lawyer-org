@@ -1,6 +1,6 @@
 ## 1. Entity and migration
 - [x] 1.1 Entities `TagDefinition` and `TagDefinitionValue`
-- [x] 1.2 Migration `V4_0_0_3__TagDefinitions.sql`, tried on a copy of a database with simple tags, list tags, duplicates and name collisions
+- [x] 1.2 Migration `V4_1_0_0__TagDefinitions.sql`, tried on a copy of a database with simple tags, list tags, duplicates and name collisions
 
 ## 2. Service
 - [x] 2.1 Tests: name rules and collisions, default sort value, rename and delete with and without assigned tags, roles

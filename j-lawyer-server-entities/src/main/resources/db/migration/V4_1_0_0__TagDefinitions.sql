@@ -75,5 +75,5 @@ set t.sort_value = r.sort_value;
 delete from server_options where optionGroup in ('archiveFile.tags', 'document.tags', 'address.tags')
 or optionGroup like 'archiveFile.tags.mv.%' or optionGroup like 'document.tags.mv.%' or optionGroup like 'address.tags.mv.%';
 
-insert into server_settings(settingKey, settingValue) values('jlawyer.server.database.version','4.0.0.3') ON DUPLICATE KEY UPDATE settingValue = '4.0.0.3';
+insert into server_settings(settingKey, settingValue) values('jlawyer.server.database.version','4.1.0.0') ON DUPLICATE KEY UPDATE settingValue = '4.1.0.0';
 commit;
