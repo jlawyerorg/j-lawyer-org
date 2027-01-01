@@ -60,6 +60,8 @@ Sie darf nur bei einem kleinen Fehler ohne Risikofläche entfallen. Halte das fe
 4. Korrigiere angenommene Befunde und lass die Korrekturen erneut prüfen.
 5. Bricht ein Prüfer ab oder liefert nichts Brauchbares, gilt die Prüfung als **nicht durchgeführt**.
 
+6. Hast du Java-Dateien geändert, setze zum Schluss die Lizenz-Header mit `scripts/license-header.py` und committe sie getrennt. So bleiben sie aus dem Diff der Prüfer heraus. Kommen später Java-Änderungen dazu, wiederhole es. Meldet das Skript eine Datei zur Bearbeitung von Hand, kläre sie mit dem Maintainer; fremde Lizenzhinweise nicht entfernen.
+
 ### 6. Vorlage an den Maintainer
 Status `in-review`. Zeige kurz: Ergebnis, Nachweistabelle nach `.github/pull_request_template.md` mit `met` oder `open`, angenommene und abgelehnte Befunde, entfallene Prüfungen, ob die Prüfer zur selben Modellfamilie gehören, offene Punkte. **Halte an** und frage nach der Freigabe für den Push.
 
@@ -71,4 +73,6 @@ Nach der jeweiligen Freigabe:
 4. Warte auf die CI. Maßgeblich ist der Lauf auf dem letzten Commit; nach jedem weiteren Commit zählt nur der neue.
 5. Bereits gepushte Commits nicht umschreiben. Für neue Pushes gilt wieder die Freigabe.
 
-Melde den PR erst als bereit zum Merge, wenn alle Zeilen `met` sind und die CI auf dem letzten Commit grün ist. Der Merge ist Sache des Maintainers. Fordert er dich dazu auf, während die CI auf dem letzten Commit noch läuft oder rot ist oder Zeilen `open` sind, nenne genau das und biete an, nach grünem Lauf zu mergen. Sofort mergst du nur, wenn er das danach ausdrücklich bestätigt. Merge mit `--match-head-commit <sha>`, damit nur der geprüfte Stand gemergt wird. Lösche den Worktree nicht.
+**OpenSpec archivieren:** Gehört zum Auftrag ein OpenSpec-Change, auch ein im Workspace erstellter, archiviere ihn im selben PR, sobald der Maintainer die manuelle Abnahme bestätigt hat und alle Aufgaben erledigt sind. Hat er vor dem Push abgenommen, dann vor dem Push. Hake die Aufgaben ab, führe `openspec archive <id> --yes` und `openspec validate --specs --strict` aus und committe nur die Dateien dieses Changes. Bleiben Aufgaben offen, archiviere nicht, sondern nenne sie dem Maintainer.
+
+Melde den PR erst als bereit zum Merge, wenn der Change archiviert ist oder der Maintainer das Offenlassen bestätigt hat, alle Zeilen `met` sind und die CI auf dem letzten Commit grün ist. Der Merge ist Sache des Maintainers. Fordert er dich dazu auf, während die CI auf dem letzten Commit noch läuft oder rot ist oder Zeilen `open` sind, nenne genau das und biete an, nach grünem Lauf zu mergen. Sofort mergst du nur, wenn er das danach ausdrücklich bestätigt. Merge mit `--match-head-commit <sha>`, damit nur der geprüfte Stand gemergt wird. Lösche den Worktree nicht.
