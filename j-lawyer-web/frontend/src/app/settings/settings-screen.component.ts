@@ -40,6 +40,7 @@ import { SecuritySettingsComponent } from './security-settings.component';
 import { ServerMonitoringComponent } from './server-monitoring.component';
 import { SystemReportComponent } from './system-report.component';
 import { WebhooksComponent } from './webhooks.component';
+import { TemplateFilesComponent } from './template-files.component';
 
 interface SectionGroup {
   groupKey: string;
@@ -57,7 +58,7 @@ interface SectionGroup {
   selector: 'jl-settings-screen',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule, IconComponent, OptionListEditorComponent, SettingsUsersComponent, SettingsGroupsComponent, FirmProfileComponent, FinanceTypesComponent, FinancePoolsComponent, FinancePositionsComponent, FinanceSettingsComponent, PartyTypesComponent, ContactRelationTypesComponent, CaseNumberingComponent, FolderTemplatesComponent, ScanSettingsComponent, BackupSettingsComponent, StirlingSettingsComponent, BeaSettingsComponent, MultiValueTagsComponent, SimpleTagsComponent, SearchIndexComponent, CustomFieldsComponent, CardDavSyncComponent, NameTemplatesComponent, CalendarSetupsComponent, CalendarEntryTemplatesComponent, BankStatementConfigsComponent, TimesheetTemplatesComponent, TimesheetSettingsComponent, AssistantServersComponent, AssistantPromptsComponent, AssistantReplacementsComponent, SystemMailboxComponent, SecuritySettingsComponent, ServerMonitoringComponent, SystemReportComponent, WebhooksComponent, OfficeSettingsComponent],
+  imports: [TranslocoModule, IconComponent, OptionListEditorComponent, SettingsUsersComponent, SettingsGroupsComponent, FirmProfileComponent, FinanceTypesComponent, FinancePoolsComponent, FinancePositionsComponent, FinanceSettingsComponent, PartyTypesComponent, ContactRelationTypesComponent, CaseNumberingComponent, FolderTemplatesComponent, ScanSettingsComponent, BackupSettingsComponent, StirlingSettingsComponent, BeaSettingsComponent, MultiValueTagsComponent, SimpleTagsComponent, SearchIndexComponent, CustomFieldsComponent, CardDavSyncComponent, NameTemplatesComponent, CalendarSetupsComponent, CalendarEntryTemplatesComponent, BankStatementConfigsComponent, TimesheetTemplatesComponent, TimesheetSettingsComponent, AssistantServersComponent, AssistantPromptsComponent, AssistantReplacementsComponent, SystemMailboxComponent, SecuritySettingsComponent, ServerMonitoringComponent, SystemReportComponent, WebhooksComponent, OfficeSettingsComponent, TemplateFilesComponent],
   template: `
     <div class="st" [class.show-detail]="selected()">
       <section class="st-list">
@@ -132,6 +133,7 @@ interface SectionGroup {
               @case ('serverMonitoring') { <jl-server-monitoring /> }
               @case ('systemReport') { <jl-system-report /> }
               @case ('webhooks') { <jl-webhooks /> }
+              @case ('templateFiles') { <jl-template-files [kind]="s.templateKind!" /> }
             }
           </div>
         } @else {

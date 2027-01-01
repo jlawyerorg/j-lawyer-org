@@ -16,7 +16,7 @@ export type SectionKind = 'optionGroup' | 'users' | 'groups' | 'firmProfile'
   | 'timesheetTemplates' | 'timesheetSettings'
   | 'assistantServers' | 'assistantPrompts' | 'assistantReplacements'
   | 'systemMailbox' | 'security' | 'serverMonitoring' | 'systemReport' | 'webhooks' | 'officeSettings'
-  | 'contactRelationTypes';
+  | 'contactRelationTypes' | 'templateFiles';
 
 export interface SettingsSection {
   /** Stable id (also the list-selection key). */
@@ -32,6 +32,8 @@ export interface SettingsSection {
   optionGroup?: string;
   /** Entity type ('case' | 'address' | 'document') for `kind === 'simpleTags'` and `'multiValueTags'`. */
   entityType?: string;
+  /** Which templates `kind === 'templateFiles'` manages. */
+  templateKind?: 'documents' | 'letterheads';
 }
 
 /** Helper for the many option-group value-list sections. */
@@ -76,6 +78,8 @@ export const GENERAL_SECTIONS: SettingsSection[] = [
   { id: 'caseTags', titleKey: 'settings.section.caseTags', groupKey: G_CASE, kind: 'simpleTags', entityType: 'case', keywords: 'etikett label akte farbe' },
   { id: 'caseMvTags', titleKey: 'settings.section.caseMvTags', groupKey: G_CASE, kind: 'multiValueTags', entityType: 'case', keywords: 'listenetikett etikett label werteliste mehrwert akte' },
 
+  { id: 'documentTemplates', titleKey: 'settings.section.documentTemplates', groupKey: G_DOC, kind: 'templateFiles', templateKind: 'documents', keywords: 'vorlage dokumentvorlage briefvorlage schriftsatz odt ods docx ordner' },
+  { id: 'letterheads', titleKey: 'settings.section.letterheads', groupKey: G_DOC, kind: 'templateFiles', templateKind: 'letterheads', keywords: 'briefkopf briefpapier vorlage odt docx' },
   { id: 'documentTags', titleKey: 'settings.section.documentTags', groupKey: G_DOC, kind: 'simpleTags', entityType: 'document', keywords: 'etikett label dokument farbe' },
   { id: 'documentMvTags', titleKey: 'settings.section.documentMvTags', groupKey: G_DOC, kind: 'multiValueTags', entityType: 'document', keywords: 'listenetikett etikett label werteliste mehrwert dokument' },
   optGroup('pdfStamps', 'settings.section.pdfStamps', G_DOC, 'document.pdfstamps', 'stempel'),
