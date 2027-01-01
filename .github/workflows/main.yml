@@ -70,7 +70,7 @@ jobs:
         # SonarCloud is a quality signal, not a release gate: a SonarCloud outage or a slow
         # report upload must not prevent the subsequent steps (e.g. the Docker images).
         continue-on-error: true
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@v9
         with:
           # socketTimeout: the ~40 MB report upload regularly takes close to the scanner's
           # default of 60s, which made the step fail intermittently with "request timed out".
