@@ -176,6 +176,24 @@ public class TaggingServiceTest {
     }
 
     @Test
+    public void withoutANameOnlyTheOtherAttributesChange() throws Exception {
+        TagDefinition tag = service.createTagDefinition(CASE, "Stand", true, 10, null);
+        TagDefinitionValue value = service.addTagValue(tag.getId(), "Klage", null);
+        TagDefinition changed = new TagDefinition();
+        changed.setId(tag.getId());
+        changed.setSortValue(70);
+        TagDefinition result = service.updateTagDefinition(changed, true);
+        assertEquals("Stand/70", result.getName() + "/" + result.getSortValue());
+
+        TagDefinitionValue changedValue = new TagDefinitionValue();
+        changedValue.setId(value.getId());
+        changedValue.setColor(0xff0000);
+        TagDefinitionValue resultValue = service.updateTagValue(changedValue, true);
+        assertEquals("Klage/" + 0xff0000, resultValue.getValue() + "/" + resultValue.getColor());
+        assertTrue(assignedCalls.isEmpty());
+    }
+
+    @Test
     public void renameKeepsColorSortValueAndId() throws Exception {
         TagDefinition tag = service.createTagDefinition(CASE, "Alt", false, 30, 0x00ff00);
         TagDefinition changed = copy(tag);

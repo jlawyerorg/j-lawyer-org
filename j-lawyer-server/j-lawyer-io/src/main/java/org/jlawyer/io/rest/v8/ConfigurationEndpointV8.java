@@ -946,7 +946,7 @@ public class ConfigurationEndpointV8 implements ConfigurationEndpointLocalV8 {
     }
 
     /**
-     * Changes name, sort value and color of a tag. A missing sort value keeps the current one, a missing
+     * Changes name, sort value and color of a tag. A missing name or sort value keeps the current one, a missing
      * color removes it. Kind and values are not changed.
      *
      * @param entityType one of {@code case}, {@code document}, {@code address}
@@ -1047,7 +1047,8 @@ public class ConfigurationEndpointV8 implements ConfigurationEndpointLocalV8 {
     }
 
     /**
-     * Changes text and color of a value of a list tag. A missing color removes it.
+     * Changes text and color of a value of a list tag. A missing text keeps the current one, a missing color
+     * removes it.
      *
      * @param entityType one of {@code case}, {@code document}, {@code address}
      * @param id ID of the list tag

@@ -872,8 +872,11 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
         }
         Integer color = TagColors.choose(this, value.getColor());
         if (!Objects.equals(color, value.getColor())) {
-            value.setColor(color);
-            this.support.apply(tagging -> tagging.updateTagValue(value, false));
+            // the text is not sent, as it may have been changed in the meantime
+            TagDefinitionValue changed = new TagDefinitionValue();
+            changed.setId(value.getId());
+            changed.setColor(color);
+            this.support.apply(tagging -> tagging.updateTagValue(changed, false));
             this.reload();
         }
     }

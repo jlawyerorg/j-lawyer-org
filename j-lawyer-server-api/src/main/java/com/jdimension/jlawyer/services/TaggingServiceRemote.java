@@ -54,7 +54,8 @@ public interface TaggingServiceRemote {
     /**
      * Changes name, sort value and color of a tag. Entity type, kind and values are not changed.
      *
-     * @param definition the changed definition, identified by its ID
+     * @param definition the changed definition, identified by its ID; without a name the current one is kept,
+     * so that changing color or sort value does not undo a rename made in the meantime
      * @param updateAssigned true to rename the tag wherever it is assigned as well, in the same
      * transaction; requires the role adminRole
      * @return the updated definition
@@ -86,7 +87,7 @@ public interface TaggingServiceRemote {
     /**
      * Changes the text and the color of a value of a list tag.
      *
-     * @param value the changed value, identified by its ID
+     * @param value the changed value, identified by its ID; without a text the current one is kept
      * @param updateAssigned true to rename the value wherever it is assigned as well, in the same
      * transaction; requires the role adminRole
      * @return the updated value

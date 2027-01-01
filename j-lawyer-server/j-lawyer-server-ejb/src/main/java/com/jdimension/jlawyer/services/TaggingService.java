@@ -108,7 +108,7 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
         TagDefinition definition = this.findDefinition(changed.getId());
         String oldName = definition.getName();
         // names from before the current rules stay valid until they are changed
-        boolean renamed = !oldName.equals(changed.getName());
+        boolean renamed = changed.getName() != null && !oldName.equals(changed.getName());
         String newName = renamed ? this.checkName(definition.getEntityType(), changed.getName(), definition.isListTag(), definition.getId()) : oldName;
         boolean renameAssigned = updateAssigned && !oldName.equals(newName);
         if (renameAssigned) {
@@ -161,7 +161,7 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
         TagDefinitionValue value = this.findValue(changed.getId());
         TagDefinition definition = value.getDefinition();
         String oldText = value.getValue();
-        boolean renamed = !oldText.equals(changed.getValue());
+        boolean renamed = changed.getValue() != null && !oldText.equals(changed.getValue());
         String newText = renamed ? checkValue(definition, changed.getValue(), value.getId()) : oldText;
         boolean renameAssigned = updateAssigned && !oldText.equals(newText);
         if (renameAssigned) {

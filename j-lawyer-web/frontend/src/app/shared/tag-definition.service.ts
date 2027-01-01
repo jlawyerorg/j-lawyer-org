@@ -6,16 +6,20 @@ import { ConfiguredTags, TagDefinition, TagEntityType, TagValue } from './tag-de
 
 const TAGS_V8 = `${API_ROOT}/v8/configuration/tags`;
 
-/** The editable attributes of a tag. A missing sort value puts a new tag at the end and keeps an existing one. */
+/**
+ * The editable attributes of a tag. A missing sort value puts a new tag at the end. When changing a tag, a missing
+ * name or sort value keeps the current one, so that a rename made in the meantime is not undone.
+ */
 export interface TagWrite {
-  name: string;
+  name: string | null;
   sortValue: number | null;
   color: string | null;
 }
 
 /** The editable attributes of a value of a list tag. */
 export interface TagValueWrite {
-  value: string;
+  /** When changing a value, null keeps the current text. */
+  value: string | null;
   color: string | null;
 }
 

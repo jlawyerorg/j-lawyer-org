@@ -128,8 +128,7 @@ public class TagConfigurationDialog extends javax.swing.JDialog {
         }
         Integer color = TagColors.choose(this, tag.getColor());
         if (!Objects.equals(color, tag.getColor())) {
-            tag.setColor(color);
-            this.support.apply(tagging -> tagging.updateTagDefinition(tag, false));
+            this.support.changeAttributes(tag, tag.getSortValue(), color);
             this.support.load(this.lstTags, false);
         }
     }

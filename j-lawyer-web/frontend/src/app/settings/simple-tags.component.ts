@@ -143,7 +143,7 @@ export class SimpleTagsComponent {
 
   protected onSave(d: TagDraft): void {
     const t = this.edited();
-    const tag = { name: d.text, sortValue: d.sortValue, color: d.color };
+    const tag = { name: t?.name === d.text ? null : d.text, sortValue: d.sortValue, color: d.color };
     const request: Observable<unknown> = t
       ? this.api.update(this.entityType(), t.id, tag, false)
       : this.api.create(this.entityType(), false, tag);

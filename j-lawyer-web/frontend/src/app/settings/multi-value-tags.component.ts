@@ -201,7 +201,7 @@ export class MultiValueTagsComponent {
     this.open({
       titleKey: 'settings.mvTags.editTag', textKey: 'settings.mvTags.tagName', kind: 'tag',
       draft: { text: t.name, sortValue: t.sortValue, color: null },
-      run: (d) => this.api.update(this.entityType(), t.id, { name: d.text, sortValue: d.sortValue, color: null }, true),
+      run: (d) => this.api.update(this.entityType(), t.id, { name: d.text === t.name ? null : d.text, sortValue: d.sortValue, color: null }, true),
     });
   }
 
@@ -216,7 +216,7 @@ export class MultiValueTagsComponent {
     this.open({
       titleKey: 'settings.mvTags.editValue', textKey: 'settings.mvTags.value', kind: 'value',
       draft: { text: v.value, sortValue: null, color: v.color ?? null },
-      run: (d) => this.api.updateValue(this.entityType(), t.id, v.id, { value: d.text, color: d.color }, true),
+      run: (d) => this.api.updateValue(this.entityType(), t.id, v.id, { value: d.text === v.value ? null : d.text, color: d.color }, true),
     });
   }
 

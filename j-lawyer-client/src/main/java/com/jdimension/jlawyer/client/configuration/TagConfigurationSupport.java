@@ -158,8 +158,18 @@ class TagConfigurationSupport {
         if (sortValue == tag.getSortValue()) {
             return false;
         }
-        tag.setSortValue(sortValue);
-        return this.apply(tagging -> tagging.updateTagDefinition(tag, false));
+        return this.changeAttributes(tag, sortValue, tag.getColor());
+    }
+
+    /**
+     * Changes sort value and color only. The name is not sent, as it may have been changed in the meantime.
+     */
+    boolean changeAttributes(TagDefinition tag, int sortValue, Integer color) {
+        TagDefinition changed = new TagDefinition();
+        changed.setId(tag.getId());
+        changed.setSortValue(sortValue);
+        changed.setColor(color);
+        return this.apply(tagging -> tagging.updateTagDefinition(changed, false));
     }
 
     /**
