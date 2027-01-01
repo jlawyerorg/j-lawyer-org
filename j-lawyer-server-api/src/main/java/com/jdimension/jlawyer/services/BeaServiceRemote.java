@@ -924,13 +924,30 @@ public interface BeaServiceRemote {
     String saveDraft(String safeId, BeaSaveDraftRequest request) throws Exception;
 
     /**
-     * Deletes a message (moves to trash).
+     * Deletes a message (moves to trash). Messages that already are in the
+     * trash are removed using {@link #deleteMessagesPermanently(String, List)}.
      *
      * @param safeId the Safe-ID of the postbox
      * @param messageId the message ID to delete
      * @throws Exception if deletion fails
      */
     void deleteMessage(String safeId, String messageId) throws Exception;
+
+    /**
+     * Permanently deletes messages from the trash, this cannot be undone.
+     * Messages that are not located in the trash folder or one of its sub
+     * folders are left untouched and reported as failed. The trash is checked
+     * once per call, so callers should pass large numbers of messages in
+     * several calls.
+     *
+     * @param safeId the Safe-ID of the postbox
+     * @param messageIds the IDs of the messages to delete
+     * @return the messages that were not deleted, message ID to reason; empty
+     * if all messages were deleted
+     * @throws Exception if the trash can not be checked or if the installed
+     * beAstie version does not support permanent deletion
+     */
+    Map<String, String> deleteMessagesPermanently(String safeId, List<String> messageIds) throws Exception;
 
     /**
      * Restores a message from trash.

@@ -690,6 +690,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
 import javax.swing.ImageIcon;
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBException;
@@ -1288,10 +1289,25 @@ public class BeaAccess {
         return getService().moveMessage(safeId, messageId, targetFolderId);
     }
 
-    public boolean deleteMessage(String safeId, BeaMessageHeader msg) throws Exception {
+    /**
+     * Permanently deletes messages from the trash.
+     *
+     * @return the messages that were not deleted, message ID to reason
+     */
+    public Map<String, String> deleteMessagesPermanently(String safeId, List<String> messageIds) throws Exception {
         this.checkValidBeaClient();
-        getService().deleteMessage(safeId, msg.getId());
-        return true;
+        return BeaTrash.delete(getService(), safeId, messageIds, (done, total) -> { });
+    }
+
+    /**
+     * Permanently deletes all messages in the trash folder, not only those
+     * currently displayed.
+     *
+     * @return the messages that were not deleted, message ID to reason
+     */
+    public Map<String, String> emptyTrash(String safeId, BeaFolder trash, BiConsumer<Integer, Integer> progress) throws Exception {
+        this.checkValidBeaClient();
+        return BeaTrash.empty(getService(), safeId, trash.getId(), progress);
     }
 
     public static BeaMessageExport exportMessage(BeaMessage msg) {
