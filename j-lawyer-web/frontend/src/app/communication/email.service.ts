@@ -130,6 +130,18 @@ export class EmailService {
     });
   }
 
+  /** Sets the unread count of a mailbox's inbox in the folder cache; no-op while it is not loaded. */
+  setInboxUnread(mailboxId: string, unread: number): void {
+    this._folders.update((map) => {
+      const list = map[mailboxId];
+      if (!list) { return map; }
+      return {
+        ...map,
+        [mailboxId]: list.map((f) => (f.wellKnownName === 'inbox' ? { ...f, unreadCount: unread } : f)),
+      };
+    });
+  }
+
   private clearCache(): void {
     this._mailboxes.set(null);
     this._folders.set({});

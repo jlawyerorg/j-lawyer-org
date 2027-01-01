@@ -698,11 +698,26 @@
   "header": {
     "firm": "Kanzlei München",
     "search": "Akten, Kontakte, Dokumente durchsuchen …",
-    "messages": "Nachrichten",
-    "notifications": "Benachrichtigungen",
+    "mentions": "Offene Erwähnungen: {{n}}",
+    "mentionError": "Die Erwähnung konnte nicht als erledigt markiert werden.",
+    "mailUnread": "Ungelesene E-Mails: {{n}}",
+    "system": {
+      "warning": "Systemstatus: Warnung",
+      "error": "Systemstatus: Fehler"
+    },
     "toDark": "Zu dunklem Design wechseln",
     "toLight": "Zu hellem Design wechseln",
     "language": "Sprache"
+  },
+  "reminders": {
+    "title": "Terminerinnerungen",
+    "confirm": "Bestätigen",
+    "confirmAll": "Alle bestätigen",
+    "copyLocation": "Ort kopieren",
+    "location": "Ort",
+    "document": "1 verknüpftes Dokument",
+    "documents": "{{n}} verknüpfte Dokumente",
+    "moreDocuments": "… und {{n}} weitere"
   },
   "auth": {
     "title": "Anmelden",

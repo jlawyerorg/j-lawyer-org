@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, Observable, of, tap } from 'rxjs';
+import { catchError, finalize, Observable, of, shareReplay, tap } from 'rxjs';
 import { AuthBackend } from './auth-backend';
 import { AuthSession, Credentials } from './auth.models';
 
@@ -43,6 +43,22 @@ export class AuthService {
 
   login(credentials: Credentials): Observable<AuthSession> {
     return this.backend.login(credentials).pipe(tap((s) => this._session.set(s)));
+  }
+
+  private renewal$: Observable<AuthSession> | null = null;
+
+  /**
+   * Renews the access token (valid for 15 minutes) via the refresh cookie. Concurrent callers share
+   * one request. A session ended or replaced in the meantime is not brought back.
+   */
+  renew(): Observable<AuthSession> {
+    const before = this._session();
+    this.renewal$ ??= this.backend.refresh().pipe(
+      tap((s) => { if (this._session() === before) { this._session.set(s); } }),
+      finalize(() => { this.renewal$ = null; }),
+      shareReplay(1),
+    );
+    return this.renewal$;
   }
 
   logout(): void {

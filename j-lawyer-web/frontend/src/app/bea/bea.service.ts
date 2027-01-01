@@ -190,6 +190,7 @@ export class BeaService {
   refreshFolders(safeId: string): void {
     this.listFolders(safeId).subscribe({
       next: (flat) => this._folders.update((m) => ({ ...m, [safeId]: flat })),
+      error: () => { /* keep the folders shown so far */ },
     });
   }
 

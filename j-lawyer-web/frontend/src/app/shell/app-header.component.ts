@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslocoModule } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
 import { ThemeService } from '../core/theme.service';
@@ -8,6 +8,9 @@ import { AuthService } from '../core/auth/auth.service';
 import { TimesheetTrackingService } from '../akten/timesheet-tracking.service';
 import { TimesheetLogComponent } from '../akten/timesheet-log.component';
 import { UserProfileComponent } from '../settings/user-profile.component';
+import { MentionsMenuComponent } from '../notifications/mentions-menu.component';
+import { NotificationService } from '../notifications/notification.service';
+import { badgeText } from '../notifications/reminder.util';
 
 /**
  * Navy top bar: wordmark (logo colors), global search, notifications, language switcher,
@@ -18,7 +21,7 @@ import { UserProfileComponent } from '../settings/user-profile.component';
   selector: 'jl-app-header',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent, TranslocoModule, TimesheetLogComponent, UserProfileComponent],
+  imports: [RouterLink, IconComponent, TranslocoModule, MentionsMenuComponent, TimesheetLogComponent, UserProfileComponent],
   template: `
     <span class="wordmark">
       <span class="dots" aria-hidden="true"></span><b>j-lawyer</b>
@@ -57,12 +60,23 @@ import { UserProfileComponent } from '../settings/user-profile.component';
       @if (tracking.runningCount() > 0) { <span class="badge live">{{ tracking.runningCount() }}</span> }
     </button>
 
-    <button type="button" class="icon-btn" [attr.aria-label]="'header.messages' | transloco">
-      <jl-icon name="mail" /><span class="badge">3</span>
-    </button>
-    <button type="button" class="icon-btn" [attr.aria-label]="'header.notifications' | transloco">
-      <jl-icon name="bell" /><span class="badge">5</span>
-    </button>
+    @if (notifications.systemStatus() !== 'normal') {
+      @let statusText = ('header.system.' + notifications.systemStatus()) | transloco;
+      @if (auth.hasRole('sysAdminRole')) {
+        <a class="icon-btn system" [class.error]="notifications.systemStatus() === 'error'" routerLink="/settings/system"
+           [title]="statusText" [attr.aria-label]="statusText"><jl-icon name="alert" /></a>
+      } @else {
+        <span class="icon-btn system" [class.error]="notifications.systemStatus() === 'error'" role="img"
+              [title]="statusText" [attr.aria-label]="statusText"><jl-icon name="alert" /></span>
+      }
+    }
+
+    <a class="icon-btn" routerLink="/communication" [title]="'header.mailUnread' | transloco: { n: notifications.mailUnread() }"
+       [attr.aria-label]="'header.mailUnread' | transloco: { n: notifications.mailUnread() }">
+      <jl-icon name="mail" />
+      @if (badge(notifications.mailUnread()); as b) { <span class="badge">{{ b }}</span> }
+    </a>
+    <jl-mentions-menu />
     <button
       type="button"
       class="icon-btn"
@@ -124,6 +138,9 @@ import { UserProfileComponent } from '../settings/user-profile.component';
       color: #b9c9d6; cursor: pointer; transition: background .13s ease, color .13s ease;
     }
     .icon-btn:hover { background: #ffffff14; color: #fff; }
+    .icon-btn.system { color: #f5b942; }
+    .icon-btn.system.error { color: #ff7b84; }
+    span.icon-btn { cursor: default; }
     .badge {
       position: absolute; top: 1px; right: 1px; min-width: 15px; height: 15px; padding: 0 3px;
       background: var(--jl-red); color: #fff; font-size: .62rem; font-weight: 700;
@@ -150,6 +167,8 @@ export class AppHeaderComponent {
   protected readonly lang = inject(LanguageService);
   protected readonly auth = inject(AuthService);
   protected readonly tracking = inject(TimesheetTrackingService);
+  protected readonly notifications = inject(NotificationService);
+  protected readonly badge = badgeText;
   private readonly router = inject(Router);
 
   /** Whether the self-service profile dialog (header avatar) is open. */

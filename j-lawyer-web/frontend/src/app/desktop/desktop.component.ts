@@ -7,7 +7,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
 import { AuthService } from '../core/auth/auth.service';
 import { EmailService } from '../communication/email.service';
-import { BeaService } from '../bea/bea.service';
+import { NotificationService } from '../notifications/notification.service';
 import { DashboardService } from './dashboard.service';
 import {
   ALL_WIDGETS, DashboardConfig, DashStats, DashWidgetId, DEFAULT_DASHBOARD_CONFIG, DUE_FUTURE_OPTIONS, DUE_PAST_OPTIONS,
@@ -301,7 +301,7 @@ interface TagTab { key: string; label: string; kind: 'case' | 'doc'; }
               @if (msgLoading()) { <p class="muted pad">{{ 'desktop.loading' | transloco }}</p> }
               @else if (msgError()) { <p class="pad">{{ 'desktop.error' | transloco }} <button type="button" class="btn-retry" (click)="loadMessages()">{{ 'desktop.retry' | transloco }}</button></p> }
               @else {
-                @for (m of messages(); track m.mentionId) {
+                @for (m of openMessages(); track m.mentionId) {
                   <div class="row msg-row">
                     <span class="rmain">
                       <span class="rname">{{ m.sender }} <span class="msg-date">{{ m.sent | date: 'dd.MM. HH:mm' }}</span></span>
@@ -324,7 +324,7 @@ export class DesktopComponent {
   private readonly dashboard = inject(DashboardService);
   private readonly auth = inject(AuthService);
   private readonly email = inject(EmailService);
-  private readonly bea = inject(BeaService);
+  private readonly notifications = inject(NotificationService);
 
   protected readonly allWidgets = ALL_WIDGETS;
   protected readonly pastOptions = DUE_PAST_OPTIONS;
@@ -367,18 +367,12 @@ export class DesktopComponent {
 
   protected readonly stats = signal<DashStats | null>(null);
   protected readonly statsLoading = signal(true);
-  protected readonly scansCount = signal<number | null>(null);
+  protected readonly scansCount = this.notifications.scansNew;
 
-  protected readonly mailUnread = computed(() => {
-    let sum = 0;
-    for (const list of Object.values(this.email.folders())) { for (const f of list) { if (f.unreadCount > 0) { sum += f.unreadCount; } } }
-    return sum;
-  });
-  protected readonly beaUnread = computed(() => {
-    let sum = 0;
-    for (const list of Object.values(this.bea.folders())) { for (const f of list) { if ((f.unreadMessageCount ?? 0) > 0) { sum += f.unreadMessageCount; } } }
-    return sum;
-  });
+  protected readonly mailUnread = this.notifications.mailUnread;
+  protected readonly beaUnread = this.notifications.beaUnread;
+  /** Without mentions completed in the header menu meanwhile. */
+  protected readonly openMessages = computed(() => this.messages().filter((m) => !this.notifications.completedMentions().has(m.mentionId)));
 
   /**
    * Compact label for the range chip: the shared window if all types agree, otherwise the widest
@@ -505,7 +499,7 @@ export class DesktopComponent {
     if (this.visible('messages')) { this.loadMessages(); }
     if (this.visible('stats')) { this.loadStats(); }
     if (this.visible('tagged')) { this.loadTagLists(); this.loadTaggedData(); }
-    if (this.visible('status')) { this.email.ensureStructure(); this.loadScans(); }
+    if (this.visible('status')) { this.email.ensureStructure(); }
   }
 
   // --- config edits (persisted, debounced) ---
@@ -527,7 +521,7 @@ export class DesktopComponent {
         case 'messages': this.loadMessages(); break;
         case 'stats': this.loadStats(); break;
         case 'tagged': this.loadTagLists(); this.loadTaggedData(); break;
-        case 'status': this.email.ensureStructure(); this.loadScans(); break;
+        case 'status': this.email.ensureStructure(); break;
       }
     }
   }
@@ -671,12 +665,8 @@ export class DesktopComponent {
     });
   }
 
-  private loadScans(): void {
-    this.dashboard.newScansCount().subscribe({ next: (n) => this.scansCount.set(n), error: () => this.scansCount.set(null) });
-  }
-
   protected markDone(m: MessageItem): void {
-    this.dashboard.markMentionDone(m.mentionId).subscribe({
+    this.notifications.markMentionDone(m.mentionId).subscribe({
       next: () => this.messages.update((list) => list.filter((x) => x.mentionId !== m.mentionId)),
       error: () => { /* leave the row; the user can retry */ },
     });

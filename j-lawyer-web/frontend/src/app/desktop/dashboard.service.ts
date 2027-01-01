@@ -193,10 +193,6 @@ export class DashboardService {
     );
   }
 
-  markMentionDone(mentionId: string): Observable<unknown> {
-    return this.http.put(`${MESSAGES_V7}/mentions/${encodeURIComponent(mentionId)}/done`, {});
-  }
-
   /** Case (total/open/archived) + contact counts via the page endpoints' totals. */
   stats(): Observable<DashStats> {
     const total = (filter: string) => this.http
@@ -208,14 +204,6 @@ export class DashboardService {
     // the page endpoint's archived token is "closed" (all | open | closed)
     return forkJoin({ all: total('all'), open: total('open'), archived: total('closed'), contacts }).pipe(
       map((r) => ({ casesTotal: r.all, casesOpen: r.open, casesArchived: r.archived, contacts: r.contacts } satisfies DashStats)),
-    );
-  }
-
-  /** New (received) Dropscan mailings count; null when Dropscan is unavailable. */
-  newScansCount(): Observable<number | null> {
-    return this.http.get<unknown[]>(`${API_ROOT}/v8/dropscan/mailings`, { params: new HttpParams().set('status', 'received') }).pipe(
-      map((rows) => (rows ?? []).length),
-      catchError(() => of(null)),
     );
   }
 }

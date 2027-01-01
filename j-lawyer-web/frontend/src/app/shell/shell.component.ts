@@ -4,6 +4,7 @@ import { AppHeaderComponent } from './app-header.component';
 import { ModuleNavComponent } from './module-nav.component';
 import { BottomNavComponent } from './bottom-nav.component';
 import { PinBarComponent } from './pin-bar.component';
+import { ReminderPopupComponent } from '../notifications/reminder-popup.component';
 
 /**
  * Responsive application shell (design-mockup.html): header + module bar + routed
@@ -15,13 +16,14 @@ import { PinBarComponent } from './pin-bar.component';
   selector: 'jl-shell',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, AppHeaderComponent, ModuleNavComponent, BottomNavComponent, PinBarComponent],
+  imports: [RouterOutlet, AppHeaderComponent, ModuleNavComponent, BottomNavComponent, PinBarComponent, ReminderPopupComponent],
   template: `
     <jl-app-header class="head" />
     <jl-module-nav class="nav" />
     <jl-pin-bar class="pins" />
     <main class="main"><router-outlet /></main>
     <jl-bottom-nav class="botnav" />
+    <jl-reminder-popup class="reminders" />
   `,
   styles: [`
     :host {
@@ -38,6 +40,8 @@ import { PinBarComponent } from './pin-bar.component';
     .pins { grid-area: pins; min-width: 0; }
     .main { grid-area: main; overflow: auto; min-height: 0; padding: 24px; }
     .botnav { display: none; }
+    /* Fixed overlay — must not take part in the grid. */
+    .reminders { position: absolute; }
 
     /* Tablet: narrow icon rail */
     @media (max-width: 1024px) {

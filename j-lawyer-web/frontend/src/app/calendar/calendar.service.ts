@@ -129,6 +129,15 @@ export class CalendarService {
     });
   }
 
+  /** Open appointments within whole days, independent of the calendar view (for reminders). */
+  openAppointments(from: Date, to: Date): Observable<CalendarEvent[]> {
+    const params = new HttpParams()
+      .set('from', isoDay(from)).set('to', isoDay(to)).set('type', 'event').set('status', 'open');
+    return this.http.get<CalendarEventDto[]>(`${CALENDAR_V8}/events`, { params }).pipe(
+      map((rows) => (rows ?? []).map(toEvent)),
+    );
+  }
+
   /** Switches the layout (agenda/day/week/month) and refetches the matching range. */
   setView(view: CalendarView): void {
     if (this.view() === view) {

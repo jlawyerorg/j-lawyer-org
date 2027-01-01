@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslocoModule } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
+import { NotificationService } from '../notifications/notification.service';
+import { badgeText } from '../notifications/reminder.util';
 import { MODULES, ModuleLink } from './modules';
 
 /**
@@ -23,6 +25,7 @@ import { MODULES, ModuleLink } from './modules';
           @for (m of allModules; track m.path) {
             <a [routerLink]="m.path" routerLinkActive="active" (click)="menuOpen.set(false)">
               <jl-icon [name]="m.icon" [size]="22" />
+              @if (badge(counts()[m.path]); as b) { <span class="nav-badge">{{ b }}</span> }
               <span>{{ m.labelKey | transloco }}</span>
             </a>
           }
@@ -33,12 +36,15 @@ import { MODULES, ModuleLink } from './modules';
       @for (m of items; track m.path) {
         <a [routerLink]="m.path" routerLinkActive="active" (click)="menuOpen.set(false)">
           <jl-icon [name]="m.icon" [size]="20" />
+          @if (badge(counts()[m.path]); as b) { <span class="nav-badge">{{ b }}</span> }
           <span>{{ m.labelKey | transloco }}</span>
         </a>
       }
       <button type="button" class="more-btn" [class.active]="menuOpen()"
               [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
-        <jl-icon name="more" [size]="20" /><span>{{ 'module.mehr' | transloco }}</span>
+        <jl-icon name="more" [size]="20" />
+        @if (badge(hiddenCount()); as b) { <span class="nav-badge">{{ b }}</span> }
+        <span>{{ 'module.mehr' | transloco }}</span>
       </button>
     </nav>
   `,
@@ -51,6 +57,12 @@ import { MODULES, ModuleLink } from './modules';
     }
     .more-btn { font: inherit; font-size: .6rem; background: transparent; border: 0; cursor: pointer; padding: 0; }
     a.active, .more-btn.active { color: #fff; }
+    a, .more-btn { position: relative; }
+    .nav-badge {
+      position: absolute; top: -3px; left: calc(50% + 5px); background: var(--jl-red); color: #fff;
+      font-size: .58rem; font-weight: 700; border-radius: 8px; padding: 0 4px;
+    }
+    .sheet-grid .nav-badge { top: 6px; }
 
     /* "Mehr" sheet: sits directly above the bottom bar; backdrop dismisses it. */
     .sheet-backdrop { position: fixed; inset: 0; z-index: 20; background: rgba(11,27,44,.45); }
@@ -68,7 +80,12 @@ import { MODULES, ModuleLink } from './modules';
   `],
 })
 export class BottomNavComponent {
+  protected readonly counts = inject(NotificationService).moduleCounts;
+  protected readonly badge = badgeText;
   protected readonly menuOpen = signal(false);
   protected readonly items: ModuleLink[] = MODULES.filter((m) => m.mobile);
   protected readonly allModules: ModuleLink[] = MODULES;
+  /** Sum of the counters of modules that are only reachable via the "Mehr" sheet. */
+  protected readonly hiddenCount = computed(() => MODULES.filter((m) => !m.mobile)
+    .reduce((sum, m) => sum + (this.counts()[m.path] ?? 0), 0));
 }

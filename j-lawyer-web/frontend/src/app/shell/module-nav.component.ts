@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslocoModule } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
+import { NotificationService } from '../notifications/notification.service';
+import { badgeText } from '../notifications/reminder.util';
 import { MODULES, ModuleLink } from './modules';
 
 /**
@@ -20,7 +22,7 @@ import { MODULES, ModuleLink } from './modules';
         <a [routerLink]="m.path" routerLinkActive="active" [title]="m.labelKey | transloco">
           <jl-icon [name]="m.icon" />
           <span class="txt">{{ m.labelKey | transloco }}</span>
-          @if (m.badge) { <span class="nav-badge">{{ m.badge }}</span> }
+          @if (badge(counts()[m.path]); as b) { <span class="nav-badge">{{ b }}</span> }
         </a>
       }
       <span class="grow"></span>
@@ -51,15 +53,18 @@ import { MODULES, ModuleLink } from './modules';
       font-weight: 700; border-radius: 8px; padding: 1px 6px;
     }
     .grow { flex: 1; }
-    /* Tablet: icon rail (labels + badges hidden) */
+    /* Tablet: icon rail (labels hidden, badge on the icon) */
     @media (max-width: 1024px) {
-      a .txt, .nav-badge { display: none; }
+      a .txt { display: none; }
+      .nav-badge { position: absolute; top: 3px; right: 2px; padding: 0 4px; }
       a { justify-content: center; padding: 11px 0; }
       a.active::before { display: none; }
     }
   `],
 })
 export class ModuleNavComponent {
+  protected readonly counts = inject(NotificationService).moduleCounts;
+  protected readonly badge = badgeText;
   protected readonly primary: ModuleLink[] = MODULES.filter((m) => !m.footer);
   protected readonly footer: ModuleLink[] = MODULES.filter((m) => m.footer);
 }

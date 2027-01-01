@@ -698,11 +698,26 @@
   "header": {
     "firm": "Munich Law Office",
     "search": "Search cases, contacts, documents …",
-    "messages": "Messages",
-    "notifications": "Notifications",
+    "mentions": "Open mentions: {{n}}",
+    "mentionError": "The mention could not be marked as done.",
+    "mailUnread": "Unread e-mails: {{n}}",
+    "system": {
+      "warning": "System status: warning",
+      "error": "System status: error"
+    },
     "toDark": "Switch to dark theme",
     "toLight": "Switch to light theme",
     "language": "Language"
+  },
+  "reminders": {
+    "title": "Appointment reminders",
+    "confirm": "Confirm",
+    "confirmAll": "Confirm all",
+    "copyLocation": "Copy location",
+    "location": "Location",
+    "document": "1 linked document",
+    "documents": "{{n}} linked documents",
+    "moreDocuments": "… and {{n}} more"
   },
   "auth": {
     "title": "Sign in",

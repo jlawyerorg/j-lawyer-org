@@ -56,6 +56,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
         @case ('search') {
           <circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" />
         }
+        @case ('alert') {
+          <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" />
+        }
         @case ('bell') {
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" />
         }

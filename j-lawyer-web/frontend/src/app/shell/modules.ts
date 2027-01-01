@@ -11,8 +11,6 @@ export interface ModuleLink {
   labelKey: string;
   /** Icon name resolved by IconComponent. */
   icon: string;
-  /** Optional unread/notification count. */
-  badge?: number;
   /** Rendered at the bottom of the module bar (e.g. settings). */
   footer?: boolean;
   /** Also shown in the mobile bottom-nav. */
