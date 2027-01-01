@@ -678,6 +678,7 @@ import com.jdimension.jlawyer.persistence.utils.StringGenerator;
 import com.jdimension.jlawyer.pojo.FileMetadata;
 import com.jdimension.jlawyer.pojo.imports.ImportLogEntry;
 import com.jdimension.jlawyer.security.PasswordsUtil;
+import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.server.services.MonitoringSnapshot;
 import com.jdimension.jlawyer.server.services.ServerInformation;
 import com.jdimension.jlawyer.server.services.settings.ServerSettingsKeys;
@@ -803,6 +804,8 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
     private DocumentTagRuleFacadeLocal documentTagRuleFacade;
     @EJB
     private DocumentTagRuleConditionFacadeLocal documentTagRuleConditionFacade;
+    @EJB
+    private TaggingServiceLocal taggingService;
     @EJB
     private TransactionLogFacadeLocal txLogFacade;
 
@@ -1023,6 +1026,9 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
     @Override
     @RolesAllowed({"createOptionGroupRole"})
     public AppOptionGroupBean createOptionGroup(AppOptionGroupBean dto) {
+        if (OptionConstants.isTagOptionGroup(dto.getOptionGroup())) {
+            throw new EJBException("Etiketten werden nicht mehr als Werteliste gespeichert: " + dto.getOptionGroup());
+        }
         String id = new StringGenerator().getID().toString();
         dto.setId(id);
         this.appOptionGroupBeanFacade.create(dto);
@@ -2801,7 +2807,7 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
 
             if (exportCurrentData) {
                 // export into the template
-                ImporterPersistence persister = new DefaultPersistence(this, this.settingsFacade, this.partyTypesFacade, this.calendarEntryTemplates, this.formTypes, this.formsService);
+                ImporterPersistence persister = new DefaultPersistence(this.taggingService, this.settingsFacade, this.partyTypesFacade, this.calendarEntryTemplates, this.formTypes, this.formsService);
                 OdfImporterExporter importer = new OdfImporterExporter(templateBytes, persister, fullClientVersion);
                 return importer.exportSheets(importer.listSheets());
             } else {
@@ -2827,7 +2833,7 @@ public class SystemManagement implements SystemManagementRemote, SystemManagemen
         if (dryRun) {
             persister = new DummyPersistence();
         } else {
-            persister = new DefaultPersistence(this, this.settingsFacade, this.partyTypesFacade, this.calendarEntryTemplates, this.formTypes, this.formsService);
+            persister = new DefaultPersistence(this.taggingService, this.settingsFacade, this.partyTypesFacade, this.calendarEntryTemplates, this.formTypes, this.formsService);
         }
         OdfImporterExporter importer = new OdfImporterExporter(odsData, persister, fullClientVersion);
         return importer.importSheets(sheetNames, dryRun);

@@ -664,10 +664,16 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 package themes.colors;
 
 import com.formdev.flatlaf.FlatIntelliJLaf;
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
+import java.util.List;
 import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JPanel;
+import javax.swing.KeyStroke;
 
 /**
  *
@@ -676,6 +682,7 @@ import javax.swing.JButton;
 public class HighlightPicker extends javax.swing.JDialog {
 
     protected Color selectedColor = null;
+    private boolean confirmed = false;
 
     /**
      * Creates new form HighlightPicker
@@ -685,42 +692,86 @@ public class HighlightPicker extends javax.swing.JDialog {
     public HighlightPicker(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
-        double rows = Math.ceil((double) DefaultColorTheme.getHighlightColors().size() / 4d);
-        GridLayout layout = new GridLayout((int) rows, 4);
-        layout.setHgap(3);
-        layout.setVgap(3);
-        this.jPanel1.setLayout(layout);
+        this.addColorButtons(DefaultColorTheme.getHighlightColors());
 
-        for (Color c : DefaultColorTheme.getHighlightColors()) {
-            JButton btn = new JButton();
-            btn.putClientProperty("Button.arc", 999);
-            btn.setText(" ");
-            btn.setBackground(c);
-            btn.setBorderPainted(false);
-            btn.setFont(btn.getFont().deriveFont(24f));
-            btn.addActionListener((ActionEvent arg0) -> {
-                selectedColor = c;
-                setVisible(false);
-                dispose();
-            });
-            jPanel1.add(btn);
-        }
         JButton btn = new JButton();
         btn.putClientProperty("Button.arc", 999);
         btn.setText("X");
         btn.setBorderPainted(false);
         btn.setFont(btn.getFont().deriveFont(24f));
         btn.setToolTipText("Zurücksetzen");
-        btn.addActionListener((ActionEvent arg0) -> {
-            selectedColor = null;
-            setVisible(false);
-            dispose();
-        });
+        btn.addActionListener((ActionEvent arg0) -> this.choose(null));
         jPanel1.add(btn);
 
-        jPanel1.doLayout();
-        this.setSize((int) this.jPanel1.getPreferredSize().getWidth() + 24, (int) this.jPanel1.getPreferredSize().getHeight() + 24);
+        this.fitSize(this.jPanel1);
+    }
 
+    /**
+     * Creates a modal picker for the given colors that can be cancelled. Use isConfirmed to tell
+     * cancelling from removing the color.
+     *
+     * @param parent
+     * @param colors the colors to choose from
+     */
+    public HighlightPicker(java.awt.Window parent, List<Color> colors) {
+        super(parent, ModalityType.APPLICATION_MODAL);
+        initComponents();
+        this.addColorButtons(colors);
+
+        JButton cmdRemove = new JButton("Farbe entfernen");
+        cmdRemove.addActionListener((ActionEvent arg0) -> this.choose(null));
+        JButton cmdCancel = new JButton("Abbrechen");
+        cmdCancel.addActionListener((ActionEvent arg0) -> this.close());
+        JPanel buttons = new JPanel(new GridLayout(2, 1, 0, 4));
+        buttons.setOpaque(false);
+        buttons.add(cmdRemove);
+        buttons.add(cmdCancel);
+
+        JPanel content = new JPanel(new BorderLayout(0, 8));
+        content.setOpaque(false);
+        content.add(this.jPanel1, BorderLayout.CENTER);
+        content.add(buttons, BorderLayout.SOUTH);
+        this.jScrollPane1.setViewportView(content);
+
+        this.getRootPane().registerKeyboardAction((ActionEvent arg0) -> this.close(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+
+        this.fitSize(content);
+    }
+
+    private void addColorButtons(List<Color> colors) {
+        double rows = Math.ceil((double) colors.size() / 4d);
+        GridLayout layout = new GridLayout((int) rows, 4);
+        layout.setHgap(3);
+        layout.setVgap(3);
+        this.jPanel1.setLayout(layout);
+
+        for (Color c : colors) {
+            JButton btn = new JButton();
+            btn.putClientProperty("Button.arc", 999);
+            btn.setText(" ");
+            btn.setBackground(c);
+            btn.setBorderPainted(false);
+            btn.setFont(btn.getFont().deriveFont(24f));
+            btn.addActionListener((ActionEvent arg0) -> this.choose(c));
+            jPanel1.add(btn);
+        }
+    }
+
+    private void choose(Color c) {
+        this.selectedColor = c;
+        this.confirmed = true;
+        this.close();
+    }
+
+    private void close() {
+        this.setVisible(false);
+        this.dispose();
+    }
+
+    private void fitSize(JPanel content) {
+        content.doLayout();
+        this.setSize((int) content.getPreferredSize().getWidth() + 24, (int) content.getPreferredSize().getHeight() + 24);
     }
 
     /**
@@ -807,5 +858,12 @@ public class HighlightPicker extends javax.swing.JDialog {
      */
     public Color getSelectedColor() {
         return selectedColor;
+    }
+
+    /**
+     * @return true if a color was chosen or removed, false if the dialog was closed without a choice
+     */
+    public boolean isConfirmed() {
+        return confirmed;
     }
 }

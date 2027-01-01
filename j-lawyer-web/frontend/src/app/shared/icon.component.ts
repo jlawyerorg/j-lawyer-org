@@ -186,6 +186,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
         @case ('chevron-right') {
           <path d="M9 18l6-6-6-6" />
         }
+        @case ('chevron-up') {
+          <path d="M18 15l-6-6-6 6" />
+        }
         @case ('chevron-down') {
           <path d="M6 9l6 6 6-6" />
         }

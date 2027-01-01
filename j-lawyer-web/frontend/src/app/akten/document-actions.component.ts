@@ -3,7 +3,9 @@ import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
-import { CaseDocument, DocMetaWrite, DocTag, MultiValueTagDef } from './case.models';
+import { ConfiguredTags } from '../shared/tag-definition.models';
+import { TagDefinitionService } from '../shared/tag-definition.service';
+import { CaseDocument, DocMetaWrite, DocTag } from './case.models';
 import { CasesService } from './cases.service';
 import { baseMeta, CONVERTIBLE_EXT, HIGHLIGHT_NONE, HIGHLIGHTS, toLocalDate, toServerDate } from './document-actions.util';
 
@@ -163,11 +165,24 @@ type DialogKind = 'rename' | 'date' | 'move' | 'tags' | 'replace';
             }
             @case ('tags') {
               <div class="tags">
+                @if (tagDefs().listTags.length) {
+                  <span class="lbl">{{ 'akten.docs.listLabels' | transloco }}</span>
+                  @for (def of tagDefs().listTags; track def.id) {
+                    <label class="fld mv-row">
+                      <span class="mv-name">{{ def.name }}</span>
+                      <select [disabled]="busy()" [value]="mvValue(def.name)" [style]="tagDefs().style(def.name, mvValue(def.name))" (change)="setMvValue(def.name, $any($event.target).value)">
+                        <option value="">—</option>
+                        @for (v of def.values; track v.id) { <option [value]="v.value" [selected]="mvValue(def.name) === v.value">{{ v.value }}</option> }
+                      </select>
+                    </label>
+                  }
+                }
+
                 <span class="lbl">{{ 'akten.docs.labels' | transloco }}</span>
                 @if (tagOptions().length) {
                   <div class="tag-pick">
                     @for (name of tagOptions(); track name) {
-                      <button type="button" class="tag-opt" [class.on]="isActive(name)" [disabled]="busy()" (click)="toggleTag(name)">
+                      <button type="button" class="tag-opt" [class.on]="isActive(name)" [style]="isActive(name) ? tagDefs().style(name) : null" [disabled]="busy()" (click)="toggleTag(name)">
                         @if (isActive(name)) { <jl-icon name="check" [size]="12" /> }
                         {{ name }}
                       </button>
@@ -175,19 +190,6 @@ type DialogKind = 'rename' | 'date' | 'move' | 'tags' | 'replace';
                   </div>
                 } @else {
                   <p class="muted">{{ 'akten.docs.noDictionary' | transloco }}</p>
-                }
-
-                @if (mvDefs().length) {
-                  <span class="lbl mv-head">{{ 'akten.docs.listLabels' | transloco }}</span>
-                  @for (def of mvDefs(); track def.tagName) {
-                    <label class="fld mv-row">
-                      <span class="mv-name">{{ def.tagName }}</span>
-                      <select [disabled]="busy()" [value]="mvValue(def.tagName)" (change)="setMvValue(def.tagName, $any($event.target).value)">
-                        <option value="">—</option>
-                        @for (v of def.values; track v) { <option [value]="v">{{ v }}</option> }
-                      </select>
-                    </label>
-                  }
                 }
               </div>
             }
@@ -276,14 +278,14 @@ type DialogKind = 'rename' | 'date' | 'move' | 'tags' | 'replace';
     .tag-pick { display: flex; flex-wrap: wrap; gap: 6px; }
     .tag-opt { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; font: inherit; font-size: .78rem; font-weight: 600;
       border: 1px solid var(--jl-line-strong); background: var(--jl-surface); color: var(--jl-ink-soft); cursor: pointer; }
-    .tag-opt:hover:not(:disabled) { border-color: var(--jl-blue); color: var(--jl-blue); }
+    .tag-opt:hover:not(:disabled):not(.on) { border-color: var(--jl-blue); color: var(--jl-blue); }
     .tag-opt.on { background: color-mix(in srgb, var(--jl-blue) 14%, transparent); border-color: var(--jl-blue); color: var(--jl-blue); }
     .tag-opt:disabled { opacity: .55; cursor: default; }
     .muted { color: var(--jl-ink-faint); font-size: .84rem; margin: 0; }
-    .mv-head { margin-top: 6px; }
     .mv-row { flex-direction: row; align-items: center; gap: 10px; }
     .mv-row .mv-name { flex: 0 0 40%; font-size: .84rem; color: var(--jl-ink); }
     .mv-row select { flex: 1 1 auto; }
+    .mv-row option { background: var(--jl-surface); color: var(--jl-ink); }
     .replace { display: flex; flex-direction: column; gap: 10px; }
     .replace .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
     .replace .steps li { font-size: .86rem; color: var(--jl-ink); }
@@ -315,6 +317,7 @@ export class DocumentActionsComponent {
   readonly messages = output<void>();
 
   private readonly cases = inject(CasesService);
+  private readonly tagDefinitions = inject(TagDefinitionService);
   private readonly transloco = inject(TranslocoService);
 
   protected readonly none = HIGHLIGHT_NONE;
@@ -330,9 +333,8 @@ export class DocumentActionsComponent {
   /** The picked replacement file for the "edit externally" (download → edit → re-upload) flow. */
   protected readonly replaceFile = signal<File | null>(null);
   protected readonly tagList = signal<DocTag[]>([]);
-  protected readonly dictionary = signal<string[]>([]);
-  /** Configured multi-value ("Listenetiketten") tag definitions for documents (name + value set). */
-  protected readonly mvDefs = signal<MultiValueTagDef[]>([]);
+  /** The labels that can be assigned to documents. */
+  protected readonly tagDefs = signal(new ConfiguredTags([]));
 
   protected readonly canConvert = computed(() => CONVERTIBLE_EXT.has(this.doc().ext));
   protected readonly canOcr = computed(() => this.doc().ext === 'PDF');
@@ -342,10 +344,10 @@ export class DocumentActionsComponent {
    * in it — excluding multi-value ("Listenetiketten") tag names, which get their own value pickers.
    */
   protected readonly tagOptions = computed(() => {
-    const mv = new Set(this.mvDefs().map((d) => d.tagName));
-    const names = new Set(this.dictionary().filter((n) => !mv.has(n)));
-    this.tagList().forEach((t) => { if (!mv.has(t.name)) { names.add(t.name); } });
-    return [...names].sort((a, b) => a.localeCompare(b));
+    const defs = this.tagDefs();
+    const names = new Set(defs.simpleNames);
+    this.tagList().forEach((t) => { if (!defs.isListTag(t.name)) { names.add(t.name); } });
+    return defs.sorted([...names].map((name) => ({ name }))).map((t) => t.name);
   });
 
   /** The currently selected value for a multi-value tag on this document ('' when unset). */
@@ -386,8 +388,7 @@ export class DocumentActionsComponent {
     if (kind === 'move') { this.moveFolderId.set(d.folderId || this.folders().find((f) => f.isRoot)?.id || ''); }
     if (kind === 'tags') {
       this.cases.documentTags(d.id).subscribe((t) => this.tagList.set(t));
-      this.cases.documentTagDictionary().subscribe((t) => this.dictionary.set(t));
-      this.cases.documentMultiValueTags().subscribe((m) => this.mvDefs.set(m));
+      this.tagDefinitions.configured('document').subscribe((d) => this.tagDefs.set(d));
     }
     if (kind === 'replace') { this.replaceFile.set(null); }
     this.dialog.set(kind);

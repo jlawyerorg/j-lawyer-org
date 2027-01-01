@@ -7,7 +7,6 @@ import {
   ContactFilter, ContactOverview, ContactRelation, ContactRelationType, ContactTag, ContactType, RecipientSuggestion,
   SimilarContact, toContactRelationType,
 } from './contact.models';
-import { MultiValueTagDef } from '../akten/case.models';
 
 const CONTACTS_V1 = `${API_ROOT}/v1/contacts`;
 const CONTACTS_V2 = `${API_ROOT}/v2/contacts`;
@@ -16,8 +15,6 @@ const CONTACTS_V7 = `${API_ROOT}/v7/contacts`;
 const CONTACTS_V8 = `${API_ROOT}/v8/contacts`;
 const RELATION_TYPES_V8 = `${API_ROOT}/v8/configuration/contact-relation-types`;
 const CASES_PARTIES = (caseId: string) => `${API_ROOT}/v1/cases/${caseId}/parties`;
-const TAG_TEMPLATES_V7 = `${API_ROOT}/v7/configuration/optiongroups/address.tags`;
-const MV_TAGS_V7 = `${API_ROOT}/v7/configuration/tags/multivalue/address`;
 const PAGE_SIZE = 50;
 /**
  * Minimum similarity for the duplicate warning — the desktop AddressPanel asks
@@ -61,7 +58,6 @@ interface ContactDto {
   externalId?: string; externalId2?: string; externalId3?: string; externalId4?: string; externalId5?: string;
 }
 interface TagDto { id: string; name?: string; tagValue?: string; }
-interface MultiValueTagDto { tagName?: string; values?: string[]; }
 // RestfulContactOverviewV1 (POST /v1/contacts/similar).
 interface SimilarContactDto {
   id: string; name?: string; firstName?: string; company?: string;
@@ -388,33 +384,6 @@ export class ContactsService {
       map((rows) => (rows ?? []).filter((t) => t.name).map((t) => ({ id: t.id, name: t.name!, value: t.tagValue ?? '' }))),
       catchError(() => of([])),
     );
-  }
-
-  private tagTemplates$?: Observable<string[]>;
-
-  /** The configured contact-label templates (option group address.tags). Cached app-wide. */
-  tagTemplates(): Observable<string[]> {
-    this.tagTemplates$ ??= this.http.get<{ value?: string }[]>(TAG_TEMPLATES_V7).pipe(
-      map((rows) => [...new Set((rows ?? []).map((o) => (o.value ?? '').trim()).filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b))),
-      catchError(() => of([])),
-      shareReplay(1),
-    );
-    return this.tagTemplates$;
-  }
-
-  private multiValueTags$?: Observable<MultiValueTagDef[]>;
-
-  /** The configured list-label ("multi-value") definitions for contacts. Cached app-wide. */
-  multiValueTags(): Observable<MultiValueTagDef[]> {
-    this.multiValueTags$ ??= this.http.get<MultiValueTagDto[]>(MV_TAGS_V7).pipe(
-      map((rows) => (rows ?? [])
-        .filter((t) => t.tagName)
-        .map((t) => ({ tagName: t.tagName!, values: (t.values ?? []).filter(Boolean) }))),
-      catchError(() => of([])),
-      shareReplay(1),
-    );
-    return this.multiValueTags$;
   }
 
   /**

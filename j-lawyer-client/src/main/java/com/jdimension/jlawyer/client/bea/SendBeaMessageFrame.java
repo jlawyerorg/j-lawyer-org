@@ -689,7 +689,6 @@ import com.jdimension.jlawyer.client.utils.TableUtils;
 import com.jdimension.jlawyer.client.utils.ThreadUtils;
 import com.jdimension.jlawyer.email.EmailTemplate;
 import com.jdimension.jlawyer.persistence.AddressBean;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
@@ -950,10 +949,7 @@ public class SendBeaMessageFrame extends javax.swing.JFrame implements SendCommu
 
         DefaultComboBoxModel dm = new DefaultComboBoxModel();
         dm.addElement("");
-        ArrayList<String> allTags = new ArrayList<>();
-        for (AppOptionGroupBean tag : settings.getDocumentTagDtos()) {
-            allTags.add(tag.getValue());
-        }
+        List<String> allTags = settings.getDocumentTags().getSimpleTagNames();
         Collections.sort(allTags);
         for (String s : allTags) {
             dm.addElement(s);

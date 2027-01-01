@@ -676,7 +676,6 @@ import com.jdimension.jlawyer.client.utils.DesktopDateEntry;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.client.utils.StringUtils;
 import com.jdimension.jlawyer.client.utils.TableUtils;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.MailboxSetup;
 import com.jdimension.jlawyer.security.CryptoProvider;
@@ -764,10 +763,9 @@ public class MailboxSetupDialog extends javax.swing.JDialog {
 
         ComponentUtils.autoSizeColumns(tblMailboxes);
 
-        AppOptionGroupBean[] allDocTags = settings.getDocumentTagDtos();
-        for (AppOptionGroupBean aog : allDocTags) {
-            availableDocumentTags.add(aog.getValue());
-        }
+        List<String> tagNames = settings.getDocumentTags().getSimpleTagNames();
+        StringUtils.sortIgnoreCase(tagNames);
+        availableDocumentTags.addAll(tagNames);
 
         this.buildScanTagsPopup(availableDocumentTags, new String[0]);
     }

@@ -676,6 +676,7 @@ import com.jdimension.jlawyer.services.SearchServiceLocal;
 import com.jdimension.jlawyer.services.SecurityServiceLocal;
 import com.jdimension.jlawyer.services.SingletonServiceLocal;
 import com.jdimension.jlawyer.services.SystemManagementLocal;
+import com.jdimension.jlawyer.services.TaggingServiceLocal;
 import com.jdimension.jlawyer.services.TimesheetServiceLocal;
 import java.util.HashMap;
 import java.util.Map;
@@ -733,6 +734,10 @@ public class ToolServices {
 
     public SystemManagementLocal system() throws Exception {
         return lookup("SystemManagement", SystemManagementLocal.class);
+    }
+
+    public TaggingServiceLocal tagging() throws Exception {
+        return lookup("TaggingService", TaggingServiceLocal.class);
     }
 
     public FormsServiceLocal forms() throws Exception {

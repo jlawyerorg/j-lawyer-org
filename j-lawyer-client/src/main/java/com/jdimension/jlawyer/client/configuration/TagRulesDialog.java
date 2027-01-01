@@ -663,20 +663,17 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.client.configuration;
 
+import java.util.Set;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.utils.CaseInsensitiveStringComparator;
 import com.jdimension.jlawyer.client.utils.ComponentUtils;
 import com.jdimension.jlawyer.client.utils.TableUtils;
-import com.jdimension.jlawyer.client.settings.ClientSettings;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.DocumentTagRule;
 import com.jdimension.jlawyer.persistence.DocumentTagRuleCondition;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.services.SystemManagementRemote;
 import java.awt.Component;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import javax.swing.BoxLayout;
 import javax.swing.JOptionPane;
@@ -1086,8 +1083,8 @@ public class TagRulesDialog extends javax.swing.JDialog {
         if (row >= 0) {
 
             // validate multi-value tags have a value specified
-            HashMap<String, AppOptionGroupBean[]> docMvTagDefs = ClientSettings.getInstance().getDocumentMvTagDefs();
-            if (docMvTagDefs != null && !this.txtTags.getText().trim().isEmpty()) {
+            Set<String> listTagNames = ClientSettings.getInstance().getDocumentTags().getListTagNames();
+            if (!this.txtTags.getText().trim().isEmpty()) {
                 for (String tagEntry : this.txtTags.getText().split(",")) {
                     tagEntry = tagEntry.trim();
                     if (tagEntry.isEmpty()) {
@@ -1098,8 +1095,7 @@ public class TagRulesDialog extends javax.swing.JDialog {
                     if (eqIdx > 0) {
                         tagName = tagEntry.substring(0, eqIdx).trim();
                     }
-                    String groupKey = OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX + tagName;
-                    if (docMvTagDefs.containsKey(groupKey) && eqIdx < 0) {
+                    if (listTagNames.contains(tagName) && eqIdx < 0) {
                         JOptionPane.showMessageDialog(this, "'" + tagName + "' ist ein Listenetikett. Bitte einen Wert angeben (z.B. " + tagName + "=Wert).", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
                         return;
                     }

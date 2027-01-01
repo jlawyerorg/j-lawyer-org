@@ -66,6 +66,8 @@
     <class>com.jdimension.jlawyer.persistence.DocumentNameTemplate</class>
     <class>com.jdimension.jlawyer.persistence.DocumentTagRule</class>
     <class>com.jdimension.jlawyer.persistence.DocumentTagRuleCondition</class>
+    <class>com.jdimension.jlawyer.persistence.TagDefinition</class>
+    <class>com.jdimension.jlawyer.persistence.TagDefinitionValue</class>
     <class>com.jdimension.jlawyer.persistence.BankStatementsCSVConfig</class>
     <class>com.jdimension.jlawyer.persistence.TransactionLog</class>
     <class>com.jdimension.jlawyer.persistence.AssistantReplacement</class>

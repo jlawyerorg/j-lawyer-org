@@ -665,7 +665,12 @@ package org.jlawyer.io.rest.v8;
 import org.jlawyer.io.rest.tools.RestErrorResponses;
 
 import com.jdimension.jlawyer.persistence.ContactRelationType;
+import com.jdimension.jlawyer.persistence.TagDefinition;
+import com.jdimension.jlawyer.persistence.TagDefinitionValue;
+import com.jdimension.jlawyer.services.InvalidRequestException;
+import com.jdimension.jlawyer.services.ResourceNotFoundException;
 import com.jdimension.jlawyer.services.SystemManagementLocal;
+import com.jdimension.jlawyer.services.TaggingServiceLocal;
 import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.security.RolesAllowed;
@@ -678,12 +683,15 @@ import javax.ws.rs.GET;
 import javax.ws.rs.POST;
 import javax.ws.rs.PUT;
 import javax.ws.rs.Path;
+import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 import javax.ws.rs.QueryParam;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import org.jboss.logging.Logger;
 import org.jlawyer.io.rest.v8.pojo.RestfulContactRelationTypeV8;
+import org.jlawyer.io.rest.v8.pojo.RestfulTagDefinitionV8;
+import org.jlawyer.io.rest.v8.pojo.RestfulTagValueV8;
 
 /**
  * v8 configuration endpoint for administrable master data that did not exist in v7 — currently the
@@ -709,6 +717,7 @@ public class ConfigurationEndpointV8 implements ConfigurationEndpointLocalV8 {
     private static final Logger log = Logger.getLogger(ConfigurationEndpointV8.class.getName());
 
     private static final String LOOKUP_SYSMAN = "java:global/j-lawyer-server/j-lawyer-server-ejb/SystemManagement!com.jdimension.jlawyer.services.SystemManagementLocal";
+    private static final String LOOKUP_TAGGING = "java:global/j-lawyer-server/j-lawyer-server-ejb/TaggingService!com.jdimension.jlawyer.services.TaggingServiceLocal";
 
     /**
      * Returns the catalogue of contact relationship types (Beziehungstypen), ordered by category
@@ -877,6 +886,294 @@ public class ConfigurationEndpointV8 implements ConfigurationEndpointLocalV8 {
             log.error("can not delete contact relation type " + (relationType == null ? null : relationType.getName()), ex);
             return RestErrorResponses.serverError(ex);
         }
+    }
+
+    /**
+     * Returns the tags (Etiketten) that can be assigned to an entity type in the order in which they are
+     * to be displayed: list tags (Listenetiketten) first, then simple tags, each in the order set by moving them.
+     *
+     * @param entityType one of {@code case}, {@code document}, {@code address}
+     * @response 400 Unknown entity type
+     * @response 401 User not authorized
+     * @response 403 User not authenticated
+     */
+    @Override
+    @Path("/tags/{entityType}")
+    @GET
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @io.swagger.annotations.ApiOperation(value = "Returns the tag definitions of an entity type in display order.", response = RestfulTagDefinitionV8.class, responseContainer = "List")
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 400, message = "Bad Request")})
+    public Response getTagDefinitions(@PathParam("entityType") String entityType) {
+        try {
+            List<RestfulTagDefinitionV8> result = new ArrayList<>();
+            for (TagDefinition t : tagging().getTagDefinitions(entityType)) {
+                result.add(RestfulTagDefinitionV8.fromTagDefinition(t));
+            }
+            return Response.ok(result).build();
+        } catch (Exception ex) {
+            log.error("can not process tag definitions for " + entityType, ex);
+            return RestErrorResponses.fromException(ex);
+        }
+    }
+
+    /**
+     * Creates a tag. ID and values supplied by the caller are ignored. The tag is placed after all tags
+     * of its kind.
+     *
+     * @param entityType one of {@code case}, {@code document}, {@code address}
+     * @param tag the tag to create
+     * @response 400 Unknown entity type, or invalid or already used name, or invalid color
+     * @response 401 User not authorized
+     * @response 403 User not authenticated
+     */
+    @Override
+    @Path("/tags/{entityType}")
+    @POST
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @RolesAllowed({"createOptionGroupRole"})
+    @io.swagger.annotations.ApiOperation(value = "Creates a tag definition.", response = RestfulTagDefinitionV8.class)
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 400, message = "Bad Request")})
+    public Response createTagDefinition(@PathParam("entityType") String entityType, @io.swagger.annotations.ApiParam RestfulTagDefinitionV8 tag) {
+        try {
+            requireBody(tag);
+            TagDefinition created = tagging().createTagDefinition(entityType, tag.getName(), tag.isListTag(), RestfulTagDefinitionV8.parseColor(tag.getColor()));
+            return Response.ok(RestfulTagDefinitionV8.fromTagDefinition(created)).build();
+        } catch (Exception ex) {
+            log.error("can not process tag definitions for " + entityType, ex);
+            return RestErrorResponses.fromException(ex);
+        }
+    }
+
+    /**
+     * Changes name and color of a tag. A missing name keeps the current one, a missing color removes it.
+     * Kind, position and values are not changed.
+     *
+     * @param entityType one of {@code case}, {@code document}, {@code address}
+     * @param id ID of the tag
+     * @param updateAssigned true to change the tags already assigned as well (default false); requires
+     * administrator permission
+     * @param tag the new attributes
+     * @response 400 Unknown entity type, or invalid or already used name, or invalid color
+     * @response 404 No such tag
+     * @response 401 User not authorized
+     * @response 403 User not authenticated
+     */
+    @Override
+    @Path("/tags/{entityType}/{id}")
+    @PUT
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @RolesAllowed({"createOptionGroupRole"})
+    @io.swagger.annotations.ApiOperation(value = "Changes name and color of a tag definition.", response = RestfulTagDefinitionV8.class)
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 400, message = "Bad Request"), @io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
+    public Response updateTagDefinition(@PathParam("entityType") String entityType, @PathParam("id") String id, @QueryParam("updateAssigned") @DefaultValue("false") boolean updateAssigned, @io.swagger.annotations.ApiParam RestfulTagDefinitionV8 tag) {
+        try {
+            requireBody(tag);
+            TaggingServiceLocal tagging = tagging();
+            TagDefinition stored = findTag(tagging, entityType, id);
+            TagDefinition changed = new TagDefinition();
+            changed.setId(stored.getId());
+            changed.setName(tag.getName());
+            changed.setColor(RestfulTagDefinitionV8.parseColor(tag.getColor()));
+            return Response.ok(RestfulTagDefinitionV8.fromTagDefinition(tagging.updateTagDefinition(changed, updateAssigned))).build();
+        } catch (Exception ex) {
+            log.error("can not process tag definitions for " + entityType, ex);
+            return RestErrorResponses.fromException(ex);
+        }
+    }
+
+    /**
+     * Moves a tag one position up or down among the tags of its kind and returns all tags of the entity
+     * type in the new order. A tag that is at the end already stays there.
+     *
+     * @param entityType one of {@code case}, {@code document}, {@code address}
+     * @param id ID of the tag
+     * @param direction {@code up} (towards the beginning) or {@code down}
+     * @response 400 Unknown entity type or direction
+     * @response 404 No such tag
+     * @response 401 User not authorized
+     * @response 403 User not authenticated
+     */
+    @Override
+    @Path("/tags/{entityType}/{id}/move")
+    @POST
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @RolesAllowed({"createOptionGroupRole"})
+    @io.swagger.annotations.ApiOperation(value = "Moves a tag definition one position up or down.", response = RestfulTagDefinitionV8.class, responseContainer = "List")
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 400, message = "Bad Request"), @io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
+    public Response moveTagDefinition(@PathParam("entityType") String entityType, @PathParam("id") String id, @QueryParam("direction") String direction) {
+        try {
+            boolean up = "up".equals(direction);
+            if (!up && !"down".equals(direction)) {
+                throw new InvalidRequestException("Ungültige Richtung: " + direction + ". Erwartet wird up oder down.");
+            }
+            TaggingServiceLocal tagging = tagging();
+            tagging.moveTagDefinition(findTag(tagging, entityType, id).getId(), up);
+            return this.getTagDefinitions(entityType);
+        } catch (Exception ex) {
+            log.error("can not process tag definitions for " + entityType, ex);
+            return RestErrorResponses.fromException(ex);
+        }
+    }
+
+    /**
+     * Deletes a tag and its values.
+     *
+     * @param entityType one of {@code case}, {@code document}, {@code address}
+     * @param id ID of the tag
+     * @param updateAssigned true to change the tags already assigned as well (default false); requires
+     * administrator permission
+     * @response 400 Unknown entity type
+     * @response 404 No such tag
+     * @response 401 User not authorized
+     * @response 403 User not authenticated
+     */
+    @Override
+    @Path("/tags/{entityType}/{id}")
+    @DELETE
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @RolesAllowed({"deleteOptionGroupRole"})
+    @io.swagger.annotations.ApiOperation(value = "Deletes a tag definition.")
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 400, message = "Bad Request"), @io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
+    public Response deleteTagDefinition(@PathParam("entityType") String entityType, @PathParam("id") String id, @QueryParam("updateAssigned") @DefaultValue("false") boolean updateAssigned) {
+        try {
+            TaggingServiceLocal tagging = tagging();
+            tagging.removeTagDefinition(findTag(tagging, entityType, id).getId(), updateAssigned);
+            return Response.ok().build();
+        } catch (Exception ex) {
+            log.error("can not process tag definitions for " + entityType, ex);
+            return RestErrorResponses.fromException(ex);
+        }
+    }
+
+    /**
+     * Adds a value to a list tag. An ID supplied by the caller is ignored.
+     *
+     * @param entityType one of {@code case}, {@code document}, {@code address}
+     * @param id ID of the list tag
+     * @param value the value to add
+     * @response 400 Unknown entity type, no list tag, invalid or already existing value, or invalid color
+     * @response 404 No such tag
+     * @response 401 User not authorized
+     * @response 403 User not authenticated
+     */
+    @Override
+    @Path("/tags/{entityType}/{id}/values")
+    @POST
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @RolesAllowed({"createOptionGroupRole"})
+    @io.swagger.annotations.ApiOperation(value = "Adds a value to a list tag.", response = RestfulTagValueV8.class)
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 400, message = "Bad Request"), @io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
+    public Response createTagValue(@PathParam("entityType") String entityType, @PathParam("id") String id, @io.swagger.annotations.ApiParam RestfulTagValueV8 value) {
+        try {
+            requireBody(value);
+            TaggingServiceLocal tagging = tagging();
+            TagDefinition stored = findTag(tagging, entityType, id);
+            TagDefinitionValue created = tagging.addTagValue(stored.getId(), value.getValue(), RestfulTagDefinitionV8.parseColor(value.getColor()));
+            return Response.ok(RestfulTagValueV8.fromTagDefinitionValue(created)).build();
+        } catch (Exception ex) {
+            log.error("can not process tag definitions for " + entityType, ex);
+            return RestErrorResponses.fromException(ex);
+        }
+    }
+
+    /**
+     * Changes text and color of a value of a list tag. A missing text keeps the current one, a missing color
+     * removes it.
+     *
+     * @param entityType one of {@code case}, {@code document}, {@code address}
+     * @param id ID of the list tag
+     * @param valueId ID of the value
+     * @param updateAssigned true to change the tags already assigned as well (default false); requires
+     * administrator permission
+     * @param value the new attributes
+     * @response 400 Unknown entity type, invalid or already existing value, or invalid color
+     * @response 404 No such tag or value
+     * @response 401 User not authorized
+     * @response 403 User not authenticated
+     */
+    @Override
+    @Path("/tags/{entityType}/{id}/values/{valueId}")
+    @PUT
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @RolesAllowed({"createOptionGroupRole"})
+    @io.swagger.annotations.ApiOperation(value = "Changes text and color of a value of a list tag.", response = RestfulTagValueV8.class)
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 400, message = "Bad Request"), @io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
+    public Response updateTagValue(@PathParam("entityType") String entityType, @PathParam("id") String id, @PathParam("valueId") String valueId, @QueryParam("updateAssigned") @DefaultValue("false") boolean updateAssigned, @io.swagger.annotations.ApiParam RestfulTagValueV8 value) {
+        try {
+            requireBody(value);
+            TaggingServiceLocal tagging = tagging();
+            TagDefinitionValue changed = new TagDefinitionValue();
+            changed.setId(findTagValue(tagging, entityType, id, valueId).getId());
+            changed.setValue(value.getValue());
+            changed.setColor(RestfulTagDefinitionV8.parseColor(value.getColor()));
+            return Response.ok(RestfulTagValueV8.fromTagDefinitionValue(tagging.updateTagValue(changed, updateAssigned))).build();
+        } catch (Exception ex) {
+            log.error("can not process tag definitions for " + entityType, ex);
+            return RestErrorResponses.fromException(ex);
+        }
+    }
+
+    /**
+     * Deletes a value of a list tag.
+     *
+     * @param entityType one of {@code case}, {@code document}, {@code address}
+     * @param id ID of the list tag
+     * @param valueId ID of the value
+     * @param updateAssigned true to change the tags already assigned as well (default false); requires
+     * administrator permission
+     * @response 400 Unknown entity type
+     * @response 404 No such tag or value
+     * @response 401 User not authorized
+     * @response 403 User not authenticated
+     */
+    @Override
+    @Path("/tags/{entityType}/{id}/values/{valueId}")
+    @DELETE
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @RolesAllowed({"deleteOptionGroupRole"})
+    @io.swagger.annotations.ApiOperation(value = "Deletes a value of a list tag.")
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 400, message = "Bad Request"), @io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
+    public Response deleteTagValue(@PathParam("entityType") String entityType, @PathParam("id") String id, @PathParam("valueId") String valueId, @QueryParam("updateAssigned") @DefaultValue("false") boolean updateAssigned) {
+        try {
+            TaggingServiceLocal tagging = tagging();
+            tagging.removeTagValue(findTagValue(tagging, entityType, id, valueId).getId(), updateAssigned);
+            return Response.ok().build();
+        } catch (Exception ex) {
+            log.error("can not process tag definitions for " + entityType, ex);
+            return RestErrorResponses.fromException(ex);
+        }
+    }
+
+    private static TaggingServiceLocal tagging() throws Exception {
+        return (TaggingServiceLocal) new InitialContext().lookup(LOOKUP_TAGGING);
+    }
+
+    private static void requireBody(Object body) throws InvalidRequestException {
+        if (body == null) {
+            throw new InvalidRequestException("Request body is required");
+        }
+    }
+
+    private static TagDefinition findTag(TaggingServiceLocal tagging, String entityType, String id) throws Exception {
+        for (TagDefinition t : tagging.getTagDefinitions(entityType)) {
+            if (t.getId().equals(id)) {
+                return t;
+            }
+        }
+        throw new ResourceNotFoundException("Das Etikett existiert nicht (mehr).");
+    }
+
+    private static TagDefinitionValue findTagValue(TaggingServiceLocal tagging, String entityType, String id, String valueId) throws Exception {
+        for (TagDefinitionValue v : findTag(tagging, entityType, id).getValues()) {
+            if (v.getId().equals(valueId)) {
+                return v;
+            }
+        }
+        throw new ResourceNotFoundException("Der Wert existiert nicht (mehr).");
     }
 
     /**

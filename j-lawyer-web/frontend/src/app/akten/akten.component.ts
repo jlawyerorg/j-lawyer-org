@@ -42,10 +42,12 @@ import { CalendarService } from '../calendar/calendar.service';
 import { CalendarEvent, CalendarEventType, CaseRef, EventDraft, LinkedDocument } from '../calendar/calendar.models';
 import { LINKED_DOCS_TOOLTIP_MAX, linkedDocsTooltip } from '../calendar/linked-documents.util';
 import { AuthService } from '../core/auth/auth.service';
+import { ConfiguredTags, TagDefinition } from '../shared/tag-definition.models';
+import { TagDefinitionService } from '../shared/tag-definition.service';
 import {
   AccountEntry, AccountEntryWrite, CaseDetail, CaseDocument, CaseGroup, CaseHistoryEntry, CaseInvoice, CaseLink, CaseMessage,
   CaseOverview, CasePayment, CaseTag, CaseTimesheet, CaseWrite, CORRESPONDENT_IN, CORRESPONDENT_OUT, docDisplayTitle, DocFolder, DocSortKey, DueDate, InvoicePool, InvoiceType, InvoiceWrite,
-  MultiValueTagDef, Party, PartyRelation, PartyRelationLine, PartyUpdate, PaymentWrite, PositionWrite, TimesheetPosition, TimesheetWrite,
+  Party, PartyRelation, PartyRelationLine, PartyUpdate, PaymentWrite, PositionWrite, TimesheetPosition, TimesheetWrite,
 } from './case.models';
 
 /** A document list row with its position in the parent/attachment hierarchy. */
@@ -237,23 +239,23 @@ interface TimesheetView extends CaseTimesheet {
                       <p class="muted">{{ 'akten.loading' | transloco }}</p>
                     } @else {
                       <div class="chips">
-                        @for (def of multiTagDefs(); track def.tagName) {
-                          <span class="chip list-chip">
-                            <span class="lc-name">{{ def.tagName }}</span>
+                        @for (def of tagDefs().listTags; track def.id) {
+                          <span class="chip list-chip" [style]="tagDefs().style(def.name, multiTagValue(def))">
+                            <span class="lc-name">{{ def.name }}</span>
                             <select #mtSel class="lc-select" (change)="setMultiTag(def, mtSel.value)">
                               <option value="" [selected]="!multiTagValue(def)">—</option>
-                              @for (v of def.values; track v) {
-                                <option [value]="v" [selected]="multiTagValue(def) === v">{{ v }}</option>
+                              @for (v of def.values; track v.id) {
+                                <option [value]="v.value" [selected]="multiTagValue(def) === v.value">{{ v.value }}</option>
                               }
                             </select>
                           </span>
                         }
                         @for (t of singleTags(); track t.id) {
-                          <span class="chip removable">{{ t.name }}
+                          <span class="chip removable" [style]="tagDefs().style(t.name)">{{ t.name }}
                             <button type="button" class="chip-x" (click)="removeTag(t)" [title]="'akten.tag.remove' | transloco">✕</button>
                           </span>
                         }
-                        @if (!singleTags().length && !multiTagDefs().length) {
+                        @if (!singleTags().length && !tagDefs().listTags.length) {
                           <span class="muted">{{ 'akten.noTags' | transloco }}</span>
                         }
                       </div>
@@ -598,7 +600,7 @@ interface TimesheetView extends CaseTimesheet {
                           </span>
                           @if (doc.tags.length || doc.keywords.length) {
                             <span class="dtags">
-                              @for (t of doc.tags; track t) { <span class="dtag">{{ doc.tagValues[t] ? t + ': ' + doc.tagValues[t] : t }}</span> }
+                              @for (t of docTags(doc); track t.name) { <span class="dtag" [style]="docTagDefs().style(t.name, t.value)">{{ t.value ? t.name + ': ' + t.value : t.name }}</span> }
                               @for (k of doc.keywords; track k) { <span class="dkw">{{ k }}</span> }
                             </span>
                           }
@@ -1322,6 +1324,7 @@ export class AktenComponent {
   protected readonly cases = inject(CasesService);
   protected readonly pins = inject(PinsService);
   private readonly documents = inject(DocumentContentService);
+  private readonly tagDefinitions = inject(TagDefinitionService);
   private readonly calendar = inject(CalendarService);
   private readonly transloco = inject(TranslocoService);
   private readonly auth = inject(AuthService);
@@ -1540,11 +1543,11 @@ export class AktenComponent {
   /** Id of the due date currently being deleted, or null. */
   protected readonly dueDeleting = signal<string | null>(null);
 
-  // Authorized groups + tags editing state (loaded lazily; all-groups/tag-templates cached in the service).
+  // Authorized groups + tags editing state (loaded lazily; all-groups/label definitions cached in the service).
   protected readonly allGroups = signal<CaseGroup[]>([]);
-  protected readonly tagTemplates = signal<string[]>([]);
-  /** Configured list-tag ("multi-value") definitions, shown as label + dropdown. */
-  protected readonly multiTagDefs = signal<MultiValueTagDef[]>([]);
+  /** The labels that can be assigned to cases and to documents. */
+  protected readonly tagDefs = signal(new ConfiguredTags([]));
+  protected readonly docTagDefs = signal(new ConfiguredTags([]));
   /** New instant-message composer text. */
   protected readonly messageDraft = signal('');
   /** The current user's login name (message sender / own-bubble detection). */
@@ -1567,10 +1570,10 @@ export class AktenComponent {
       this.wideQuery.addEventListener('change', onChange);
       inject(DestroyRef).onDestroy(() => this.wideQuery?.removeEventListener('change', onChange));
     }
-    // Editing lookups (cached app-wide in the service): all groups + tag templates + list-tags.
+    // Editing lookups (cached app-wide in the service): all groups + label definitions.
     this.cases.allGroups().subscribe((g) => this.allGroups.set(g));
-    this.cases.tagTemplates().subscribe((t) => this.tagTemplates.set(t));
-    this.cases.multiValueTags().subscribe((m) => this.multiTagDefs.set(m));
+    this.tagDefinitions.configured('case').subscribe((d) => this.tagDefs.set(d));
+    this.tagDefinitions.configured('document').subscribe((d) => this.docTagDefs.set(d));
     // Invoice types + number-range pools for the invoice editor (cached app-wide in the service).
     this.cases.invoiceTypes().subscribe((t) => this.invoiceTypes.set(t));
     this.cases.invoicePools().subscribe((p) => this.invoicePools.set(p));
@@ -2463,27 +2466,26 @@ export class AktenComponent {
 
   // ----- Etiketten (case tags) -----
 
-  /** Names that are list (multi-value) tags — handled by the dropdowns, not the plain chips. */
-  private multiTagNames(): Set<string> {
-    return new Set(this.multiTagDefs().map((d) => d.tagName));
-  }
-
-  /** Plain single-value labels on the case (excludes list-tag values, which get dropdowns). */
+  /** Plain single-value labels on the case in display order (excludes list tags, which get dropdowns). */
   protected singleTags(): CaseTag[] {
-    const multi = this.multiTagNames();
-    return (this.caseTags() ?? []).filter((t) => !multi.has(t.name));
+    const defs = this.tagDefs();
+    return defs.sorted((this.caseTags() ?? []).filter((t) => !defs.isListTag(t.name)));
   }
 
-  /** Single-value tag templates not yet applied (for the add dropdown; excludes list-tag names). */
+  /** Single-value labels not yet applied (for the add dropdown), in display order. */
   protected availableTags(): string[] {
     const current = new Set((this.caseTags() ?? []).map((t) => t.name));
-    const multi = this.multiTagNames();
-    return this.tagTemplates().filter((t) => !current.has(t) && !multi.has(t));
+    return this.tagDefs().simpleNames.filter((t) => !current.has(t));
+  }
+
+  /** The labels of a document in display order, for its row. */
+  protected docTags(doc: CaseDocument): { name: string; value: string }[] {
+    return this.docTagDefs().sorted(doc.tags.map((name) => ({ name, value: doc.tagValues[name] ?? '' })));
   }
 
   /** The currently selected value of a list tag on this case ('' when unset). */
-  protected multiTagValue(def: MultiValueTagDef): string {
-    return (this.caseTags() ?? []).find((t) => t.name === def.tagName)?.value ?? '';
+  protected multiTagValue(def: TagDefinition): string {
+    return (this.caseTags() ?? []).find((t) => t.name === def.name)?.value ?? '';
   }
 
   /**
@@ -2492,20 +2494,20 @@ export class AktenComponent {
    * dropdown keeps the chosen value (otherwise change detection would snap it back before the
    * server round-trip), then reconciled with the server's tags on completion.
    */
-  protected setMultiTag(def: MultiValueTagDef, value: string): void {
+  protected setMultiTag(def: TagDefinition, value: string): void {
     const id = this.selectedId();
     if (!id) {
       return;
     }
-    const existing = (this.caseTags() ?? []).find((t) => t.name === def.tagName);
+    const existing = (this.caseTags() ?? []).find((t) => t.name === def.name);
     // Optimistic local update: drop any current tag of this name, then add the chosen value.
     this.caseTags.update((tags) => {
-      const rest = (tags ?? []).filter((t) => t.name !== def.tagName);
-      return value ? [...rest, { id: existing?.id ?? 'pending', name: def.tagName, value }] : rest;
+      const rest = (tags ?? []).filter((t) => t.name !== def.name);
+      return value ? [...rest, { id: existing?.id ?? 'pending', name: def.name, value }] : rest;
     });
     const reconcile = () => this.reloadTags(id);
     if (value) {
-      this.cases.addTag(id, def.tagName, value).subscribe({ next: reconcile, error: reconcile });
+      this.cases.addTag(id, def.name, value).subscribe({ next: reconcile, error: reconcile });
     } else if (existing) {
       this.cases.removeTag(existing.id).subscribe({ next: reconcile, error: reconcile });
     }

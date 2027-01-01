@@ -1127,15 +1127,15 @@ public class OdfImporterExporter {
         }
     }
     
-    private void exportConfigurationTagsCase(Table t, Map<String, Integer> columnMap) {
+    private void exportConfigurationTagsCase(Table t, Map<String, Integer> columnMap) throws Exception {
         exportConfigurationTags(t, columnMap, persister.getCaseTags());
     }
     
-    private void exportConfigurationTagsAddress(Table t, Map<String, Integer> columnMap) {
+    private void exportConfigurationTagsAddress(Table t, Map<String, Integer> columnMap) throws Exception {
         exportConfigurationTags(t, columnMap, persister.getAddressTags());
     }
     
-    private void exportConfigurationTagsDocument(Table t, Map<String, Integer> columnMap) {
+    private void exportConfigurationTagsDocument(Table t, Map<String, Integer> columnMap) throws Exception {
         exportConfigurationTags(t, columnMap, persister.getDocumentTags());
     }
     

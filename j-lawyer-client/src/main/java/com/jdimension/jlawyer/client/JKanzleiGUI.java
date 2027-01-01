@@ -663,6 +663,7 @@
  */
 package com.jdimension.jlawyer.client;
 
+import com.jdimension.jlawyer.persistence.TagDefinition;
 import com.jdimension.jlawyer.client.assistant.AiScheduleDialog;
 import com.jdimension.jlawyer.client.bea.BeaAccess;
 import com.jdimension.jlawyer.client.cloud.CloudInstance;
@@ -2779,10 +2780,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     }//GEN-LAST:event_mnuAddressImportActionPerformed
 
     private void mnuArchiveFileTagsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuArchiveFileTagsActionPerformed
-            OptionGroupCaseTagRename ren = new OptionGroupCaseTagRename();
-            OptionGroupConfigurationDialog dlg = new OptionGroupConfigurationDialog(this, ren, true);
-            dlg.setTitle(java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/JKanzleiGUI").getString("dialog.title.casetags"));
-            dlg.setOptionGroup(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS);
+            TagConfigurationDialog dlg = new TagConfigurationDialog(this, true, TagDefinition.ENTITY_CASE, java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/JKanzleiGUI").getString("dialog.title.casetags"));
             FrameUtils.centerDialog(dlg, this);
             dlg.setVisible(true);
 
@@ -2817,10 +2815,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
 
     private void mnuAddressTagsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuAddressTagsActionPerformed
 
-            OptionGroupAddressTagRename ren = new OptionGroupAddressTagRename();
-            OptionGroupConfigurationDialog dlg = new OptionGroupConfigurationDialog(this, ren, true);
-            dlg.setTitle(java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/JKanzleiGUI").getString("dialog.title.addresstags"));
-            dlg.setOptionGroup(OptionConstants.OPTIONGROUP_ADDRESSTAGS);
+            TagConfigurationDialog dlg = new TagConfigurationDialog(this, true, TagDefinition.ENTITY_ADDRESS, java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/JKanzleiGUI").getString("dialog.title.addresstags"));
             FrameUtils.centerDialog(dlg, this);
             dlg.setVisible(true);
             try {
@@ -2906,10 +2901,7 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
 
     private void mnuDocumentTagsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuDocumentTagsActionPerformed
 
-            OptionGroupCaseDocumentTagRename ren = new OptionGroupCaseDocumentTagRename();
-            OptionGroupConfigurationDialog dlg = new OptionGroupConfigurationDialog(this, ren, true);
-            dlg.setTitle("Dokumenten-Etiketten");
-            dlg.setOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
+            TagConfigurationDialog dlg = new TagConfigurationDialog(this, true, TagDefinition.ENTITY_DOCUMENT, "Dokumenten-Etiketten");
             FrameUtils.centerDialog(dlg, this);
             dlg.setVisible(true);
 
@@ -3541,19 +3533,19 @@ public class JKanzleiGUI extends javax.swing.JFrame implements com.jdimension.jl
     }//GEN-LAST:event_mnuTimesheetInputActionPerformed
 
     private void mnuAddressTagsMVActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuAddressTagsMVActionPerformed
-        MultiValueTagConfigurationDialog dlg = new MultiValueTagConfigurationDialog(this, true, OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX, "Adress");
+        MultiValueTagConfigurationDialog dlg = new MultiValueTagConfigurationDialog(this, true, TagDefinition.ENTITY_ADDRESS, "Adress");
         FrameUtils.centerDialog(dlg, this);
         dlg.setVisible(true);
     }//GEN-LAST:event_mnuAddressTagsMVActionPerformed
 
     private void mnuDocumentTagsMVActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuDocumentTagsMVActionPerformed
-        MultiValueTagConfigurationDialog dlg = new MultiValueTagConfigurationDialog(this, true, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX, "Dokument");
+        MultiValueTagConfigurationDialog dlg = new MultiValueTagConfigurationDialog(this, true, TagDefinition.ENTITY_DOCUMENT, "Dokument");
         FrameUtils.centerDialog(dlg, this);
         dlg.setVisible(true);
     }//GEN-LAST:event_mnuDocumentTagsMVActionPerformed
 
     private void mnuArchiveFileTagsMVActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuArchiveFileTagsMVActionPerformed
-        MultiValueTagConfigurationDialog dlg = new MultiValueTagConfigurationDialog(this, true, OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX, "Akten");
+        MultiValueTagConfigurationDialog dlg = new MultiValueTagConfigurationDialog(this, true, TagDefinition.ENTITY_CASE, "Akten");
         FrameUtils.centerDialog(dlg, this);
         dlg.setVisible(true);
     }//GEN-LAST:event_mnuArchiveFileTagsMVActionPerformed

@@ -667,7 +667,6 @@ import com.jdimension.jlawyer.documents.DocumentKeywords;
 import com.jdimension.jlawyer.documents.ServerTemplatesUtil;
 import com.jdimension.jlawyer.email.CommonMailUtils;
 import com.jdimension.jlawyer.email.FolderMatch;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
@@ -675,7 +674,7 @@ import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.DocumentNameTemplate;
 import com.jdimension.jlawyer.persistence.DocumentTagsBean;
 import com.jdimension.jlawyer.persistence.MailboxSetup;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
+import com.jdimension.jlawyer.persistence.TagDefinition;
 import com.jdimension.jlawyer.server.utils.ServerFileUtils;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
 import com.jdimension.jlawyer.services.DocumentMetadata;
@@ -1190,15 +1189,13 @@ public class MailTools implements ServerToolHandler {
         List<String> tagNames = new ArrayList<>();
         String tagsArg = stringArg(args, "tags");
         if (tagsArg != null && !tagsArg.trim().isEmpty()) {
-            SystemManagementLocal sys = ctx.getServices().system();
-            AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
-            HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+            List<TagDefinition> tagDefinitions = ctx.getServices().tagging().getTagDefinitions(TagDefinition.ENTITY_DOCUMENT);
             for (String tagName : tagsArg.split(",")) {
                 tagName = tagName.trim();
                 if (tagName.isEmpty()) {
                     continue;
                 }
-                String validationError = validateTag(tagName, null, boolTags, mvGroups, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+                String validationError = TagToolSupport.validate(tagName, null, tagDefinitions);
                 if (validationError != null) {
                     return validationError;
                 }
@@ -1598,15 +1595,13 @@ public class MailTools implements ServerToolHandler {
         tagNames.add(DRAFT_TAG);
         String tagsArg = trimmedArg(args, "tags");
         if (tagsArg != null) {
-            SystemManagementLocal sys = ctx.getServices().system();
-            AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
-            HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+            List<TagDefinition> tagDefinitions = ctx.getServices().tagging().getTagDefinitions(TagDefinition.ENTITY_DOCUMENT);
             for (String tagName : tagsArg.split(",")) {
                 tagName = tagName.trim();
                 if (tagName.isEmpty() || tagNames.contains(tagName)) {
                     continue;
                 }
-                String validationError = validateTag(tagName, null, boolTags, mvGroups, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+                String validationError = TagToolSupport.validate(tagName, null, tagDefinitions);
                 if (validationError != null) {
                     return validationError;
                 }
@@ -1831,104 +1826,6 @@ public class MailTools implements ServerToolHandler {
     // =========================================================================
     // Tags
     // =========================================================================
-
-    private static String buildTagListJson(AppOptionGroupBean[] boolTags, HashMap<String, AppOptionGroupBean[]> mvGroups, String mvPrefix) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("{\"booleanTags\": [");
-        if (boolTags != null) {
-            for (int i = 0; i < boolTags.length; i++) {
-                if (i > 0) {
-                    sb.append(", ");
-                }
-                sb.append("\"").append(ToolJson.escapeJson(boolTags[i].getValue())).append("\"");
-            }
-        }
-        sb.append("], \"multiValueTags\": [");
-        if (mvGroups != null) {
-            boolean first = true;
-            for (Map.Entry<String, AppOptionGroupBean[]> entry : mvGroups.entrySet()) {
-                if (!first) {
-                    sb.append(", ");
-                }
-                first = false;
-                String tagName = entry.getKey().substring(mvPrefix.length());
-                sb.append("{\"name\": \"").append(ToolJson.escapeJson(tagName)).append("\"");
-                sb.append(", \"values\": [");
-                AppOptionGroupBean[] vals = entry.getValue();
-                if (vals != null) {
-                    for (int i = 0; i < vals.length; i++) {
-                        if (i > 0) {
-                            sb.append(", ");
-                        }
-                        sb.append("\"").append(ToolJson.escapeJson(vals[i].getValue())).append("\"");
-                    }
-                }
-                sb.append("]}");
-            }
-        }
-        sb.append("]}");
-        return sb.toString();
-    }
-
-    static String validateTag(String tagName, String tagValue, AppOptionGroupBean[] boolTags,
-            HashMap<String, AppOptionGroupBean[]> mvGroups, String mvPrefix) {
-        // Check if it's a boolean tag
-        if (boolTags != null) {
-            for (AppOptionGroupBean b : boolTags) {
-                if (tagName.equals(b.getValue())) {
-                    if (tagValue != null && !tagValue.trim().isEmpty()) {
-                        return "{\"error\": \"Etikett '" + ToolJson.escapeJson(tagName)
-                                + "' ist ein einfaches Etikett und akzeptiert keinen Wert (tagValue). tagValue weglassen oder null setzen.\"}";
-                    }
-                    return null;
-                }
-            }
-        }
-
-        // Check if it's a multivalue tag
-        if (mvGroups != null) {
-            String mvKey = mvPrefix + tagName;
-            AppOptionGroupBean[] allowedVals = mvGroups.get(mvKey);
-            if (allowedVals != null) {
-                if (tagValue == null || tagValue.trim().isEmpty()) {
-                    StringBuilder sb = new StringBuilder();
-                    sb.append("{\"error\": \"Etikett '").append(ToolJson.escapeJson(tagName));
-                    sb.append("' ist ein Mehrwert-Etikett und benötigt einen tagValue.\", \"allowedValues\": [");
-                    for (int i = 0; i < allowedVals.length; i++) {
-                        if (i > 0) {
-                            sb.append(", ");
-                        }
-                        sb.append("\"").append(ToolJson.escapeJson(allowedVals[i].getValue())).append("\"");
-                    }
-                    sb.append("]}");
-                    return sb.toString();
-                }
-                for (AppOptionGroupBean v : allowedVals) {
-                    if (tagValue.trim().equals(v.getValue())) {
-                        return null;
-                    }
-                }
-                // tagValue not in allowed values
-                StringBuilder sb = new StringBuilder();
-                sb.append("{\"error\": \"Wert '").append(ToolJson.escapeJson(tagValue.trim()));
-                sb.append("' ist nicht erlaubt für Etikett '").append(ToolJson.escapeJson(tagName));
-                sb.append("'.\", \"allowedValues\": [");
-                for (int i = 0; i < allowedVals.length; i++) {
-                    if (i > 0) {
-                        sb.append(", ");
-                    }
-                    sb.append("\"").append(ToolJson.escapeJson(allowedVals[i].getValue())).append("\"");
-                }
-                sb.append("]}");
-                return sb.toString();
-            }
-        }
-
-        // Tag name not found at all - return available tags
-        String availableTags = buildTagListJson(boolTags, mvGroups, mvPrefix);
-        return "{\"error\": \"Etikett '" + ToolJson.escapeJson(tagName)
-                + "' existiert nicht.\", \"availableTags\": " + availableTags + "}";
-    }
 
     // =========================================================================
     // Mailboxes

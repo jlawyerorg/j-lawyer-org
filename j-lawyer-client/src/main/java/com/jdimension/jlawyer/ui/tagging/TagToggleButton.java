@@ -663,10 +663,12 @@
  */
 package com.jdimension.jlawyer.ui.tagging;
 
+import java.awt.Color;
 import java.awt.Font;
 import java.awt.event.ItemEvent;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Objects;
 import javax.swing.ImageIcon;
 import javax.swing.JToggleButton;
 import themes.colors.DefaultColorTheme;
@@ -676,6 +678,11 @@ import themes.colors.DefaultColorTheme;
  * @author jens
  */
 public class TagToggleButton extends JToggleButton {
+
+    private static final String DEFAULT_STYLE = "borderWidth: 2; pressedBackground: rgb(102, 102, 102); selectedBackground: rgb(151, 191, 13); selectedForeground: rgb(0, 0, 0); foreground: rgb(102, 102, 102)";
+
+    private Color tagColor = null;
+    private ImageIcon coloredSelectedIcon = null;
     
     protected ImageIcon selectedIcon=new javax.swing.ImageIcon(getClass().getResource("/icons/baseline_done_black_48dp.png"));
     protected ImageIcon unselectedIcon=new javax.swing.ImageIcon(getClass().getResource("/icons/baseline_undone_black_48dp.png"));
@@ -695,24 +702,80 @@ public class TagToggleButton extends JToggleButton {
         putClientProperty("ToggleButton.borderWidth", "12");
         putClientProperty("JButton.foreGround", DefaultColorTheme.COLOR_DARK_GREY);
 
-        putClientProperty("FlatLaf.style", "borderWidth: 2; pressedBackground: rgb(102, 102, 102); selectedBackground: rgb(151, 191, 13); selectedForeground: rgb(0, 0, 0); foreground: rgb(102, 102, 102)");
+        putClientProperty("FlatLaf.style", DEFAULT_STYLE);
 
         setIcon(unselectedIcon);
         
         this.addItemListener((ItemEvent arg0) -> {
             if (isSelected()) {
-                setIcon(selectedIcon);
                 setFont(getFont().deriveFont(Font.BOLD));
-                setForeground(DefaultColorTheme.COLOR_DARK_GREY);
             } else {
-                setIcon(unselectedIcon);
                 setFont(getFont().deriveFont(Font.PLAIN));
                 setToolTipText(null);
-                setForeground(DefaultColorTheme.COLOR_DARK_GREY);
             }
+            applyStateStyle();
         });
         
 
+    }
+
+    /**
+     * @param color color of the tag, null for the default appearance
+     */
+    public void setTagColor(Color color) {
+        if (Objects.equals(color, this.tagColor)) {
+            return;
+        }
+        this.tagColor = color;
+        this.applyStateStyle();
+    }
+
+    /**
+     * @return true if the tag has a color of its own
+     */
+    public boolean hasTagColor() {
+        return this.tagColor != null;
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        super.setEnabled(enabled);
+        if (this.tagColor != null) {
+            this.applyStateStyle();
+        }
+    }
+
+    /**
+     * Sets style, icon and text color for the current state. Disabled tags are never colored.
+     */
+    private void applyStateStyle() {
+        ImageIcon icon = isSelected() ? this.selectedIcon : this.unselectedIcon;
+        Color text = DefaultColorTheme.COLOR_DARK_GREY;
+        if (this.tagColor != null && isEnabled()) {
+            text = isSelected() ? TagColors.textOn(this.tagColor) : TagColors.textOn(TagColors.tint(this.tagColor));
+            icon = TagColors.recolor(icon, text);
+            this.coloredSelectedIcon = TagColors.recolor(this.selectedIcon, TagColors.textOn(this.tagColor));
+        } else {
+            this.coloredSelectedIcon = null;
+        }
+        putClientProperty("FlatLaf.style", style());
+        setIcon(icon);
+        setForeground(text);
+    }
+
+    private String style() {
+        if (this.tagColor == null || !isEnabled()) {
+            return DEFAULT_STYLE;
+        }
+        String active = hex(this.tagColor);
+        String inactive = hex(TagColors.tint(this.tagColor));
+        return "borderWidth: 2; background: " + inactive + "; focusedBackground: " + inactive
+                + "; hoverBackground: darken(" + inactive + ",5%); pressedBackground: " + active + "; selectedBackground: " + active
+                + "; selectedForeground: " + hex(TagColors.textOn(this.tagColor)) + "; foreground: #000000";
+    }
+
+    private static String hex(Color c) {
+        return String.format("#%06x", c.getRGB() & 0xFFFFFF);
     }
 
     /**
@@ -720,7 +783,8 @@ public class TagToggleButton extends JToggleButton {
      */
     @Override
     public ImageIcon getSelectedIcon() {
-        return selectedIcon;
+        // the look and feel paints this icon while the tag is active
+        return this.coloredSelectedIcon == null ? this.selectedIcon : this.coloredSelectedIcon;
     }
 
     /**

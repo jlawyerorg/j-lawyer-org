@@ -301,15 +301,23 @@
       "party": "Beteiligter",
       "field": "Feld {{n}}"
     },
+    "tags": {
+      "newTag": "Neues Etikett",
+      "edit": "Etikett bearbeiten",
+      "color": "Farbe",
+      "noColor": "Keine Farbe",
+      "moveUp": "Nach oben verschieben",
+      "moveDown": "Nach unten verschieben",
+      "confirmDelete": "Etikett \"{{name}}\" wirklich löschen? Bereits zugeordnete Etiketten bleiben erhalten."
+    },
     "mvTags": {
       "newTag": "Neues Listenetikett",
       "tagName": "Etikettname",
-      "firstValue": "Erster Wert",
-      "renameTag": "Etikett umbenennen",
+      "editTag": "Etikett bearbeiten",
       "values": "Werte",
       "addValue": "Wert hinzufügen",
       "value": "Wert",
-      "renameValue": "Wert umbenennen",
+      "editValue": "Wert bearbeiten",
       "selectTag": "Wählen Sie links ein Listenetikett, um dessen Werte zu bearbeiten.",
       "confirmDeleteTag": "Listenetikett \"{{name}}\" und alle bereits zugeordneten Vergaben wirklich löschen?",
       "confirmDeleteValue": "Wert \"{{name}}\" und alle bereits zugeordneten Vergaben wirklich löschen?"

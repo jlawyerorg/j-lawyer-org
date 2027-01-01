@@ -663,6 +663,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.ui.folders;
 
+import com.jdimension.jlawyer.ui.tagging.ConfiguredTags;
 import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.editors.files.ArchiveFilePanel;
 import com.jdimension.jlawyer.client.editors.files.DocumentsTransferable;
@@ -671,12 +672,10 @@ import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.utils.FileUtils;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.client.utils.DateUtils;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.DocumentTagsBean;
 import com.jdimension.jlawyer.persistence.Invoice;
 import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.ui.tagging.TagMenu;
 import com.jdimension.jlawyer.ui.tagging.TagMenuEntry;
@@ -698,8 +697,6 @@ import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import javax.swing.Icon;
@@ -1374,13 +1371,8 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
     // toggles the tag right away, the menu stays open for further changes.
     private void showTagsPopup() {
         ClientSettings settings = ClientSettings.getInstance();
-        HashMap<String, AppOptionGroupBean[]> mvTagDefs = settings.getDocumentMvTagDefs();
-        Set<String> mvTagNames = new HashSet<>();
-        if (mvTagDefs != null) {
-            for (String group : mvTagDefs.keySet()) {
-                mvTagNames.add(group.substring(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX.length()));
-            }
-        }
+        ConfiguredTags configuredTags = settings.getDocumentTags();
+        Set<String> mvTagNames = configuredTags.getListTagNames();
         List<TagMenuEntry> active = new ArrayList<>();
         for (String t : this.tags) {
             String[] listTag = TagUtils.splitListTag(t, mvTagNames);
@@ -1392,7 +1384,7 @@ public class DocumentEntryPanel extends javax.swing.JPanel implements DragGestur
         }
 
         TagMenu menu = new TagMenu(null,
-                TagMenu.buildEntries(settings.getDocumentTagDtos(), mvTagDefs, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX, active),
+                TagMenu.buildEntries(configuredTags, active),
                 active, "keine Dokumentetiketten konfiguriert", this::setTag, changed -> {
                     if (this.caseContainer != null) {
                         this.caseContainer.documentTagsChanged(this.document.getId());

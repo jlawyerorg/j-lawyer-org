@@ -674,17 +674,17 @@ import java.util.List;
  */
 public interface ImporterPersistence {
     
-    public boolean caseTagExists(String tagName);
+    public boolean caseTagExists(String tagName) throws Exception;
     public boolean createCaseTag(String tagName) throws Exception;
-    public List<String> getCaseTags();
+    public List<String> getCaseTags() throws Exception;
     
-    public boolean addressTagExists(String tagName);
+    public boolean addressTagExists(String tagName) throws Exception;
     public boolean createAddressTag(String tagName) throws Exception;
-    public List<String> getAddressTags();
+    public List<String> getAddressTags() throws Exception;
     
-    public boolean documentTagExists(String tagName);
+    public boolean documentTagExists(String tagName) throws Exception;
     public boolean createDocumentTag(String tagName) throws Exception;
-    public List<String> getDocumentTags();
+    public List<String> getDocumentTags() throws Exception;
     
     public String getCustomField1Case();
     public String getCustomField2Case();

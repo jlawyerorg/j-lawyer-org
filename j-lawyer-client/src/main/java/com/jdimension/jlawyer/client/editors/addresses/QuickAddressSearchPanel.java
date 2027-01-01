@@ -766,7 +766,7 @@ public class QuickAddressSearchPanel extends javax.swing.JPanel implements Theme
 
     public void populateTags(List<String> tags) {
 
-        TagUtils.populateTags(tags, cmdTagFilter, popTagFilter, null, ClientSettings.getInstance().getAddressMvTagDefs(), com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX);
+        TagUtils.populateTags(tags, cmdTagFilter, popTagFilter, null, ClientSettings.getInstance().getAddressTags());
 
     }
 

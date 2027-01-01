@@ -662,15 +662,12 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.ai.tools;
 
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.DocumentTagsBean;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
+import com.jdimension.jlawyer.persistence.TagDefinition;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
-import com.jdimension.jlawyer.services.SystemManagementLocal;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import org.json.simple.JsonObject;
 
@@ -717,15 +714,13 @@ final class CaseFiling {
         if (tagsArg == null || tagsArg.trim().isEmpty()) {
             return null;
         }
-        SystemManagementLocal sys = ctx.getServices().system();
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        List<TagDefinition> tagDefinitions = ctx.getServices().tagging().getTagDefinitions(TagDefinition.ENTITY_DOCUMENT);
         for (String tagName : tagsArg.split(",")) {
             tagName = tagName.trim();
             if (tagName.isEmpty()) {
                 continue;
             }
-            String validationError = MailTools.validateTag(tagName, null, boolTags, mvGroups, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+            String validationError = TagToolSupport.validate(tagName, null, tagDefinitions);
             if (validationError != null) {
                 return validationError;
             }

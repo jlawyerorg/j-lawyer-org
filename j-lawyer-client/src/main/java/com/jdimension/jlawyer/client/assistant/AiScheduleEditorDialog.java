@@ -662,6 +662,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.client.assistant;
 
+import com.jdimension.jlawyer.ui.tagging.ConfiguredTags;
 import com.jdimension.jlawyer.ai.AiCapability;
 import com.jdimension.jlawyer.ai.ToolDefinition;
 import com.jdimension.jlawyer.client.editors.documents.SearchAndAssignDialog;
@@ -670,8 +671,6 @@ import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.utils.DesktopDateEntry;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.persistence.AiPromptSchedule;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.AssistantConfig;
@@ -891,8 +890,8 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
             this.documentId = presetDocument.getId();
             this.txtDocument.setText(AiScheduleDialog.LabelCache.documentLabel(presetDocument, presetCase));
         }
-        this.fillTagTable(this.tblCaseTags, ClientSettings.getInstance().getArchiveFileTagDtos(), ClientSettings.getInstance().getArchiveFileMvTagDefs(), OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX, null);
-        this.fillTagTable(this.tblDocumentTags, ClientSettings.getInstance().getDocumentTagDtos(), ClientSettings.getInstance().getDocumentMvTagDefs(), OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX, null);
+        this.fillTagTable(this.tblCaseTags, ClientSettings.getInstance().getArchiveFileTags(), null);
+        this.fillTagTable(this.tblDocumentTags, ClientSettings.getInstance().getDocumentTags(), null);
         this.chkExcludeArchived.setSelected(true);
 
         this.fillToolsTable(new LinkedHashSet<>(defaultTools));
@@ -963,8 +962,8 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
             this.rdNewDocsCase.setSelected(byCase);
             this.rdNewDocsTags.setSelected(!byCase);
         }
-        this.fillTagTable(this.tblCaseTags, ClientSettings.getInstance().getArchiveFileTagDtos(), ClientSettings.getInstance().getArchiveFileMvTagDefs(), OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX, s.getCaseTagFilter());
-        this.fillTagTable(this.tblDocumentTags, ClientSettings.getInstance().getDocumentTagDtos(), ClientSettings.getInstance().getDocumentMvTagDefs(), OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX, s.getDocumentTagFilter());
+        this.fillTagTable(this.tblCaseTags, ClientSettings.getInstance().getArchiveFileTags(), s.getCaseTagFilter());
+        this.fillTagTable(this.tblDocumentTags, ClientSettings.getInstance().getDocumentTags(), s.getDocumentTagFilter());
         this.chkExcludeArchived.setSelected(s.isExcludeArchived());
 
         this.fillToolsTable(splitToSet(s.getAllowedTools()));
@@ -1296,48 +1295,24 @@ public class AiScheduleEditorDialog extends javax.swing.JDialog {
      * Fills a tag table: one row per plain tag and one row per value of a list tag. List tags can
      * only be selected with a concrete value; they are stored as "name=value" in the filter.
      */
-    private void fillTagTable(JTable table, AppOptionGroupBean[] tags, Map<String, AppOptionGroupBean[]> listTagDefs, String listTagPrefix, String selectedCsv) {
+    private void fillTagTable(JTable table, ConfiguredTags tags, String selectedCsv) {
         Set<String> selected = new LinkedHashSet<>();
         for (String entry : splitToSet(selectedCsv)) {
             selected.add(normaliseTagEntry(entry));
         }
         // entry -> {name, value}; sorted by name, list tag values in their defined order
         Map<String, String[]> rows = new LinkedHashMap<>();
-        Set<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        if (tags != null) {
-            for (AppOptionGroupBean t : tags) {
-                if (t.getValue() != null && !t.getValue().trim().isEmpty()) {
-                    names.add(t.getValue());
-                }
-            }
-        }
-        Map<String, List<String>> listTags = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        if (listTagDefs != null) {
-            for (Map.Entry<String, AppOptionGroupBean[]> e : listTagDefs.entrySet()) {
-                if (e.getKey() == null || !e.getKey().startsWith(listTagPrefix) || e.getValue() == null) {
-                    continue;
-                }
-                String name = e.getKey().substring(listTagPrefix.length());
-                List<String> values = new ArrayList<>();
-                for (AppOptionGroupBean v : e.getValue()) {
-                    if (v.getValue() != null && !v.getValue().trim().isEmpty()) {
-                        values.add(v.getValue());
-                    }
-                }
-                if (!name.isEmpty() && !values.isEmpty()) {
-                    listTags.put(name, values);
-                }
-            }
-        }
+        List<String> names = tags.getSimpleTagNames();
+        names.sort(String.CASE_INSENSITIVE_ORDER);
         for (String n : names) {
-            // list tags are selectable with a concrete value only
-            if (!listTags.containsKey(n)) {
-                rows.put(n, new String[]{n, ""});
-            }
+            rows.put(n, new String[]{n, ""});
         }
-        for (Map.Entry<String, List<String>> e : listTags.entrySet()) {
-            for (String v : e.getValue()) {
-                rows.put(e.getKey() + LIST_TAG_SEPARATOR + v, new String[]{e.getKey(), v});
+        // list tags are selectable with a concrete value only
+        List<String> listTagNames = new ArrayList<>(tags.getListTagNames());
+        listTagNames.sort(String.CASE_INSENSITIVE_ORDER);
+        for (String n : listTagNames) {
+            for (String v : tags.getValues(n)) {
+                rows.put(n + LIST_TAG_SEPARATOR + v, new String[]{n, v});
             }
         }
         // keep tags of the filter that no longer exist, so that saving does not drop them silently

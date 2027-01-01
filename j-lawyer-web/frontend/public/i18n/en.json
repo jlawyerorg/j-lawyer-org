@@ -301,15 +301,23 @@
       "party": "Party",
       "field": "Field {{n}}"
     },
+    "tags": {
+      "newTag": "New tag",
+      "edit": "Edit tag",
+      "color": "Color",
+      "noColor": "No color",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "confirmDelete": "Really delete tag \"{{name}}\"? Existing assignments are kept."
+    },
     "mvTags": {
       "newTag": "New list tag",
       "tagName": "Tag name",
-      "firstValue": "First value",
-      "renameTag": "Rename tag",
+      "editTag": "Edit tag",
       "values": "Values",
       "addValue": "Add value",
       "value": "Value",
-      "renameValue": "Rename value",
+      "editValue": "Edit value",
       "selectTag": "Pick a list tag on the left to edit its values.",
       "confirmDeleteTag": "Really delete list tag \"{{name}}\" and all its existing assignments?",
       "confirmDeleteValue": "Really delete value \"{{name}}\" and all its existing assignments?"

@@ -663,6 +663,7 @@
  */
 package com.jdimension.jlawyer.client.editors.files;
 
+import com.jdimension.jlawyer.ui.tagging.ConfiguredTags;
 import java.util.Hashtable;
 import com.jdimension.jlawyer.client.calendar.CalendarColorTableCellRenderer;
 import com.jdimension.jlawyer.client.configuration.GroupMembershipsTableModel;
@@ -676,7 +677,6 @@ import com.jdimension.jlawyer.client.processing.ProgressableAction;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.utils.ComponentUtils;
-import com.jdimension.jlawyer.client.utils.StringUtils;
 import com.jdimension.jlawyer.client.utils.ThreadUtils;
 import com.jdimension.jlawyer.persistence.*;
 import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
@@ -684,8 +684,6 @@ import com.jdimension.jlawyer.services.CalendarServiceRemote;
 import com.jdimension.jlawyer.services.CaseLinkDTO;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.ui.folders.CaseFolderPanel;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.ui.tagging.ArchiveFileTagActionListener;
 import com.jdimension.jlawyer.ui.tagging.MultiValueTag;
 import com.jdimension.jlawyer.ui.tagging.TagToggleButton;
@@ -1125,83 +1123,47 @@ public class ArchiveFileDetailLoadAction extends ProgressableAction {
         ArrayList<String> activeTags = new ArrayList<>();
         this.tagPanel.removeAll();
         this.documentTagPanel.removeAll();
-        ArrayList<String> sortedTags = new ArrayList<>();
         HashMap<String,Date> tagDates=new HashMap<>();
         HashMap<String,String> activeTagValues=new HashMap<>();
         for (Object t : tags) {
             ArchiveFileTagsBean tag = (ArchiveFileTagsBean) t;
             activeTags.add(tag.getTagName());
-            sortedTags.add(tag.getTagName());
             tagDates.put(tag.getTagName(), tag.getDateSet());
             if (tag.getTagValue() != null) {
                 activeTagValues.put(tag.getTagName(), tag.getTagValue());
             }
         }
 
-        AppOptionGroupBean[] tagOptions = settings.getArchiveFileTagDtos();
-        for (AppOptionGroupBean aog : tagOptions) {
+        ConfiguredTags configuredTags = settings.getArchiveFileTags();
 
-            if (!sortedTags.contains(aog.getValue())) {
-                sortedTags.add(aog.getValue());
+        // list tags first
+        for (String mvTagName : configuredTags.getListTagNames()) {
+            MultiValueTag mvTag = configuredTags.createListTag(mvTagName);
+            if (activeTagValues.containsKey(mvTagName)) {
+                mvTag.setSelectedValue(activeTagValues.get(mvTagName));
             }
-
-        }
-
-        StringUtils.sortIgnoreCase(sortedTags);
-
-        // collect multi-value tag names to exclude from boolean rendering
-        HashMap<String, AppOptionGroupBean[]> mvTagDefs = settings.getArchiveFileMvTagDefs();
-        ArrayList<String> mvTagNames = new ArrayList<>();
-        if (mvTagDefs != null) {
-            for (String groupName : mvTagDefs.keySet()) {
-                String tagName = groupName.substring(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX.length());
-                mvTagNames.add(tagName);
-            }
-        }
-
-        // add multi-value tags first
-        if (mvTagDefs != null) {
-            ArrayList<String> mvTagNamesSorted = new ArrayList<>(mvTagNames);
-            StringUtils.sortIgnoreCase(mvTagNamesSorted);
-            for (String mvTagName : mvTagNamesSorted) {
-                AppOptionGroupBean[] values = mvTagDefs.get(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX + mvTagName);
-                String[] valueStrings = new String[values != null ? values.length : 0];
-                if (values != null) {
-                    for (int vi = 0; vi < values.length; vi++) {
-                        valueStrings[vi] = values[vi].getValue();
+            mvTag.setEnabled(!readOnly && !this.caseDto.isArchived());
+            mvTag.addValueChangeListener(e -> {
+                try {
+                    if (this.archiveFileKey == null) {
+                        return;
                     }
-                    java.util.Arrays.sort(valueStrings, String.CASE_INSENSITIVE_ORDER);
+                    ArchiveFileTagsBean tagBean = new ArchiveFileTagsBean();
+                    tagBean.setTagName(mvTag.getTagName());
+                    String selectedValue = mvTag.getSelectedValue();
+                    tagBean.setTagValue(selectedValue);
+                    boolean active = selectedValue != null;
+                    fileService.setTag(this.archiveFileKey, tagBean, active);
+                } catch (Exception ex) {
+                    log.error("Error setting multi-value tag", ex);
                 }
-                MultiValueTag mvTag = new MultiValueTag(mvTagName, valueStrings);
-                if (activeTagValues.containsKey(mvTagName)) {
-                    mvTag.setSelectedValue(activeTagValues.get(mvTagName));
-                }
-                mvTag.setEnabled(!readOnly && !this.caseDto.isArchived());
-                mvTag.addValueChangeListener(e -> {
-                    try {
-                        if (this.archiveFileKey == null) {
-                            return;
-                        }
-                        ArchiveFileTagsBean tagBean = new ArchiveFileTagsBean();
-                        tagBean.setTagName(mvTag.getTagName());
-                        String selectedValue = mvTag.getSelectedValue();
-                        tagBean.setTagValue(selectedValue);
-                        boolean active = selectedValue != null;
-                        fileService.setTag(this.archiveFileKey, tagBean, active);
-                    } catch (Exception ex) {
-                        log.error("Error setting multi-value tag", ex);
-                    }
-                });
-                ThreadUtils.addComponent(tagPanel, mvTag);
-            }
+            });
+            ThreadUtils.addComponent(tagPanel, mvTag);
         }
 
-        // add boolean tags
-        for (String tagString : sortedTags) {
-            if (mvTagNames.contains(tagString)) {
-                continue;
-            }
-            TagToggleButton tb = new TagToggleButton(tagString, tagDates.get(tagString));
+        // then simple tags
+        for (String tagString : configuredTags.getSimpleTagNames(activeTags)) {
+            TagToggleButton tb = configuredTags.createSimpleTag(tagString, tagDates.get(tagString));
             if (activeTags.contains(tagString)) {
                 tb.setSelected(true);
             } else {
