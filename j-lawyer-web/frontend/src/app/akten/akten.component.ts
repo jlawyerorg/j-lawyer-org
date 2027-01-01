@@ -1409,6 +1409,8 @@ export class AktenComponent {
   protected readonly docWide = signal(this.wideQuery?.matches ?? false);
   /** A document id from a ?doc= deep link, opened once its case detail has loaded. */
   private pendingDocId: string | null = null;
+  /** Tab from a ?tab= deep link, until its case is selected. */
+  private pendingTab: CaseTab | null = null;
 
   // Documents tab: folder navigation. Multiple folders can be viewed at once (like the Swing
   // client) — docFolderSel holds the selected folder ids (default: all). docMobilePane drives the
@@ -1630,6 +1632,12 @@ export class AktenComponent {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.pendingDocId = params.get('doc');
       this.tryOpenPendingDoc();
+      // ?tab=<tab> opens a tab of the case (global search). The query params of a navigation to
+      // another case arrive before its id, in which case select() applies the tab.
+      this.pendingTab = this.tabs.find((t) => t === params.get('tab')) ?? null;
+      if (this.selectedId() === this.route.snapshot.paramMap.get('id')) {
+        this.openPendingTab();
+      }
     });
     // On wide screens with no deep link, open the first case once the list arrives (once).
     effect(() => {
@@ -2044,6 +2052,15 @@ export class AktenComponent {
     this.cases.allowedGroups(id).subscribe((g) => { if (this.selectedId() === id) { this.caseGroups.set(g); } });
     this.cases.messages(id).subscribe((m) => { if (this.selectedId() === id) { this.caseMessages.set(m); } });
     this.reloadLinks(id);
+    this.openPendingTab();
+  }
+
+  private openPendingTab(): void {
+    const tab = this.pendingTab;
+    this.pendingTab = null;
+    if (tab && this.selectedId()) {
+      this.selectTab(tab);
+    }
   }
 
   /**

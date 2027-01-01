@@ -114,6 +114,12 @@ export const routes: Routes = [
         data: { labelKey: 'module.kontakte' },
         title: 'j-lawyer',
       },
+      {
+        // Global search (?q=), opened from the header; not a module of its own.
+        path: 'search',
+        loadComponent: () => import('./search/global-search.component').then((c) => c.GlobalSearchComponent),
+        title: 'j-lawyer',
+      },
       settingsRoute,
       ...moduleRoutes,
       { path: '**', redirectTo: 'desktop' },

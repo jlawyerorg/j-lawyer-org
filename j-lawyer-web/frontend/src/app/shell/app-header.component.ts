@@ -36,6 +36,10 @@ import { badgeText } from '../notifications/reminder.util';
 
     <span class="spacer"></span>
 
+    <a class="icon-btn search-link" routerLink="/search" [title]="'search.title' | transloco" [attr.aria-label]="'search.title' | transloco">
+      <jl-icon name="search" />
+    </a>
+
     <select
       class="lang"
       #langSel
@@ -71,7 +75,7 @@ import { badgeText } from '../notifications/reminder.util';
       }
     }
 
-    <a class="icon-btn" routerLink="/communication" [title]="'header.mailUnread' | transloco: { n: notifications.mailUnread() }"
+    <a class="icon-btn mail-link" routerLink="/communication" [title]="'header.mailUnread' | transloco: { n: notifications.mailUnread() }"
        [attr.aria-label]="'header.mailUnread' | transloco: { n: notifications.mailUnread() }">
       <jl-icon name="mail" />
       @if (badge(notifications.mailUnread()); as b) { <span class="badge">{{ b }}</span> }
@@ -159,7 +163,11 @@ import { badgeText } from '../notifications/reminder.util';
     .badge.live { background: var(--jl-green, #22c55e); }
     @keyframes jl-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
     @media (prefers-reduced-motion: reduce) { .stopwatch.running { animation: none; } }
-    @media (max-width: 680px) { .search { display: none; } .wordmark .sub { display: none; } }
+    /* Phones have no room for the field: an icon opens the search page instead. */
+    .search-link { display: none; }
+    @media (max-width: 680px) { .search { display: none; } .search-link { display: grid; } .wordmark .sub { display: none; } }
+    /* Narrow phones: everything has to fit in 360px; unread mail is shown in the bottom bar as well. */
+    @media (max-width: 560px) { :host { gap: 2px; padding: 0 8px; } .wordmark b, .mail-link { display: none; } }
   `],
 })
 export class AppHeaderComponent {
@@ -174,11 +182,11 @@ export class AppHeaderComponent {
   /** Whether the self-service profile dialog (header avatar) is open. */
   protected readonly profileOpen = signal(false);
 
-  /** Global search: routes the term to the fulltext documents module (?q=). */
+  /** Opens the global search page with the term (?q=). */
   protected search(term: string): void {
     const q = (term ?? '').trim();
     if (q) {
-      this.router.navigate(['/documents'], { queryParams: { q } });
+      this.router.navigate(['/search'], { queryParams: { q } });
     }
   }
 }

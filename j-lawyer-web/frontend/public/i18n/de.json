@@ -697,7 +697,7 @@
   },
   "header": {
     "firm": "Kanzlei München",
-    "search": "Akten, Kontakte, Dokumente durchsuchen …",
+    "search": "Akten, Adressen, Termine, Rechnungen …",
     "mentions": "Offene Erwähnungen: {{n}}",
     "mentionError": "Die Erwähnung konnte nicht als erledigt markiert werden.",
     "mailUnread": "Ungelesene E-Mails: {{n}}",
@@ -708,6 +708,31 @@
     "toDark": "Zu dunklem Design wechseln",
     "toLight": "Zu hellem Design wechseln",
     "language": "Sprache"
+  },
+  "search": {
+    "title": "Suche",
+    "filter": "Suchbereiche",
+    "hint": "Suchbegriff eingeben und mit der Eingabetaste starten.",
+    "empty": "Keine Treffer für „{{q}}“.",
+    "loading": "Suche läuft …",
+    "error": "Die Suche ist fehlgeschlagen.",
+    "retry": "Erneut versuchen",
+    "showAll": "Alle {{n}} anzeigen",
+    "capped": "Es werden höchstens {{n}} Treffer angezeigt. Bitte den Suchbegriff eingrenzen.",
+    "openDocuments": "In Dokumente öffnen",
+    "group": {
+      "cases": "Akten",
+      "archived": "Archivierte Akten",
+      "invoices": "Rechnungen",
+      "events": "Kalender",
+      "contacts": "Adressen",
+      "documents": "Dokumente"
+    },
+    "eventType": {
+      "event": "Termin",
+      "respite": "Frist",
+      "followup": "Wiedervorlage"
+    }
   },
   "reminders": {
     "title": "Terminerinnerungen",

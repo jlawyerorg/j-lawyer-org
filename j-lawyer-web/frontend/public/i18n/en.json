@@ -697,7 +697,7 @@
   },
   "header": {
     "firm": "Munich Law Office",
-    "search": "Search cases, contacts, documents …",
+    "search": "Cases, contacts, appointments, invoices …",
     "mentions": "Open mentions: {{n}}",
     "mentionError": "The mention could not be marked as done.",
     "mailUnread": "Unread e-mails: {{n}}",
@@ -708,6 +708,31 @@
     "toDark": "Switch to dark theme",
     "toLight": "Switch to light theme",
     "language": "Language"
+  },
+  "search": {
+    "title": "Search",
+    "filter": "Search areas",
+    "hint": "Enter a search term and press Enter.",
+    "empty": "No results for “{{q}}”.",
+    "loading": "Searching …",
+    "error": "The search failed.",
+    "retry": "Try again",
+    "showAll": "Show all {{n}}",
+    "capped": "At most {{n}} results are shown. Please narrow the search term.",
+    "openDocuments": "Open in Documents",
+    "group": {
+      "cases": "Cases",
+      "archived": "Archived cases",
+      "invoices": "Invoices",
+      "events": "Calendar",
+      "contacts": "Contacts",
+      "documents": "Documents"
+    },
+    "eventType": {
+      "event": "Appointment",
+      "respite": "Deadline",
+      "followup": "Follow-up"
+    }
   },
   "reminders": {
     "title": "Appointment reminders",
