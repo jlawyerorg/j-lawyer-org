@@ -665,6 +665,8 @@ package org.jlawyer.io.rest.v7;
 import org.jlawyer.io.rest.tools.RestErrorResponses;
 
 import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
+import com.jdimension.jlawyer.persistence.TagDefinition;
+import com.jdimension.jlawyer.persistence.TagDefinitionValue;
 import com.jdimension.jlawyer.persistence.DocumentNameTemplate;
 import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.AddressServiceLocal;
@@ -672,6 +674,7 @@ import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
 import com.jdimension.jlawyer.services.IntegrationServiceLocal;
 import com.jdimension.jlawyer.services.SearchServiceLocal;
 import com.jdimension.jlawyer.services.SystemManagementLocal;
+import com.jdimension.jlawyer.services.TaggingServiceLocal;
 import org.jlawyer.io.rest.v7.pojo.RestfulStorageLocationV7;
 import org.jlawyer.io.rest.v7.pojo.RestfulMultiValueTagOpV7;
 import org.jlawyer.io.rest.v7.pojo.RestfulSearchIndexV7;
@@ -694,9 +697,7 @@ import org.jlawyer.io.rest.v7.pojo.RestfulCalendarEntryTemplateV7;
 import org.jlawyer.io.rest.v7.pojo.RestfulCloudCalendarV7;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import javax.annotation.security.RolesAllowed;
 import javax.ejb.Stateless;
 import javax.naming.InitialContext;
@@ -753,6 +754,8 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
 
     private static final String LOOKUP_ADDRESS="java:global/j-lawyer-server/j-lawyer-server-ejb/AddressService!com.jdimension.jlawyer.services.AddressServiceLocal";
 
+    private static final String LOOKUP_TAGGING="java:global/j-lawyer-server/j-lawyer-server-ejb/TaggingService!com.jdimension.jlawyer.services.TaggingServiceLocal";
+
     private static final String LOOKUP_SEARCH="java:global/j-lawyer-server/j-lawyer-server-ejb/SearchService!com.jdimension.jlawyer.services.SearchServiceLocal";
 
     private static final String LOOKUP_CALENDAR="java:global/j-lawyer-server/j-lawyer-server-ejb/CalendarService!com.jdimension.jlawyer.services.CalendarServiceLocal";
@@ -792,6 +795,7 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
             SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
             ArrayList<String> allGroups = new ArrayList<>();
             allGroups.addAll(system.getAllOptionGroups());
+            allGroups.addAll(tagGroups(ic).getGroupNames());
             Response res = Response.ok(allGroups).build();
             return res;
         } catch (Exception ex) {
@@ -819,6 +823,9 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         try {
 
             InitialContext ic = new InitialContext();
+            if (OptionConstants.isTagOptionGroup(optiongroup)) {
+                return Response.ok(tagGroups(ic).getOptions(optiongroup)).build();
+            }
             SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
             AppOptionGroupBean[] group = system.getOptionGroup(optiongroup);
             ArrayList<RestfulOptionV7> resultList = new ArrayList<>();
@@ -858,6 +865,15 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         try {
 
             InitialContext ic = new InitialContext();
+            if (OptionConstants.isTagOptionGroup(option.getOptionGroup())) {
+                TagOptionGroups tagGroups = tagGroups(ic);
+                for (RestfulOptionV7 existing : tagGroups.getOptions(option.getOptionGroup())) {
+                    if (existing.getValue().equals(option.getValue())) {
+                        return Response.ok(existing).build();
+                    }
+                }
+                return Response.ok(tagGroups.create(option.getOptionGroup(), option.getValue())).build();
+            }
             SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
             AppOptionGroupBean[] group = system.getOptionGroup(option.getOptionGroup());
             for (AppOptionGroupBean aog : group) {
@@ -908,6 +924,16 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         try {
 
             InitialContext ic = new InitialContext();
+            if (OptionConstants.isTagOptionGroup(option.getOptionGroup())) {
+                TagOptionGroups tagGroups = tagGroups(ic);
+                for (RestfulOptionV7 existing : tagGroups.getOptions(option.getOptionGroup())) {
+                    if (existing.getId().equals(option.getId())) {
+                        tagGroups.remove(existing);
+                        return Response.ok().build();
+                    }
+                }
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
             SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
             AppOptionGroupBean[] group = system.getOptionGroup(option.getOptionGroup());
             for (AppOptionGroupBean aog : group) {
@@ -945,6 +971,15 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         try {
 
             InitialContext ic = new InitialContext();
+            if (OptionConstants.isTagOptionGroup(option.getOptionGroup())) {
+                TagOptionGroups tagGroups = tagGroups(ic);
+                for (RestfulOptionV7 existing : tagGroups.getOptions(option.getOptionGroup())) {
+                    if (existing.getId().equals(option.getId())) {
+                        return Response.ok(tagGroups.rename(existing, option.getValue())).build();
+                    }
+                }
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
             SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
             AppOptionGroupBean[] group = system.getOptionGroup(option.getOptionGroup());
             for (AppOptionGroupBean aog : group) {
@@ -980,36 +1015,24 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
     public Response getMultiValueTagDefinitions(@PathParam("entityType") String entityType) {
 
         try {
-            String prefix;
-            switch (entityType) {
-                case "case":
-                    prefix = OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX;
-                    break;
-                case "document":
-                    prefix = OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX;
-                    break;
-                case "address":
-                    prefix = OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX;
-                    break;
-                default:
-                    return Response.status(Response.Status.BAD_REQUEST).entity("Invalid entity type: " + entityType + ". Use 'case', 'document', or 'address'.").build();
+            if (!isTagEntityType(entityType)) {
+                return Response.status(Response.Status.BAD_REQUEST).entity("Invalid entity type: " + entityType + ". Use 'case', 'document', or 'address'.").build();
             }
 
-            InitialContext ic = new InitialContext();
-            SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
-            HashMap<String, AppOptionGroupBean[]> groups = system.getOptionGroupsByPrefix(prefix);
-
+            TaggingServiceLocal tagging = (TaggingServiceLocal) new InitialContext().lookup(LOOKUP_TAGGING);
             ArrayList<RestfulMultiValueTagDefinitionV7> resultList = new ArrayList<>();
-            for (Map.Entry<String, AppOptionGroupBean[]> entry : groups.entrySet()) {
-                String tagName = entry.getKey().substring(prefix.length());
-                RestfulMultiValueTagDefinitionV7 def = new RestfulMultiValueTagDefinitionV7();
-                def.setTagName(tagName);
-                List<String> values = new ArrayList<>();
-                for (AppOptionGroupBean aog : entry.getValue()) {
-                    values.add(aog.getValue());
+            for (TagDefinition t : tagging.getTagDefinitions(entityType)) {
+                // a list tag without values did not exist for this API version
+                if (t.isListTag() && !t.getValues().isEmpty()) {
+                    RestfulMultiValueTagDefinitionV7 def = new RestfulMultiValueTagDefinitionV7();
+                    def.setTagName(t.getName());
+                    List<String> values = new ArrayList<>();
+                    for (TagDefinitionValue v : t.getSortedValues()) {
+                        values.add(v.getValue());
+                    }
+                    def.setValues(values);
+                    resultList.add(def);
                 }
-                def.setValues(values);
-                resultList.add(def);
             }
             return Response.ok(resultList).build();
         } catch (Exception ex) {
@@ -1036,8 +1059,7 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
     @RolesAllowed({"createOptionGroupRole"})
     @io.swagger.annotations.ApiOperation(value = "Adds an allowed value to a multi-value tag (Listenetikett).")
     public Response addMultiValueTagValue(@PathParam("entityType") String entityType, @io.swagger.annotations.ApiParam RestfulMultiValueTagOpV7 op) {
-        String prefix = mvPrefix(entityType);
-        if (prefix == null) {
+        if (!isTagEntityType(entityType)) {
             return Response.status(Response.Status.BAD_REQUEST).entity("Invalid entity type: " + entityType).build();
         }
         String invalid = validateTagText(op.getTagName(), op.getValue());
@@ -1046,17 +1068,16 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         }
         try {
             InitialContext ic = new InitialContext();
-            SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
-            String group = prefix + op.getTagName().trim();
-            for (AppOptionGroupBean aog : system.getOptionGroup(group)) {
-                if (aog.getValue().equals(op.getValue().trim())) {
-                    return Response.ok().build(); // already present
-                }
+            TagOptionGroups tagGroups = tagGroups(ic);
+            TaggingServiceLocal tagging = (TaggingServiceLocal) ic.lookup(LOOKUP_TAGGING);
+            TagDefinition tag = tagGroups.findListTag(entityType, op.getTagName().trim());
+            if (TagOptionGroups.findValue(tag, op.getValue().trim()) != null) {
+                return Response.ok().build(); // already present
             }
-            AppOptionGroupBean bean = new AppOptionGroupBean();
-            bean.setOptionGroup(group);
-            bean.setValue(op.getValue().trim());
-            system.createOptionGroup(bean);
+            if (tag == null) {
+                tag = tagging.createTagDefinition(entityType, op.getTagName(), true, null, null);
+            }
+            tagging.addTagValue(tag.getId(), op.getValue(), null);
             return Response.ok().build();
         } catch (Exception ex) {
             log.error("can not add multi-value tag value", ex);
@@ -1079,20 +1100,19 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
     @RolesAllowed({"deleteOptionGroupRole"})
     @io.swagger.annotations.ApiOperation(value = "Removes an allowed value from a multi-value tag (cascades to attached tags).")
     public Response removeMultiValueTagValue(@PathParam("entityType") String entityType, @io.swagger.annotations.ApiParam RestfulMultiValueTagOpV7 op) {
-        String prefix = mvPrefix(entityType);
-        if (prefix == null) {
+        if (!isTagEntityType(entityType)) {
             return Response.status(Response.Status.BAD_REQUEST).entity("Invalid entity type: " + entityType).build();
         }
         try {
             InitialContext ic = new InitialContext();
-            SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
-            String group = prefix + op.getTagName();
-            for (AppOptionGroupBean aog : system.getOptionGroup(group)) {
-                if (aog.getValue().equals(op.getValue())) {
-                    system.removeOptionGroup(aog.getId());
-                }
+            TagOptionGroups tagGroups = tagGroups(ic);
+            TaggingServiceLocal tagging = (TaggingServiceLocal) ic.lookup(LOOKUP_TAGGING);
+            TagDefinitionValue value = TagOptionGroups.findValue(tagGroups.findListTag(entityType, op.getTagName()), op.getValue());
+            if (value != null) {
+                tagging.removeTagValue(value.getId(), true);
+            } else {
+                cascadeDeleteByNameAndValue(ic, entityType, op.getTagName(), op.getValue());
             }
-            cascadeDeleteByNameAndValue(ic, entityType, op.getTagName(), op.getValue());
             return Response.ok().build();
         } catch (Exception ex) {
             log.error("can not remove multi-value tag value", ex);
@@ -1112,8 +1132,7 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
     @RolesAllowed({"createOptionGroupRole"})
     @io.swagger.annotations.ApiOperation(value = "Renames an allowed value of a multi-value tag (cascades to attached tags).")
     public Response renameMultiValueTagValue(@PathParam("entityType") String entityType, @io.swagger.annotations.ApiParam RestfulMultiValueTagOpV7 op) {
-        String prefix = mvPrefix(entityType);
-        if (prefix == null) {
+        if (!isTagEntityType(entityType)) {
             return Response.status(Response.Status.BAD_REQUEST).entity("Invalid entity type: " + entityType).build();
         }
         String invalid = validateTagText(op.getTagName(), op.getNewValue());
@@ -1122,18 +1141,19 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         }
         try {
             InitialContext ic = new InitialContext();
-            SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
-            String group = prefix + op.getTagName();
-            for (AppOptionGroupBean aog : system.getOptionGroup(group)) {
-                if (aog.getValue().equals(op.getValue())) {
-                    system.removeOptionGroup(aog.getId());
+            TagOptionGroups tagGroups = tagGroups(ic);
+            TaggingServiceLocal tagging = (TaggingServiceLocal) ic.lookup(LOOKUP_TAGGING);
+            TagDefinition tag = tagGroups.findListTag(entityType, op.getTagName());
+            TagDefinitionValue value = TagOptionGroups.findValue(tag, op.getValue());
+            if (value != null) {
+                tagGroups.renameValue(value, op.getNewValue(), true);
+            } else {
+                if (tag == null) {
+                    tag = tagging.createTagDefinition(entityType, op.getTagName(), true, null, null);
                 }
+                tagging.addTagValue(tag.getId(), op.getNewValue(), null);
+                cascadeRenameValue(ic, entityType, op.getTagName(), op.getValue(), op.getNewValue().trim());
             }
-            AppOptionGroupBean bean = new AppOptionGroupBean();
-            bean.setOptionGroup(group);
-            bean.setValue(op.getNewValue().trim());
-            system.createOptionGroup(bean);
-            cascadeRenameValue(ic, entityType, op.getTagName(), op.getValue(), op.getNewValue().trim());
             return Response.ok().build();
         } catch (Exception ex) {
             log.error("can not rename multi-value tag value", ex);
@@ -1153,8 +1173,7 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
     @RolesAllowed({"createOptionGroupRole"})
     @io.swagger.annotations.ApiOperation(value = "Renames a multi-value tag (cascades to attached tags).")
     public Response renameMultiValueTag(@PathParam("entityType") String entityType, @io.swagger.annotations.ApiParam RestfulMultiValueTagOpV7 op) {
-        String prefix = mvPrefix(entityType);
-        if (prefix == null) {
+        if (!isTagEntityType(entityType)) {
             return Response.status(Response.Status.BAD_REQUEST).entity("Invalid entity type: " + entityType).build();
         }
         String invalid = validateTagText(op.getNewTagName(), null);
@@ -1163,18 +1182,13 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         }
         try {
             InitialContext ic = new InitialContext();
-            SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
-            String oldGroup = prefix + op.getTagName();
-            String newGroup = prefix + op.getNewTagName().trim();
-            AppOptionGroupBean[] values = system.getOptionGroup(oldGroup);
-            for (AppOptionGroupBean aog : values) {
-                system.removeOptionGroup(aog.getId());
-                AppOptionGroupBean bean = new AppOptionGroupBean();
-                bean.setOptionGroup(newGroup);
-                bean.setValue(aog.getValue());
-                system.createOptionGroup(bean);
+            TagOptionGroups tagGroups = tagGroups(ic);
+            TagDefinition tag = tagGroups.findListTag(entityType, op.getTagName());
+            if (tag != null) {
+                tagGroups.renameTag(tag, op.getNewTagName(), true);
+            } else {
+                cascadeRenameName(ic, entityType, op.getTagName(), op.getNewTagName().trim());
             }
-            cascadeRenameName(ic, entityType, op.getTagName(), op.getNewTagName().trim());
             return Response.ok().build();
         } catch (Exception ex) {
             log.error("can not rename multi-value tag", ex);
@@ -1194,17 +1208,19 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
     @RolesAllowed({"deleteOptionGroupRole"})
     @io.swagger.annotations.ApiOperation(value = "Removes a multi-value tag entirely (cascades to attached tags).")
     public Response removeMultiValueTag(@PathParam("entityType") String entityType, @io.swagger.annotations.ApiParam RestfulMultiValueTagOpV7 op) {
-        String prefix = mvPrefix(entityType);
-        if (prefix == null) {
+        if (!isTagEntityType(entityType)) {
             return Response.status(Response.Status.BAD_REQUEST).entity("Invalid entity type: " + entityType).build();
         }
         try {
             InitialContext ic = new InitialContext();
-            SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
-            for (AppOptionGroupBean aog : system.getOptionGroup(prefix + op.getTagName())) {
-                system.removeOptionGroup(aog.getId());
+            TagOptionGroups tagGroups = tagGroups(ic);
+            TaggingServiceLocal tagging = (TaggingServiceLocal) ic.lookup(LOOKUP_TAGGING);
+            TagDefinition tag = tagGroups.findListTag(entityType, op.getTagName());
+            if (tag != null) {
+                tagging.removeTagDefinition(tag.getId(), true);
+            } else {
+                cascadeDeleteByName(ic, entityType, op.getTagName());
             }
-            cascadeDeleteByName(ic, entityType, op.getTagName());
             return Response.ok().build();
         } catch (Exception ex) {
             log.error("can not remove multi-value tag", ex);
@@ -1212,17 +1228,12 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         }
     }
 
-    /** Maps a REST entity type to the multi-value option-group prefix, or null if unknown. */
-    private String mvPrefix(String entityType) {
-        if (entityType == null) {
-            return null;
-        }
-        switch (entityType) {
-            case "case": return OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX;
-            case "document": return OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX;
-            case "address": return OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX;
-            default: return null;
-        }
+    private static boolean isTagEntityType(String entityType) {
+        return TagDefinition.ENTITY_CASE.equals(entityType) || TagDefinition.ENTITY_DOCUMENT.equals(entityType) || TagDefinition.ENTITY_ADDRESS.equals(entityType);
+    }
+
+    private static TagOptionGroups tagGroups(InitialContext ic) throws Exception {
+        return new TagOptionGroups((TaggingServiceLocal) ic.lookup(LOOKUP_TAGGING));
     }
 
     /** Validates a tag name and (optionally) a value against the reserved characters, returns an error message or null. */

@@ -143,7 +143,7 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
     public TagDefinitionValue addTagValue(String definitionId, String value, Integer color) throws Exception {
         TagDefinition definition = this.findDefinition(definitionId);
         if (!definition.isListTag()) {
-            throw new Exception("Das Etikett '" + definition.getName() + "' ist kein Listenetikett und kann keine Werte haben.");
+            throw new InvalidRequestException("Das Etikett '" + definition.getName() + "' ist kein Listenetikett und kann keine Werte haben.");
         }
         TagDefinitionValue newValue = new TagDefinitionValue();
         newValue.setValue(checkValue(definition, value, null));
@@ -195,7 +195,7 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
     private TagDefinition findDefinition(String id) throws Exception {
         TagDefinition definition = id == null ? null : this.definitions.find(id);
         if (definition == null) {
-            throw new Exception("Das Etikett existiert nicht (mehr).");
+            throw new ResourceNotFoundException("Das Etikett existiert nicht (mehr).");
         }
         return definition;
     }
@@ -203,14 +203,14 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
     private TagDefinitionValue findValue(String id) throws Exception {
         TagDefinitionValue value = id == null ? null : this.definitionValues.find(id);
         if (value == null) {
-            throw new Exception("Der Wert existiert nicht (mehr).");
+            throw new ResourceNotFoundException("Der Wert existiert nicht (mehr).");
         }
         return value;
     }
 
     private static void checkEntityType(String entityType) throws Exception {
         if (!TagDefinition.ENTITY_CASE.equals(entityType) && !TagDefinition.ENTITY_DOCUMENT.equals(entityType) && !TagDefinition.ENTITY_ADDRESS.equals(entityType)) {
-            throw new Exception("Unbekannte Art von Etiketten: " + entityType);
+            throw new InvalidRequestException("Unbekannte Art von Etiketten: " + entityType);
         }
     }
 
@@ -220,15 +220,15 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
      */
     private String checkName(String entityType, String name, boolean listTag, String ownId) throws Exception {
         if (name == null || name.trim().isEmpty()) {
-            throw new Exception("Der Etikettname darf nicht leer sein.");
+            throw new InvalidRequestException("Der Etikettname darf nicht leer sein.");
         }
         String trimmed = name.trim();
         if (listTag && hasReservedCharacter(trimmed)) {
-            throw new Exception("Der Etikettname darf die Zeichen : = , nicht enthalten.");
+            throw new InvalidRequestException("Der Etikettname darf die Zeichen : = , nicht enthalten.");
         }
         for (TagDefinition other : this.definitions.findByEntityType(entityType)) {
             if (!other.getId().equals(ownId) && trimmed.equalsIgnoreCase(other.getName())) {
-                throw new Exception("Es gibt bereits ein " + (other.isListTag() ? "Listenetikett" : "einfaches Etikett") + " mit dem Namen '" + other.getName() + "'.");
+                throw new InvalidRequestException("Es gibt bereits ein " + (other.isListTag() ? "Listenetikett" : "einfaches Etikett") + " mit dem Namen '" + other.getName() + "'.");
             }
         }
         return trimmed;
@@ -240,15 +240,15 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
      */
     private static String checkValue(TagDefinition definition, String value, String ownId) throws Exception {
         if (value == null || value.trim().isEmpty()) {
-            throw new Exception("Der Wert darf nicht leer sein.");
+            throw new InvalidRequestException("Der Wert darf nicht leer sein.");
         }
         String trimmed = value.trim();
         if (hasReservedCharacter(trimmed)) {
-            throw new Exception("Der Wert darf die Zeichen : = , nicht enthalten.");
+            throw new InvalidRequestException("Der Wert darf die Zeichen : = , nicht enthalten.");
         }
         for (TagDefinitionValue other : definition.getValues()) {
             if (!other.getId().equals(ownId) && trimmed.equalsIgnoreCase(other.getValue())) {
-                throw new Exception("Das Etikett '" + definition.getName() + "' hat bereits den Wert '" + other.getValue() + "'.");
+                throw new InvalidRequestException("Das Etikett '" + definition.getName() + "' hat bereits den Wert '" + other.getValue() + "'.");
             }
         }
         return trimmed;
