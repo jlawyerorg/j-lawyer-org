@@ -22,7 +22,7 @@ Definitions of boolean and multi-value tags for cases, documents and contacts SH
 - **THEN** the server SHALL reject it
 
 ### Requirement: Tag Color
-Boolean tags and the values of multi-value tags MAY have a color, chosen from a fixed palette without white. In the tag areas of cases, documents, contacts and the new case wizard, an active boolean tag SHALL use its color opaque and an inactive one the same color at 20 % opacity. A multi-value tag SHALL use the color of its selected value. Text, check mark and arrow SHALL have a contrast ratio of at least 4.5:1 to an assigned color. Without a color, and when disabled, tags SHALL keep their previous appearance.
+Boolean tags and the values of multi-value tags MAY have a color, chosen from a fixed palette without white. In the desktop client, in the tag areas of cases, documents, contacts and the new case wizard, an active boolean tag SHALL use its color opaque and an inactive one the same color at 20 % opacity. A multi-value tag SHALL use the color of its selected value. Text, check mark and arrow SHALL have a contrast ratio of at least 4.5:1 to an assigned color. Without a color, and when disabled, tags SHALL keep their previous appearance.
 
 #### Scenario: Active and inactive boolean tag
 - **GIVEN** the document tag "Frist notieren" is orange
@@ -53,6 +53,42 @@ The operations of the REST API v7 that read or change tag definitions, both the 
 #### Scenario: Rename through REST
 - **WHEN** a client renames a tag or value through the REST API v7
 - **THEN** color and sort value SHALL be kept
+
+### Requirement: REST API v8 for Tag Definitions
+The REST API v8 SHALL provide operations below `/rest/v8/configuration/tags/{entityType}` (`case`, `document`, `address`) to read, create, change and delete tag definitions and the values of multi-value tags, including color and sort value. Reading SHALL be open to every authenticated user; creating and changing SHALL require `createOptionGroupRole`, deleting `deleteOptionGroupRole`. Assigned tags SHALL only be changed on request, which SHALL require `adminRole`.
+
+#### Scenario: Read definitions in display order
+- **WHEN** a client requests `GET /rest/v8/configuration/tags/case`
+- **THEN** the response SHALL contain all case tags, multi-value tags first, each kind by sort value and name
+- **AND** each entry SHALL contain its ID, name, kind, sort value, color and values
+
+#### Scenario: Change a tag without touching assigned tags
+- **WHEN** a client renames a tag without requesting that assigned tags are changed
+- **THEN** only the definition SHALL be renamed
+
+#### Scenario: Unknown tag
+- **WHEN** a client changes or deletes a tag with an unknown ID
+- **THEN** the response SHALL have the status 404
+
+#### Scenario: Name already in use
+- **WHEN** a client creates a tag with a name that exists for the entity type
+- **THEN** the server SHALL reject it with an error naming the tag
+
+### Requirement: Tags in the Web Client
+The web client SHALL show the labels of cases, documents and contacts in the order defined by kind and sort value, and in their assigned colors with a contrast ratio of at least 4.5:1 for the text, in the light and the dark theme. Multi-value labels SHALL use the color of the selected value and stay neutral without one. Boolean labels SHALL be shown only when set. The settings of the web client SHALL allow changing the color of boolean labels and of values, and the sort value of boolean and multi-value labels.
+
+#### Scenario: Labels of a case
+- **GIVEN** the boolean tags "Dringend" (red, 10) and "Archiviert" (no color, 20) are set on a case, and the multi-value tag "Verfahrensstand" is defined
+- **WHEN** the case is opened in the web client
+- **THEN** "Verfahrensstand" SHALL appear first, then "Dringend" in red, then "Archiviert" in the default look
+
+#### Scenario: Add a label
+- **WHEN** a user opens the selection for adding a label
+- **THEN** the labels not yet set SHALL be offered by sort value, then name
+
+#### Scenario: Change a sort value in the settings
+- **WHEN** an administrator changes the sort value of a tag in the web client
+- **THEN** the desktop client SHALL use the new order after its next start
 
 ## MODIFIED Requirements
 ### Requirement: Multi-Value Tag Definition

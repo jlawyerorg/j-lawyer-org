@@ -15,17 +15,23 @@ row and have no place for attributes that only make sense for tags.
   value it stays neutral (white, as today). Without a color everything looks as today.
 - **Configuration:** simple tags get their own dialog. The dialog for list tags is extended.
 - **REST API v7:** existing paths, requests and responses for tags keep working on the new tables.
+- **REST API v8:** new operations to read and maintain tag definitions with color and sort value.
+- **Web client:** shows labels on cases, documents and contacts in the same order and colors, and maintains color and
+  sort value in the settings.
 
 ## Impact
 - Affected specs: `tagging`
 - **Database migration:** two new tables, existing definitions moved
-- **EJB remote interface:** new `TagDefinitionServiceRemote`; `SystemManagementRemote` keeps its signatures but no longer
+- **EJB remote interface:** new `TaggingServiceRemote`; `SystemManagementRemote` keeps its signatures but no longer
   serves the option groups of tags
 - **REST API v7:** unchanged for callers, new implementation behind the tag operations
+- **REST API v8:** new operations below `/v8/configuration/tags`
 - Affected code:
   - `j-lawyer-server-entities`: `TagDefinition`, `TagDefinitionValue`, migration
   - `j-lawyer-server-api`, `j-lawyer-server-ejb`: new service; readers of tag definitions in `ai/tools` (`CaseFiling`,
     `DocumentTools`, `GeneralTools`, `MailTools`) and `imports/DefaultPersistence`
-  - `j-lawyer-io`: `ConfigurationEndpointV7`
+  - `j-lawyer-io`: `ConfigurationEndpointV7`, `ConfigurationEndpointV8`
   - `j-lawyer-client`: startup cache (`SplashThread`, `ClientSettings`), the configuration dialogs, the tag areas of
     cases, documents, contacts and the new case wizard, and about 20 further classes reading the cached definitions
+  - `j-lawyer-web`: label editor and its data sources (`cases.service`, `contacts.service`), label card of the case, label
+    dialogs of documents (single and bulk), bulk save of e-mails and beA messages, tag settings

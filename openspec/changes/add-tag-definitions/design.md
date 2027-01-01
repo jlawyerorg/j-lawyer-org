@@ -12,7 +12,7 @@ Assigned tags (`case_tags`, `document_tags`, `contact_tags`) refer to definition
   - sort values for the values of a list tag; they stay alphabetical
   - colors in tag menus, tag filters and text-only tag lists
   - coloring rows of the document list by tag, as suggested in a comment on #69
-  - color and sort value in the web client and in the REST API (see open questions)
+  - showing tags that are not set in the web client as toggles; it offers them in a selection, as today
 
 ## Decisions
 
@@ -51,7 +51,7 @@ plus an index on `tag_definitions(entity_type)`, as `V4_0_0_3__TagDefinitions.sq
 - The migrated rows are deleted from `server_options`. Keeping them would leave two sources that drift apart.
 
 ### Service
-`TagDefinitionService` with remote and local interface: read all definitions of an entity type, create, update (name,
+`TaggingService` with remote and local interface: read all definitions of an entity type, create, update (name,
 sort value, color), delete, and the same for values. Renaming and deleting take a flag for the assigned tags and run in
 one transaction; today these are several separate calls.
 - Roles stay as they are: `createOptionGroupRole` to create and change, `deleteOptionGroupRole` to delete, `adminRole`
@@ -65,6 +65,22 @@ one transaction; today these are several separate calls.
 `/optiongroups/list`, `/optiongroups/{group}`, `/options/create|update|delete` and `/tags/multivalue/...` are used by the
 web client and by external clients. For the tag groups they are translated to the new service, with unchanged requests
 and responses. Renaming through them keeps color and sort value.
+
+### REST API v8
+Below `/v8/configuration/tags/{entityType}` with `entityType` `case`, `document` or `address`, as in v7:
+
+| Operation | Purpose |
+|---|---|
+| `GET /` | all definitions in display order, each with `id`, `name`, `listTag`, `sortValue`, `color` and `values` (`id`, `value`, `color`) |
+| `POST /` | create a tag |
+| `PUT /{id}` | change name, sort value and color |
+| `DELETE /{id}` | delete a tag |
+| `POST /{id}/values`, `PUT /{id}/values/{valueId}`, `DELETE /{id}/values/{valueId}` | the same for values |
+
+- Changing and deleting take `updateAssigned=true|false` for the assigned tags, default `false`.
+- Colors are exchanged as `#rrggbb`, `null` for none. Every color is accepted, because the text color is computed.
+- Reading is open to every authenticated user; the other operations use the roles of the service.
+- Names are validated by the service, so v7, v8 and the desktop client follow the same rules.
 
 ### Order
 - Tag areas on cases, contacts and documents, including the multiple selection and the new case wizard: list tags by
@@ -82,19 +98,30 @@ and responses. Renaming through them keeps color and sort value.
 - The color selection can be cancelled; the existing picker cannot tell cancelling from resetting.
 - Disabled tags (archived cases, read-only views) keep their current look.
 
-### Dialogs
+### Configuration in the desktop client
 Simple tags get a new dialog with name, color and sort value. `OptionGroupConfigurationDialog` stays unchanged for value
 lists. `MultiValueTagConfigurationDialog` gets the sort value for the tag and the color for its values.
+
+### Web client
+- Definitions come from REST v8 instead of v7, through one shared service instead of the separate copies in
+  `cases.service` and `contacts.service`. Other uses of the tag names (desktop subscriptions) switch to it as well.
+- List labels are always shown, colored by their selected value and neutral without one. Simple labels are shown only
+  when set, in their opaque color, and keep the remove button. The selection for adding a label follows the sort value.
+- Order and text color follow the same rules as in the desktop client, also in the dark theme.
+- The settings for simple tags and list tags get color and sort value. The palette is the same; it is kept in the web
+  client as a constant like the other colors there.
+- Desktop tag lists of the web client stay text without color, as in the desktop client.
+- `j-lawyer-web` has no unit tests today. This change does not introduce a test framework (new dependencies); the web
+  part is covered by the production build and manual steps, order and colors on the server by tests.
 
 ## Risks / Trade-offs
 - Many readers of the old option groups → all are switched in this change; a search for the constants proves it, and the
   constants stay only for the REST v7 translation.
+- Rules for order and text color exist in Java and TypeScript → v8 returns the definitions in display order, so only the
+  text color is computed twice.
 - Plugins or scripts reading the tag groups through EJB get empty lists → mention in the release notes.
-- Large change for one pull request → separate commits for entity and migration, service and readers, REST, client.
+- Large change for one pull request → separate commits for entity and migration, service and readers, REST, desktop client,
+  web client.
 
 ## Migration Plan
 Flyway migrates at server start. Going back to an older server version needs a database backup from before the update.
-
-## Open Questions
-- Web client: it keeps working, but shows neither colors nor the new order. Proposed: separate job with new read
-  operations in REST v8.
