@@ -1855,17 +1855,18 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
         final DefaultMutableTreeNode tn = (DefaultMutableTreeNode) this.treeFolders.getSelectionPath().getLastPathComponent();
         final BeaFolder tf = (BeaFolder) tn.getUserObject();
 
-        final boolean permanently = BeaTrash.isInTrash(tn);
-        if (permanently && JOptionPane.showConfirmDialog(this, selected.length + " Nachricht(en) endgültig löschen?" + System.lineSeparator() + "Dies kann nicht rückgängig gemacht werden.", "Endgültig löschen", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
-            return;
-        }
-
         // Collect message headers and their model indices
         final BeaMessageHeader[] headers = new BeaMessageHeader[selected.length];
         final int[] modelIndices = new int[selected.length];
         for (int i = 0; i < selected.length; i++) {
             headers[i] = (BeaMessageHeader) this.tblMails.getValueAt(selected[i], 1);
             modelIndices[i] = this.tblMails.convertRowIndexToModel(selected[i]);
+        }
+
+        // ask only after the messages are collected - the table may change while the dialog is open
+        final boolean permanently = BeaTrash.isInTrash(tn);
+        if (permanently && JOptionPane.showConfirmDialog(this, selected.length + " Nachricht(en) endgültig löschen?" + System.lineSeparator() + "Dies kann nicht rückgängig gemacht werden.", "Endgültig löschen", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
+            return;
         }
 
         // Execute deletion in background
