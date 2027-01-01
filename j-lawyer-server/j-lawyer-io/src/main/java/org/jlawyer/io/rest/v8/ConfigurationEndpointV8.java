@@ -890,7 +890,7 @@ public class ConfigurationEndpointV8 implements ConfigurationEndpointLocalV8 {
 
     /**
      * Returns the tags (Etiketten) that can be assigned to an entity type in the order in which they are
-     * to be displayed: list tags (Listenetiketten) first, then simple tags, each by sort value and name.
+     * to be displayed: list tags (Listenetiketten) first, then simple tags, each in the order set by moving them.
      *
      * @param entityType one of {@code case}, {@code document}, {@code address}
      * @response 400 Unknown entity type
@@ -917,8 +917,8 @@ public class ConfigurationEndpointV8 implements ConfigurationEndpointLocalV8 {
     }
 
     /**
-     * Creates a tag. ID and values supplied by the caller are ignored. Without a sort value the tag is
-     * placed after all tags of its kind.
+     * Creates a tag. ID and values supplied by the caller are ignored. The tag is placed after all tags
+     * of its kind.
      *
      * @param entityType one of {@code case}, {@code document}, {@code address}
      * @param tag the tag to create
@@ -937,7 +937,7 @@ public class ConfigurationEndpointV8 implements ConfigurationEndpointLocalV8 {
     public Response createTagDefinition(@PathParam("entityType") String entityType, @io.swagger.annotations.ApiParam RestfulTagDefinitionV8 tag) {
         try {
             requireBody(tag);
-            TagDefinition created = tagging().createTagDefinition(entityType, tag.getName(), tag.isListTag(), tag.getSortValue(), RestfulTagDefinitionV8.parseColor(tag.getColor()));
+            TagDefinition created = tagging().createTagDefinition(entityType, tag.getName(), tag.isListTag(), RestfulTagDefinitionV8.parseColor(tag.getColor()));
             return Response.ok(RestfulTagDefinitionV8.fromTagDefinition(created)).build();
         } catch (Exception ex) {
             log.error("can not process tag definitions for " + entityType, ex);
@@ -946,8 +946,8 @@ public class ConfigurationEndpointV8 implements ConfigurationEndpointLocalV8 {
     }
 
     /**
-     * Changes name, sort value and color of a tag. A missing name or sort value keeps the current one, a missing
-     * color removes it. Kind and values are not changed.
+     * Changes name and color of a tag. A missing name keeps the current one, a missing color removes it.
+     * Kind, position and values are not changed.
      *
      * @param entityType one of {@code case}, {@code document}, {@code address}
      * @param id ID of the tag
@@ -965,7 +965,7 @@ public class ConfigurationEndpointV8 implements ConfigurationEndpointLocalV8 {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
     @RolesAllowed({"createOptionGroupRole"})
-    @io.swagger.annotations.ApiOperation(value = "Changes name, sort value and color of a tag definition.", response = RestfulTagDefinitionV8.class)
+    @io.swagger.annotations.ApiOperation(value = "Changes name and color of a tag definition.", response = RestfulTagDefinitionV8.class)
     @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 400, message = "Bad Request"), @io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
     public Response updateTagDefinition(@PathParam("entityType") String entityType, @PathParam("id") String id, @QueryParam("updateAssigned") @DefaultValue("false") boolean updateAssigned, @io.swagger.annotations.ApiParam RestfulTagDefinitionV8 tag) {
         try {
@@ -975,9 +975,42 @@ public class ConfigurationEndpointV8 implements ConfigurationEndpointLocalV8 {
             TagDefinition changed = new TagDefinition();
             changed.setId(stored.getId());
             changed.setName(tag.getName());
-            changed.setSortValue(tag.getSortValue() == null ? stored.getSortValue() : tag.getSortValue());
             changed.setColor(RestfulTagDefinitionV8.parseColor(tag.getColor()));
             return Response.ok(RestfulTagDefinitionV8.fromTagDefinition(tagging.updateTagDefinition(changed, updateAssigned))).build();
+        } catch (Exception ex) {
+            log.error("can not process tag definitions for " + entityType, ex);
+            return RestErrorResponses.fromException(ex);
+        }
+    }
+
+    /**
+     * Moves a tag one position up or down among the tags of its kind and returns all tags of the entity
+     * type in the new order. A tag that is at the end already stays there.
+     *
+     * @param entityType one of {@code case}, {@code document}, {@code address}
+     * @param id ID of the tag
+     * @param direction {@code up} (towards the beginning) or {@code down}
+     * @response 400 Unknown entity type or direction
+     * @response 404 No such tag
+     * @response 401 User not authorized
+     * @response 403 User not authenticated
+     */
+    @Override
+    @Path("/tags/{entityType}/{id}/move")
+    @POST
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @RolesAllowed({"createOptionGroupRole"})
+    @io.swagger.annotations.ApiOperation(value = "Moves a tag definition one position up or down.", response = RestfulTagDefinitionV8.class, responseContainer = "List")
+    @io.swagger.annotations.ApiResponses({@io.swagger.annotations.ApiResponse(code = 400, message = "Bad Request"), @io.swagger.annotations.ApiResponse(code = 404, message = "Not Found")})
+    public Response moveTagDefinition(@PathParam("entityType") String entityType, @PathParam("id") String id, @QueryParam("direction") String direction) {
+        try {
+            boolean up = "up".equals(direction);
+            if (!up && !"down".equals(direction)) {
+                throw new InvalidRequestException("Ungültige Richtung: " + direction + ". Erwartet wird up oder down.");
+            }
+            TaggingServiceLocal tagging = tagging();
+            tagging.moveTagDefinition(findTag(tagging, entityType, id).getId(), up);
+            return this.getTagDefinitions(entityType);
         } catch (Exception ex) {
             log.error("can not process tag definitions for " + entityType, ex);
             return RestErrorResponses.fromException(ex);

@@ -46,10 +46,12 @@ public class ConfigurationEndpointV7TagsTest {
     @Before
     public void setUp() throws Exception {
         tagging = TaggingTestContext.install();
-        urgent = tagging.createTagDefinition("case", "Dringend", false, 30, 0xff0000);
-        priority = tagging.createTagDefinition("case", "Prio", true, 40, null);
+        urgent = tagging.createTagDefinition("case", "Dringend", false, 0xff0000);
+        urgent.setSortValue(30);
+        priority = tagging.createTagDefinition("case", "Prio", true, null);
+        priority.setSortValue(40);
         high = tagging.addTagValue(priority.getId(), "Hoch", 0xcc0033);
-        tagging.createTagDefinition("document", "Leer", true, null, null);
+        tagging.createTagDefinition("document", "Leer", true, null);
     }
 
     @After
@@ -171,7 +173,7 @@ public class ConfigurationEndpointV7TagsTest {
 
     @Test
     public void renamingToAnExistingListTagMergesTheirValues() throws Exception {
-        TagDefinition old = tagging.createTagDefinition("case", "Alt", true, null, null);
+        TagDefinition old = tagging.createTagDefinition("case", "Alt", true, null);
         tagging.addTagValue(old.getId(), "hoch", null);
         // a value from before the current rules
         tagging.addTagValue(old.getId(), "Mittel", 0xffcc00).setValue("Mittel, eher hoch");

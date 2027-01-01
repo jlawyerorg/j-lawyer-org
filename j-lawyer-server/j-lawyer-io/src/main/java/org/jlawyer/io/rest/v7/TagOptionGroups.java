@@ -91,7 +91,7 @@ class TagOptionGroups {
         String entityType = entityType(group);
         String listTagName = listTagName(group);
         if (listTagName == null) {
-            TagDefinition created = this.tagging.createTagDefinition(entityType, value, false, null, null);
+            TagDefinition created = this.tagging.createTagDefinition(entityType, value, false, null);
             return option(created.getId(), group, created.getName());
         }
         TagDefinitionValue created = this.addValue(entityType, listTagName, value);
@@ -109,7 +109,7 @@ class TagOptionGroups {
             if (invalid != null) {
                 throw new InvalidRequestException(invalid);
             }
-            t = this.tagging.createTagDefinition(entityType, listTagName, true, null, null);
+            t = this.tagging.createTagDefinition(entityType, listTagName, true, null);
         }
         return this.tagging.addTagValue(t.getId(), value, null);
     }
@@ -190,7 +190,6 @@ class TagOptionGroups {
         TagDefinition changed = new TagDefinition();
         changed.setId(t.getId());
         changed.setName(newName);
-        changed.setSortValue(t.getSortValue());
         changed.setColor(t.getColor());
         return this.tagging.updateTagDefinition(changed, updateAssigned);
     }

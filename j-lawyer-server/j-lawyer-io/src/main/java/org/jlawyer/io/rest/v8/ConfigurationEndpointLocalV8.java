@@ -671,7 +671,7 @@ import org.jlawyer.io.rest.v8.pojo.RestfulTagValueV8;
 /**
  * Local business interface of the v8 configuration endpoint (administrable master data that did
  * not exist in v7: the catalogue of contact relationship types, read either whole or restricted to
- * the active types, and the tag definitions with color and sort value).
+ * the active types, and the tag definitions with color and order).
  *
  * @author jens
  */
@@ -691,6 +691,8 @@ public interface ConfigurationEndpointLocalV8 {
     Response createTagDefinition(String entityType, RestfulTagDefinitionV8 tag);
 
     Response updateTagDefinition(String entityType, String id, boolean updateAssigned, RestfulTagDefinitionV8 tag);
+
+    Response moveTagDefinition(String entityType, String id, String direction);
 
     Response deleteTagDefinition(String entityType, String id, boolean updateAssigned);
 

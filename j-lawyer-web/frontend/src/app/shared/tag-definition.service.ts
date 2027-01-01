@@ -7,14 +7,16 @@ import { ConfiguredTags, TagDefinition, TagEntityType, TagValue } from './tag-de
 const TAGS_V8 = `${API_ROOT}/v8/configuration/tags`;
 
 /**
- * The editable attributes of a tag. A missing sort value puts a new tag at the end. When changing a tag, a missing
- * name or sort value keeps the current one, so that a rename made in the meantime is not undone.
+ * The editable attributes of a tag. When changing a tag, a missing name keeps the current one, so that a rename made
+ * in the meantime is not undone.
  */
 export interface TagWrite {
   name: string | null;
-  sortValue: number | null;
   color: string | null;
 }
+
+/** Towards the beginning or the end of the list. */
+export type TagMove = 'up' | 'down';
 
 /** The editable attributes of a value of a list tag. */
 export interface TagValueWrite {
@@ -63,6 +65,13 @@ export class TagDefinitionService {
   update(entityType: TagEntityType, id: string, tag: TagWrite, updateAssigned: boolean): Observable<TagDefinition> {
     return this.changed(entityType,
       this.http.put<TagDefinition>(`${TAGS_V8}/${entityType}/${encodeURIComponent(id)}`, tag, { params: { updateAssigned } }));
+  }
+
+  /** Moves a tag one position among the tags of its kind and returns all definitions in the new order. */
+  move(entityType: TagEntityType, id: string, direction: TagMove): Observable<TagDefinition[]> {
+    return this.changed(entityType,
+      this.http.post<TagDefinition[]>(`${TAGS_V8}/${entityType}/${encodeURIComponent(id)}/move`, null, { params: { direction } }))
+      .pipe(map((rows) => rows ?? []));
   }
 
   remove(entityType: TagEntityType, id: string, updateAssigned: boolean): Observable<unknown> {

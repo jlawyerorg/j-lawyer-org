@@ -5,14 +5,14 @@ import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { AuthService } from '../core/auth/auth.service';
 import { IconComponent } from '../shared/icon.component';
 import { TagDefinition, TagEntityType } from '../shared/tag-definition.models';
-import { TagDefinitionService } from '../shared/tag-definition.service';
+import { TagDefinitionService, TagMove } from '../shared/tag-definition.service';
 import { TagDefinitionEditorComponent, TagDraft } from './tag-definition-editor.component';
 import { tagErrorMessage } from './tag-error';
 
 /**
- * Editor for the simple tags (Etiketten) of one entity type with name, sort value and color, in display
- * order. Tags already assigned are left alone when a definition is renamed or removed. Adds and changes
- * need `createOptionGroupRole`, removals `deleteOptionGroupRole`.
+ * Editor for the simple tags (Etiketten) of one entity type with name and color, in display order,
+ * which can be changed by moving tags up and down. Tags already assigned are left alone when a definition
+ * is renamed or removed. Adds and changes need `createOptionGroupRole`, removals `deleteOptionGroupRole`.
  */
 @Component({
   selector: 'jl-simple-tags',
@@ -41,8 +41,13 @@ import { tagErrorMessage } from './tag-error';
             <li class="st-row">
               <span class="st-swatch" [class.none]="!t.color" [style.background]="t.color"></span>
               <span class="st-name">{{ t.name }}</span>
-              <span class="st-badge" [title]="'settings.tags.sortValue' | transloco">{{ t.sortValue }}</span>
               @if (canEdit()) {
+                <button type="button" class="icon-btn" [disabled]="$first" (click)="move(t, 'up')" [title]="'settings.tags.moveUp' | transloco" [attr.aria-label]="'settings.tags.moveUp' | transloco">
+                  <jl-icon name="chevron-up" [size]="15" />
+                </button>
+                <button type="button" class="icon-btn" [disabled]="$last" (click)="move(t, 'down')" [title]="'settings.tags.moveDown' | transloco" [attr.aria-label]="'settings.tags.moveDown' | transloco">
+                  <jl-icon name="chevron-down" [size]="15" />
+                </button>
                 <button type="button" class="icon-btn" (click)="openEditor(t)" [attr.aria-label]="'settings.tags.edit' | transloco">
                   <jl-icon name="edit" [size]="15" />
                 </button>
@@ -60,7 +65,7 @@ import { tagErrorMessage } from './tag-error';
 
     @if (editorOpen()) {
       <jl-tag-definition-editor [titleKey]="edited() ? 'settings.tags.edit' : 'settings.tags.newTag'" textKey="settings.mvTags.tagName"
-                                [draft]="draft()" [withSortValue]="true" [withColor]="true" [saving]="saving()" [error]="saveError()"
+                                [draft]="draft()" [withColor]="true" [saving]="saving()" [error]="saveError()"
                                 (save)="onSave($event)" (close)="editorOpen.set(false)" />
     }
   `,
@@ -77,7 +82,7 @@ import { tagErrorMessage } from './tag-error';
     .st-swatch { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--jl-line-strong); }
     .st-swatch.none { border-style: dashed; }
     .st-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; color: var(--jl-ink); }
-    .st-badge { font-size: .74rem; color: var(--jl-ink-soft); background: var(--jl-surface-alt); border-radius: 999px; padding: 1px 8px; }
+    .icon-btn:disabled { opacity: .5; cursor: default; }
     .icon-btn.danger:hover:not(:disabled) { color: var(--jl-red); }
   `],
   styleUrls: ['./finance-editor.css'],
@@ -99,7 +104,7 @@ export class SimpleTagsComponent {
   protected readonly edited = signal<TagDefinition | null>(null);
   protected readonly draft = computed<TagDraft | null>(() => {
     const t = this.edited();
-    return t ? { text: t.name, sortValue: t.sortValue, color: t.color ?? null } : null;
+    return t ? { text: t.name, color: t.color ?? null } : null;
   });
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
@@ -143,7 +148,7 @@ export class SimpleTagsComponent {
 
   protected onSave(d: TagDraft): void {
     const t = this.edited();
-    const tag = { name: t?.name === d.text ? null : d.text, sortValue: d.sortValue, color: d.color };
+    const tag = { name: t?.name === d.text ? null : d.text, color: d.color };
     const request: Observable<unknown> = t
       ? this.api.update(this.entityType(), t.id, tag, false)
       : this.api.create(this.entityType(), false, tag);
@@ -153,6 +158,21 @@ export class SimpleTagsComponent {
     request.subscribe({
       next: () => { this.saving.set(false); this.editorOpen.set(false); this.reload(); },
       error: (e: HttpErrorResponse) => { this.saving.set(false); this.saveError.set(this.msg(e)); },
+    });
+  }
+
+  /** Shows the new order right away, without the loading state, so that a tag can be moved several times in a row. */
+  protected move(t: TagDefinition, direction: TagMove): void {
+    if (this.busy()) { return; }
+    const entityType = this.entityType();
+    this.busy.set(true);
+    this.opError.set(null);
+    this.api.move(entityType, t.id, direction).subscribe({
+      next: (rows) => {
+        this.busy.set(false);
+        if (entityType === this.entityType()) { this.tags.set(rows.filter((r) => !r.listTag)); }
+      },
+      error: (e: HttpErrorResponse) => { this.busy.set(false); this.opError.set(this.msg(e)); },
     });
   }
 

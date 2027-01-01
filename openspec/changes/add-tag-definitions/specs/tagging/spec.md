@@ -20,7 +20,7 @@ Definitions of boolean and multi-value tags for cases, documents and contacts SH
 #### Scenario: Rename together with the assigned tags
 - **WHEN** an administrator renames a tag and confirms that assigned tags are renamed as well
 - **THEN** definition and assigned tags SHALL be changed together or not at all
-- **AND** color and sort value SHALL be kept
+- **AND** color and position SHALL be kept
 
 #### Scenario: History when renaming an assigned boolean tag
 - **WHEN** an administrator renames a boolean case or document tag together with the assigned tags
@@ -65,24 +65,24 @@ The operations of the REST API v7 that read or change tag definitions, both the 
 
 #### Scenario: Rename through REST
 - **WHEN** a client renames a tag or value through the REST API v7
-- **THEN** color and sort value SHALL be kept
+- **THEN** color and position SHALL be kept
 
 ### Requirement: REST API v8 for Tag Definitions
-The REST API v8 SHALL provide operations below `/rest/v8/configuration/tags/{entityType}` (`case`, `document`, `address`) to read, create, change and delete tag definitions and the values of multi-value tags, including color and sort value. Reading SHALL be open to every authenticated user; creating and changing SHALL require `createOptionGroupRole`, deleting `deleteOptionGroupRole`. Assigned tags SHALL only be changed on request, which SHALL require `adminRole`.
+The REST API v8 SHALL provide operations below `/rest/v8/configuration/tags/{entityType}` (`case`, `document`, `address`) to read, create, change, move and delete tag definitions and to create, change and delete the values of multi-value tags, including colors. Sort values SHALL NOT be exposed. Reading SHALL be open to every authenticated user; creating, changing and moving SHALL require `createOptionGroupRole`, deleting `deleteOptionGroupRole`. Assigned tags SHALL only be changed on request, which SHALL require `adminRole`.
 
 #### Scenario: Read definitions in display order
 - **WHEN** a client requests `GET /rest/v8/configuration/tags/case`
-- **THEN** the response SHALL contain all case tags, multi-value tags first, each kind by sort value and name
-- **AND** each entry SHALL contain its ID, name, kind, sort value, color and values
+- **THEN** the response SHALL contain all case tags, multi-value tags first, each kind in its configured order
+- **AND** each entry SHALL contain its ID, name, kind, color and values
 
 #### Scenario: Change a tag without touching assigned tags
 - **WHEN** a client renames a tag without requesting that assigned tags are changed
 - **THEN** only the definition SHALL be renamed
 
-#### Scenario: Create a tag with a sort value
-- **WHEN** a client creates a tag with the sort value 5
-- **THEN** the tag SHALL get the sort value 5
-- **AND** without a sort value it SHALL be placed after all tags of its kind
+#### Scenario: Move a tag
+- **WHEN** a client requests `POST /rest/v8/configuration/tags/case/{id}/move?direction=up`
+- **THEN** the tag SHALL change places with the preceding tag of its kind
+- **AND** the response SHALL contain all case tags in the new order
 
 #### Scenario: Unknown tag
 - **WHEN** a client changes or deletes a tag with an unknown ID
@@ -93,19 +93,19 @@ The REST API v8 SHALL provide operations below `/rest/v8/configuration/tags/{ent
 - **THEN** the server SHALL reject it with an error naming the tag
 
 ### Requirement: Tags in the Web Client
-The web client SHALL show the labels of cases, documents and contacts in the order defined by kind and sort value, and in their assigned colors with a contrast ratio of at least 4.5:1 for the text, in the light and the dark theme. Multi-value labels SHALL use the color of the selected value and stay neutral without one. Boolean labels SHALL be shown only when set. The settings of the web client SHALL allow changing the color of boolean labels and of values, and the sort value of boolean and multi-value labels.
+The web client SHALL show the labels of cases, documents and contacts in the order defined by kind and sort value, and in their assigned colors with a contrast ratio of at least 4.5:1 for the text, in the light and the dark theme. Multi-value labels SHALL use the color of the selected value and stay neutral without one. Boolean labels SHALL be shown only when set. The settings of the web client SHALL allow changing the color of boolean labels and of values, and the order of boolean and of multi-value labels with up and down buttons.
 
 #### Scenario: Labels of a case
-- **GIVEN** the boolean tags "Dringend" (red, 10) and "Archiviert" (no color, 20) are set on a case, and the multi-value tag "Verfahrensstand" is defined
+- **GIVEN** the boolean tags "Dringend" (red) and after it "Archiviert" (no color) are set on a case, and the multi-value tag "Verfahrensstand" is defined
 - **WHEN** the case is opened in the web client
 - **THEN** "Verfahrensstand" SHALL appear first, then "Dringend" in red, then "Archiviert" in the default look
 
 #### Scenario: Add a label
 - **WHEN** a user opens the selection for adding a label
-- **THEN** the labels not yet set SHALL be offered by sort value, then name
+- **THEN** the labels not yet set SHALL be offered in the configured order
 
-#### Scenario: Change a sort value in the settings
-- **WHEN** an administrator changes the sort value of a tag in the web client
+#### Scenario: Change the order in the settings
+- **WHEN** an administrator moves a tag up or down in the web client
 - **THEN** the desktop client SHALL use the new order after its next start
 
 ## MODIFIED Requirements
@@ -133,7 +133,7 @@ The system SHALL support defining multi-value (dropdown) tags for cases, documen
 - **THEN** the system SHALL reject the definition with a validation error
 
 ### Requirement: Multi-Value Tag Configuration UI
-The `MultiValueTagConfigurationDialog` SHALL provide a master-detail layout for managing multi-value tags. Boolean tags SHALL be managed in a separate dialog with name, color and sort value. The left side (master) shows all multi-value tag names for the current entity type with add/rename/delete controls and the sort value of the tag. The right side (detail) shows the values for the selected tag with add/rename/delete controls and an optional color per value. Multi-value tag names MUST NOT collide with boolean tag names within the same entity type. The dialog SHALL be accessible via new menu items in the administration menu for case tags, document tags, and address tags.
+The `MultiValueTagConfigurationDialog` SHALL provide a master-detail layout for managing multi-value tags. Boolean tags SHALL be managed in a separate dialog with name, color and up/down buttons. The left side (master) shows all multi-value tag names for the current entity type in display order with add/rename/delete controls and up/down buttons. Neither dialog SHALL show sort values. The right side (detail) shows the values for the selected tag with add/rename/delete controls and an optional color per value. Multi-value tag names MUST NOT collide with boolean tag names within the same entity type. The dialog SHALL be accessible via new menu items in the administration menu for case tags, document tags, and address tags.
 
 #### Scenario: Create new multi-value tag and immediately add values
 - **WHEN** an administrator clicks "add" on the left side and enters tag name "Priorität"
@@ -149,7 +149,7 @@ The `MultiValueTagConfigurationDialog` SHALL provide a master-detail layout for 
 - **WHEN** an administrator renames a multi-value tag from "Status" to "Verfahrensstand" on the left side
 - **THEN** the system SHALL prompt "Sollen vorhandene Werte an Akten/Adressen/Dokumenten ebenfalls umbenannt werden?"
 - **AND** if the user confirms, the system SHALL update `tagName` in all existing tag rows that reference the old name
-- **AND** the definition SHALL be renamed and keep its values, colors and sort value
+- **AND** the definition SHALL be renamed and keep its values, colors and position
 
 #### Scenario: Delete multi-value tag with user confirmation
 - **WHEN** an administrator deletes the multi-value tag "Priorität" on the left side
@@ -177,6 +177,12 @@ The `MultiValueTagConfigurationDialog` SHALL provide a master-detail layout for 
 - **WHEN** no multi-value tag is selected on the left side
 - **THEN** the value list and controls on the right side SHALL be disabled
 
+#### Scenario: Change the order
+- **GIVEN** the list shows "Verfahrensstand", "Aktentyp", "Priorität"
+- **WHEN** an administrator selects "Priorität" and clicks "up" twice
+- **THEN** the list SHALL show "Priorität", "Verfahrensstand", "Aktentyp"
+- **AND** "Priorität" SHALL stay selected and "up" SHALL be disabled
+
 #### Scenario: Assign and remove a color
 - **WHEN** an administrator chooses red for the value "Hoch" and later removes the color
 - **THEN** the value SHALL first be marked red in the dialog and afterwards have no color
@@ -186,7 +192,7 @@ The `MultiValueTagConfigurationDialog` SHALL provide a master-detail layout for 
 - **THEN** the assigned color SHALL remain unchanged
 
 ### Requirement: Tag Sort Order
-Every boolean tag and every multi-value tag SHALL have a sort value; the values of a multi-value tag SHALL NOT have one and are sorted alphabetically. The tag areas of cases, documents, contacts and the new case wizard, and the tag menus, SHALL show multi-value tags first, by sort value, then boolean tags, by sort value. Equal sort values SHALL be ordered by name. Assigned tags without a definition SHALL come last, by name. Tag filter popup menus and text-only tag lists SHALL be sorted alphabetically by display text.
+Every boolean tag and every multi-value tag SHALL have a sort value, which is maintained by the server and not visible to users; the values of a multi-value tag SHALL NOT have one and are sorted alphabetically. The tag areas of cases, documents, contacts and the new case wizard, and the tag menus, SHALL show multi-value tags first, by sort value, then boolean tags, by sort value. Equal sort values SHALL be ordered by name. Assigned tags without a definition SHALL come last, by name. Tag filter popup menus and text-only tag lists SHALL be sorted alphabetically by display text.
 
 #### Scenario: Multi-value tags before boolean tags
 - **GIVEN** the boolean tags "Dringend" (10) and "Archiviert" (20) and the multi-value tags "Verfahrensstand" (10) and "Aktentyp" (20)
@@ -197,6 +203,16 @@ Every boolean tag and every multi-value tag SHALL have a sort value; the values 
 - **GIVEN** the boolean tags "Dringend" and "Archiviert" both have the sort value 10
 - **WHEN** the tags of a case are shown
 - **THEN** "Archiviert" SHALL appear before "Dringend"
+
+#### Scenario: Moving a tag
+- **GIVEN** the boolean tags "Dringend", "Archiviert" and "Wiedervorlage" in this order, two of them with equal sort values
+- **WHEN** an administrator moves "Wiedervorlage" up
+- **THEN** the order SHALL be "Dringend", "Wiedervorlage", "Archiviert"
+- **AND** multi-value tags SHALL keep their order and stay before the boolean tags
+
+#### Scenario: Moving beyond the end
+- **WHEN** the first tag of a kind is moved up or the last one down
+- **THEN** the order SHALL remain unchanged
 
 #### Scenario: New tag
 - **WHEN** an administrator creates a boolean tag and the highest sort value of the boolean tags is 40
@@ -230,5 +246,5 @@ During client startup, the `SplashThread` SHALL load all tag definitions, boolea
 - **AND** no additional server call SHALL be needed to discover tag names or values
 
 #### Scenario: Change in a configuration dialog
-- **WHEN** an administrator changes the color or sort value of a tag and then opens a case
+- **WHEN** an administrator changes the color or position of a tag and then opens a case
 - **THEN** the tag SHALL be shown with the new color and in the new position

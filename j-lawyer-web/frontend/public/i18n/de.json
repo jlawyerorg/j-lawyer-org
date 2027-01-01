@@ -306,8 +306,8 @@
       "edit": "Etikett bearbeiten",
       "color": "Farbe",
       "noColor": "Keine Farbe",
-      "sortValue": "Sortierwert",
-      "sortValueHint": "Listenetiketten stehen vor einfachen Etiketten, innerhalb beider Arten nach Sortierwert. Ohne Angabe steht ein neues Etikett am Ende.",
+      "moveUp": "Nach oben verschieben",
+      "moveDown": "Nach unten verschieben",
       "confirmDelete": "Etikett \"{{name}}\" wirklich löschen? Bereits zugeordnete Etiketten bleiben erhalten."
     },
     "mvTags": {

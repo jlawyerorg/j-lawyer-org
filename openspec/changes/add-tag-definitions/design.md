@@ -52,7 +52,7 @@ plus an index on `tag_definitions(entity_type)`, as `V4_1_0_0__TagDefinitions.sq
 
 ### Service
 `TaggingService` with remote and local interface: read all definitions of an entity type, create, update (name,
-sort value, color), delete, and the same for values. Renaming and deleting take a flag for the assigned tags and run in
+color), move up or down, delete, and the same except moving for values. Renaming and deleting take a flag for the assigned tags and run in
 one transaction; today these are several separate calls.
 - Roles stay as they are: `createOptionGroupRole` to create and change, `deleteOptionGroupRole` to delete, `adminRole`
   to also change the assigned tags.
@@ -75,9 +75,10 @@ Below `/v8/configuration/tags/{entityType}` with `entityType` `case`, `document`
 
 | Operation | Purpose |
 |---|---|
-| `GET /` | all definitions in display order, each with `id`, `name`, `listTag`, `sortValue`, `color` and `values` (`id`, `value`, `color`) |
-| `POST /` | create a tag |
-| `PUT /{id}` | change name, sort value and color |
+| `GET /` | all definitions in display order, each with `id`, `name`, `listTag`, `color` and `values` (`id`, `value`, `color`) |
+| `POST /` | create a tag, placed after all tags of its kind |
+| `PUT /{id}` | change name and color |
+| `POST /{id}/move?direction=up\|down` | move a tag one position among the tags of its kind, returns all definitions in the new order |
 | `DELETE /{id}` | delete a tag |
 | `POST /{id}/values`, `PUT /{id}/values/{valueId}`, `DELETE /{id}/values/{valueId}` | the same for values |
 
@@ -91,7 +92,11 @@ Below `/v8/configuration/tags/{entityType}` with `entityType` `case`, `document`
   sort value, then simple tags by sort value. Equal sort values are ordered by name.
 - Assigned tags without a definition come last, by name.
 - A new tag gets the highest sort value of its kind plus 10, so it appears at the end.
-- The sort value is edited as a number in the configuration dialogs, which list the tags in the resulting order.
+- The sort value is internal. The configuration dialogs (desktop and web) list the tags in display order and have up and
+  down buttons; neither they nor REST v8 show or accept a sort value.
+- Moving swaps a tag with its neighbour of the same kind and renumbers that kind in steps of 10. This is done by the server
+  on the current state, so a client with an outdated list moves one tag by one position and does not overwrite the order.
+  It also works for tags with equal sort values.
 - Tag menus (desktop, document list) use the same order as the tag areas. Tag filters and text-only tag lists stay
   alphabetical, because they are searched by name.
 
@@ -103,17 +108,17 @@ Below `/v8/configuration/tags/{entityType}` with `entityType` `case`, `document`
 - Disabled tags (archived cases, read-only views) keep their current look.
 
 ### Configuration in the desktop client
-Simple tags get a new dialog with name, color and sort value. `OptionGroupConfigurationDialog` stays unchanged for value
-lists. `MultiValueTagConfigurationDialog` gets the sort value for the tag and the color for its values.
+Simple tags get a new dialog with name, color and up/down buttons. `OptionGroupConfigurationDialog` stays unchanged for value
+lists. `MultiValueTagConfigurationDialog` gets up/down buttons for the tags and the color for their values.
 
 ### Web client
 - Definitions come from REST v8 instead of v7, through one shared service instead of the separate copies in
   `cases.service` and `contacts.service`. Other uses of the tag names (desktop subscriptions) switch to it as well.
 - List labels are always shown, colored by their selected value and neutral without one. Simple labels are shown only
-  when set, in their opaque color, and keep the remove button. The selection for adding a label follows the sort value.
+  when set, in their opaque color, and keep the remove button. The selection for adding a label follows the same order.
 - Order and text color follow the same rules as in the desktop client, also in the dark theme.
 - As today, the settings change assigned list tags along with the definition, and leave assigned simple tags alone.
-- The settings for simple tags and list tags get color and sort value. The palette is the same; it is kept in the web
+- The settings for simple tags and list tags get colors and up/down buttons. The palette is the same; it is kept in the web
   client as a constant like the other colors there.
 - Desktop tag lists of the web client stay text without color, as in the desktop client.
 - `j-lawyer-web` has no unit tests today. This change does not introduce a test framework (new dependencies); the web

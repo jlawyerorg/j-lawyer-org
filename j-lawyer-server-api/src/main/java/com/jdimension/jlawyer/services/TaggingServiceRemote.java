@@ -29,7 +29,7 @@ public interface TaggingServiceRemote {
 
     /**
      * Returns the tag definitions of an entity type in display order: list tags first, then simple
-     * tags, each by sort value and name.
+     * tags, each in the order set with {@link #moveTagDefinition}.
      *
      * @param entityType one of the ENTITY_ constants of {@link TagDefinition}
      * @return the definitions including the values of list tags
@@ -38,24 +38,33 @@ public interface TaggingServiceRemote {
     List<TagDefinition> getTagDefinitions(String entityType) throws Exception;
 
     /**
-     * Creates a tag. Names are unique per entity type, across simple and list tags and ignoring
-     * case.
+     * Creates a tag and places it after all tags of its kind. Names are unique per entity type, across
+     * simple and list tags and ignoring case.
      *
      * @param entityType one of the ENTITY_ constants of {@link TagDefinition}
      * @param name the name of the tag
      * @param listTag true for a list tag, false for a simple tag
-     * @param sortValue the sort value, or null to place the tag after all tags of its kind
      * @param color the color of a simple tag as RGB value, or null for none; ignored for list tags
      * @return the created definition
      * @throws Exception if the entity type is unknown, or the name is invalid or already in use
      */
-    TagDefinition createTagDefinition(String entityType, String name, boolean listTag, Integer sortValue, Integer color) throws Exception;
+    TagDefinition createTagDefinition(String entityType, String name, boolean listTag, Integer color) throws Exception;
 
     /**
-     * Changes name, sort value and color of a tag. Entity type, kind and values are not changed.
+     * Moves a tag one position up or down among the tags of its kind and entity type. The sort values
+     * are maintained by this method only. Nothing happens if the tag is at the end already.
+     *
+     * @param definitionId the ID of the definition
+     * @param up true to move the tag towards the beginning, false to move it towards the end
+     * @throws Exception if there is no such tag
+     */
+    void moveTagDefinition(String definitionId, boolean up) throws Exception;
+
+    /**
+     * Changes name and color of a tag. Entity type, kind, position and values are not changed.
      *
      * @param definition the changed definition, identified by its ID; without a name the current one is kept,
-     * so that changing color or sort value does not undo a rename made in the meantime
+     * so that changing the color does not undo a rename made in the meantime
      * @param updateAssigned true to rename the tag wherever it is assigned as well, in the same
      * transaction; requires the role adminRole
      * @return the updated definition

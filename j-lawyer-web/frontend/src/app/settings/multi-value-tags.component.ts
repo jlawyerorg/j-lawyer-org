@@ -5,19 +5,19 @@ import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { AuthService } from '../core/auth/auth.service';
 import { IconComponent } from '../shared/icon.component';
 import { TagDefinition, TagEntityType, TagValue } from '../shared/tag-definition.models';
-import { TagDefinitionService } from '../shared/tag-definition.service';
+import { TagDefinitionService, TagMove } from '../shared/tag-definition.service';
 import { TagDefinitionEditorComponent, TagDraft } from './tag-definition-editor.component';
 import { tagErrorMessage } from './tag-error';
 
-/** The open dialog: a list tag (with sort value) or one of its values (with color). */
+/** The open dialog: a list tag or one of its values (with color). */
 interface TagModal { titleKey: string; textKey: string; draft: TagDraft | null; kind: 'tag' | 'value'; run: (d: TagDraft) => Observable<{ id: string }>; }
 
 /**
  * Editor for multi-value tags (Listenetiketten) of one entity type (case/address/document): a list of
- * tags with their sort value on the left, the selected tag's allowed values with their color on the right.
- * Supports creating, changing and removing tags and values. Removals and renames cascade to tags
- * already attached to entities (server-side). Adds/renames need `createOptionGroupRole`, removals
- * `deleteOptionGroupRole`.
+ * tags on the left, whose order can be changed by moving them up and down, and the selected tag's allowed
+ * values with their color on the right. Supports creating, changing and removing tags and values. Removals and
+ * renames cascade to tags already attached to entities (server-side). Adds, renames and moves need
+ * `createOptionGroupRole`, removals `deleteOptionGroupRole`.
  */
 @Component({
   selector: 'jl-multi-value-tags',
@@ -48,8 +48,13 @@ interface TagModal { titleKey: string; textKey: string; draft: TagDraft | null; 
                 @for (t of tags(); track t.id) {
                   <li class="mv-row" [class.sel]="selectedId() === t.id" (click)="selectedId.set(t.id)">
                     <span class="mv-name">{{ t.name }}</span>
-                    <span class="mv-badge" [title]="'settings.tags.sortValue' | transloco">{{ t.sortValue }}</span>
                     @if (canCreate()) {
+                      <button type="button" class="icon-btn" [disabled]="$first" (click)="move(t, 'up'); $event.stopPropagation()" [title]="'settings.tags.moveUp' | transloco" [attr.aria-label]="'settings.tags.moveUp' | transloco">
+                        <jl-icon name="chevron-up" [size]="14" />
+                      </button>
+                      <button type="button" class="icon-btn" [disabled]="$last" (click)="move(t, 'down'); $event.stopPropagation()" [title]="'settings.tags.moveDown' | transloco" [attr.aria-label]="'settings.tags.moveDown' | transloco">
+                        <jl-icon name="chevron-down" [size]="14" />
+                      </button>
                       <button type="button" class="icon-btn" (click)="openEditTag(t); $event.stopPropagation()" [attr.aria-label]="'settings.mvTags.editTag' | transloco">
                         <jl-icon name="edit" [size]="14" />
                       </button>
@@ -105,7 +110,7 @@ interface TagModal { titleKey: string; textKey: string; draft: TagDraft | null; 
 
     @if (modal(); as m) {
       <jl-tag-definition-editor [titleKey]="m.titleKey" [textKey]="m.textKey" [draft]="m.draft"
-                                [withSortValue]="m.kind === 'tag'" [withColor]="m.kind === 'value'"
+                                [withColor]="m.kind === 'value'"
                                 [saving]="saving()" [error]="modalError()" (save)="onSave(m, $event)" (close)="modal.set(null)" />
     }
   `,
@@ -125,9 +130,9 @@ interface TagModal { titleKey: string; textKey: string; draft: TagDraft | null; 
     .mv-name { flex: 1 1 auto; font-size: .9rem; color: var(--jl-ink); }
     .mv-swatch { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--jl-line-strong); }
     .mv-swatch.none { border-style: dashed; }
-    .mv-badge { font-size: .74rem; color: var(--jl-ink-faint); background: var(--jl-surface-alt); border-radius: 999px; padding: 1px 8px; }
     .mv-vhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
     .mv-vhead h3 { margin: 0; font-size: .9rem; font-weight: 700; color: var(--jl-ink); }
+    .icon-btn:disabled { opacity: .5; cursor: default; }
     .icon-btn.danger { color: var(--jl-red); }
     .btn-sm { font: inherit; font-size: .82rem; padding: 6px 12px; border: 1px solid var(--jl-line-strong);
       border-radius: 8px; background: var(--jl-surface); color: var(--jl-ink); cursor: pointer; }
@@ -193,15 +198,15 @@ export class MultiValueTagsComponent {
   protected openNewTag(): void {
     this.open({
       titleKey: 'settings.mvTags.newTag', textKey: 'settings.mvTags.tagName', kind: 'tag', draft: null,
-      run: (d) => this.api.create(this.entityType(), true, { name: d.text, sortValue: d.sortValue, color: null }),
+      run: (d) => this.api.create(this.entityType(), true, { name: d.text, color: null }),
     });
   }
 
   protected openEditTag(t: TagDefinition): void {
     this.open({
       titleKey: 'settings.mvTags.editTag', textKey: 'settings.mvTags.tagName', kind: 'tag',
-      draft: { text: t.name, sortValue: t.sortValue, color: null },
-      run: (d) => this.api.update(this.entityType(), t.id, { name: d.text === t.name ? null : d.text, sortValue: d.sortValue, color: null }, true),
+      draft: { text: t.name, color: null },
+      run: (d) => this.api.update(this.entityType(), t.id, { name: d.text === t.name ? null : d.text, color: null }, true),
     });
   }
 
@@ -215,7 +220,7 @@ export class MultiValueTagsComponent {
   protected openEditValue(t: TagDefinition, v: TagValue): void {
     this.open({
       titleKey: 'settings.mvTags.editValue', textKey: 'settings.mvTags.value', kind: 'value',
-      draft: { text: v.value, sortValue: null, color: v.color ?? null },
+      draft: { text: v.value, color: v.color ?? null },
       run: (d) => this.api.updateValue(this.entityType(), t.id, v.id, { value: d.text === v.value ? null : d.text, color: d.color }, true),
     });
   }
@@ -232,6 +237,21 @@ export class MultiValueTagsComponent {
     m.run(d).subscribe({
       next: (saved) => { this.saving.set(false); this.modal.set(null); this.reload(m.kind === 'tag' ? saved.id : undefined); },
       error: (e: HttpErrorResponse) => { this.saving.set(false); this.modalError.set(this.msg(e)); },
+    });
+  }
+
+  /** Shows the new order right away, without the loading state, so that a tag can be moved several times in a row. */
+  protected move(t: TagDefinition, direction: TagMove): void {
+    if (this.busy()) { return; }
+    const entityType = this.entityType();
+    this.busy.set(true);
+    this.opError.set(null);
+    this.api.move(entityType, t.id, direction).subscribe({
+      next: (rows) => {
+        this.busy.set(false);
+        if (entityType === this.entityType()) { this.tags.set(rows.filter((r) => r.listTag)); }
+      },
+      error: (e: HttpErrorResponse) => { this.busy.set(false); this.opError.set(this.msg(e)); },
     });
   }
 

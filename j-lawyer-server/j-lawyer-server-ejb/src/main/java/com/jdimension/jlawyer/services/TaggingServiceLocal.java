@@ -29,7 +29,9 @@ public interface TaggingServiceLocal {
 
     List<TagDefinition> getTagDefinitions(String entityType) throws Exception;
 
-    TagDefinition createTagDefinition(String entityType, String name, boolean listTag, Integer sortValue, Integer color) throws Exception;
+    TagDefinition createTagDefinition(String entityType, String name, boolean listTag, Integer color) throws Exception;
+
+    void moveTagDefinition(String definitionId, boolean up) throws Exception;
 
     TagDefinition updateTagDefinition(TagDefinition definition, boolean updateAssigned) throws Exception;
 

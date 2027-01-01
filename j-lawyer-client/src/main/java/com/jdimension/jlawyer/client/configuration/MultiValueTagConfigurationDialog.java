@@ -674,8 +674,8 @@ import javax.swing.JPopupMenu;
 import javax.swing.ListSelectionModel;
 
 /**
- * Configuration of the list tags of cases, documents or contacts: name and sort value, and their
- * values with an optional color.
+ * Configuration of the list tags of cases, documents or contacts: name and order, and their values
+ * with an optional color.
  *
  * @author jens
  */
@@ -684,6 +684,8 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
     private final TagConfigurationSupport support;
     private final String entityType;
     private final String entityTypeLabel;
+    private final JMenuItem mnuUp = new JMenuItem("Nach oben");
+    private final JMenuItem mnuDown = new JMenuItem("Nach unten");
     private final JMenuItem mnuValueColor = new JMenuItem("Farbe");
 
     /**
@@ -710,13 +712,14 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
 
         JMenuItem mnuRenameTag = new JMenuItem("Umbenennen", new ImageIcon(getClass().getResource("/icons/edit.png")));
         mnuRenameTag.addActionListener(e -> this.renameTag());
-        JMenuItem mnuSortValue = new JMenuItem("Sortierwert");
-        mnuSortValue.addActionListener(e -> this.changeSortValue());
+        this.mnuUp.addActionListener(e -> this.support.move(this.lstTagNames, true));
+        this.mnuDown.addActionListener(e -> this.support.move(this.lstTagNames, false));
         JMenuItem mnuDeleteTag = new JMenuItem("Löschen", new ImageIcon(getClass().getResource("/icons/editdelete.png")));
         mnuDeleteTag.addActionListener(e -> this.deleteTag());
         JPopupMenu popTagNames = new JPopupMenu();
         popTagNames.add(mnuRenameTag);
-        popTagNames.add(mnuSortValue);
+        popTagNames.add(this.mnuUp);
+        popTagNames.add(this.mnuDown);
         popTagNames.add(mnuDeleteTag);
         TagConfigurationSupport.installMenu(this.lstTagNames, popTagNames);
 
@@ -737,7 +740,8 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
             }
         });
         this.lstValues.addListSelectionListener(e -> this.cmdValueColor.setEnabled(!this.lstValues.isSelectionEmpty()));
-        this.cmdSortValue.addActionListener(e -> this.changeSortValue());
+        this.cmdUp.addActionListener(e -> this.support.move(this.lstTagNames, true));
+        this.cmdDown.addActionListener(e -> this.support.move(this.lstTagNames, false));
         this.cmdValueColor.addActionListener(e -> this.changeValueColor());
         this.cmdAddTag.addActionListener(e -> this.addTag());
         this.txtNewTagName.addActionListener(e -> this.addTag());
@@ -775,7 +779,12 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
             }
         }
         this.jLabel2.setText(tag == null ? "Werte für gewähltes Etikett:" : "Werte für: " + tag.getName());
-        this.cmdSortValue.setEnabled(tag != null);
+        boolean up = TagConfigurationSupport.canMove(this.lstTagNames, true);
+        boolean down = TagConfigurationSupport.canMove(this.lstTagNames, false);
+        this.cmdUp.setEnabled(up);
+        this.mnuUp.setEnabled(up);
+        this.cmdDown.setEnabled(down);
+        this.mnuDown.setEnabled(down);
         this.lstValues.setEnabled(tag != null);
         this.txtNewValue.setEnabled(tag != null);
         this.cmdAddValue.setEnabled(tag != null);
@@ -788,7 +797,7 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
             return;
         }
         String[] id = new String[1];
-        if (this.support.apply(tagging -> id[0] = tagging.createTagDefinition(this.entityType, name, true, null, null).getId())) {
+        if (this.support.apply(tagging -> id[0] = tagging.createTagDefinition(this.entityType, name, true, null).getId())) {
             this.txtNewTagName.setText("");
             this.reload();
             TagConfigurationSupport.select(this.lstTagNames, id[0]);
@@ -812,14 +821,6 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
         tag.setName(name);
         this.support.apply(tagging -> tagging.updateTagDefinition(tag, updateAssigned));
         this.reload();
-    }
-
-    private void changeSortValue() {
-        TagDefinition tag = this.lstTagNames.getSelectedValue();
-        if (tag != null) {
-            this.support.changeSortValue(tag);
-            this.reload();
-        }
     }
 
     private void deleteTag() {
@@ -909,7 +910,8 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
         lstTagNames = new javax.swing.JList<>();
         cmdAddTag = new javax.swing.JButton();
         txtNewTagName = new javax.swing.JTextField();
-        cmdSortValue = new javax.swing.JButton();
+        cmdUp = new javax.swing.JButton();
+        cmdDown = new javax.swing.JButton();
         jPanel2 = new javax.swing.JPanel();
         jLabel2 = new javax.swing.JLabel();
         jScrollPane2 = new javax.swing.JScrollPane();
@@ -934,8 +936,11 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
         cmdAddTag.setText("hinzufügen");
         cmdAddTag.setToolTipText("Etikett hinzufügen");
 
-        cmdSortValue.setText("Sortierwert...");
-        cmdSortValue.setToolTipText("Position des gewählten Etiketts ändern");
+        cmdUp.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_keyboard_arrow_up_blue_36dp.png"))); // NOI18N
+        cmdUp.setToolTipText("Gewähltes Etikett nach oben verschieben");
+
+        cmdDown.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons16/material/baseline_keyboard_arrow_down_blue_36dp.png"))); // NOI18N
+        cmdDown.setToolTipText("Gewähltes Etikett nach unten verschieben");
 
         javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
         jPanel1.setLayout(jPanel1Layout);
@@ -947,7 +952,9 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
                     .addGroup(jPanel1Layout.createSequentialGroup()
                         .addComponent(jLabel1)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                        .addComponent(cmdSortValue))
+                        .addComponent(cmdUp)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addComponent(cmdDown))
                     .addComponent(jScrollPane1)
                     .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel1Layout.createSequentialGroup()
                         .addComponent(txtNewTagName, javax.swing.GroupLayout.DEFAULT_SIZE, 347, Short.MAX_VALUE)
@@ -961,7 +968,8 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
                 .addContainerGap()
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel1)
-                    .addComponent(cmdSortValue))
+                    .addComponent(cmdUp)
+                    .addComponent(cmdDown))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 307, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -1059,7 +1067,8 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
     private javax.swing.JButton cmdAddTag;
     private javax.swing.JButton cmdAddValue;
     private javax.swing.JButton cmdClose;
-    private javax.swing.JButton cmdSortValue;
+    private javax.swing.JButton cmdDown;
+    private javax.swing.JButton cmdUp;
     private javax.swing.JButton cmdValueColor;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;

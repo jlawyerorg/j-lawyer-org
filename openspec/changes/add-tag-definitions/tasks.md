@@ -35,11 +35,16 @@
 
 ## 8. Verification
 - [x] 8.1 Automated: build and tests of the affected modules, production build of `j-lawyer-web`
-- [ ] 8.2 Manual (maintainer): after the update on an existing database all tags are there, in the same order and look
-- [ ] 8.3 Manual (maintainer): change sort values for cases, documents and contacts
+- [x] 8.2 Manual (maintainer): after the update on an existing database all tags are there, in the same order and look
+- [ ] 8.3 Manual (maintainer): bring simple tags and list tags into another order with the up and down buttons, for cases, documents and contacts
 - [ ] 8.4 Manual (maintainer): colors of simple tags and list tag values, including no selected value and multiple selection
 - [ ] 8.5 Manual (maintainer): create, rename and delete in both dialogs, with and without the assigned tags
-- [ ] 8.6 Manual (maintainer): web client: order and colors on a case, document (single and bulk) and contact, in the light and dark theme; change color and sort value in the settings
+- [ ] 8.6 Manual (maintainer): web client: order and colors on a case, document (single and bulk) and contact, in the light and dark theme; change color and order in the settings
 - [ ] 8.7 Manual (maintainer): tag rules, tag filters, desktop tag tabs and Ingo use the migrated tags
 - [ ] 8.8 Manual (maintainer): the changed `.form` files open in the NetBeans GUI builder
 - [ ] 8.9 Manual (maintainer): desktop tag subscriptions set before the update are still active, in the desktop and web client
+
+## 9. Order by up and down buttons instead of an editable sort value
+- [x] 9.1 Tests: moving within the kind, at the ends, with equal sort values; REST v8 returns the new order
+- [x] 9.2 `TaggingService.moveTagDefinition`; sort value removed from create, update and REST v8
+- [x] 9.3 Up and down buttons in both desktop dialogs (`.java` and `.form`) and in the web settings

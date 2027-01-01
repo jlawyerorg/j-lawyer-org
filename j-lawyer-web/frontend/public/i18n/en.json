@@ -306,8 +306,8 @@
       "edit": "Edit tag",
       "color": "Color",
       "noColor": "No color",
-      "sortValue": "Sort value",
-      "sortValueHint": "List tags come before simple tags, both ordered by sort value. Without one, a new tag is put at the end.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
       "confirmDelete": "Really delete tag \"{{name}}\"? Existing assignments are kept."
     },
     "mvTags": {

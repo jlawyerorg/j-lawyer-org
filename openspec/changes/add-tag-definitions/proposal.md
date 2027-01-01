@@ -1,4 +1,4 @@
-# Change: Tag definitions as their own entity, with color and sort value
+# Change: Tag definitions as their own entity, with color and order
 
 ## Why
 All active tags look the same, so important ones cannot be told apart at a glance (#69). Their order is alphabetical and
@@ -8,16 +8,17 @@ row and have no place for attributes that only make sense for tags.
 ## What Changes
 - **Own entity:** tag definitions and the values of list tags move from `server_options` to two new tables. The existing
   definitions are migrated and then removed from `server_options`. Generic value lists get no new attributes.
-- **Sort value:** every simple tag and every list tag (not its values) has a sort value. On a case, contact or document
-  the list tags are shown first, by sort value, then the simple tags, by sort value.
+- **Order:** every simple tag and every list tag (not its values) has a sort value. On a case, contact or document the
+  list tags are shown first, by sort value, then the simple tags, by sort value. The sort value is internal: users bring
+  the tags into order with up and down buttons, and the server maintains the sort values.
 - **Color:** every simple tag and every value of a list tag can have a color from a fixed palette. An active simple tag
   uses it opaque, an inactive one at 20 % opacity. A list tag uses the color of its selected value; without a selected
   value it stays neutral (white, as today). Without a color everything looks as today.
 - **Configuration:** simple tags get their own dialog. The dialog for list tags is extended.
 - **REST API v7:** existing paths, requests and responses for tags keep working on the new tables.
-- **REST API v8:** new operations to read and maintain tag definitions with color and sort value.
-- **Web client:** shows labels on cases, documents and contacts in the same order and colors, and maintains color and
-  sort value in the settings.
+- **REST API v8:** new operations to read and maintain tag definitions with their color, and to move a tag up or down.
+- **Web client:** shows labels on cases, documents and contacts in the same order and colors, and maintains both
+  in the settings.
 
 ## Impact
 - Affected specs: `tagging`

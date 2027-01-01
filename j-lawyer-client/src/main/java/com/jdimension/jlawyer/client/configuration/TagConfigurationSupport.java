@@ -89,7 +89,6 @@ class TagConfigurationSupport {
      * selection is kept.
      */
     void load(JList<TagDefinition> list, boolean listTags) {
-        TagDefinition selected = list.getSelectedValue();
         try {
             List<TagDefinition> definitions = tagging().getTagDefinitions(this.entityType);
             ClientSettings settings = ClientSettings.getInstance();
@@ -107,12 +106,23 @@ class TagConfigurationSupport {
                     model.addElement(t);
                 }
             }
-            list.setModel(model);
-            select(list, selected == null ? null : selected.getId());
+            show(list, model);
         } catch (Exception ex) {
             log.error("Error loading tag definitions", ex);
             this.showError(ServerErrorUtils.getServerErrorMessage(ex));
         }
+    }
+
+    /**
+     * Replaces the tags in a list and keeps the selection. Listeners are told about the result only, as
+     * buttons disabled in between would pass the focus on.
+     */
+    static void show(JList<TagDefinition> list, DefaultListModel<TagDefinition> tags) {
+        TagDefinition selected = list.getSelectedValue();
+        list.setValueIsAdjusting(true);
+        list.setModel(tags);
+        select(list, selected == null ? null : selected.getId());
+        list.setValueIsAdjusting(false);
     }
 
     /**
@@ -139,37 +149,26 @@ class TagConfigurationSupport {
     }
 
     /**
-     * Lets the user change the sort value of a tag.
-     *
-     * @return true if it was changed
+     * @return true if exactly one tag is selected and has a neighbour in that direction
      */
-    boolean changeSortValue(TagDefinition tag) {
-        String input = JOptionPane.showInputDialog(this.dialog, "Sortierwert für '" + tag.getName() + "' (kleinere Werte zuerst):", tag.getSortValue());
-        if (input == null) {
-            return false;
-        }
-        int sortValue;
-        try {
-            sortValue = Integer.parseInt(input.trim());
-        } catch (NumberFormatException ex) {
-            this.showError("Der Sortierwert muss eine ganze Zahl sein.");
-            return false;
-        }
-        if (sortValue == tag.getSortValue()) {
-            return false;
-        }
-        return this.changeAttributes(tag, sortValue, tag.getColor());
+    static boolean canMove(JList<TagDefinition> list, boolean up) {
+        int[] selected = list.getSelectedIndices();
+        return selected.length == 1 && (up ? selected[0] > 0 : selected[0] < list.getModel().getSize() - 1);
     }
 
     /**
-     * Changes sort value and color only. The name is not sent, as it may have been changed in the meantime.
+     * Moves the selected tag one position. The tag stays selected, so that it can be moved on.
      */
-    boolean changeAttributes(TagDefinition tag, int sortValue, Integer color) {
-        TagDefinition changed = new TagDefinition();
-        changed.setId(tag.getId());
-        changed.setSortValue(sortValue);
-        changed.setColor(color);
-        return this.apply(tagging -> tagging.updateTagDefinition(changed, false));
+    void move(JList<TagDefinition> list, boolean up) {
+        if (canMove(list, up)) {
+            TagDefinition tag = list.getSelectedValue();
+            this.apply(tagging -> tagging.moveTagDefinition(tag.getId(), up));
+            this.load(list, tag.isListTag());
+            if (!canMove(list, up)) {
+                // otherwise the focus passes from the disabled button to the one for the other direction
+                list.requestFocusInWindow();
+            }
+        }
     }
 
     /**
@@ -210,7 +209,7 @@ class TagConfigurationSupport {
     }
 
     /**
-     * Shows simple tags with color and sort value, list tags with sort value and values with color.
+     * Shows simple tags and values of list tags with their color, list tags by name only.
      */
     static class Renderer extends DefaultListCellRenderer {
 
@@ -219,7 +218,7 @@ class TagConfigurationSupport {
             super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
             if (value instanceof TagDefinition) {
                 TagDefinition t = (TagDefinition) value;
-                this.setText(t.getName() + " (" + t.getSortValue() + ")");
+                this.setText(t.getName());
                 if (!t.isListTag()) {
                     this.setIcon(dot(t.getColor()));
                 }

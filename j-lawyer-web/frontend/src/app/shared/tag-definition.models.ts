@@ -16,7 +16,6 @@ export interface TagDefinition {
   id: string;
   name: string;
   listTag: boolean;
-  sortValue: number;
   /** `#rrggbb`, missing without a color. Only simple tags have one, list tags are colored by their value. */
   color?: string | null;
   values: TagValue[];

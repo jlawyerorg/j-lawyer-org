@@ -25,6 +25,7 @@ import com.jdimension.jlawyer.persistence.TagDefinitionValue;
 import com.jdimension.jlawyer.persistence.TagDefinitionValueFacadeLocal;
 import com.jdimension.jlawyer.persistence.utils.StringGenerator;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import javax.annotation.Resource;
 import javax.annotation.security.RolesAllowed;
@@ -77,17 +78,17 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
 
     @Override
     @RolesAllowed({"createOptionGroupRole"})
-    public TagDefinition createTagDefinition(String entityType, String name, boolean listTag, Integer sortValue, Integer color) throws Exception {
-        return this.create(entityType, name, listTag, sortValue, color);
+    public TagDefinition createTagDefinition(String entityType, String name, boolean listTag, Integer color) throws Exception {
+        return this.create(entityType, name, listTag, color);
     }
 
     @Override
     @RolesAllowed({"sysAdminRole"})
     public TagDefinition importTagDefinition(String entityType, String name) throws Exception {
-        return this.create(entityType, name, false, null, null);
+        return this.create(entityType, name, false, null);
     }
 
-    private TagDefinition create(String entityType, String name, boolean listTag, Integer sortValue, Integer color) throws Exception {
+    private TagDefinition create(String entityType, String name, boolean listTag, Integer color) throws Exception {
         checkEntityType(entityType);
         String newName = this.checkName(entityType, name, listTag, null);
 
@@ -96,7 +97,7 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
         definition.setEntityType(entityType);
         definition.setName(newName);
         definition.setListTag(listTag);
-        definition.setSortValue(sortValue == null ? this.nextSortValue(entityType, listTag) : sortValue);
+        definition.setSortValue(this.nextSortValue(entityType, listTag));
         definition.setColor(listTag ? null : color);
         this.definitions.create(definition);
         return definition;
@@ -116,13 +117,42 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
         }
 
         definition.setName(newName);
-        definition.setSortValue(changed.getSortValue());
         definition.setColor(definition.isListTag() ? null : changed.getColor());
         this.definitions.edit(definition);
         if (renameAssigned) {
             this.changeAssigned(() -> this.renameAssigned(definition, oldName, newName));
         }
         return definition;
+    }
+
+    @Override
+    @RolesAllowed({"createOptionGroupRole"})
+    public void moveTagDefinition(String definitionId, boolean up) throws Exception {
+        TagDefinition definition = this.findDefinition(definitionId);
+        List<TagDefinition> sameKind = new ArrayList<>();
+        for (TagDefinition t : this.getTagDefinitions(definition.getEntityType())) {
+            if (t.isListTag() == definition.isListTag()) {
+                sameKind.add(t);
+            }
+        }
+        int from = 0;
+        while (!sameKind.get(from).getId().equals(definitionId)) {
+            from++;
+        }
+        int to = up ? from - 1 : from + 1;
+        if (to < 0 || to >= sameKind.size()) {
+            return;
+        }
+        Collections.swap(sameKind, from, to);
+        // numbered anew, as swapping equal sort values would have no effect
+        for (int i = 0; i < sameKind.size(); i++) {
+            TagDefinition t = sameKind.get(i);
+            int sortValue = (i + 1) * SORT_VALUE_STEP;
+            if (t.getSortValue() != sortValue) {
+                t.setSortValue(sortValue);
+                this.definitions.edit(t);
+            }
+        }
     }
 
     @Override

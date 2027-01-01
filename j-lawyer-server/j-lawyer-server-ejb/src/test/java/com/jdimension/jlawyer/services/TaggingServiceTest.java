@@ -112,63 +112,98 @@ public class TaggingServiceTest {
 
     @Test
     public void listTagsComeFirstThenSortValueThenName() throws Exception {
-        service.createTagDefinition(CASE, "Dringend", false, 10, null);
-        service.createTagDefinition(CASE, "archiviert", false, 10, null);
-        service.createTagDefinition(CASE, "Zuerst", false, 5, null);
-        service.createTagDefinition(CASE, "Aktentyp", true, 20, null);
-        service.createTagDefinition(CASE, "Verfahrensstand", true, 10, null);
-        service.createTagDefinition(DOCUMENT, "Anderes", false, 1, null);
-        assertEquals(Arrays.asList("Verfahrensstand", "Aktentyp", "Zuerst", "archiviert", "Dringend"),
-                service.getTagDefinitions(CASE).stream().map(TagDefinition::getName).collect(Collectors.toList()));
+        create(CASE, "Dringend", false, 10);
+        create(CASE, "archiviert", false, 10);
+        create(CASE, "Zuerst", false, 5);
+        create(CASE, "Aktentyp", true, 20);
+        create(CASE, "Verfahrensstand", true, 10);
+        create(DOCUMENT, "Anderes", false, 1);
+        assertEquals(Arrays.asList("Verfahrensstand", "Aktentyp", "Zuerst", "archiviert", "Dringend"), names(CASE));
     }
 
     @Test
-    public void newTagGoesToTheEndOfItsKindUnlessSortValueIsGiven() throws Exception {
-        assertEquals(10, service.createTagDefinition(CASE, "Erstes", false, null, null).getSortValue());
-        service.createTagDefinition(CASE, "Zweites", false, 40, null);
-        service.createTagDefinition(CASE, "Liste", true, 90, null);
-        assertEquals(50, service.createTagDefinition(CASE, "Drittes", false, null, null).getSortValue());
-        assertEquals(5, service.createTagDefinition(CASE, "Viertes", false, 5, null).getSortValue());
-        assertEquals(0, service.createTagDefinition(CASE, "Fünftes", false, 0, null).getSortValue());
-        assertEquals(100, service.createTagDefinition(CASE, "Liste 2", true, null, null).getSortValue());
+    public void newTagGoesToTheEndOfItsKind() throws Exception {
+        assertEquals(10, service.createTagDefinition(CASE, "Erstes", false, null).getSortValue());
+        create(CASE, "Zweites", false, 40);
+        create(CASE, "Liste", true, 90);
+        assertEquals(50, service.createTagDefinition(CASE, "Drittes", false, null).getSortValue());
+        assertEquals(100, service.createTagDefinition(CASE, "Liste 2", true, null).getSortValue());
+    }
+
+    @Test
+    public void tagsMoveWithinTheirKind() throws Exception {
+        service.createTagDefinition(CASE, "L1", true, null);
+        TagDefinition l2 = service.createTagDefinition(CASE, "L2", true, null);
+        TagDefinition a = service.createTagDefinition(CASE, "a", false, null);
+        service.createTagDefinition(CASE, "b", false, null);
+        TagDefinition c = service.createTagDefinition(CASE, "c", false, null);
+        create(DOCUMENT, "Anderes", false, 7);
+
+        service.moveTagDefinition(c.getId(), true);
+        assertEquals(Arrays.asList("L1", "L2", "a", "c", "b"), names(CASE));
+        service.moveTagDefinition(c.getId(), true);
+        assertEquals(Arrays.asList("L1", "L2", "c", "a", "b"), names(CASE));
+        service.moveTagDefinition(a.getId(), false);
+        assertEquals(Arrays.asList("L1", "L2", "c", "b", "a"), names(CASE));
+        service.moveTagDefinition(l2.getId(), true);
+        assertEquals(Arrays.asList("L2", "L1", "c", "b", "a"), names(CASE));
+
+        // already at the end of their kind
+        service.moveTagDefinition(a.getId(), false);
+        service.moveTagDefinition(c.getId(), true);
+        service.moveTagDefinition(l2.getId(), true);
+        assertEquals(Arrays.asList("L2", "L1", "c", "b", "a"), names(CASE));
+        assertEquals(7, service.getTagDefinitions(DOCUMENT).get(0).getSortValue());
+        assertTrue(assignedCalls.isEmpty());
+    }
+
+    @Test
+    public void tagsWithEqualSortValuesCanBeMoved() throws Exception {
+        create(CASE, "a", false, 0);
+        create(CASE, "b", false, 0);
+        TagDefinition c = create(CASE, "c", false, 0);
+        service.moveTagDefinition(c.getId(), true);
+        assertEquals(Arrays.asList("a", "c", "b"), names(CASE));
+        assertThrows(ResourceNotFoundException.class, () -> service.moveTagDefinition("x", true));
     }
 
     @Test
     public void namesAreUniquePerEntityTypeAcrossKinds() throws Exception {
-        service.createTagDefinition(CASE, "Status", true, null, null);
+        service.createTagDefinition(CASE, "Status", true, null);
         for (String name : new String[]{"Status", "status", " Status "}) {
-            Exception ex = assertThrows(Exception.class, () -> service.createTagDefinition(CASE, name, false, null, null));
+            Exception ex = assertThrows(Exception.class, () -> service.createTagDefinition(CASE, name, false, null));
             assertTrue(ex.getMessage(), ex.getMessage().contains("tatus"));
         }
-        assertEquals("Status", service.createTagDefinition(DOCUMENT, " Status ", false, null, null).getName());
+        assertEquals("Status", service.createTagDefinition(DOCUMENT, " Status ", false, null).getName());
     }
 
     @Test
     public void invalidNamesAndEntityTypesAreRejected() {
         for (String name : new String[]{null, "", "  ", "a:b", "a=b", "a,b"}) {
-            assertThrows(Exception.class, () -> service.createTagDefinition(CASE, name, true, null, null));
+            assertThrows(Exception.class, () -> service.createTagDefinition(CASE, name, true, null));
         }
-        assertThrows(Exception.class, () -> service.createTagDefinition(CASE, " ", false, null, null));
-        assertThrows(Exception.class, () -> service.createTagDefinition("invoice", "x", false, null, null));
+        assertThrows(Exception.class, () -> service.createTagDefinition(CASE, " ", false, null));
+        assertThrows(Exception.class, () -> service.createTagDefinition("invoice", "x", false, null));
         assertThrows(Exception.class, () -> service.getTagDefinitions("invoice"));
         assertTrue(definitions.isEmpty());
     }
 
     @Test
     public void simpleTagsMayContainSpecialCharactersAsBefore() throws Exception {
-        assertEquals("korr. > ausf.: a, b", service.createTagDefinition(DOCUMENT, "korr. > ausf.: a, b", false, null, null).getName());
+        assertEquals("korr. > ausf.: a, b", service.createTagDefinition(DOCUMENT, "korr. > ausf.: a, b", false, null).getName());
     }
 
     @Test
-    public void existingInvalidNamesCanStillGetColorAndSortValue() throws Exception {
-        TagDefinition tag = service.createTagDefinition(CASE, "Stand", true, null, null);
+    public void existingInvalidNamesDoNotBlockOtherChanges() throws Exception {
+        TagDefinition tag = service.createTagDefinition(CASE, "Stand", true, null);
         tag.setName("a, b");
         TagDefinitionValue value = service.addTagValue(tag.getId(), "x", null);
         value.setValue("Klage, Berufung");
 
-        TagDefinition changed = copy(tag);
-        changed.setSortValue(70);
-        assertEquals(70, service.updateTagDefinition(changed, false).getSortValue());
+        assertEquals("a, b", service.updateTagDefinition(copy(tag), false).getName());
+        service.createTagDefinition(CASE, "Prio", true, null);
+        service.moveTagDefinition(tag.getId(), false);
+        assertEquals(Arrays.asList("Prio", "a, b"), names(CASE));
 
         TagDefinitionValue changedValue = copy(value);
         changedValue.setColor(0xff0000);
@@ -177,13 +212,13 @@ public class TaggingServiceTest {
 
     @Test
     public void withoutANameOnlyTheOtherAttributesChange() throws Exception {
-        TagDefinition tag = service.createTagDefinition(CASE, "Stand", true, 10, null);
-        TagDefinitionValue value = service.addTagValue(tag.getId(), "Klage", null);
+        TagDefinition tag = service.createTagDefinition(CASE, "Dringend", false, null);
+        TagDefinitionValue value = service.addTagValue(service.createTagDefinition(CASE, "Stand", true, null).getId(), "Klage", null);
         TagDefinition changed = new TagDefinition();
         changed.setId(tag.getId());
-        changed.setSortValue(70);
+        changed.setColor(0x00ff00);
         TagDefinition result = service.updateTagDefinition(changed, true);
-        assertEquals("Stand/70", result.getName() + "/" + result.getSortValue());
+        assertEquals("Dringend/10/" + 0x00ff00, result.getName() + "/" + result.getSortValue() + "/" + result.getColor());
 
         TagDefinitionValue changedValue = new TagDefinitionValue();
         changedValue.setId(value.getId());
@@ -195,9 +230,11 @@ public class TaggingServiceTest {
 
     @Test
     public void renameKeepsColorSortValueAndId() throws Exception {
-        TagDefinition tag = service.createTagDefinition(CASE, "Alt", false, 30, 0x00ff00);
+        TagDefinition tag = service.createTagDefinition(CASE, "Alt", false, 0x00ff00);
+        tag.setSortValue(30);
         TagDefinition changed = copy(tag);
         changed.setName("Neu");
+        changed.setSortValue(5);
         TagDefinition result = service.updateTagDefinition(changed, false);
         assertEquals(tag.getId(), result.getId());
         assertEquals("Neu", result.getName());
@@ -208,8 +245,8 @@ public class TaggingServiceTest {
 
     @Test
     public void renameToOwnNameInOtherCaseIsAllowedButNotToAnotherTag() throws Exception {
-        TagDefinition tag = service.createTagDefinition(CASE, "dringend", false, null, null);
-        service.createTagDefinition(CASE, "Archiv", false, null, null);
+        TagDefinition tag = service.createTagDefinition(CASE, "dringend", false, null);
+        service.createTagDefinition(CASE, "Archiv", false, null);
         TagDefinition changed = copy(tag);
         changed.setName("Dringend");
         assertEquals("Dringend", service.updateTagDefinition(changed, false).getName());
@@ -237,7 +274,7 @@ public class TaggingServiceTest {
 
     @Test
     public void unchangedNameDoesNotTouchAssignedTags() throws Exception {
-        TagDefinition tag = service.createTagDefinition(CASE, "Alt", false, null, null);
+        TagDefinition tag = service.createTagDefinition(CASE, "Alt", false, null);
         TagDefinition changed = copy(tag);
         changed.setColor(1);
         service.updateTagDefinition(changed, true);
@@ -246,8 +283,8 @@ public class TaggingServiceTest {
 
     @Test
     public void removingWithAndWithoutAssignedTags() throws Exception {
-        TagDefinition first = service.createTagDefinition(CASE, "Erstes", false, null, null);
-        TagDefinition second = service.createTagDefinition(DOCUMENT, "Zweites", true, null, null);
+        TagDefinition first = service.createTagDefinition(CASE, "Erstes", false, null);
+        TagDefinition second = service.createTagDefinition(DOCUMENT, "Zweites", true, null);
         service.removeTagDefinition(first.getId(), false);
         assertTrue(assignedCalls.isEmpty());
         service.removeTagDefinition(second.getId(), true);
@@ -257,7 +294,7 @@ public class TaggingServiceTest {
 
     @Test
     public void valuesOfListTags() throws Exception {
-        TagDefinition tag = service.createTagDefinition(CASE, "Priorität", true, null, 0xff0000);
+        TagDefinition tag = service.createTagDefinition(CASE, "Priorität", true, 0xff0000);
         assertNull("list tags have no color of their own", tag.getColor());
         TagDefinitionValue high = service.addTagValue(tag.getId(), " Hoch ", 0xff0000);
         service.addTagValue(tag.getId(), "gering", null);
@@ -277,7 +314,7 @@ public class TaggingServiceTest {
 
     @Test
     public void simpleTagsHaveNoValues() throws Exception {
-        TagDefinition tag = service.createTagDefinition(CASE, "Dringend", false, null, null);
+        TagDefinition tag = service.createTagDefinition(CASE, "Dringend", false, null);
         assertThrows(Exception.class, () -> service.addTagValue(tag.getId(), "x", null));
     }
 
@@ -293,7 +330,7 @@ public class TaggingServiceTest {
 
     @Test
     public void changingAssignedTagsRequiresAdministrator() throws Exception {
-        TagDefinition tag = service.createTagDefinition(CASE, "Alt", true, null, null);
+        TagDefinition tag = service.createTagDefinition(CASE, "Alt", true, null);
         TagDefinitionValue value = service.addTagValue(tag.getId(), "x", null);
         roles.clear();
         TagDefinition changed = copy(tag);
@@ -312,7 +349,7 @@ public class TaggingServiceTest {
 
     @Test
     public void failureWithAssignedTagsRollsBack() throws Exception {
-        TagDefinition tag = service.createTagDefinition(CASE, "Alt", false, null, null);
+        TagDefinition tag = service.createTagDefinition(CASE, "Alt", false, null);
         TagDefinition changed = copy(tag);
         changed.setName("Neu");
         failAssigned = true;
@@ -320,8 +357,18 @@ public class TaggingServiceTest {
         assertTrue(rollback);
     }
 
+    private TagDefinition create(String entityType, String name, boolean listTag, int sortValue) throws Exception {
+        TagDefinition tag = service.createTagDefinition(entityType, name, listTag, null);
+        tag.setSortValue(sortValue);
+        return tag;
+    }
+
+    private List<String> names(String entityType) throws Exception {
+        return service.getTagDefinitions(entityType).stream().map(TagDefinition::getName).collect(Collectors.toList());
+    }
+
     private void rename(String entityType, boolean listTag) throws Exception {
-        TagDefinition changed = copy(service.createTagDefinition(entityType, "Alt", listTag, null, null));
+        TagDefinition changed = copy(service.createTagDefinition(entityType, "Alt", listTag, null));
         changed.setName("Neu");
         service.updateTagDefinition(changed, true);
     }

@@ -33,8 +33,6 @@ public class RestfulTagDefinitionV8 {
     private String name = null;
     /** True for a list tag; can not be changed after creation. */
     private boolean listTag = false;
-    /** Position among the tags of the same kind; list tags are always shown before simple tags. */
-    private Integer sortValue = null;
     /** Color of a simple tag as #rrggbb, null for none; the values of a list tag have their own. */
     private String color = null;
     /** The values of a list tag, sorted alphabetically; ignored when creating or changing a tag. */
@@ -45,7 +43,6 @@ public class RestfulTagDefinitionV8 {
         result.setId(t.getId());
         result.setName(t.getName());
         result.setListTag(t.isListTag());
-        result.setSortValue(t.getSortValue());
         result.setColor(formatColor(t.getColor()));
         for (TagDefinitionValue v : t.getSortedValues()) {
             result.getValues().add(RestfulTagValueV8.fromTagDefinitionValue(v));
@@ -94,14 +91,6 @@ public class RestfulTagDefinitionV8 {
 
     public void setListTag(boolean listTag) {
         this.listTag = listTag;
-    }
-
-    public Integer getSortValue() {
-        return sortValue;
-    }
-
-    public void setSortValue(Integer sortValue) {
-        this.sortValue = sortValue;
     }
 
     public String getColor() {
