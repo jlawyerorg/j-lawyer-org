@@ -1855,6 +1855,11 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
         final DefaultMutableTreeNode tn = (DefaultMutableTreeNode) this.treeFolders.getSelectionPath().getLastPathComponent();
         final BeaFolder tf = (BeaFolder) tn.getUserObject();
 
+        final boolean permanently = BeaTrash.isInTrash(tn);
+        if (permanently && JOptionPane.showConfirmDialog(this, selected.length + " Nachricht(en) endgültig löschen?" + System.lineSeparator() + "Dies kann nicht rückgängig gemacht werden.", "Endgültig löschen", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
+            return;
+        }
+
         // Collect message headers and their model indices
         final BeaMessageHeader[] headers = new BeaMessageHeader[selected.length];
         final int[] modelIndices = new int[selected.length];
@@ -1877,7 +1882,7 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
                     EditorsRegistry.getInstance().updateStatus("Lösche Nachrichten...");
 
                     BeaAccess bea = BeaAccess.getInstance();
-                    if (BeaTrash.isInTrash(tn)) {
+                    if (permanently) {
                         java.util.List<String> ids = new java.util.ArrayList<>();
                         for (BeaMessageHeader mh : headers) {
                             ids.add(mh.getId());
@@ -1962,6 +1967,10 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
         final BeaFolder tf = (BeaFolder) tn.getUserObject();
 
         if (!(tf.getType().equals(BeaFolder.TYPE_TRASH))) {
+            return;
+        }
+
+        if (JOptionPane.showConfirmDialog(this, "Alle Nachrichten im Papierkorb endgültig löschen, auch aktuell nicht angezeigte?" + System.lineSeparator() + "Dies kann nicht rückgängig gemacht werden.", "Papierkorb leeren", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
             return;
         }
 
