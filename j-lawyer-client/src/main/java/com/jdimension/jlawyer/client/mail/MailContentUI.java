@@ -717,7 +717,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Platform;
@@ -1262,21 +1261,8 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
                 return true;
             }
 
-            Folder folder = msg.getFolder();
-            if (folder != null) {
-                if (!folder.isOpen()) {
-                    System.out.println("open 29");
-                    folder.open(Folder.READ_WRITE);
-                }
-            }
-
             if (!(msgC.isRead())) {
                 msgC.setRead(true);
-            }
-
-            if (msg.isExpunged()) {
-                JOptionPane.showMessageDialog(this, "Nachricht wurde verschoben oder gelöscht!", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-                return false;
             }
 
             if (msg.getSize() > (1024 * 1024 * 1.5f)) {
@@ -1295,7 +1281,7 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
             }
 
         } catch (Exception ex) {
-            log.error("Error getting contents of IMAP message", ex);
+            log.error("Error getting contents of message", ex);
             this.setErrorMessage("Fehler beim Laden der Nachricht: " + ex.getMessage());
             ComponentUtils.setListLabel(this.lblBCC, null, null);
             ComponentUtils.setListLabel(this.lblCC, null, null);
@@ -1310,17 +1296,6 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
     }
 
     public static void setMessageImpl(MailContentUI contentUI, Message msg, MailboxSetup ms, JLabel lblSubject, JLabel lblSentDate, JLabel lblTo, JLabel lblCC, JLabel lblBCC, JLabel lblFrom, JList lstAttachments, boolean edt, JPanel fxContainer) throws Exception {
-        // we copy the message to avoid the "Unable to load BODYSTRUCTURE" issue
-
-        boolean closed = false;
-        if (msg.getFolder() != null) {
-            closed = !msg.getFolder().isOpen();
-        }
-        if (closed) {
-            System.out.println("open 30");
-            msg.getFolder().open(Folder.READ_WRITE);
-        }
-
         if (EmailUtils.isReceiptRequested(msg)) {
             int response = JOptionPane.showConfirmDialog(contentUI, "Der Absender hat eine Lesebestätigung angefordert - jetzt senden?", "Lesebestätigung", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
             if (response == JOptionPane.YES_OPTION) {
@@ -1328,55 +1303,19 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
             }
         }
 
-        Properties props = System.getProperties();
-        if (ms != null) {
-            props.setProperty("mail.store.protocol", ms.getEmailInType());
-            if (ms.isEmailInSsl()) {
-                props.setProperty("mail." + ms.getEmailInType() + ".ssl.enable", "true");
-            }
-        }
-
         // Copy the message by writing into an byte array and
         // creating a new MimeMessage object based on the contents
         // of the byte array:
-        closed = false;
-        if (msg.getFolder() != null) {
-            closed = !msg.getFolder().isOpen();
-        }
-        if (closed) {
-            System.out.println("open 31");
-            msg.getFolder().open(Folder.READ_WRITE);
-        }
-
-        // this should force the message to be fully loaded
-        // try two times, i've seen sporadic FolderClosedException
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        try {
-            msg.writeTo(bos);
-        } catch (FolderClosedException fce) {
-            closed = false;
-            if (msg.getFolder() != null) {
-                closed = !msg.getFolder().isOpen();
-            }
-            if (closed) {
-                System.out.println("open 32");
-                msg.getFolder().open(Folder.READ_WRITE);
-            }
-            msg.writeTo(bos);
-        }
+        msg.writeTo(bos);
         bos.close();
         SharedByteArrayInputStream bis = new SharedByteArrayInputStream(bos.toByteArray());
-        Session session = Session.getDefaultInstance(props, null);
+        Session session = Session.getDefaultInstance(System.getProperties(), null);
         Message copiedMsg = new MimeMessage(session, bis);
         bis.close();
 
         boolean identical = messagesAreEqual(msg, copiedMsg);
         if (!identical) {
-            
-            if (!EmailUtils.isInbox(msg.getFolder())) {
-                System.out.println("close 32.1");
-                EmailUtils.closeIfIMAP(msg.getFolder());
-            }
             throw new EmailRemovedFromServerException();
         }
 
@@ -1384,10 +1323,6 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
         cids.clear();
         recursiveLoadInlineImages(copiedMsg.getContent(), cids);
 
-        // The copiedMsg object is disconnected from the server so
-        // setFlags will have no effect (for example).  Use
-        // the original msg object for such operations.  Use
-        // the copiedMsg object to access the content of the message.
         String sentString = "";
         if (copiedMsg.getSentDate() != null) {
             SimpleDateFormat df2 = new SimpleDateFormat("dd.MM.yyyy HH:mm");
@@ -1508,11 +1443,6 @@ public class MailContentUI extends javax.swing.JPanel implements HyperlinkListen
             } else {
                 log.debug("unkown content");
             }
-        }
-
-        if (!EmailUtils.isInbox(msg.getFolder())) {
-            System.out.println("close 32.2");
-            EmailUtils.closeIfIMAP(msg.getFolder());
         }
 
     }

@@ -664,53 +664,18 @@
 package com.jdimension.jlawyer.client.mail;
 
 import com.jdimension.jlawyer.email.CommonMailUtils;
-import java.util.ArrayList;
+import com.jdimension.jlawyer.services.MailFolderDTO;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import javax.mail.Folder;
-import javax.mail.Message;
-import javax.mail.MessagingException;
-import javax.mail.StoreClosedException;
-import javax.mail.UIDFolder;
-import javax.swing.SwingUtilities;
-import org.apache.log4j.Logger;
 
 /**
+ * A mail folder in the folder tree, as delivered by the server.
  *
  * @author jens
  */
 public class FolderContainer {
 
-    private long cachedToStringUpdated = -1;
-    private String cachedToString = null;
-
-    private long cachedUnreadUpdated = -1;
-    private int cachedUnread = -1;
-    private int cachedTotal = -1;
-    
-    private String mappedName=null;
-
-    private static final Logger log = Logger.getLogger(FolderContainer.class.getName());
     private static final HashMap<String, String> folderNameMapping = new HashMap<>();
-
-    private static final ExecutorService refreshExecutor =
-        Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "FolderContainer-Refresh");
-            t.setDaemon(true);
-            return t;
-        });
-
-    private Runnable onCacheRefreshed;
-    private volatile boolean asyncRefreshInProgress = false;
-
-    double retentionTime = -1;
-
-    private Map<Long, Message> cachedMessages = new HashMap<>();
 
     static {
         folderNameMapping.put(CommonMailUtils.INBOX, "Posteingang");
@@ -719,69 +684,23 @@ public class FolderContainer {
         folderNameMapping.put(CommonMailUtils.DRAFTS, "Entwürfe");
     }
 
-    private Folder folder;
-    private com.jdimension.jlawyer.services.MailFolderDTO folderDTO;
-    private String mailboxId;
+    private final MailFolderDTO folderDTO;
+    private final String mailboxId;
+    private final String mappedName;
 
-    public FolderContainer(Folder f) {
-        this.folder = f;
-        this.folderDTO = null;
-        this.mailboxId = null;
-    }
+    // written by the polling thread, read when rendering the folder tree
+    private volatile int cachedUnread;
+    private volatile int cachedTotal;
 
-    /**
-     * New DTO-based constructor for server-side unified mail service.
-     */
-    public FolderContainer(com.jdimension.jlawyer.services.MailFolderDTO dto, String mailboxId) {
-        this.folder = null;
+    public FolderContainer(MailFolderDTO dto, String mailboxId) {
         this.folderDTO = dto;
         this.mailboxId = mailboxId;
         this.cachedUnread = dto.getUnreadCount();
         this.cachedTotal = dto.getTotalCount();
-        this.cachedUnreadUpdated = System.currentTimeMillis();
-        this.mappedName = dto.getDisplayName();
-        for (Map.Entry<String, String> entry : folderNameMapping.entrySet()) {
-            if (entry.getKey().equalsIgnoreCase(this.mappedName)) {
-                this.mappedName = entry.getValue();
-                break;
-            }
-        }
-        if (this.cachedTotal < 0) {
-            this.cachedToString = this.mappedName;
-        } else {
-            this.cachedToString = this.mappedName + " (" + this.cachedTotal + ")";
-        }
-        this.cachedToStringUpdated = System.currentTimeMillis();
+        this.mappedName = mapName(dto.getDisplayName());
     }
 
-    /**
-     * @return true if this container uses the new DTO-based model
-     */
-    public boolean isServerBased() {
-        return folderDTO != null;
-    }
-
-    /**
-     * Returns the name as displayed in the folder tree, but without the message
-     * count suffix that toString() appends - suitable as a sort key.
-     *
-     * @return the mapped display name, never null
-     */
-    public String getDisplayName() {
-        if (this.mappedName != null) {
-            return this.mappedName;
-        }
-
-        String name = null;
-        if (this.folderDTO != null) {
-            name = this.folderDTO.getDisplayName();
-        } else if (this.folder != null) {
-            name = this.folder.getName();
-        }
-        if (name == null) {
-            return "";
-        }
-
+    private static String mapName(String name) {
         for (Map.Entry<String, String> entry : folderNameMapping.entrySet()) {
             if (entry.getKey().equalsIgnoreCase(name)) {
                 return entry.getValue();
@@ -791,180 +710,50 @@ public class FolderContainer {
     }
 
     /**
-     * @return the folder DTO, or null if this is a legacy container
+     * Returns the name as displayed in the folder tree, but without the message
+     * count suffix that toString() appends - suitable as a sort key.
+     *
+     * @return the mapped display name, never null
      */
-    public com.jdimension.jlawyer.services.MailFolderDTO getFolderDTO() {
+    public String getDisplayName() {
+        return this.mappedName == null ? "" : this.mappedName;
+    }
+
+    /**
+     * @return the folder as delivered by the server
+     */
+    public MailFolderDTO getFolderDTO() {
         return folderDTO;
     }
 
     /**
-     * @return the folder ID (from DTO or IMAP folder full name)
+     * @return the folder ID
      */
     public String getFolderId() {
-        if (folderDTO != null) return folderDTO.getFolderId();
-        if (folder != null) return folder.getFullName();
-        return null;
+        return folderDTO.getFolderId();
     }
 
     /**
-     * @return the mailbox ID, or null if this is a legacy container
+     * @return the mailbox ID
      */
     public String getMailboxId() {
         return mailboxId;
     }
 
-    public void setOnCacheRefreshed(Runnable callback) {
-        this.onCacheRefreshed = callback;
-    }
-
-    private void scheduleAsyncRefresh() {
-        if (asyncRefreshInProgress) {
-            return;
-        }
-        asyncRefreshInProgress = true;
-
-        refreshExecutor.submit(() -> {
-            boolean updated = false;
-            try {
-                if (this.folder == null) return;
-
-                if (!folder.isOpen()) {
-                    // folder closed - use best available display string to avoid null
-                    if (cachedToString == null && mappedName != null) {
-                        cachedToString = mappedName;
-                    }
-                    // prevent immediate re-scheduling
-                    this.cachedToStringUpdated = System.currentTimeMillis();
-                    this.cachedUnreadUpdated = System.currentTimeMillis();
-                    return;
-                }
-
-                try {
-                    int unread = this.folder.getUnreadMessageCount();
-                    int total = this.folder.getMessageCount();
-
-                    this.cachedUnread = unread;
-                    this.cachedTotal = total;
-                    this.cachedUnreadUpdated = System.currentTimeMillis();
-
-                    if (this.mappedName == null) {
-                        this.mappedName = this.folder.getName();
-                        for (Map.Entry<String, String> entry : folderNameMapping.entrySet()) {
-                            if (entry.getKey().equalsIgnoreCase(this.mappedName)) {
-                                this.mappedName = entry.getValue();
-                                break;
-                            }
-                        }
-                    }
-                    if (total < 0) {
-                        cachedToString = this.mappedName;
-                    } else {
-                        cachedToString = this.mappedName + " (" + total + ")";
-                    }
-                    cachedToStringUpdated = System.currentTimeMillis();
-                    updated = true;
-
-                } catch (StoreClosedException stex) {
-                    log.warn("Async refresh - store closed: " + stex.getMessage());
-                } catch (MessagingException ex) {
-                    log.error("Async refresh failed", ex);
-                }
-            } finally {
-                asyncRefreshInProgress = false;
-                if (updated && onCacheRefreshed != null) {
-                    SwingUtilities.invokeLater(onCacheRefreshed);
-                }
-            }
-        });
-    }
-
+    /**
+     * Discards the message count, e.g. because it is outdated. The unread count
+     * is kept until setCachedUnread is called.
+     */
     public void resetCaches() {
-        this.cachedToStringUpdated = -1;
-        this.cachedToString = null;
-        this.cachedUnreadUpdated = -1;
-        this.cachedTotal=-1;
-        this.cachedMessages.clear();
+        this.cachedTotal = -1;
     }
 
     public void setCachedUnread(int unread) {
         this.cachedUnread = Math.max(unread, 0);
-        this.cachedUnreadUpdated = System.currentTimeMillis();
-    }
-
-    private double getRetentionTime() {
-
-        if (this.retentionTime == -1) {
-
-            // refresh unread message count frequently for inbox, trash, sent, drafts, not for others
-            // default 15mins plus up to 8hrs
-            this.retentionTime = ((15l * 60l * 1000l) + (Math.random() * 1000l * 60l * 60l * 8l));
-            if (this.folder != null && this.folder.getName() != null) {
-                String folderName = this.folder.getName();
-                if (EmailUtils.isInbox(folderName)) {
-                    // 5mins plus up to 5min for inbox
-                    retentionTime = ((5l * 60l * 1000l) + (Math.random() * 60000l * 5l));
-                } else if (EmailUtils.isDrafts(folderName) || EmailUtils.isSent(folderName) || EmailUtils.isTrash(folderName)) {
-                    // 15mins plus up to 45min for drafts, sent, trash
-                    retentionTime = ((15l * 60l * 1000l) + (Math.random() * 60000l * 45l));
-                }
-            }
-        }
-        return this.retentionTime;
     }
 
     public int getUnreadMessageCount() {
-
-        if (this.cachedUnreadUpdated == -1 || ((System.currentTimeMillis() - cachedUnreadUpdated) > this.getRetentionTime())) {
-            if (this.folder != null) {
-
-                if (!folder.isOpen()) {
-                    return Math.max(this.cachedUnread, 0);
-                }
-
-                if (SwingUtilities.isEventDispatchThread()) {
-                    scheduleAsyncRefresh();
-                    return Math.max(this.cachedUnread, 0);
-                }
-
-                this.cachedUnreadUpdated = System.currentTimeMillis();
-                try {
-                    this.cachedUnread = this.folder.getUnreadMessageCount();
-                    this.cachedTotal = this.folder.getMessageCount();
-                } catch (StoreClosedException stex) {
-                    log.warn("Unable to determine number of unread messages - folder is closed");
-                    return Math.max(this.cachedUnread, 0);
-                } catch (MessagingException ex) {
-                    log.error("Unable to determine number of unread messages", ex);
-                    return Math.max(this.cachedUnread, 0);
-                }
-
-            }
-        }
         return cachedUnread;
-    }
-    
-    public int getMessageCount() {
-
-        if (this.cachedTotal == -1 || ((System.currentTimeMillis() - cachedUnreadUpdated) > this.getRetentionTime())) {
-            if (this.folder != null) {
-
-                if (SwingUtilities.isEventDispatchThread()) {
-                    scheduleAsyncRefresh();
-                    return Math.max(this.cachedTotal, 0);
-                }
-
-                this.cachedUnreadUpdated = System.currentTimeMillis();
-                try {
-                    this.cachedUnread = this.folder.getUnreadMessageCount();
-                    this.cachedTotal = this.folder.getMessageCount();
-                } catch (StoreClosedException stex) {
-                    log.warn("Unable to determine number of total messages - folder is closed");
-                } catch (MessagingException ex) {
-                    log.error("Unable to determine number of total messages", ex);
-                }
-            }
-        }
-        return cachedTotal;
     }
 
     /*
@@ -972,157 +761,8 @@ public class FolderContainer {
      */
     @Override
     public String toString() {
-
-        if (this.cachedToStringUpdated == -1 || ((System.currentTimeMillis() - cachedToStringUpdated) > this.getRetentionTime())) {
-
-            if (SwingUtilities.isEventDispatchThread()) {
-                scheduleAsyncRefresh();
-                if (cachedToString != null) {
-                    return cachedToString;
-                }
-                if (this.mappedName == null) {
-                    this.mappedName = this.folder.getName();
-                    for (Map.Entry<String, String> entry : folderNameMapping.entrySet()) {
-                        if (entry.getKey().equalsIgnoreCase(this.mappedName)) {
-                            this.mappedName = entry.getValue();
-                            break;
-                        }
-                    }
-                }
-                return this.mappedName;
-            }
-
-            try {
-                log.info("FolderContainer.toString#1");
-                if (this.mappedName == null) {
-                    this.mappedName = this.folder.getName();
-
-                    log.info("FolderContainer.toString#2");
-                    Set mapKey = folderNameMapping.keySet();
-                    Iterator mIt = mapKey.iterator();
-                    while (mIt.hasNext()) {
-                        String k = mIt.next().toString();
-                        if (k.equalsIgnoreCase(this.mappedName)) {
-                            this.mappedName = folderNameMapping.get(k);
-                            break;
-                        }
-                    }
-                    log.info("FolderContainer.toString#3");
-                }
-
-                log.info("FolderContainer.toString#4");
-                int msgCount=this.folder.getMessageCount();
-                log.info("FolderContainer.toString#5");
-
-                cachedToStringUpdated = System.currentTimeMillis();
-                if (msgCount < 0) {
-                    cachedToString = this.mappedName;
-                } else {
-                    cachedToString = this.mappedName + " (" + msgCount + ")";
-                }
-                log.info("FolderContainer.toString#6");
-
-            } catch (Exception ex) {
-                log.error(ex);
-                log.info("FolderContainer.toString#7");
-
-                // only set to folder name if not initialized
-                if(cachedToString==null) {
-                    if(this.mappedName==null)
-                        cachedToString = this.folder.getName();
-                    else
-                        cachedToString = this.mappedName;
-                }
-                log.info("FolderContainer.toString#8");
-                cachedToStringUpdated = System.currentTimeMillis();
-            }
-        }
-        return cachedToString;
-    }
-
-    /**
-     * @return the folder
-     */
-    public Folder getFolder() {
-        return folder;
-    }
-
-    /**
-     * @param folder the folder to set
-     */
-    public void setFolder(Folder folder) {
-        this.folder = folder;
-    }
-
-    Message[] getUncachedMessages(Message[] messages) {
-        if (!(this.folder instanceof UIDFolder)) {
-            // no caching - return all messages to be fetched from server
-            return messages;
-        } else {
-            Set<Long> serverUids = new HashSet<>();
-            UIDFolder uidFolder = (UIDFolder) this.folder;
-            for (Message message : messages) {
-                try {
-                    long uid = uidFolder.getUID(message);
-                    serverUids.add(uid);
-                } catch (Exception ex) {
-                    log.error("unable to get UID of message", ex);
-                }
-            }
-            
-            // Remove messages from the cache that are no longer on the server
-            cachedMessages.keySet().removeIf(uid -> !serverUids.contains(uid));
-
-            // Determine which UIDs are new
-            Set<Long> newUids = new HashSet<>(serverUids);
-            newUids.removeAll(cachedMessages.keySet());
-            
-            try {
-                if (!(this.folder.isOpen())) {
-                    System.out.println("open 20");
-                    this.folder.open(Folder.READ_WRITE);
-                }
-            } catch (Exception ex) {
-                log.error("Unable to open folder", ex);
-            }
-            ArrayList<Message> uncached=new ArrayList<>();
-            for (Message message : messages) {
-                try {
-                    long uid = uidFolder.getUID(message);
-                    if(newUids.contains(uid)) {
-                        uncached.add(message);
-                    }
-                } catch (Exception ex) {
-                    log.error("unable to get UID of message", ex);
-                }
-            }
-            return uncached.toArray(new Message[0]);
-
-            
-        }
-    }
-
-    public void addCachedMessages(Message[] messages) {
-        if (this.folder instanceof UIDFolder) {
-            UIDFolder uidFolder = (UIDFolder) this.folder;
-            for (Message message : messages) {
-                try {
-                    long uid = uidFolder.getUID(message);
-                    this.cachedMessages.put(uid, message);
-                } catch (Exception ex) {
-                    log.error("unable to get UID of message", ex);
-                }
-            }
-        }
-    }
-    
-    public Message[] getCachedMessages(Message[] messages) {
-        if(this.cachedMessages.isEmpty()) {
-            return messages;
-        } else {
-            return this.cachedMessages.values().toArray(new Message[0]);
-        }
-        
+        int total = this.cachedTotal;
+        return total < 0 ? this.mappedName : this.mappedName + " (" + total + ")";
     }
 
 }

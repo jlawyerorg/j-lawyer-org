@@ -34,7 +34,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import javax.mail.Address;
-import javax.mail.Folder;
 import javax.mail.Message;
 import javax.mail.internet.MimeUtility;
 import org.apache.log4j.Logger;
@@ -317,11 +316,6 @@ public class EmailActionHandler {
                     }
 
                     try {
-                        if (m.getFolder() != null) {
-                            if (!m.getFolder().isOpen()) {
-                                m.getFolder().open(Folder.READ_WRITE);
-                            }
-                        }
                         ArrayList<String> attachmentNames = EmailUtils.getAttachmentNames(m.getContent());
                         for (String attName : attachmentNames) {
                             byte[] data = EmailUtils.getAttachmentBytes(attName, emlMsg);
@@ -329,12 +323,6 @@ public class EmailActionHandler {
                                 String attachmentUrl = FileUtils.createTempFile(attName, data);
                                 new File(attachmentUrl).deleteOnExit();
                                 dlg.addAttachment(attachmentUrl, "");
-                            }
-                        }
-
-                        if (m.getFolder() != null && !EmailUtils.isInbox(m.getFolder())) {
-                            if (m.getFolder().isOpen()) {
-                                EmailUtils.closeIfIMAP(m.getFolder());
                             }
                         }
 
@@ -504,11 +492,6 @@ public class EmailActionHandler {
                     dlg.setBody("", content.getBody(), ContentTypes.TEXT_HTML, false);
 
                     try {
-                        if (m.getFolder() != null) {
-                            if (!m.getFolder().isOpen()) {
-                                m.getFolder().open(Folder.READ_WRITE);
-                            }
-                        }
                         ArrayList<String> attachmentNames = EmailUtils.getAttachmentNames(m.getContent());
                         for (String attName : attachmentNames) {
                             byte[] data = EmailUtils.getAttachmentBytes(attName, emlMsg);
@@ -516,12 +499,6 @@ public class EmailActionHandler {
                                 String attachmentUrl = FileUtils.createTempFile(attName, data);
                                 new File(attachmentUrl).deleteOnExit();
                                 dlg.addAttachment(attachmentUrl, "");
-                            }
-                        }
-
-                        if (m.getFolder() != null && !EmailUtils.isInbox(m.getFolder())) {
-                            if (m.getFolder().isOpen()) {
-                                EmailUtils.closeIfIMAP(m.getFolder());
                             }
                         }
 

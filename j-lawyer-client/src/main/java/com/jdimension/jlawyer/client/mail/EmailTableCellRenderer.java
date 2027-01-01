@@ -666,7 +666,6 @@ package com.jdimension.jlawyer.client.mail;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
-import javax.mail.Message;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.JTable;
@@ -706,21 +705,9 @@ public class EmailTableCellRenderer extends DefaultTableCellRenderer {
             log.error(t);
             return new JLabel("Fehler");
         }
-        Object returnRenderer = null;
-        if (!msgC.isServerBased()) {
-            Message msg = msgC.getMessage();
-            if (msg != null && msg.isExpunged()) {
-                returnRenderer = super.getTableCellRendererComponent(table, "Nachricht gelöscht", isSelected, hasFocus, row, column);
-                ((Component) returnRenderer).setFont(((Component) returnRenderer).getFont().deriveFont(Font.ITALIC));
-                ((JLabel) ((Component) returnRenderer)).setForeground(Color.RED);
-                return (Component) returnRenderer;
-            }
-        }
-        if (returnRenderer == null) {
-            returnRenderer = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-            ((Component) returnRenderer).setFont(((Component) returnRenderer).getFont().deriveFont(Font.PLAIN));
-            ((JLabel) ((Component) returnRenderer)).setForeground(Color.BLACK);
-        }
+        Object returnRenderer = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+        ((Component) returnRenderer).setFont(((Component) returnRenderer).getFont().deriveFont(Font.PLAIN));
+        ((JLabel) ((Component) returnRenderer)).setForeground(Color.BLACK);
         try {
             if (!(msgC.isRead())) {
                 ((Component) returnRenderer).setFont(((Component) returnRenderer).getFont().deriveFont(Font.BOLD));

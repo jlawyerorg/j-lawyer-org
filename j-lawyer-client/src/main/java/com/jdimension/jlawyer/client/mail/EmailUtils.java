@@ -663,7 +663,6 @@
  */
 package com.jdimension.jlawyer.client.mail;
 
-import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.utils.HtmlUtils;
@@ -682,8 +681,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
 import java.text.SimpleDateFormat;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -700,8 +697,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.mail.*;
-import javax.mail.Flags;
-import javax.mail.Folder;
 import javax.mail.internet.*;
 import org.apache.log4j.Logger;
 import org.jsoup.Jsoup;
@@ -795,18 +790,6 @@ public class EmailUtils extends CommonMailUtils {
         }
     }
 
-    public static String getOffice365AuthToken(String mailboxId) throws Exception {
-        ClientSettings settings = ClientSettings.getInstance();
-        try {
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            return locator.lookupEmailServiceRemote().getAuthToken(mailboxId);
-
-        } catch (Exception ex) {
-            log.error("Error getting Office 365 auth token", ex);
-            return null;
-        }
-    }
-
     public static boolean hasConfig(AppUserBean u) {
 
         try {
@@ -868,7 +851,6 @@ public class EmailUtils extends CommonMailUtils {
             return null;
         }
 
-        boolean opened = false;
         try {
             UserSettings uset = UserSettings.getInstance();
             List<MailboxSetup> mailboxes = uset.getMailboxes(uset.getCurrentUser().getPrincipalId());
@@ -887,7 +869,6 @@ public class EmailUtils extends CommonMailUtils {
                 }
             });
 
-            opened = openFolder(msg.getFolder());
             Address[] froms = msg.getFrom();
             for (MailboxSetup ms : sortedMailboxes) {
                 String emailAddr = ms.getEmailAddress();
@@ -897,9 +878,6 @@ public class EmailUtils extends CommonMailUtils {
                 if (froms != null) {
                     for (Address from : froms) {
                         if (from.toString().contains(emailAddr)) {
-                            if (opened) {
-                                closeIfIMAP(msg.getFolder());
-                            }
                             return ms;
                         }
                     }
@@ -907,23 +885,14 @@ public class EmailUtils extends CommonMailUtils {
                 if (msg.getAllRecipients() != null) {
                     for (Address to : msg.getAllRecipients()) {
                         if (to.toString().contains(emailAddr)) {
-                            if (opened) {
-                                closeIfIMAP(msg.getFolder());
-                            }
                             return ms;
                         }
                     }
                 }
             }
-            if (opened) {
-                closeIfIMAP(msg.getFolder());
-            }
             return null;
 
         } catch (Exception ex) {
-            if (opened) {
-                closeIfIMAP(msg.getFolder());
-            }
             log.error("Error determining mailbox for message", ex);
             return null;
         }
@@ -1053,129 +1022,6 @@ public class EmailUtils extends CommonMailUtils {
         }
     }
 
-    private static Part getAttachmentPart(String name, Object partObject, Folder folder) throws Exception {
-
-        boolean opened = openFolder(folder);
-
-        if (partObject instanceof Multipart) {
-            Multipart mp = (Multipart) partObject;
-            for (int i = 0; i < mp.getCount(); i++) {
-                Part childPart = mp.getBodyPart(i);
-                Part attPart = getAttachmentPart(name, childPart, folder);
-                if (attPart != null) {
-                    if (opened) {
-                        closeIfIMAP(folder);
-                    }
-                    return attPart;
-                }
-
-            }
-        } else {
-
-            if (partObject == null) {
-                if (opened) {
-                    closeIfIMAP(folder);
-                }
-                return null;
-            }
-
-            Part part = (Part) partObject;
-            String disposition = part.getDisposition();
-
-            if (disposition == null) {
-                MimeBodyPart mimePart = (MimeBodyPart) part;
-
-                try {
-                    if (mimePart.getContent() instanceof Multipart) {
-                        Part attPart = getAttachmentPart(name, mimePart.getContent(), folder);
-                        if (attPart != null) {
-                            if (opened) {
-                                closeIfIMAP(folder);
-                            }
-                            return attPart;
-                        }
-                    }
-                } catch (IllegalArgumentException e) {
-                    log.warn("Unable to get content - invalid content type: " + e.getMessage());
-                }
-
-            } else if (disposition.equalsIgnoreCase(Part.ATTACHMENT)) {
-                // an attachment may itself be a multipart container (gateways wrapping
-                // a signed message as "smime.p7m") - descend into it, see
-                // CommonMailUtils.getWrappedMultipart
-                Multipart wrapped = getWrappedMultipart(part);
-                if (wrapped != null) {
-                    Part attPart = getAttachmentPart(name, wrapped, folder);
-                    if (attPart != null) {
-                        if (opened) {
-                            closeIfIMAP(folder);
-                        }
-                        return attPart;
-                    }
-                } else if (name.equals(EmailUtils.decodeText(part.getFileName()))) {
-                    if (opened) {
-                        closeIfIMAP(folder);
-                    }
-                    return part;
-                } else if (name.equals("Nachricht_" + part.getSize() + ".eml")) {
-                    if (opened) {
-                        closeIfIMAP(folder);
-                    }
-                    return part;
-                }
-            } else if (disposition.equalsIgnoreCase(Part.INLINE)) {
-                // Check if inline content is a Multipart (e.g., in S/MIME signed messages)
-                if (part instanceof MimeBodyPart) {
-                    MimeBodyPart mimePart = (MimeBodyPart) part;
-                    try {
-                        if (mimePart.getContent() instanceof Multipart) {
-                            Part attPart = getAttachmentPart(name, mimePart.getContent(), folder);
-                            if (attPart != null) {
-                                if (opened) {
-                                    closeIfIMAP(folder);
-                                }
-                                return attPart;
-                            }
-                        }
-                    } catch (IllegalArgumentException e) {
-                        log.warn("Unable to get content - invalid content type: " + e.getMessage());
-                    }
-                }
-                if (name.equals(EmailUtils.decodeText(part.getFileName()))) {
-                    if (opened) {
-                        closeIfIMAP(folder);
-                    }
-                    return part;
-                }
-
-            } else {
-                log.error("unkown content");
-            }
-        }
-        if (opened) {
-            closeIfIMAP(folder);
-        }
-        return null;
-    }
-
-    /**
-     * @param f
-     * @return true if "open" was called on the folder
-     * @throws Exception
-     */
-    private static boolean openFolder(Folder f) throws Exception {
-        boolean closed = false;
-        if (f != null) {
-            closed = !f.isOpen();
-        }
-        if (closed && f != null) {
-            System.out.println("open 19");
-            f.open(Folder.READ_WRITE);
-            return true;
-        }
-        return false;
-    }
-
     /**
      * Reads the decoded content of a MIME part completely.
      *
@@ -1207,35 +1053,24 @@ public class EmailUtils extends CommonMailUtils {
      */
     public static byte[] getAttachmentBytes(int index, MessageContainer msgContainer) throws Exception {
         Message msg = msgContainer.getMessage();
-        boolean opened = openFolder(msg.getFolder());
         try {
             List<AttachmentInfo> infos = getAttachmentInfo(msg.getContent());
             return index >= 0 && index < infos.size() ? readContent(infos.get(index).getPart()) : null;
         } catch (IllegalArgumentException e) {
             log.warn("Unable to get content - invalid content type: " + e.getMessage());
             return null;
-        } finally {
-            if (opened) {
-                try {
-                    closeIfIMAP(msg.getFolder());
-                } catch (Throwable t) {
-                    log.error("Unable to close folder", t);
-                }
-            }
         }
     }
 
     public static byte[] getAttachmentBytes(String name, MessageContainer msgContainer) throws Exception {
 
-        boolean opened = openFolder(msgContainer.getMessage().getFolder());
         Part att = null;
         try {
-            att = getAttachmentPart(name, msgContainer.getMessage().getContent(), msgContainer.getMessage().getFolder());
+            att = getAttachmentPart(name, msgContainer.getMessage().getContent());
         } catch (IllegalArgumentException e) {
             log.warn("Unable to get content - invalid content type: " + e.getMessage());
         }
 
-        opened = opened || openFolder(msgContainer.getMessage().getFolder());
         if (att != null) {
             InputStream is = att.getInputStream();
             byte[] buffer = new byte[1024];
@@ -1247,19 +1082,9 @@ public class EmailUtils extends CommonMailUtils {
             }
             is.close();
             bOut.close();
-            if (opened) {
-                try {
-                    closeIfIMAP(msgContainer.getMessage().getFolder());
-                } catch (Throwable t) {
-                    log.error("Unable to close folder", t);
-                }
-            }
             return bOut.toByteArray();
 
         } else {
-            if (opened) {
-                closeIfIMAP(msgContainer.getMessage().getFolder());
-            }
             return null;
         }
     }
@@ -1309,14 +1134,6 @@ public class EmailUtils extends CommonMailUtils {
         return false;
     }
 
-    public static Folder getTrashFolder(Folder inbox) throws Exception {
-        return getFolderByName(inbox, CommonMailUtils.TRASH);
-    }
-
-    public static Folder getTrashFolder(Folder[] inbox) throws Exception {
-        return getFolderByName(inbox, CommonMailUtils.TRASH);
-    }
-
     public static boolean sameCryptoPassword(AddressBean[] addresses) throws Exception {
         ArrayList<String> passwords = new ArrayList<>();
         for (AddressBean a : addresses) {
@@ -1329,27 +1146,6 @@ public class EmailUtils extends CommonMailUtils {
             }
         }
         return passwords.size() == 1;
-    }
-
-    public static void closeIfIMAP(Folder f) {
-        closeIfIMAP(f, true);
-    }
-
-    // will only close the folder if it is IMAP, and do nothing otherwise
-    public static void closeIfIMAP(Folder f, boolean expunge) {
-        if (f == null) {
-            return;
-        }
-
-        try {
-            if (isIMAP(f)) {
-                if (f.isOpen()) {
-                    f.close(expunge);
-                }
-            }
-        } catch (Throwable t) {
-            log.warn("Unable to close folder", t);
-        }
     }
 
 //    public static String getQuotedBody(String body, String contentType, String decodedTo, Date date) {

@@ -682,28 +682,22 @@ import com.jdimension.jlawyer.client.mail.sidebar.CreateNewCasePanel;
 import com.jdimension.jlawyer.client.mail.sidebar.ExtractedPhoneNumbersPanel;
 import com.jdimension.jlawyer.client.mail.sidebar.NavigateToAddressPanel;
 import com.jdimension.jlawyer.client.mail.sidebar.SaveToCasePanel;
-import com.jdimension.jlawyer.client.processing.ProgressIndicator;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.settings.MailboxSettings;
-import com.jdimension.jlawyer.client.settings.ServerSettings;
 import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.utils.*;
-import com.jdimension.jlawyer.email.CommonMailUtils;
-import static com.jdimension.jlawyer.email.CommonMailUtils.SSL_FACTORY;
 import com.jdimension.jlawyer.persistence.AddressBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.CaseFolder;
 import com.jdimension.jlawyer.persistence.MailboxSetup;
-import com.jdimension.jlawyer.security.CryptoProvider;
 import com.jdimension.jlawyer.server.utils.ContentTypes;
 import com.jdimension.jlawyer.services.AddressServiceRemote;
 import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.services.Keyword;
 import com.jdimension.jlawyer.services.MailMessageDTO;
-import com.sun.mail.pop3.POP3Folder;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
@@ -723,24 +717,19 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
-import java.util.Hashtable;
 import java.util.Locale;
 import java.util.Set;
 import java.util.List;
-import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import javax.mail.*;
-import javax.mail.Flags.Flag;
-import javax.mail.Message.RecipientType;
-import javax.mail.event.MessageChangedEvent;
-import javax.mail.event.MessageChangedListener;
-import javax.mail.event.MessageCountEvent;
-import javax.mail.event.MessageCountListener;
+import javax.mail.BodyPart;
+import javax.mail.MessagingException;
+import javax.mail.Multipart;
+import javax.mail.Part;
+import javax.mail.Session;
 import javax.mail.internet.MimeMessage;
 import javax.mail.internet.MimeMultipart;
-import javax.mail.internet.MimeUtility;
 import javax.mail.util.SharedByteArrayInputStream;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.DropMode;
@@ -760,7 +749,6 @@ import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 import com.jdimension.jlawyer.client.editors.files.DocumentOrigin;
 import org.apache.log4j.Logger;
-import org.jlawyer.themes.ServerColorTheme;
 
 /**
  *
@@ -772,15 +760,8 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
 
     private Image backgroundImage = null;
     private EmailFolderTreeCellRenderer renderer = null;
-    private HashMap<MailboxSetup, Store> stores = new HashMap<>();
-
-    private HashMap<MailboxSetup, IDLEThread> idleThreads = new HashMap<>();
 
     private HashMap<MailboxSetup, FolderContainer> inboxFolders = new HashMap<>();
-    private HashMap<MailboxSetup, FolderContainer> trashFolders = new HashMap<>();
-    private HashMap<MailboxSetup, FolderContainer> sentFolders = new HashMap<>();
-
-    private HashMap<MailboxSetup, DefaultMutableTreeNode> inboxFolderNodes = new HashMap<>();
 
     private javax.swing.Timer serverPollingTimer = null;
     private final java.util.concurrent.atomic.AtomicBoolean pollingInProgress = new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -884,8 +865,6 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
 
         this.treeFolders.setDropMode(DropMode.ON);
 
-        Runtime.getRuntime().addShutdownHook(new Thread(new EmailObjectsCleanUp(this.idleThreads, this.stores)));
-
         this.tblMails.setDragEnabled(true);
         this.tblMails.setTransferHandler(new TransferHandler() {
             @Override
@@ -919,7 +898,6 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                 if (!canImport(support)) {
                     return false;
                 }
-                int scrollToRow = -1;
                 try {
                     Transferable tr = support.getTransferable();
                     Object transferred = tr.getTransferData(DataFlavor.stringFlavor);
@@ -933,99 +911,37 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                     }
                     FolderContainer target = (FolderContainer) current.getUserObject();
 
-                    // Check if first message is server-based
-                    MessageContainer firstMsgCheck = (MessageContainer) tblMails.getValueAt(selectedRows[0], 2);
-                    if (firstMsgCheck != null && firstMsgCheck.isServerBased()) {
-                        // Prevent cross-mailbox moves which would cause data loss
-                        String targetMailboxId = target.getMailboxId();
-                        for (int i = 0; i < selectedRows.length; i++) {
-                            MessageContainer mc = (MessageContainer) tblMails.getValueAt(selectedRows[i], 2);
-                            if (mc != null && mc.isServerBased() && !mc.getMailboxId().equals(targetMailboxId)) {
-                                log.warn("Cannot move messages between different mailboxes");
-                                javax.swing.JOptionPane.showMessageDialog(EmailInboxPanel.this, "Nachrichten können nicht zwischen verschiedenen Postfächern verschoben werden.", "Verschieben nicht möglich", javax.swing.JOptionPane.WARNING_MESSAGE);
-                                return true;
-                            }
-                        }
-                        // Server-based drag & drop move
-                        try {
-                            ClientSettings settings = ClientSettings.getInstance();
-                            com.jdimension.jlawyer.services.JLawyerServiceLocator locator =
-                                com.jdimension.jlawyer.services.JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-                            for (int i = selectedRows.length - 1; i >= 0; i--) {
-                                MessageContainer mc = (MessageContainer) tblMails.getValueAt(selectedRows[i], 2);
-                                if (mc != null && mc.isServerBased()) {
-                                    locator.lookupEmailServiceRemote().moveMessage(mc.getMailboxId(), mc.getMessageRef(), target.getFolderId());
-                                }
-                            }
-                        } catch (Exception ex) {
-                            log.error("Error moving messages via server", ex);
-                        }
-                        scrollToRow = tblMails.getSelectedRow();
-                        for (int i = selectedRows.length - 1; i >= 0; i--) {
-                            try {
-                                ((javax.swing.table.DefaultTableModel) tblMails.getModel()).removeRow(tblMails.convertRowIndexToModel(selectedRows[i]));
-                            } catch (Throwable t) { log.error(t); }
-                        }
-                        return true;
-                    }
-
-                    // Legacy IMAP path
-                    Folder targetFolder = target.getFolder();
-                    if (!targetFolder.isOpen()) {
-                        System.out.println("open 16");
-                        targetFolder.open(Folder.READ_WRITE);
-                    }
-
-                    Message[] copyMsg = new Message[selectedRows.length];
-                    for (int i = selectedRows.length - 1; i > -1; i--) {
-                        int sel = selectedRows[i];
-                        MessageContainer msgC = (MessageContainer) tblMails.getValueAt(sel, 2);
-                        copyMsg[i] = msgC.getMessage();
-                    }
-                    Folder origin = copyMsg[0].getFolder();
-                    if (!origin.isOpen()) {
-                        System.out.println("open 17");
-                        origin.open(Folder.READ_WRITE);
-                    }
-                    origin.copyMessages(copyMsg, targetFolder);
-                    origin.setFlags(copyMsg,
-                            new Flags(Flags.Flag.DELETED),
-                            true);
-
-                    scrollToRow = tblMails.getSelectedRow();
-                    for (int i = selectedRows.length - 1; i > -1; i--) {
-
-                        try {
-
-                            int sel = selectedRows[i];
-                            ((DefaultTableModel) tblMails.getModel()).removeRow(tblMails.convertRowIndexToModel(sel));
-
-                        } catch (Throwable t) {
-                            log.error("unable to move mail, skipping...", t);
+                    // Prevent cross-mailbox moves which would cause data loss
+                    String targetMailboxId = target.getMailboxId();
+                    for (int i = 0; i < selectedRows.length; i++) {
+                        MessageContainer mc = (MessageContainer) tblMails.getValueAt(selectedRows[i], 2);
+                        if (mc != null && !mc.getMailboxId().equals(targetMailboxId)) {
+                            log.warn("Cannot move messages between different mailboxes");
+                            javax.swing.JOptionPane.showMessageDialog(EmailInboxPanel.this, "Nachrichten können nicht zwischen verschiedenen Postfächern verschoben werden.", "Verschieben nicht möglich", javax.swing.JOptionPane.WARNING_MESSAGE);
+                            return true;
                         }
                     }
-
-                    ((DefaultTreeModel) treeFolders.getModel()).nodeStructureChanged(current);
-
+                    // Server-based drag & drop move
                     try {
-                        if (!EmailUtils.isInbox(targetFolder)) {
-                            EmailUtils.closeIfIMAP(targetFolder);
+                        ClientSettings settings = ClientSettings.getInstance();
+                        com.jdimension.jlawyer.services.JLawyerServiceLocator locator =
+                            com.jdimension.jlawyer.services.JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+                        for (int i = selectedRows.length - 1; i >= 0; i--) {
+                            MessageContainer mc = (MessageContainer) tblMails.getValueAt(selectedRows[i], 2);
+                            if (mc != null) {
+                                locator.lookupEmailServiceRemote().moveMessage(mc.getMailboxId(), mc.getMessageRef(), target.getFolderId());
+                            }
                         }
-                    } catch (Throwable t) {
-                        log.error(t);
+                    } catch (Exception ex) {
+                        log.error("Error moving messages via server", ex);
                     }
-
-                    int sortCol = -1;
-                    List<? extends SortKey> sortKeys = tblMails.getRowSorter().getSortKeys();
-                    if (sortKeys != null) {
-                        if (!sortKeys.isEmpty()) {
-                            sortCol = sortKeys.get(0).getColumn();
-                        }
+                    for (int i = selectedRows.length - 1; i >= 0; i--) {
+                        try {
+                            ((javax.swing.table.DefaultTableModel) tblMails.getModel()).removeRow(tblMails.convertRowIndexToModel(selectedRows[i]));
+                        } catch (Throwable t) { log.error(t); }
                     }
-                    target.resetCaches();
-                    treeFoldersValueChangedImpl(new TreeSelectionEvent(tblMails, treeFolders.getSelectionPath(), false, null, null), sortCol, scrollToRow, null, false);
-
                     return true;
+
                 } catch (Exception e) {
                     log.error(e);
                     return false;
@@ -1137,7 +1053,6 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
             }
             final FolderContainer selFc = selFcRef[0];
             if (selFc == null) return;
-            if (!selFc.isServerBased()) return;
             if (selFc.getFolderDTO() == null || !selFc.getFolderDTO().isInbox()) return;
             if (!ms.getId().equals(selFc.getMailboxId())) return;
 
@@ -1188,7 +1103,6 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                     DefaultMutableTreeNode selNode2 = (DefaultMutableTreeNode) this.treeFolders.getSelectionPath().getLastPathComponent();
                     if (!(selNode2.getUserObject() instanceof FolderContainer)) return;
                     FolderContainer selFc2 = (FolderContainer) selNode2.getUserObject();
-                    if (!selFc2.isServerBased()) return;
                     if (selFc2.getFolderDTO() == null || !selFc2.getFolderDTO().isInbox()) return;
                     if (!capturedMailboxId.equals(selFc2.getMailboxId())) return;
                     if (capturedFolderId == null || !capturedFolderId.equals(selFc2.getFolderId())) return;
@@ -1292,16 +1206,10 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                             List<com.jdimension.jlawyer.services.MailFolderDTO> folders = locator.lookupEmailServiceRemote().listFolders(ms.getId());
 
                             FolderContainer inboxContainer = null;
-                            FolderContainer trashContainer = null;
-                            FolderContainer sentContainer = null;
 
                             for (com.jdimension.jlawyer.services.MailFolderDTO f : folders) {
                                 if (f.isInbox()) {
                                     inboxContainer = new FolderContainer(f, ms.getId());
-                                } else if (f.isTrash()) {
-                                    trashContainer = new FolderContainer(f, ms.getId());
-                                } else if (f.isSent()) {
-                                    sentContainer = new FolderContainer(f, ms.getId());
                                 }
                             }
 
@@ -1309,23 +1217,7 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                             if (inboxContainer == null && !folders.isEmpty()) {
                                 inboxContainer = new FolderContainer(folders.get(0), ms.getId());
                             }
-                            if (trashContainer == null) {
-                                // Create a dummy trash container
-                                com.jdimension.jlawyer.services.MailFolderDTO trashDto = new com.jdimension.jlawyer.services.MailFolderDTO();
-                                trashDto.setFolderId("deleteditems");
-                                trashDto.setDisplayName("Deleted Items");
-                                trashContainer = new FolderContainer(trashDto, ms.getId());
-                            }
-                            if (sentContainer == null) {
-                                com.jdimension.jlawyer.services.MailFolderDTO sentDto = new com.jdimension.jlawyer.services.MailFolderDTO();
-                                sentDto.setFolderId("sentitems");
-                                sentDto.setDisplayName("Sent Items");
-                                sentContainer = new FolderContainer(sentDto, ms.getId());
-                            }
-
                             synchronized (this.inboxFolders) { this.inboxFolders.put(ms, inboxContainer); }
-                            synchronized (this.trashFolders) { this.trashFolders.put(ms, trashContainer); }
-                            synchronized (this.sentFolders) { this.sentFolders.put(ms, sentContainer); }
 
                             // No IDLE thread needed for server-based mailboxes (server polls)
 
@@ -1380,11 +1272,6 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                                 }
                                 DefaultMutableTreeNode node = new DefaultMutableTreeNode(fc);
                                 nodeMap.put(f.getFolderId(), node);
-                                if (f.isInbox()) {
-                                    synchronized (this.inboxFolderNodes) {
-                                        this.inboxFolderNodes.put(ms, node);
-                                    }
-                                }
                             }
 
                             // Second pass: build hierarchy
@@ -2031,7 +1918,7 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
 
     private void treeFoldersValueChanged(javax.swing.event.TreeSelectionEvent evt) {//GEN-FIRST:event_treeFoldersValueChanged
         if (this.treeFolders.getSelectionCount() > 0) {
-            this.treeFoldersValueChangedImpl(evt, 0, -1, null, false);
+            this.treeFoldersValueChangedImpl(evt, 0, -1, null);
         } else {
             this.mailContentUI.clear();
             DefaultTableModel tm = new DefaultTableModel(new String[]{"Betreff", "Absender", "Empfänger", "Gesendet"}, 0) {
@@ -2046,54 +1933,7 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         }
     }//GEN-LAST:event_treeFoldersValueChanged
 
-    /*
-    * resets the caches of the currently selected folder
-    should be invoked after a change that manipulates the name or the number of messages or unread messages in the folder
-     */
-    private void resetCacheForSelectedFolder(Folder folder) {
-        DefaultMutableTreeNode selNode = null;
-        if (this.treeFolders.getSelectionPath() != null) {
-            selNode = (DefaultMutableTreeNode) this.treeFolders.getSelectionPath().getLastPathComponent();
-        } else {
-            selNode = this.findFolder((DefaultMutableTreeNode) this.treeFolders.getModel().getRoot(), folder);
-        }
-        if (selNode != null && selNode.getUserObject() instanceof FolderContainer) {
-            FolderContainer folderC = (FolderContainer) selNode.getUserObject();
-            folderC.resetCaches();
-            DefaultTreeModel dm = (DefaultTreeModel) this.treeFolders.getModel();
-            if (dm != null) {
-                dm.nodeChanged(selNode);
-            }
-        }
-    }
-
-    private DefaultMutableTreeNode findFolder(DefaultMutableTreeNode node, Folder f) {
-        if (f == null) {
-            return null;
-        }
-
-        if (node.getUserObject() instanceof FolderContainer) {
-            Folder fo = ((FolderContainer) node.getUserObject()).getFolder();
-            try {
-                if (f.getURLName().toString().equals(fo.getURLName().toString())) {
-                    return node;
-                }
-            } catch (Throwable t) {
-                log.error("cannot compare folders, #getURLName raises exception", t);
-            }
-        }
-        for (int i = 0; i < node.getChildCount(); i++) {
-            DefaultMutableTreeNode c = findFolder((DefaultMutableTreeNode) node.getChildAt(i), f);
-            if (c != null) {
-                return c;
-            }
-        }
-        return null;
-    }
-
-    //synchronized because it is also calles by IMAPFolderObserver when messages are changed externally
-    private synchronized void treeFoldersValueChangedImpl(javax.swing.event.TreeSelectionEvent evt, int sortCol, int scrollToRow, String searchTerm, boolean silent) {
-        // if silent, no progress bar is displayed
+    private synchronized void treeFoldersValueChangedImpl(javax.swing.event.TreeSelectionEvent evt, int sortCol, int scrollToRow, String searchTerm) {
 
         this.mailContentUI.clear();
         this.pnlActionsChild.removeAll();
@@ -2128,7 +1968,6 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         }
 
         FolderContainer folderC = (FolderContainer) selNode.getUserObject();
-        Folder folder = folderC.isServerBased() ? null : folderC.getFolder();
 
         // Set up empty table model immediately for better perceived performance
         DefaultTableModel tm = new DefaultTableModel(new String[]{"Gesendet", "Absender", "Betreff", "Empfänger"}, 0) {
@@ -2145,103 +1984,31 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         this.tblMails.setRowSorter(sorter);
         this.tblMails.setDefaultRenderer(Object.class, new EmailTableCellRenderer());
 
-        // Open folder asynchronously to avoid blocking the UI thread
-        openFolderInBackground(folderC, folder, selNode, sortCol, scrollToRow, searchTerm, silent);
+        loadFolderInBackground(folderC, sortCol, scrollToRow, searchTerm);
     }
 
     /**
-     * Opens a mail folder in a background thread to prevent UI freezing.
-     * After successful opening, starts the LoadFolderAction or LoadFolderThread.
+     * Loads the messages of a folder from the server without blocking the UI thread.
      *
      * @param folderC The FolderContainer to load
-     * @param folder The JavaMail Folder to open
-     * @param selNode The tree node (needed for getMailboxSetup in case of reconnection)
      * @param sortCol The column to sort by
      * @param scrollToRow The row to scroll to after loading
      * @param searchTerm Optional search term filter
-     * @param silent If true, uses LoadFolderThread without progress indicator
      */
-    private void openFolderInBackground(FolderContainer folderC, Folder folder, DefaultMutableTreeNode selNode,
-                                       int sortCol, int scrollToRow, String searchTerm, boolean silent) {
-        // Server-based path: no IMAP folder to open, just load messages directly
-        if (folderC.isServerBased()) {
-            this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
-            new Thread(() -> {
-                try {
-                    LoadFolderThread t = new LoadFolderThread(folderC, tblMails, sortCol, scrollToRow, searchTerm);
-                    javax.swing.SwingUtilities.invokeLater(() -> {
-                        new Thread(t).start();
-                    });
-                } finally {
-                    javax.swing.SwingUtilities.invokeLater(() -> {
-                        this.setCursor(java.awt.Cursor.getDefaultCursor());
-                    });
-                }
-            }).start();
-            return;
-        }
-
-        // Legacy IMAP path
-        // Set wait cursor to indicate loading
+    private void loadFolderInBackground(FolderContainer folderC, int sortCol, int scrollToRow, String searchTerm) {
         this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
-
-        Thread openThread = new Thread(() -> {
+        new Thread(() -> {
             try {
-                if (!folder.isOpen()) {
-                    try {
-                        System.out.println("open 1 (background)");
-                        folder.open(Folder.READ_WRITE);
-                    } catch (Exception ex) {
-                        // Attempt reconnection if initial open fails
-                        MailboxSetup ms = this.getMailboxSetup(selNode);
-                        log.warn("Attempting to reconnect to " + ms.getEmailAddress());
-                        String pw = ms.getEmailInPwd();
-                        if (ms.isMsExchange()) {
-                            pw = EmailUtils.getOffice365AuthToken(ms.getId());
-                        }
-                        Store store = folder.getStore();
-                        if (store.isConnected()) {
-                            store.close(); // Ensure the store is clean
-                        }
-                        store.connect(ms.getEmailInServer(), ms.getEmailInUser(), pw);
-                        EmailUtils.closeIfIMAP(folder, false);
-                        System.out.println("open 2 (background reconnect)");
-                        folder.open(Folder.READ_WRITE);
-                    }
-                }
-
-                // Folder successfully opened, now start loading messages on EDT
-                SwingUtilities.invokeLater(() -> {
-                    try {
-                        if (silent) {
-                            LoadFolderThread t = new LoadFolderThread(folderC, tblMails, sortCol, scrollToRow, searchTerm);
-                            new Thread(t).start();
-                        } else {
-                            ProgressIndicator dlg = new ProgressIndicator(EditorsRegistry.getInstance().getMainWindow(), true);
-                            LoadFolderAction a = new LoadFolderAction(dlg, folderC, tblMails, sortCol, scrollToRow, searchTerm);
-                            a.start();
-                        }
-                    } finally {
-                        // Reset cursor after starting load operation
-                        this.setCursor(java.awt.Cursor.getDefaultCursor());
-                    }
+                LoadFolderThread t = new LoadFolderThread(folderC, tblMails, sortCol, scrollToRow, searchTerm);
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    new Thread(t).start();
                 });
-
-            } catch (Exception ex) {
-                // Show error on EDT
-                SwingUtilities.invokeLater(() -> {
-                    log.error("Error opening folder", ex);
-                    JOptionPane.showMessageDialog(this, "Fehler Öffnen des E-Mail - Ordners: " + ex.getMessage(),
-                                                com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR,
-                                                JOptionPane.ERROR_MESSAGE);
-                    EditorsRegistry.getInstance().clearStatus();
-                    // Reset cursor on error
+            } finally {
+                javax.swing.SwingUtilities.invokeLater(() -> {
                     this.setCursor(java.awt.Cursor.getDefaultCursor());
                 });
             }
-        }, "FolderOpenThread");
-
-        openThread.start();
+        }).start();
     }
 
     public void tblMailsMouseClicked() {
@@ -2288,18 +2055,13 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
 
             ViewEmailFrame view = new ViewEmailFrame(null, null);
             try {
-                if (msgC.isServerBased()) {
-                    // Find MailboxSetup by ID
-                    MailboxSetup viewMs = null;
-                    for (MailboxSetup m : UserSettings.getInstance().getMailboxes(UserSettings.getInstance().getCurrentUser().getPrincipalId())) {
-                        if (m.getId().equals(msgC.getMailboxId())) { viewMs = m; break; }
-                    }
-                    view.setMessage(msgC, viewMs);
-                    view.setTitle(msgC.getMessageDTO().getSubject());
-                } else {
-                    view.setMessage(msgC, EmailUtils.getMailboxSetup(msgC.getMessage()));
-                    view.setTitle(msgC.getMessage().getSubject());
+                // Find MailboxSetup by ID
+                MailboxSetup viewMs = null;
+                for (MailboxSetup m : UserSettings.getInstance().getMailboxes(UserSettings.getInstance().getCurrentUser().getPrincipalId())) {
+                    if (m.getId().equals(msgC.getMailboxId())) { viewMs = m; break; }
                 }
+                view.setMessage(msgC, viewMs);
+                view.setTitle(msgC.getMessageDTO().getSubject());
             } catch (Throwable t) {
                 log.error(t);
                 view.setTitle("Emailansicht");
@@ -2333,30 +2095,13 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                 this.mnuSortMailboxes.setEnabled(true);
 
                 FolderContainer folderC = (FolderContainer) tn.getUserObject();
-                if (folderC.isServerBased()) {
-                    // Server-based: use wellKnownName from DTO
-                    com.jdimension.jlawyer.services.MailFolderDTO fDto = folderC.getFolderDTO();
-                    boolean isSpecial = fDto != null && (fDto.isInbox() || fDto.isSent() || fDto.isTrash());
-                    this.mnuRemoveFolder.setEnabled(!isSpecial);
-                    this.mnuHideFolder.setEnabled(!isSpecial);
-                    this.mnuEmptyTrash.setEnabled(fDto != null && fDto.isTrash());
-                    this.mnuNewFolder.setEnabled(true);
-                } else {
-                    Folder f = folderC.getFolder();
-                    if (CommonMailUtils.INBOX.equalsIgnoreCase(f.getName()) || CommonMailUtils.SENT.equalsIgnoreCase(f.getName()) || CommonMailUtils.TRASH.equalsIgnoreCase(f.getName())) {
-                        this.mnuRemoveFolder.setEnabled(false);
-                        this.mnuHideFolder.setEnabled(false);
-                    } else {
-                        this.mnuRemoveFolder.setEnabled(true);
-                        this.mnuHideFolder.setEnabled(true);
-                    }
-                    this.mnuEmptyTrash.setEnabled(CommonMailUtils.TRASH.equalsIgnoreCase(f.getName()) || CommonMailUtils.isTrash(f.getName()));
-                    if (f instanceof POP3Folder) {
-                        this.mnuNewFolder.setEnabled(false);
-                        this.mnuRemoveFolder.setEnabled(false);
-                        this.mnuEmptyTrash.setEnabled(false);
-                    }
-                }
+                // Server-based: use wellKnownName from DTO
+                com.jdimension.jlawyer.services.MailFolderDTO fDto = folderC.getFolderDTO();
+                boolean isSpecial = fDto != null && (fDto.isInbox() || fDto.isSent() || fDto.isTrash());
+                this.mnuRemoveFolder.setEnabled(!isSpecial);
+                this.mnuHideFolder.setEnabled(!isSpecial);
+                this.mnuEmptyTrash.setEnabled(fDto != null && fDto.isTrash());
+                this.mnuNewFolder.setEnabled(true);
 
                 this.popFolders.show(evt.getComponent(), evt.getX(), evt.getY());
             }
@@ -2372,38 +2117,13 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         }
 
         try {
-            if (folderC.isServerBased()) {
-                ClientSettings settings = ClientSettings.getInstance();
-                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-                com.jdimension.jlawyer.services.MailFolderDTO newDto = locator.lookupEmailServiceRemote().createFolder(folderC.getMailboxId(), folderC.getFolderId(), newNameObject.toString());
-                FolderContainer fc = new FolderContainer(newDto, folderC.getMailboxId());
-                DefaultMutableTreeNode newTn = new DefaultMutableTreeNode(fc);
-                DefaultTreeModel dm = (DefaultTreeModel) this.treeFolders.getModel();
-                dm.insertNodeInto(newTn, tn, 0);
-            } else {
-                Folder f = folderC.getFolder();
-                if (!f.isOpen()) {
-                    f.open(Folder.READ_WRITE);
-                }
-                Folder newFolder = f.getFolder(newNameObject.toString());
-                boolean created = false;
-                if (!newFolder.exists()) {
-                    created = newFolder.create(Folder.HOLDS_MESSAGES);
-                }
-                if (created) {
-                    FolderContainer fc = new FolderContainer(newFolder);
-                    DefaultMutableTreeNode newTn = new DefaultMutableTreeNode(fc);
-                    DefaultTreeModel dm = (DefaultTreeModel) this.treeFolders.getModel();
-                    dm.insertNodeInto(newTn, tn, 0);
-                }
-                try {
-                    if (!EmailUtils.isInbox(f)) {
-                        EmailUtils.closeIfIMAP(f);
-                    }
-                } catch (Throwable t) {
-                    log.error(t);
-                }
-            }
+            ClientSettings settings = ClientSettings.getInstance();
+            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+            com.jdimension.jlawyer.services.MailFolderDTO newDto = locator.lookupEmailServiceRemote().createFolder(folderC.getMailboxId(), folderC.getFolderId(), newNameObject.toString());
+            FolderContainer fc = new FolderContainer(newDto, folderC.getMailboxId());
+            DefaultMutableTreeNode newTn = new DefaultMutableTreeNode(fc);
+            DefaultTreeModel dm = (DefaultTreeModel) this.treeFolders.getModel();
+            dm.insertNodeInto(newTn, tn, 0);
         } catch (Exception ex) {
             log.error(ex);
             JOptionPane.showMessageDialog(this, "Ordner anlegen fehlgeschlagen: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
@@ -2418,25 +2138,12 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         int response = JOptionPane.showConfirmDialog(this, "Ordner " + folderC.toString() + " löschen?", "Ordner löschen", JOptionPane.YES_NO_OPTION);
         if (response == JOptionPane.YES_OPTION) {
             try {
-                if (folderC.isServerBased()) {
-                    ClientSettings settings = ClientSettings.getInstance();
-                    JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-                    locator.lookupEmailServiceRemote().deleteFolder(folderC.getMailboxId(), folderC.getFolderId());
-                    this.treeFolders.setSelectionPath(new TreePath(((DefaultMutableTreeNode) tn.getParent()).getPath()));
-                    DefaultTreeModel dm = (DefaultTreeModel) this.treeFolders.getModel();
-                    dm.removeNodeFromParent(tn);
-                } else {
-                    Folder f = folderC.getFolder();
-                    if (f.isOpen()) {
-                        EmailUtils.closeIfIMAP(f);
-                    }
-                    boolean deleted = f.delete(true);
-                    if (deleted) {
-                        this.treeFolders.setSelectionPath(new TreePath(((DefaultMutableTreeNode) tn.getParent()).getPath()));
-                        DefaultTreeModel dm = (DefaultTreeModel) this.treeFolders.getModel();
-                        dm.removeNodeFromParent(tn);
-                    }
-                }
+                ClientSettings settings = ClientSettings.getInstance();
+                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+                locator.lookupEmailServiceRemote().deleteFolder(folderC.getMailboxId(), folderC.getFolderId());
+                this.treeFolders.setSelectionPath(new TreePath(((DefaultMutableTreeNode) tn.getParent()).getPath()));
+                DefaultTreeModel dm = (DefaultTreeModel) this.treeFolders.getModel();
+                dm.removeNodeFromParent(tn);
             } catch (Exception ex) {
                 log.error(ex);
                 JOptionPane.showMessageDialog(this, "Ordner konnte nicht gelöscht werden: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
@@ -2465,12 +2172,8 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
 
     private void markAsRead(boolean read) {
         int[] selected = this.tblMails.getSelectedRows();
-        Folder folder = null;
         for (int sel : selected) {
             MessageContainer msgC = (MessageContainer) this.tblMails.getValueAt(sel, 2);
-            if (folder == null && msgC != null && !msgC.isServerBased()) {
-                folder = msgC.getMessage().getFolder();
-            }
             if (msgC != null) {
                 try {
                     msgC.setRead(read);
@@ -2480,276 +2183,91 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                 }
             }
         }
-        if (folder != null) {
-            this.resetCacheForSelectedFolder(folder);
-        }
     }
 
     private void cmdDeleteActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdDeleteActionPerformed
         int[] selected = this.tblMails.getSelectedRows();
         if (selected.length == 0) return;
 
-        // Server-based path
-        MessageContainer firstMsgC = (MessageContainer) this.tblMails.getValueAt(selected[0], 2);
-        if (firstMsgC != null && firstMsgC.isServerBased()) {
-            // Determine whether the currently selected folder is an inbox, so that
-            // we can decrement its cached unread count by the number of deleted
-            // unread messages — the badge must reflect the change immediately
-            // (the server-side inbox unread cache is only refreshed on the next
-            // polling tick).
-            FolderContainer inboxFc = null;
-            try {
-                if (this.treeFolders.getSelectionPath() != null) {
-                    DefaultMutableTreeNode selNode = (DefaultMutableTreeNode) this.treeFolders.getSelectionPath().getLastPathComponent();
-                    if (selNode.getUserObject() instanceof FolderContainer) {
-                        FolderContainer selFc = (FolderContainer) selNode.getUserObject();
-                        if (selFc.isServerBased() && selFc.getFolderDTO() != null && selFc.getFolderDTO().isInbox()) {
-                            inboxFc = selFc;
-                        }
-                    }
-                }
-            } catch (Throwable t) {
-                log.error("Error determining current inbox folder for badge update", t);
-            }
-            int unreadDeletedCount = 0;
-            if (inboxFc != null) {
-                for (int i = 0; i < selected.length; i++) {
-                    try {
-                        MessageContainer mc = (MessageContainer) this.tblMails.getValueAt(selected[i], 2);
-                        if (mc != null && mc.isServerBased() && !mc.isRead()) {
-                            unreadDeletedCount++;
-                        }
-                    } catch (Throwable t) { /* ignore */ }
-                }
-            }
-            try {
-                ClientSettings settings = ClientSettings.getInstance();
-                com.jdimension.jlawyer.services.JLawyerServiceLocator locator =
-                    com.jdimension.jlawyer.services.JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-                // Group refs by mailbox so we can issue one bulk delete per mailbox
-                // (the table normally holds messages from a single mailbox/folder,
-                // but we group defensively in case future code paths mix them).
-                java.util.Map<String, java.util.List<String>> refsByMailbox = new java.util.HashMap<>();
-                for (int i = 0; i < selected.length; i++) {
-                    MessageContainer mc = (MessageContainer) this.tblMails.getValueAt(selected[i], 2);
-                    if (mc != null && mc.isServerBased()) {
-                        java.util.List<String> list = refsByMailbox.get(mc.getMailboxId());
-                        if (list == null) {
-                            list = new java.util.ArrayList<>();
-                            refsByMailbox.put(mc.getMailboxId(), list);
-                        }
-                        list.add(mc.getMessageRef());
-                    }
-                }
-                for (java.util.Map.Entry<String, java.util.List<String>> entry : refsByMailbox.entrySet()) {
-                    java.util.List<String> failed = locator.lookupEmailServiceRemote().deleteMessages(entry.getKey(), entry.getValue());
-                    if (failed != null && !failed.isEmpty()) {
-                        log.warn("Failed to delete " + failed.size() + " of " + entry.getValue().size() + " message(s) in mailbox " + entry.getKey());
-                    }
-                }
-            } catch (Exception ex) {
-                log.error("Error deleting messages via server", ex);
-            }
-            if (inboxFc != null && unreadDeletedCount > 0) {
-                int current = inboxFc.getUnreadMessageCount();
-                inboxFc.setCachedUnread(Math.max(current - unreadDeletedCount, 0));
-            }
-            publishInboxUnreadBadge(false);
-            this.mailContentUI.clear();
-            this.pnlActionsChild.removeAll();
-            // Remember position for re-selection
-            int firstSelected = selected[0];
-            // Remove deleted rows from table
-            for (int i = selected.length - 1; i >= 0; i--) {
-                try {
-                    ((javax.swing.table.DefaultTableModel) this.tblMails.getModel()).removeRow(this.tblMails.convertRowIndexToModel(selected[i]));
-                } catch (Throwable t) { log.error(t); }
-            }
-            // Select next row (or previous if at end)
-            if (this.tblMails.getRowCount() > 0) {
-                int newSelection = Math.min(firstSelected, this.tblMails.getRowCount() - 1);
-                this.tblMails.setRowSelectionInterval(newSelection, newSelection);
-                this.displayMessage();
-            }
-            return;
-        }
-
-        // Legacy IMAP path
-        Folder expungeFolder = null;
-        boolean expungeClosed = true;
-        int scrollToRow = -1;
-        MessageContainer msgC = firstMsgC;
-        if (selected.length > 0) {
-
-            expungeFolder = msgC.getMessage().getFolder();
-            expungeClosed = !expungeFolder.isOpen();
-
-            try {
-                if (expungeClosed) {
-                    System.out.println("open 4");
-                    expungeFolder.open(Folder.READ_WRITE);
-                }
-            } catch (MessagingException mex) {
-                log.error(mex);
-            }
-        } else {
-            return;
-
-        }
-
-        MailboxSetup ms = null;
+        // Determine whether the currently selected folder is an inbox, so that
+        // we can decrement its cached unread count by the number of deleted
+        // unread messages — the badge must reflect the change immediately
+        // (the server-side inbox unread cache is only refreshed on the next
+        // polling tick).
+        FolderContainer inboxFc = null;
         try {
-            ms = EmailUtils.getMailboxSetup(msgC.getMessage());
-        } catch (Exception ex) {
-            try {
-                log.error("Unable to determine mailbox for message " + msgC.getMessage().getSubject());
-            } catch (Throwable t) {
-                log.error("Unable to determine mailbox for message " + msgC.getMessage().getMessageNumber());
-            }
-        }
-        Folder trashFolderCheck = null;
-        if (this.trashFolders.containsKey(ms)) {
-            trashFolderCheck = this.trashFolders.get(ms).getFolder();
-            try {
-                if (!trashFolderCheck.isOpen()) {
-                    System.out.println("open 5");
-                    trashFolderCheck.open(Folder.READ_WRITE);
-                }
-            } catch (MessagingException mex) {
-                log.error(mex);
-            }
-        }
-
-        ArrayList<Message> messages = new ArrayList<>();
-        for (int i = selected.length - 1; i > -1; i--) {
-            msgC = (MessageContainer) this.tblMails.getValueAt(selected[i], 2);
-            messages.add(msgC.getMessage());
-        }
-
-        try {
-            if (EmailUtils.isIMAP(expungeFolder)) {
-
-                if (!(expungeFolder.getName().equalsIgnoreCase(CommonMailUtils.TRASH))) {
-                    // when deleting from trash, we don't move it to trash again :-)
-
-                    try {
-                        if (!expungeFolder.isOpen()) {
-                            System.out.println("open 6");
-                            expungeFolder.open(Folder.READ_WRITE);
-                        }
-                    } catch (MessagingException mex) {
-                        log.error(mex);
+            if (this.treeFolders.getSelectionPath() != null) {
+                DefaultMutableTreeNode selNode = (DefaultMutableTreeNode) this.treeFolders.getSelectionPath().getLastPathComponent();
+                if (selNode.getUserObject() instanceof FolderContainer) {
+                    FolderContainer selFc = (FolderContainer) selNode.getUserObject();
+                    if (selFc.getFolderDTO() != null && selFc.getFolderDTO().isInbox()) {
+                        inboxFc = selFc;
                     }
-
-                    Message[] msgArray = new Message[0];
-                    msgArray = messages.toArray(msgArray);
-                    try {
-                        expungeFolder.copyMessages(msgArray, this.trashFolders.get(ms).getFolder());
-                    } catch (Throwable t) {
-                        log.warn("Unable to delete messages", t);
-                        // retry in case of closed folder
-                        trashFolderCheck = null;
-                        if (this.trashFolders.containsKey(ms)) {
-                            trashFolderCheck = this.trashFolders.get(ms).getFolder();
-                            try {
-                                if (!trashFolderCheck.isOpen()) {
-                                    System.out.println("open 7");
-                                    trashFolderCheck.open(Folder.READ_WRITE);
-                                    expungeFolder.copyMessages(msgArray, this.trashFolders.get(ms).getFolder());
-                                }
-                            } catch (MessagingException mex) {
-                                log.error(mex);
-                            }
-                        }
-                    }
-                    Flags deleteFlags = new Flags(Flag.DELETED);
-                    expungeFolder.setFlags(msgArray, deleteFlags, true);
                 }
-
-            } else {
-                for (Message m : messages) {
-                    m.setFlag(Flags.Flag.DELETED, true);
-                }
-            }
-
-        } catch (Throwable ex) {
-            log.error(ex);
-        }
-
-        scrollToRow = tblMails.getSelectedRow();
-
-        this.mailContentUI.clear();
-        this.pnlActionsChild.removeAll();
-
-        try {
-            if (trashFolderCheck != null) {
-                //trashFolderCheck.close(true);
-                EmailUtils.closeIfIMAP(trashFolderCheck);
             }
         } catch (Throwable t) {
-            log.error(t);
+            log.error("Error determining current inbox folder for badge update", t);
         }
-
+        int unreadDeletedCount = 0;
+        if (inboxFc != null) {
+            for (int i = 0; i < selected.length; i++) {
+                try {
+                    MessageContainer mc = (MessageContainer) this.tblMails.getValueAt(selected[i], 2);
+                    if (mc != null && !mc.isRead()) {
+                        unreadDeletedCount++;
+                    }
+                } catch (Throwable t) { /* ignore */ }
+            }
+        }
         try {
-            if (expungeFolder != null) {
-
-                if (EmailUtils.isIMAP(expungeFolder)) {
-                    // change: only expunge in LoadFolderAction before loading messages
-//                    if (!expungeFolder.isOpen()) {
-//                        expungeFolder.open(Folder.READ_WRITE);
-//                    }
-//                    expungeFolder.expunge();
-//                    if (expungeClosed) {
-//                        expungeFolder.close(true);
-//                    }
-                } else {
-//                    if(!expungeFolder.isOpen())
-//                        expungeFolder.open(Folder.READ_WRITE);
-//                    expungeFolder.close(true);
-                    this.inboxFolders.get(ms).getFolder().close(true);
-                }
-
-            }
-
-        } catch (MessagingException ex) {
-            log.error(ex);
-        }
-
-        int sortCol = -1;
-        List<? extends SortKey> sortKeys = this.tblMails.getRowSorter().getSortKeys();
-        if (sortKeys != null) {
-            if (!sortKeys.isEmpty()) {
-                sortCol = sortKeys.get(0).getColumn();
-            }
-        }
-        this.resetCacheForSelectedFolder(expungeFolder);
-        // also reset trash folder cache since messages were moved there
-        if (ms != null && this.trashFolders.containsKey(ms)) {
-            DefaultMutableTreeNode trashNode = this.findFolder((DefaultMutableTreeNode) this.treeFolders.getModel().getRoot(), this.trashFolders.get(ms).getFolder());
-            if (trashNode != null && trashNode.getUserObject() instanceof FolderContainer) {
-                ((FolderContainer) trashNode.getUserObject()).resetCaches();
-                DefaultTreeModel dm = (DefaultTreeModel) this.treeFolders.getModel();
-                if (dm != null) {
-                    dm.nodeChanged(trashNode);
+            ClientSettings settings = ClientSettings.getInstance();
+            com.jdimension.jlawyer.services.JLawyerServiceLocator locator =
+                com.jdimension.jlawyer.services.JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+            // Group refs by mailbox so we can issue one bulk delete per mailbox
+            // (the table normally holds messages from a single mailbox/folder,
+            // but we group defensively in case future code paths mix them).
+            java.util.Map<String, java.util.List<String>> refsByMailbox = new java.util.HashMap<>();
+            for (int i = 0; i < selected.length; i++) {
+                MessageContainer mc = (MessageContainer) this.tblMails.getValueAt(selected[i], 2);
+                if (mc != null) {
+                    java.util.List<String> list = refsByMailbox.get(mc.getMailboxId());
+                    if (list == null) {
+                        list = new java.util.ArrayList<>();
+                        refsByMailbox.put(mc.getMailboxId(), list);
+                    }
+                    list.add(mc.getMessageRef());
                 }
             }
-        }
-        TreePath selectedPath = this.treeFolders.getSelectionPath();
-        if (selectedPath == null) {
-            DefaultMutableTreeNode selectedFolder = this.findFolder((DefaultMutableTreeNode) this.treeFolders.getModel().getRoot(), expungeFolder);
-            if (selectedFolder != null) {
-                selectedPath = new TreePath(selectedFolder.getPath());
+            for (java.util.Map.Entry<String, java.util.List<String>> entry : refsByMailbox.entrySet()) {
+                java.util.List<String> failed = locator.lookupEmailServiceRemote().deleteMessages(entry.getKey(), entry.getValue());
+                if (failed != null && !failed.isEmpty()) {
+                    log.warn("Failed to delete " + failed.size() + " of " + entry.getValue().size() + " message(s) in mailbox " + entry.getKey());
+                }
             }
+        } catch (Exception ex) {
+            log.error("Error deleting messages via server", ex);
         }
-
-        if (selectedPath != null) {
-            this.treeFoldersValueChangedImpl(new TreeSelectionEvent(this.tblMails, selectedPath, false, null, null), sortCol, scrollToRow, null, false);
+        if (inboxFc != null && unreadDeletedCount > 0) {
+            int current = inboxFc.getUnreadMessageCount();
+            inboxFc.setCachedUnread(Math.max(current - unreadDeletedCount, 0));
         }
-
-        if (expungeFolder != null && !EmailUtils.isInbox(expungeFolder)) {
-            EmailUtils.closeIfIMAP(expungeFolder);
+        publishInboxUnreadBadge(false);
+        this.mailContentUI.clear();
+        this.pnlActionsChild.removeAll();
+        // Remember position for re-selection
+        int firstSelected = selected[0];
+        // Remove deleted rows from table
+        for (int i = selected.length - 1; i >= 0; i--) {
+            try {
+                ((javax.swing.table.DefaultTableModel) this.tblMails.getModel()).removeRow(this.tblMails.convertRowIndexToModel(selected[i]));
+            } catch (Throwable t) { log.error(t); }
         }
-
+        // Select next row (or previous if at end)
+        if (this.tblMails.getRowCount() > 0) {
+            int newSelection = Math.min(firstSelected, this.tblMails.getRowCount() - 1);
+            this.tblMails.setRowSelectionInterval(newSelection, newSelection);
+            this.displayMessage();
+        }
     }//GEN-LAST:event_cmdDeleteActionPerformed
 
     private void mnuEmptyTrashActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuEmptyTrashActionPerformed
@@ -2757,66 +2275,22 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         DefaultMutableTreeNode tn = (DefaultMutableTreeNode) this.treeFolders.getSelectionPath().getLastPathComponent();
         FolderContainer folderC = (FolderContainer) tn.getUserObject();
 
-        if (folderC.isServerBased()) {
-            com.jdimension.jlawyer.services.MailFolderDTO fDto = folderC.getFolderDTO();
-            if (fDto != null && fDto.isTrash()) {
-                try {
-                    EditorsRegistry.getInstance().updateStatus("Papierkorb wird geleert...", true);
-                    ClientSettings settings = ClientSettings.getInstance();
-                    JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-                    locator.lookupEmailServiceRemote().emptyTrash(folderC.getMailboxId(), folderC.getFolderId());
-                    this.tblMails.setModel(new DefaultTableModel(new String[]{"Gesendet", "Absender", "Betreff", "Empfänger"}, 0));
-                    folderC.resetCaches();
-                    EditorsRegistry.getInstance().clearStatus();
-                } catch (Exception ex) {
-                    log.error("Could not empty trash", ex);
-                    JOptionPane.showMessageDialog(this, "Papierkorb konnte nicht geleert werden: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-                    EditorsRegistry.getInstance().clearStatus();
-                }
-            }
-            return;
-        }
-
-        Folder f = folderC.getFolder();
-        if (CommonMailUtils.TRASH.equalsIgnoreCase(f.getName())) {
+        com.jdimension.jlawyer.services.MailFolderDTO fDto = folderC.getFolderDTO();
+        if (fDto != null && fDto.isTrash()) {
             try {
-                if (!f.isOpen()) {
-                    System.out.println("open 8");
-                    f.open(Folder.READ_WRITE);
-                }
-                if (f.getMessageCount() > 0) {
-
-                    Message m = f.getMessage(1);
-                    MailboxSetup ms = EmailUtils.getMailboxSetup(m);
-                    if (ms != null) {
-                        FolderContainer tfc = this.trashFolders.get(ms);
-                        Folder tf = tfc.getFolder();
-                        if (!tf.isOpen()) {
-                            System.out.println("open 9");
-                            tf.open(Folder.READ_WRITE);
-                        }
-                        Message[] all = tf.getMessages();
-                        for (int i = 0; i < all.length; i++) {
-                            m = all[i];
-                            EditorsRegistry.getInstance().updateStatus("Lösche Nachricht " + (i + 1) + " von " + all.length + "...", true);
-                            m.setFlag(Flag.DELETED, true);
-                        }
-                        this.tblMails.setModel(new DefaultTableModel(new String[]{"Gesendet", "Absender", "Betreff", "Empfänger"}, 0));
-
-                        tfc.resetCaches();
-                        EmailUtils.closeIfIMAP(tf, true);
-
-                        EditorsRegistry.getInstance().clearStatus();
-                    }
-
-                }
+                EditorsRegistry.getInstance().updateStatus("Papierkorb wird geleert...", true);
+                ClientSettings settings = ClientSettings.getInstance();
+                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+                locator.lookupEmailServiceRemote().emptyTrash(folderC.getMailboxId(), folderC.getFolderId());
+                this.tblMails.setModel(new DefaultTableModel(new String[]{"Gesendet", "Absender", "Betreff", "Empfänger"}, 0));
+                folderC.resetCaches();
+                EditorsRegistry.getInstance().clearStatus();
             } catch (Exception ex) {
                 log.error("Could not empty trash", ex);
                 JOptionPane.showMessageDialog(this, "Papierkorb konnte nicht geleert werden: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
                 EditorsRegistry.getInstance().clearStatus();
             }
         }
-
     }//GEN-LAST:event_mnuEmptyTrashActionPerformed
 
     private void cmdNewActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdNewActionPerformed
@@ -2832,12 +2306,7 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
 
         MessageContainer msgC = (MessageContainer) this.tblMails.getValueAt(selected[0], 2);
         SendEmailFrame dlg;
-        if (msgC.isServerBased()) {
-            dlg = EmailUtils.reply(msgC.getMessageDTO(), msgC.getMailboxId(), null, this.mailContentUI.getBody(), this.mailContentUI.getContentType());
-        } else {
-            Message m = msgC.getMessage();
-            dlg = EmailUtils.reply(m, this.mailContentUI.getBody(), this.mailContentUI.getContentType());
-        }
+        dlg = EmailUtils.reply(msgC.getMessageDTO(), msgC.getMailboxId(), null, this.mailContentUI.getBody(), this.mailContentUI.getContentType());
         FrameUtils.centerFrame(dlg, null);
         EditorsRegistry.getInstance().registerFrame(dlg);
         dlg.setVisible(true);
@@ -2870,86 +2339,43 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
 
         MessageContainer msgC = (MessageContainer) this.tblMails.getValueAt(selected[0], 2);
         try {
-            if (msgC.isServerBased()) {
-                // Server-based forward
-                com.jdimension.jlawyer.services.MailMessageDTO dto = msgC.getMessageDTO();
-                for (MailboxSetup mbx : UserSettings.getInstance().getMailboxes(UserSettings.getInstance().getCurrentUser().getPrincipalId())) {
-                    if (mbx.getId().equals(msgC.getMailboxId())) { dlg.setFrom(mbx); break; }
-                }
-                String subject = dto.getSubject() != null ? dto.getSubject() : "";
-                if (!subject.startsWith("Fw: ")) subject = "Fw: " + subject;
-                dlg.setSubject(subject);
-                String decodedFrom = dto.getFrom() != null ? dto.getFrom() : "";
-                String contentType = this.mailContentUI.getContentType();
-                dlg.setContentType(contentType);
-                if (contentType.toLowerCase().startsWith(ContentTypes.TEXT_HTML)) {
-                    dlg.setBody("", EmailUtils.getQuotedBody(EmailUtils.html2Text(this.mailContentUI.getBody()), ContentTypes.TEXT_PLAIN, decodedFrom, dto.getDate()), ContentTypes.TEXT_PLAIN);
-                } else {
-                    dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_PLAIN, decodedFrom, dto.getDate()), ContentTypes.TEXT_PLAIN);
-                }
-                dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_HTML, decodedFrom, dto.getDate()), ContentTypes.TEXT_HTML);
-                // Forward attachments via server
-                try {
-                    ClientSettings settings = ClientSettings.getInstance();
-                    com.jdimension.jlawyer.services.JLawyerServiceLocator locator = com.jdimension.jlawyer.services.JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-                    java.util.List<com.jdimension.jlawyer.services.MailAttachmentDTO> atts = locator.lookupEmailServiceRemote().getAttachments(msgC.getMailboxId(), msgC.getMessageRef());
-                    if (atts != null) {
-                        for (com.jdimension.jlawyer.services.MailAttachmentDTO att : atts) {
-                            if (!att.isInline() && att.getContent() != null) {
-                                String attachmentUrl = FileUtils.createTempFile(att.getName(), att.getContent());
-                                new File(attachmentUrl).deleteOnExit();
-                                dlg.addAttachment(attachmentUrl, "");
-                            }
-                        }
-                    }
-                } catch (Throwable t) {
-                    log.error("Error forwarding attachments via server", t);
-                }
-                // Set threading header for forward
-                if (dto.getMessageId() != null) {
-                    dlg.setThreadingHeaders(dto.getMessageId(), null);
-                }
+            // Server-based forward
+            com.jdimension.jlawyer.services.MailMessageDTO dto = msgC.getMessageDTO();
+            for (MailboxSetup mbx : UserSettings.getInstance().getMailboxes(UserSettings.getInstance().getCurrentUser().getPrincipalId())) {
+                if (mbx.getId().equals(msgC.getMailboxId())) { dlg.setFrom(mbx); break; }
+            }
+            String subject = dto.getSubject() != null ? dto.getSubject() : "";
+            if (!subject.startsWith("Fw: ")) subject = "Fw: " + subject;
+            dlg.setSubject(subject);
+            String decodedFrom = dto.getFrom() != null ? dto.getFrom() : "";
+            String contentType = this.mailContentUI.getContentType();
+            dlg.setContentType(contentType);
+            if (contentType.toLowerCase().startsWith(ContentTypes.TEXT_HTML)) {
+                dlg.setBody("", EmailUtils.getQuotedBody(EmailUtils.html2Text(this.mailContentUI.getBody()), ContentTypes.TEXT_PLAIN, decodedFrom, dto.getDate()), ContentTypes.TEXT_PLAIN);
             } else {
-                // Legacy forward
-                Message m = msgC.getMessage();
-                MailboxSetup ms = EmailUtils.getMailboxSetup(m);
-                if (ms != null) {
-                    dlg.setFrom(ms);
-                }
-                Address from = m.getFrom()[0];
-                String subject = m.getSubject();
-                if (subject == null) subject = "";
-                if (!subject.startsWith("Fw: ")) subject = "Fw: " + subject;
-                dlg.setSubject(subject);
-                String decodedFrom = from.toString();
-                try { decodedFrom = MimeUtility.decodeText(from.toString()); } catch (Throwable t) { log.error(t); }
-                String contentType = this.mailContentUI.getContentType();
-                dlg.setContentType(contentType);
-                if (contentType.toLowerCase().startsWith(ContentTypes.TEXT_HTML)) {
-                    dlg.setBody("", EmailUtils.getQuotedBody(EmailUtils.html2Text(this.mailContentUI.getBody()), ContentTypes.TEXT_PLAIN, decodedFrom, m.getSentDate()), ContentTypes.TEXT_PLAIN);
-                } else {
-                    dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_PLAIN, decodedFrom, m.getSentDate()), ContentTypes.TEXT_PLAIN);
-                }
-                dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_HTML, decodedFrom, m.getSentDate()), ContentTypes.TEXT_HTML);
-                try {
-                    if (m.getFolder() != null && !m.getFolder().isOpen()) {
-                        m.getFolder().open(Folder.READ_WRITE);
-                    }
-                    ArrayList<String> attachmentNames = EmailUtils.getAttachmentNames(m.getContent());
-                    for (String attName : attachmentNames) {
-                        byte[] data = EmailUtils.getAttachmentBytes(attName, msgC);
-                        if (data != null) {
-                            String attachmentUrl = FileUtils.createTempFile(attName, data);
+                dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_PLAIN, decodedFrom, dto.getDate()), ContentTypes.TEXT_PLAIN);
+            }
+            dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_HTML, decodedFrom, dto.getDate()), ContentTypes.TEXT_HTML);
+            // Forward attachments via server
+            try {
+                ClientSettings settings = ClientSettings.getInstance();
+                com.jdimension.jlawyer.services.JLawyerServiceLocator locator = com.jdimension.jlawyer.services.JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+                java.util.List<com.jdimension.jlawyer.services.MailAttachmentDTO> atts = locator.lookupEmailServiceRemote().getAttachments(msgC.getMailboxId(), msgC.getMessageRef());
+                if (atts != null) {
+                    for (com.jdimension.jlawyer.services.MailAttachmentDTO att : atts) {
+                        if (!att.isInline() && att.getContent() != null) {
+                            String attachmentUrl = FileUtils.createTempFile(att.getName(), att.getContent());
                             new File(attachmentUrl).deleteOnExit();
                             dlg.addAttachment(attachmentUrl, "");
                         }
                     }
-                    if (m.getFolder() != null && m.getFolder().isOpen() && !EmailUtils.isInbox(m.getFolder())) {
-                        EmailUtils.closeIfIMAP(m.getFolder());
-                    }
-                } catch (Throwable t) {
-                    log.error("Error forwarding attachments", t);
                 }
+            } catch (Throwable t) {
+                log.error("Error forwarding attachments via server", t);
+            }
+            // Set threading header for forward
+            if (dto.getMessageId() != null) {
+                dlg.setThreadingHeaders(dto.getMessageId(), null);
             }
         } catch (Exception ex) {
             log.error(ex);
@@ -2960,29 +2386,6 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         dlg.setVisible(true);
     }//GEN-LAST:event_cmdForwardActionPerformed
 
-    private void reconnectSelectedFolder(Folder folder) throws Exception {
-
-        DefaultMutableTreeNode selNode = (DefaultMutableTreeNode) this.treeFolders.getSelectionPath().getLastPathComponent();
-        if (!(selNode.getUserObject() instanceof FolderContainer)) {
-            return;
-        }
-
-        MailboxSetup ms = this.getMailboxSetup(selNode);
-        log.warn("Attempting to reconnect to " + ms.getEmailAddress());
-        String pw = ms.getEmailInPwd();
-        if (ms.isMsExchange()) {
-            pw = EmailUtils.getOffice365AuthToken(ms.getId());
-        }
-        Store store = folder.getStore();
-        if (store.isConnected()) {
-            store.close(); // Ensure the store is clean
-        }
-        store.connect(ms.getEmailInServer(), ms.getEmailInUser(), pw);
-        EmailUtils.closeIfIMAP(folder, false);
-        System.out.println("open 12");
-        folder.open(Folder.READ_WRITE);
-    }
-
     private void cmdReplyAllActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmdReplyAllActionPerformed
         SendEmailFrame dlg = new SendEmailFrame(true);
 
@@ -2990,76 +2393,37 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
 
         MessageContainer msgC = (MessageContainer) this.tblMails.getValueAt(selected[0], 2);
         try {
-            if (msgC.isServerBased()) {
-                // Server-based reply-all: use DTO
-                com.jdimension.jlawyer.services.MailMessageDTO dto = msgC.getMessageDTO();
-                for (MailboxSetup mbx : UserSettings.getInstance().getMailboxes(UserSettings.getInstance().getCurrentUser().getPrincipalId())) {
-                    if (mbx.getId().equals(msgC.getMailboxId())) { dlg.setFrom(mbx); break; }
-                }
-                StringBuilder toSb = new StringBuilder();
-                if (dto.getFrom() != null) toSb.append(dto.getFrom());
-                if (dto.getTo() != null) {
-                    for (String t : dto.getTo()) { if (toSb.length() > 0) toSb.append(", "); toSb.append(t); }
-                }
-                dlg.setTo(toSb.toString());
-                if (dto.getCc() != null) {
-                    StringBuilder ccSb = new StringBuilder();
-                    for (String c : dto.getCc()) { if (ccSb.length() > 0) ccSb.append(", "); ccSb.append(c); }
-                    dlg.setCC(ccSb.toString());
-                }
-                String subject = dto.getSubject() != null ? dto.getSubject() : "";
-                if (!subject.startsWith("Re: ")) subject = "Re: " + subject;
-                dlg.setSubject(subject);
-                String decodedTo = dto.getFrom() != null ? dto.getFrom() : "";
-                String contentType = this.mailContentUI.getContentType();
-                dlg.setContentType(contentType);
-                if (contentType.toLowerCase().startsWith(ContentTypes.TEXT_HTML)) {
-                    dlg.setBody("", EmailUtils.getQuotedBody(EmailUtils.html2Text(this.mailContentUI.getBody()), ContentTypes.TEXT_PLAIN, decodedTo, dto.getDate()), ContentTypes.TEXT_PLAIN);
-                } else {
-                    dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_PLAIN, decodedTo, dto.getDate()), ContentTypes.TEXT_PLAIN);
-                }
-                dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_HTML, decodedTo, dto.getDate()), ContentTypes.TEXT_HTML);
-                if (dto.getMessageId() != null) {
-                    String refs = dto.getReferences() != null ? dto.getReferences() + " " + dto.getMessageId() : dto.getMessageId();
-                    dlg.setThreadingHeaders(dto.getMessageId(), refs);
-                }
+            // Server-based reply-all: use DTO
+            com.jdimension.jlawyer.services.MailMessageDTO dto = msgC.getMessageDTO();
+            for (MailboxSetup mbx : UserSettings.getInstance().getMailboxes(UserSettings.getInstance().getCurrentUser().getPrincipalId())) {
+                if (mbx.getId().equals(msgC.getMailboxId())) { dlg.setFrom(mbx); break; }
+            }
+            StringBuilder toSb = new StringBuilder();
+            if (dto.getFrom() != null) toSb.append(dto.getFrom());
+            if (dto.getTo() != null) {
+                for (String t : dto.getTo()) { if (toSb.length() > 0) toSb.append(", "); toSb.append(t); }
+            }
+            dlg.setTo(toSb.toString());
+            if (dto.getCc() != null) {
+                StringBuilder ccSb = new StringBuilder();
+                for (String c : dto.getCc()) { if (ccSb.length() > 0) ccSb.append(", "); ccSb.append(c); }
+                dlg.setCC(ccSb.toString());
+            }
+            String subject = dto.getSubject() != null ? dto.getSubject() : "";
+            if (!subject.startsWith("Re: ")) subject = "Re: " + subject;
+            dlg.setSubject(subject);
+            String decodedTo = dto.getFrom() != null ? dto.getFrom() : "";
+            String contentType = this.mailContentUI.getContentType();
+            dlg.setContentType(contentType);
+            if (contentType.toLowerCase().startsWith(ContentTypes.TEXT_HTML)) {
+                dlg.setBody("", EmailUtils.getQuotedBody(EmailUtils.html2Text(this.mailContentUI.getBody()), ContentTypes.TEXT_PLAIN, decodedTo, dto.getDate()), ContentTypes.TEXT_PLAIN);
             } else {
-                // Legacy reply-all
-                Message origM = msgC.getMessage();
-                Message m = null;
-                try {
-                    m = origM.reply(true);
-                } catch (FolderClosedException fce) {
-                    this.reconnectSelectedFolder(origM.getFolder());
-                    m = origM.reply(true);
-                }
-                MailboxSetup ms = EmailUtils.getMailboxSetup(m);
-                if (ms != null) dlg.setFrom(ms);
-                try {
-                    Address[] to = m.getRecipients(RecipientType.TO);
-                    dlg.setTo(EmailUtils.getAddressesAsList(to));
-                    Address[] cc = m.getRecipients(RecipientType.CC);
-                    dlg.setCC(EmailUtils.getAddressesAsList(cc));
-                    Address[] bcc = m.getRecipients(RecipientType.BCC);
-                    dlg.setBCC(EmailUtils.getAddressesAsList(bcc));
-                } catch (Throwable t) {
-                    log.error(t);
-                    dlg.setTo(m.getRecipients(RecipientType.TO)[0].toString());
-                }
-                String subject = m.getSubject();
-                if (subject == null) subject = "";
-                if (!subject.startsWith("Re: ")) subject = "Re: " + subject;
-                dlg.setSubject(subject);
-                String decodedTo = origM.getFrom()[0].toString();
-                try { decodedTo = MimeUtility.decodeText(origM.getFrom()[0].toString()); } catch (Throwable t) { log.error(t); }
-                String contentType = this.mailContentUI.getContentType();
-                dlg.setContentType(contentType);
-                if (contentType.toLowerCase().startsWith(ContentTypes.TEXT_HTML)) {
-                    dlg.setBody("", EmailUtils.getQuotedBody(EmailUtils.html2Text(this.mailContentUI.getBody()), ContentTypes.TEXT_PLAIN, decodedTo, origM.getSentDate()), ContentTypes.TEXT_PLAIN);
-                } else {
-                    dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_PLAIN, decodedTo, origM.getSentDate()), ContentTypes.TEXT_PLAIN);
-                }
-                dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_HTML, decodedTo, origM.getSentDate()), ContentTypes.TEXT_HTML);
+                dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_PLAIN, decodedTo, dto.getDate()), ContentTypes.TEXT_PLAIN);
+            }
+            dlg.setBody("", EmailUtils.getQuotedBody(this.mailContentUI.getBody(), ContentTypes.TEXT_HTML, decodedTo, dto.getDate()), ContentTypes.TEXT_HTML);
+            if (dto.getMessageId() != null) {
+                String refs = dto.getReferences() != null ? dto.getReferences() + " " + dto.getMessageId() : dto.getMessageId();
+                dlg.setThreadingHeaders(dto.getMessageId(), refs);
             }
         } catch (Exception ex) {
             log.error(ex);
@@ -3077,27 +2441,10 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
 
                 byte[] data;
                 String subject;
-                if (msgC.isServerBased()) {
-                    ClientSettings settings = ClientSettings.getInstance();
-                    JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-                    data = locator.lookupEmailServiceRemote().getMessageAsEml(msgC.getMailboxId(), msgC.getMessageRef());
-                    subject = msgC.getMessageDTO().getSubject();
-                } else {
-                    Message m = msgC.getMessage();
-                    Folder f = m.getFolder();
-                    boolean closed = !f.isOpen();
-                    if (closed) {
-                        f.open(Folder.READ_WRITE);
-                    }
-                    ByteArrayOutputStream bOut = new ByteArrayOutputStream();
-                    m.writeTo(bOut);
-                    bOut.close();
-                    data = bOut.toByteArray();
-                    subject = m.getSubject();
-                    if (closed) {
-                        EmailUtils.closeIfIMAP(f);
-                    }
-                }
+                ClientSettings settings = ClientSettings.getInstance();
+                JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+                data = locator.lookupEmailServiceRemote().getMessageAsEml(msgC.getMailboxId(), msgC.getMessageRef());
+                subject = msgC.getMessageDTO().getSubject();
 
                 String newName = (subject != null ? subject : "email").replaceAll("[:\\\\/*?|<> \"]", "_") + ".eml";
                 newName = FileUtils.sanitizeFileName(newName);
@@ -3131,7 +2478,7 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                     sortCol = sortKeys.get(0).getColumn();
                 }
             }
-            this.treeFoldersValueChangedImpl(new TreeSelectionEvent(this.tblMails, this.treeFolders.getSelectionPath(), false, null, null), sortCol, scrollToRow, null, false);
+            this.treeFoldersValueChangedImpl(new TreeSelectionEvent(this.tblMails, this.treeFolders.getSelectionPath(), false, null, null), sortCol, scrollToRow, null);
         }
     }//GEN-LAST:event_cmbDownloadMailsActionPerformed
 
@@ -3183,7 +2530,7 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         if (sortKeys != null && !(sortKeys.isEmpty())) {
             sortCol = sortKeys.get(0).getColumn();
         }
-        this.treeFoldersValueChangedImpl(new TreeSelectionEvent(this.tblMails, this.treeFolders.getSelectionPath(), false, null, null), sortCol, -1, this.txtSearchString.getText(), false);
+        this.treeFoldersValueChangedImpl(new TreeSelectionEvent(this.tblMails, this.treeFolders.getSelectionPath(), false, null, null), sortCol, -1, this.txtSearchString.getText());
     }//GEN-LAST:event_cmdSearchActionPerformed
 
     private void mnuHideFolderActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mnuHideFolderActionPerformed
@@ -3227,29 +2574,12 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
                 this.mnuSortMailboxes.setEnabled(true);
 
                 FolderContainer folderC = (FolderContainer) tn.getUserObject();
-                if (folderC.isServerBased()) {
-                    com.jdimension.jlawyer.services.MailFolderDTO fDto = folderC.getFolderDTO();
-                    boolean isSpecial = fDto != null && (fDto.isInbox() || fDto.isSent() || fDto.isTrash());
-                    this.mnuRemoveFolder.setEnabled(!isSpecial);
-                    this.mnuHideFolder.setEnabled(!isSpecial);
-                    this.mnuEmptyTrash.setEnabled(fDto != null && fDto.isTrash());
-                    this.mnuNewFolder.setEnabled(true);
-                } else {
-                    Folder f = folderC.getFolder();
-                    if (CommonMailUtils.INBOX.equalsIgnoreCase(f.getName()) || CommonMailUtils.SENT.equalsIgnoreCase(f.getName()) || CommonMailUtils.TRASH.equalsIgnoreCase(f.getName())) {
-                        this.mnuRemoveFolder.setEnabled(false);
-                        this.mnuHideFolder.setEnabled(false);
-                    } else {
-                        this.mnuRemoveFolder.setEnabled(true);
-                        this.mnuHideFolder.setEnabled(true);
-                    }
-                    this.mnuEmptyTrash.setEnabled(CommonMailUtils.TRASH.equalsIgnoreCase(f.getName()) || CommonMailUtils.isTrash(f.getName()));
-                    if (f instanceof POP3Folder) {
-                        this.mnuNewFolder.setEnabled(false);
-                        this.mnuRemoveFolder.setEnabled(false);
-                        this.mnuEmptyTrash.setEnabled(false);
-                    }
-                }
+                com.jdimension.jlawyer.services.MailFolderDTO fDto = folderC.getFolderDTO();
+                boolean isSpecial = fDto != null && (fDto.isInbox() || fDto.isSent() || fDto.isTrash());
+                this.mnuRemoveFolder.setEnabled(!isSpecial);
+                this.mnuHideFolder.setEnabled(!isSpecial);
+                this.mnuEmptyTrash.setEnabled(fDto != null && fDto.isTrash());
+                this.mnuNewFolder.setEnabled(true);
 
                 this.mnuShowFolders.removeAll();
                 MailboxSetup ms = this.getMailboxSetup(tn);
@@ -3502,11 +2832,7 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
             if (paths[i] instanceof DefaultMutableTreeNode) {
                 if (((DefaultMutableTreeNode) paths[i]).getUserObject() instanceof FolderContainer) {
                     FolderContainer pathFc = (FolderContainer) ((DefaultMutableTreeNode) paths[i]).getUserObject();
-                    if (pathFc.isServerBased()) {
-                        name = pathFc.getFolderDTO().getDisplayName();
-                    } else {
-                        name = pathFc.getFolder().getName();
-                    }
+                    name = pathFc.getFolderDTO().getDisplayName();
                 }
 
             }
@@ -3566,17 +2892,12 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
 
             final long currentActionLoadId = ++this.actionPanelLoadId;
 
-            if (msgC.isServerBased()) {
-                // Server-based: run action panel population in background thread
-                // Body is loaded asynchronously by MailContentUI, so we need to
-                // wait for it or load it ourselves to avoid race conditions
-                new Thread(() -> {
-                    populateActionPanel(msgC, currentActionLoadId, selectionIndex);
-                }).start();
-            } else {
-                // Legacy path: local data, body is available synchronously
+            // Server-based: run action panel population in background thread
+            // Body is loaded asynchronously by MailContentUI, so we need to
+            // wait for it or load it ourselves to avoid race conditions
+            new Thread(() -> {
                 populateActionPanel(msgC, currentActionLoadId, selectionIndex);
-            }
+            }).start();
 
         } catch (Throwable t) {
             log.error("Error displaying message", t);
@@ -3591,22 +2912,17 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
             AddressServiceRemote ads = locator.lookupAddressServiceRemote();
             ArchiveFileServiceRemote afs = locator.lookupArchiveFileServiceRemote();
 
-            // For server-based messages, get body from DTO (may need to wait for it to load)
-            String body;
-            if (msgC.isServerBased()) {
-                MailMessageDTO dto = msgC.getMessageDTO();
-                // Wait for body to become available (loaded by MailContentUI's background thread)
-                int waitCount = 0;
-                while (dto.getBody() == null && waitCount < 100) {
-                    Thread.sleep(50);
-                    waitCount++;
-                    dto = msgC.getMessageDTO();
-                    if (loadId != this.actionPanelLoadId) return;
-                }
-                body = dto.getBody() != null ? dto.getBody() : "";
-            } else {
-                body = this.mailContentUI.getBody();
+            // get body from DTO (may need to wait for it to load)
+            MailMessageDTO dto = msgC.getMessageDTO();
+            // Wait for body to become available (loaded by MailContentUI's background thread)
+            int waitCount = 0;
+            while (dto.getBody() == null && waitCount < 100) {
+                Thread.sleep(50);
+                waitCount++;
+                dto = msgC.getMessageDTO();
+                if (loadId != this.actionPanelLoadId) return;
             }
+            String body = dto.getBody() != null ? dto.getBody() : "";
 
             if (loadId != this.actionPanelLoadId) return;
 
@@ -3631,7 +2947,7 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
             }
             ArrayList<ArchiveFileBean> subjectBodyCases = new ArrayList<>();
 
-            String subject = msgC.isServerBased() ? (msgC.getMessageDTO().getSubject() != null ? msgC.getMessageDTO().getSubject().toLowerCase() : "") : msgC.getMessage().getSubject().toLowerCase();
+            String subject = msgC.getMessageDTO().getSubject() != null ? msgC.getMessageDTO().getSubject().toLowerCase() : "";
             String bodyLower = body.toLowerCase();
 
             // Deduplicate: collect matching file numbers first, then do one lookup per unique match
@@ -3681,35 +2997,21 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
             AddressBean[] relevantAddresses = null;
             String senderName = "";
             String senderAddress = "";
-            if (msgC.isServerBased()) {
-                String fromStr = msgC.getMessageDTO().getFrom();
-                if (fromStr != null) {
-                    // Extract email from "Name <email>" format
-                    String email = fromStr;
-                    if (fromStr.contains("<") && fromStr.contains(">")) {
-                        email = fromStr.substring(fromStr.indexOf("<") + 1, fromStr.indexOf(">"));
-                        senderName = fromStr.substring(0, fromStr.indexOf("<")).trim();
-                    }
-                    senderAddress = email;
-                    relevantAddresses = ads.searchSimple(email);
+            String fromStr = msgC.getMessageDTO().getFrom();
+            if (fromStr != null) {
+                // Extract email from "Name <email>" format
+                String email = fromStr;
+                if (fromStr.contains("<") && fromStr.contains(">")) {
+                    email = fromStr.substring(fromStr.indexOf("<") + 1, fromStr.indexOf(">"));
+                    senderName = fromStr.substring(0, fromStr.indexOf("<")).trim();
                 }
-            } else {
-                Address[] senders = msgC.getMessage().getFrom();
-                if (senders != null && senders.length > 0) {
-                    Address sender = senders[0];
-                    if (sender instanceof javax.mail.internet.InternetAddress) {
-                        relevantAddresses = ads.searchSimple(((javax.mail.internet.InternetAddress) sender).getAddress());
-                        senderName = ((javax.mail.internet.InternetAddress) sender).getPersonal();
-                        if (senderName == null) senderName = "";
-                        senderAddress = ((javax.mail.internet.InternetAddress) sender).getAddress();
-                        if (senderAddress == null) senderAddress = "";
-                    }
-                }
+                senderAddress = email;
+                relevantAddresses = ads.searchSimple(email);
             }
 
             if (loadId != this.actionPanelLoadId) return;
 
-            String subjectForCase = msgC.isServerBased() ? (msgC.getMessageDTO().getSubject() != null ? msgC.getMessageDTO().getSubject() : "") : (msgC.getMessage() != null ? msgC.getMessage().getSubject() : "");
+            String subjectForCase = msgC.getMessageDTO().getSubject() != null ? msgC.getMessageDTO().getSubject() : "";
             CreateNewCasePanel cncp = new CreateNewCasePanel(this.getClass().getName(), this, relevantAddresses, subjectForCase, this.mailContentUI, senderName, senderAddress);
             actionPanelEntries.add(com.jdimension.jlawyer.client.mail.sidebar.SuggestionList.heading("Neu"));
             actionPanelEntries.add(cncp);
@@ -3982,103 +3284,9 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         }).start();
     }
 
-    public int getInboxUnread() {
-        try {
-            UserSettings uset = UserSettings.getInstance();
-            List<MailboxSetup> mailboxes = uset.getMailboxes(uset.getCurrentUser().getPrincipalId());
-            int unread = 0;
-            for (MailboxSetup ms : mailboxes) {
-
-                Object uo = this.inboxFolders.get(ms);
-                if (uo instanceof FolderContainer) {
-                    FolderContainer fc = (FolderContainer) uo;
-                    Folder f = fc.getFolder();
-                    try {
-                        if (!f.isOpen()) {
-                            System.out.println("open 15");
-                            f.open(Folder.READ_WRITE);
-                        }
-                        unread = unread + f.getUnreadMessageCount();
-
-                        if (!EmailUtils.isInbox(f)) {
-                            try {
-                                EmailUtils.closeIfIMAP(f);
-                            } catch (Throwable t) {
-                                log.error(t);
-                            }
-                        }
-
-                    } catch (Exception ex) {
-                        log.error(ex);
-                    }
-                }
-            }
-
-            return unread;
-        } catch (Throwable t) {
-            log.error("Unable to determine number of unread messages", t);
-            return 0;
-        }
-    }
-
-    public void renderInboxNode(MailboxSetup ms) {
-        DefaultTreeModel dm = (DefaultTreeModel) this.treeFolders.getModel();
-        ThreadUtils.updateTreeNode(dm, this.inboxFolderNodes.get(ms));
-    }
-
-    public void reloadInboxNode(MailboxSetup ms) {
-        DefaultMutableTreeNode inboxNode = this.inboxFolderNodes.get(ms);
-        if (inboxNode == null) {
-            return;
-        }
-        DefaultTreeModel dm = (DefaultTreeModel) this.treeFolders.getModel();
-        ThreadUtils.updateTreeNode(dm, inboxNode);
-        Object inboxFolder = inboxNode.getUserObject();
-        if (inboxFolder != null) {
-            if (inboxFolder instanceof FolderContainer) {
-                ((FolderContainer) inboxFolder).resetCaches();
-            }
-        }
-
-        if (this.treeFolders.getSelectionPath() != null) {
-            DefaultMutableTreeNode selectedNode = (DefaultMutableTreeNode) this.treeFolders.getSelectionPath().getLastPathComponent();
-            // check if this inbox is currently displayed, if so - reload it
-            if (selectedNode.equals(inboxNode)) {
-                int sortCol = -1;
-                List<? extends SortKey> sortKeys = this.tblMails.getRowSorter().getSortKeys();
-                if (sortKeys != null) {
-                    if (!sortKeys.isEmpty()) {
-                        sortCol = sortKeys.get(0).getColumn();
-                    }
-                }
-                this.treeFoldersValueChangedImpl(new TreeSelectionEvent(this.tblMails, this.treeFolders.getSelectionPath(), false, null, null), sortCol, tblMails.getSelectedRow(), null, true);
-            }
-        }
-    }
-
     @Override
     public Image getBackgroundImage() {
         return this.backgroundImage;
-    }
-
-    private MailboxSetup getSelectedMailbox() {
-        if (this.treeFolders.getSelectionPath() != null) {
-            DefaultMutableTreeNode selectedNode = (DefaultMutableTreeNode) this.treeFolders.getSelectionPath().getLastPathComponent();
-            while (selectedNode.getUserObject() instanceof FolderContainer) {
-                selectedNode = (DefaultMutableTreeNode) selectedNode.getParent();
-            }
-            if (selectedNode.toString().contains("@")) {
-                String mailAddress = selectedNode.toString();
-                UserSettings uset = UserSettings.getInstance();
-                List<MailboxSetup> mailboxes = uset.getMailboxes(uset.getCurrentUser().getPrincipalId());
-                for (MailboxSetup ms : mailboxes) {
-                    if (ms.getEmailAddress().equalsIgnoreCase(mailAddress)) {
-                        return ms;
-                    }
-                }
-            }
-        }
-        return null;
     }
 
     @Override
@@ -4092,12 +3300,7 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         for (int row : this.tblMails.getSelectedRows()) {
             MessageContainer msgC = (MessageContainer) this.tblMails.getValueAt(row, 2);
             try {
-                if (msgC.isServerBased()) {
-                    searchContext.append(msgC.getMessageDTO().getSubject()).append(" ");
-                } else {
-                    Message m = msgC.getMessage();
-                    searchContext.append(m.getSubject()).append(" ");
-                }
+                searchContext.append(msgC.getMessageDTO().getSubject()).append(" ");
             } catch (Exception ex) {
                 log.warn("unable to retrieve message subject", ex);
             }
@@ -4132,199 +3335,67 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         BulkSaveDialog bulkSaveDlg = new BulkSaveDialog(BulkSaveDialog.TYPE_MAIL, EditorsRegistry.getInstance().getMainWindow(), true);
         bulkSaveDlg.setCaseFolder(rootFolder, targetFolder);
         bulkSaveDlg.setSelectedCase(targetCase);
-        MailboxSetup ms = this.getSelectedMailbox();
 
-        Folder f = null;
         try {
             for (int row : this.tblMails.getSelectedRows()) {
 
                 MessageContainer msgC = (MessageContainer) this.tblMails.getValueAt(row, 2);
 
-                // Server-based save-to-case
-                if (msgC.isServerBased()) {
-                    try {
-                        ClientSettings settings = ClientSettings.getInstance();
-                        com.jdimension.jlawyer.services.JLawyerServiceLocator locator = com.jdimension.jlawyer.services.JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-                        com.jdimension.jlawyer.services.MailMessageDTO fullMsg = locator.lookupEmailServiceRemote().getMessage(msgC.getMailboxId(), msgC.getMessageRef());
-                        java.util.List<com.jdimension.jlawyer.services.MailAttachmentDTO> atts = locator.lookupEmailServiceRemote().getAttachments(msgC.getMailboxId(), msgC.getMessageRef());
+                try {
+                    ClientSettings settings = ClientSettings.getInstance();
+                    com.jdimension.jlawyer.services.JLawyerServiceLocator locator = com.jdimension.jlawyer.services.JLawyerServiceLocator.getInstance(settings.getLookupProperties());
+                    com.jdimension.jlawyer.services.MailMessageDTO fullMsg = locator.lookupEmailServiceRemote().getMessage(msgC.getMailboxId(), msgC.getMessageRef());
+                    java.util.List<com.jdimension.jlawyer.services.MailAttachmentDTO> atts = locator.lookupEmailServiceRemote().getAttachments(msgC.getMailboxId(), msgC.getMessageRef());
 
-                        // Get EML via server (single source of truth for EML generation)
-                        byte[] data = locator.lookupEmailServiceRemote().getMessageAsEml(msgC.getMailboxId(), msgC.getMessageRef());
-                        if (!withAttachments) {
-                            data = stripAttachmentsFromEml(data);
+                    // Get EML via server (single source of truth for EML generation)
+                    byte[] data = locator.lookupEmailServiceRemote().getMessageAsEml(msgC.getMailboxId(), msgC.getMessageRef());
+                    if (!withAttachments) {
+                        data = stripAttachmentsFromEml(data);
+                    }
+                    Date sentDate = fullMsg.getDate();
+                    DocumentOrigin origin = MailDocumentOrigins.fromMessage(fullMsg.getSubject(), fullMsg.getDate(), fullMsg.getFrom(), fullMsg.getTo());
+                    origin.withMessageText(MailDocumentOrigins.messageText(fullMsg.getSubject(), fullMsg.getBody(), fullMsg.getBodyContentType()));
+
+                    if (attachmentsOnly && atts != null) {
+                        for (com.jdimension.jlawyer.services.MailAttachmentDTO att : atts) {
+                            if (!att.isInline() && att.getContent() != null) {
+                                BulkSaveEntry bulkEntry = new BulkSaveEntry();
+                                bulkEntry.setOrigin(origin.withoutTitle());
+                                bulkEntry.setDocumentDate(sentDate);
+                                bulkEntry.setDocumentBytes(att.getContent());
+                                bulkEntry.setDocumentFilename(FileUtils.sanitizeFileName(att.getName()));
+                                bulkSaveDlg.addEntry(bulkEntry);
+                            }
                         }
-                        Date sentDate = fullMsg.getDate();
-                        DocumentOrigin origin = MailDocumentOrigins.fromMessage(fullMsg.getSubject(), fullMsg.getDate(), fullMsg.getFrom(), fullMsg.getTo());
-                        origin.withMessageText(MailDocumentOrigins.messageText(fullMsg.getSubject(), fullMsg.getBody(), fullMsg.getBodyContentType()));
+                    }
+                    if (!attachmentsOnly) {
+                        BulkSaveEntry bulkEntry = new BulkSaveEntry();
+                        bulkEntry.setOrigin(origin);
+                        bulkEntry.setDocumentDate(sentDate);
+                        String docName = fullMsg.getSubject() != null ? fullMsg.getSubject() : "Email";
+                        docName = FileUtils.sanitizeFileName(docName);
+                        if (!docName.toLowerCase().endsWith(".eml")) docName += ".eml";
+                        bulkEntry.setDocumentFilename(docName);
+                        bulkEntry.setDocumentBytes(data);
+                        bulkSaveDlg.addEntry(bulkEntry);
 
-                        if (attachmentsOnly && atts != null) {
+                        if (separateAttachments && withAttachments && atts != null) {
                             for (com.jdimension.jlawyer.services.MailAttachmentDTO att : atts) {
                                 if (!att.isInline() && att.getContent() != null) {
-                                    BulkSaveEntry bulkEntry = new BulkSaveEntry();
-                                    bulkEntry.setOrigin(origin.withoutTitle());
-                                    bulkEntry.setDocumentDate(sentDate);
-                                    bulkEntry.setDocumentBytes(att.getContent());
-                                    bulkEntry.setDocumentFilename(FileUtils.sanitizeFileName(att.getName()));
-                                    bulkSaveDlg.addEntry(bulkEntry);
+                                    BulkSaveEntry attEntry = new BulkSaveEntry();
+                                    attEntry.setOrigin(origin.withoutTitle());
+                                    attEntry.setParentEntry(bulkEntry);
+                                    attEntry.setDocumentDate(sentDate);
+                                    attEntry.setDocumentBytes(att.getContent());
+                                    attEntry.setDocumentFilename(FileUtils.sanitizeFileName(att.getName()));
+                                    bulkSaveDlg.addEntry(attEntry);
                                 }
                             }
                         }
-                        if (!attachmentsOnly) {
-                            BulkSaveEntry bulkEntry = new BulkSaveEntry();
-                            bulkEntry.setOrigin(origin);
-                            bulkEntry.setDocumentDate(sentDate);
-                            String docName = fullMsg.getSubject() != null ? fullMsg.getSubject() : "Email";
-                            docName = FileUtils.sanitizeFileName(docName);
-                            if (!docName.toLowerCase().endsWith(".eml")) docName += ".eml";
-                            bulkEntry.setDocumentFilename(docName);
-                            bulkEntry.setDocumentBytes(data);
-                            bulkSaveDlg.addEntry(bulkEntry);
-
-                            if (separateAttachments && withAttachments && atts != null) {
-                                for (com.jdimension.jlawyer.services.MailAttachmentDTO att : atts) {
-                                    if (!att.isInline() && att.getContent() != null) {
-                                        BulkSaveEntry attEntry = new BulkSaveEntry();
-                                        attEntry.setOrigin(origin.withoutTitle());
-                                        attEntry.setParentEntry(bulkEntry);
-                                        attEntry.setDocumentDate(sentDate);
-                                        attEntry.setDocumentBytes(att.getContent());
-                                        attEntry.setDocumentFilename(FileUtils.sanitizeFileName(att.getName()));
-                                        bulkSaveDlg.addEntry(attEntry);
-                                    }
-                                }
-                            }
-                        }
-                    } catch (Exception ex) {
-                        log.error("Error saving server-based message to case", ex);
                     }
-                    continue;
+                } catch (Exception ex) {
+                    log.error("Error saving server-based message to case", ex);
                 }
-
-                // Legacy IMAP path
-                Message m = msgC.getMessage();
-
-                if (ms == null) {
-                    ms = EmailUtils.getMailboxSetup(m);
-                }
-
-                // may happen if neither the FROM nor the recipients of the mail contain an address that has a mailbox setup configuration
-                if (ms == null) {
-                    log.warn("Mailbox setup is unknown when saving message - falling back to first available");
-                    UserSettings uset = UserSettings.getInstance();
-                    List<MailboxSetup> mailboxes = uset.getMailboxes(uset.getCurrentUser().getPrincipalId());
-                    if (!mailboxes.isEmpty()) {
-                        ms = mailboxes.get(0);
-                    }
-                }
-
-                Properties props = System.getProperties();
-                props.setProperty("mail.store.protocol", ms.getEmailInType());
-                if (ms.isEmailInSsl()) {
-                    props.setProperty("mail." + ms.getEmailInType() + ".ssl.enable", "true");
-                }
-
-                Date sentDate = m.getSentDate();
-                DocumentOrigin origin = MailDocumentOrigins.fromMessage(m);
-                DocumentOrigin attachmentOrigin = origin == null ? null : origin.withoutTitle();
-                BulkSaveEntry messageEntry = null;
-
-                f = m.getFolder();
-                if (f != null) {
-                    if (!f.isOpen()) {
-                        System.out.println("open 18");
-                        f.open(Folder.READ_WRITE);
-                    }
-                }
-
-                byte[] data = null;
-
-                ByteArrayOutputStream bOut = new ByteArrayOutputStream();
-                m.writeTo(bOut);
-                bOut.close();
-                data = bOut.toByteArray();
-                if (!withAttachments) {
-                    data = stripAttachmentsFromEml(data);
-                }
-
-                if (attachmentsOnly) {
-                    ArrayList<String> attachmentNames = EmailUtils.getAttachmentNames(m.getContent());
-                    for (String attachmentName : attachmentNames) {
-
-                        BulkSaveEntry bulkEntry = new BulkSaveEntry();
-                        bulkEntry.setOrigin(attachmentOrigin);
-                        bulkEntry.setDocumentDate(sentDate);
-
-                        byte[] attachmentData = EmailUtils.getAttachmentBytes(attachmentName, msgC);
-
-                        bulkEntry.setDocumentBytes(attachmentData);
-
-                        String newName = attachmentName;
-                        if (newName == null) {
-                            newName = "";
-                        }
-                        newName = FileUtils.sanitizeFileName(newName);
-                        bulkEntry.setDocumentFilename(newName);
-                        bulkSaveDlg.addEntry(bulkEntry);
-                    }
-                }
-
-                if (!attachmentsOnly) {
-
-                    String newName = m.getSubject();
-                    if (newName == null) {
-                        newName = "";
-                    }
-                    newName = newName + ".eml";
-                    newName = FileUtils.sanitizeFileName(newName);
-
-                    BulkSaveEntry bulkEntry = new BulkSaveEntry();
-                    bulkEntry.setOrigin(origin);
-                    bulkEntry.setDocumentDate(sentDate);
-                    bulkEntry.setDocumentBytes(data);
-                    bulkEntry.setDocumentFilename(newName);
-                    bulkSaveDlg.addEntry(bulkEntry);
-                    messageEntry = bulkEntry;
-
-                }
-
-                if (separateAttachments && !attachmentsOnly) {
-                    ArrayList<String> attachmentNames = EmailUtils.getAttachmentNames(m.getContent());
-                    for (String attachmentName : attachmentNames) {
-
-                        BulkSaveEntry bulkEntry = new BulkSaveEntry();
-                        bulkEntry.setOrigin(attachmentOrigin);
-                        bulkEntry.setParentEntry(messageEntry);
-                        bulkEntry.setDocumentDate(sentDate);
-
-                        byte[] attachmentData = EmailUtils.getAttachmentBytes(attachmentName, msgC);
-                        String newName = attachmentName;
-                        if (newName == null) {
-                            newName = "";
-                        }
-                        newName = FileUtils.sanitizeFileName(newName);
-                        String formerName = newName;
-                        newName = FileUtils.preserveExtension(formerName, newName);
-                        newName = FileUtils.sanitizeFileName(newName);
-
-                        if (newName.trim().length() == 0) {
-                            newName = "Anhang";
-                        }
-
-                        bulkEntry.setDocumentBytes(attachmentData);
-                        bulkEntry.setDocumentFilename(newName);
-                        bulkSaveDlg.addEntry(bulkEntry);
-
-                    }
-
-                }
-
-            }
-
-            if (f != null) {
-                this.resetCacheForSelectedFolder(f);
-            }
-            if (!EmailUtils.isInbox(f)) {
-                EmailUtils.closeIfIMAP(f);
             }
 
         } catch (Exception ex) {
@@ -4510,38 +3581,6 @@ public class EmailInboxPanel extends javax.swing.JPanel implements SaveToCaseExe
         return true;
     }
 
-    public static class EmailObjectsCleanUp implements Runnable {
-
-        private HashMap<MailboxSetup, Store> s;
-        private HashMap<MailboxSetup, IDLEThread> idleThreads;
-
-        public EmailObjectsCleanUp(HashMap<MailboxSetup, IDLEThread> idleThreads, HashMap<MailboxSetup, Store> s) {
-            this.s = s;
-            this.idleThreads = idleThreads;
-        }
-
-        @Override
-        public void run() {
-
-            for (IDLEThread t : this.idleThreads.values()) {
-                try {
-                    t.shutdown();
-                } catch (Throwable th) {
-                    log.error(th);
-                }
-            }
-
-            for (Store store : this.s.values()) {
-                try {
-                    if(store.isConnected())
-                        store.close();
-                } catch (Exception ex) {
-                    log.error(ex);
-                }
-            }
-
-        }
-    }
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JCheckBox chkDeleteAfterAction;
     private javax.swing.JComboBox<String> cmbDownloadMails;

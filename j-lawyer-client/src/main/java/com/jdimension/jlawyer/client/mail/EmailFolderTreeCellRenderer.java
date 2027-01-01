@@ -663,15 +663,9 @@
  */
 package com.jdimension.jlawyer.client.mail;
 
-import com.jdimension.jlawyer.email.CommonMailUtils;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import javax.mail.Folder;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JTree;
@@ -687,16 +681,6 @@ import themes.colors.DefaultColorTheme;
 public class EmailFolderTreeCellRenderer extends DefaultTreeCellRenderer {
 
     private static final Logger log = Logger.getLogger(EmailFolderTreeCellRenderer.class.getName());
-
-    private static final String FOLDER_SENT = "sent";
-    private static final String FOLDER_TRASH = "trash";
-    private static final String FOLDER_INBOX = "inbox";
-    private static final String FOLDER_DRAFTS = "drafts";
-
-    // for special folders like inbox, trash, ....
-    private static final Map<String, Icon> folderIcons = new HashMap<>();
-    // for ordinary folders
-    private static final List<String> defaultFolderIcons = new ArrayList<>();
 
     private final ImageIcon draftsIcon = new javax.swing.ImageIcon(EmailFolderTreeCellRenderer.class.getResource("/icons/drafts.png"));
     private final ImageIcon trashIcon = new javax.swing.ImageIcon(EmailFolderTreeCellRenderer.class.getResource("/icons/trashcan_full.png"));
@@ -746,30 +730,16 @@ public class EmailFolderTreeCellRenderer extends DefaultTreeCellRenderer {
             if (userObject instanceof FolderContainer) {
                 FolderContainer fc = (FolderContainer) userObject;
 
-                if (fc.isServerBased()) {
-                    // Server-based: use DTO for icon and unread count
-                    com.jdimension.jlawyer.services.MailFolderDTO fDto = fc.getFolderDTO();
-                    if (fDto != null) {
-                        Icon icon = this.getIconByFolderName(fDto.getDisplayName(), fDto.getWellKnownName());
-                        if (icon != null) this.setIcon(icon);
-                    }
-                    int unread = fc.getUnreadMessageCount();
-                    if (unread > 0) {
-                        this.setFont(this.boldFont);
-                    } else {
-                        this.setFont(this.plainFont);
-                    }
-                } else {
-                    Folder f = fc.getFolder();
-                    Icon icon = this.getIconByFolder(f);
+                com.jdimension.jlawyer.services.MailFolderDTO fDto = fc.getFolderDTO();
+                if (fDto != null) {
+                    Icon icon = this.getIconByFolderName(fDto.getDisplayName(), fDto.getWellKnownName());
                     if (icon != null) this.setIcon(icon);
-
-                    int unread = fc.getUnreadMessageCount();
-                    if (unread > 0) {
-                        this.setFont(this.boldFont);
-                    } else {
-                        this.setFont(this.plainFont);
-                    }
+                }
+                int unread = fc.getUnreadMessageCount();
+                if (unread > 0) {
+                    this.setFont(this.boldFont);
+                } else {
+                    this.setFont(this.plainFont);
                 }
             } else {
                 if (object.toString().contains("@")) {
@@ -801,67 +771,6 @@ public class EmailFolderTreeCellRenderer extends DefaultTreeCellRenderer {
             if ("in Akte importiert".equalsIgnoreCase(displayName)) return importedIcon;
         }
         return null;
-    }
-
-    private Icon getIconByFolder(Folder f) {
-
-        String folderName=f.getName();
-        
-        if(defaultFolderIcons.contains(folderName))
-            return null;
-        
-        if (!folderIcons.containsKey(folderName)) {
-
-            if (FOLDER_TRASH.equalsIgnoreCase(folderName)) {
-                folderIcons.put(folderName, trashIcon);
-            } else if (FOLDER_SENT.equalsIgnoreCase(folderName)) {
-                folderIcons.put(folderName, sentIcon);
-            } else if (FOLDER_DRAFTS.equalsIgnoreCase(folderName)) {
-                folderIcons.put(folderName, draftsIcon);
-            } else if (FOLDER_INBOX.equalsIgnoreCase(folderName)) {
-                folderIcons.put(folderName, inboxIcon);
-            } else if ("in Akte importiert".equalsIgnoreCase(folderName)) {
-                folderIcons.put(folderName, importedIcon);
-            } else {
-                boolean iconIsSet = false;
-                for (String a : EmailUtils.getFolderAliases(CommonMailUtils.TRASH)) {
-                    if (a.equalsIgnoreCase(folderName)) {
-                        folderIcons.put(folderName, trashIcon);
-                        iconIsSet = true;
-                        break;
-                    }
-                }
-                for (String a : EmailUtils.getFolderAliases(CommonMailUtils.DRAFTS)) {
-                    if (a.equalsIgnoreCase(folderName)) {
-                        folderIcons.put(folderName, draftsIcon);
-                        iconIsSet = true;
-                        break;
-                    }
-                }
-                if (!iconIsSet) {
-                    for (String a : EmailUtils.getFolderAliases(CommonMailUtils.SENT)) {
-                        if (a.equalsIgnoreCase(folderName)) {
-                            folderIcons.put(folderName, sentIcon);
-                            iconIsSet = true;
-                            break;
-                        }
-                    }
-                }
-                if (!iconIsSet) {
-                    for (String a : EmailUtils.getFolderAliases(CommonMailUtils.INBOX)) {
-                        if (a.equalsIgnoreCase(folderName)) {
-                            folderIcons.put(folderName, inboxIcon);
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        
-        if(folderIcons.get(folderName)==null && !defaultFolderIcons.contains(folderName))
-            defaultFolderIcons.add(folderName);
-        
-        return folderIcons.get(folderName);
     }
 
 }
