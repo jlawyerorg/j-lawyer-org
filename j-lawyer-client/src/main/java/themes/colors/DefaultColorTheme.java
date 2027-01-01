@@ -714,5 +714,15 @@ public class DefaultColorTheme extends ServerColorTheme {
     public static List<Color> getHighlightColors() {
         return highlightColors;
     }
+
+    /**
+     * @return the colors available for tags: the highlight colors without white, because an active
+     * white tag could not be told from an inactive one
+     */
+    public static List<Color> getTagColors() {
+        List<Color> tagColors = new ArrayList<>(highlightColors);
+        tagColors.remove(Color.WHITE);
+        return tagColors;
+    }
     
 }

@@ -565,8 +565,8 @@
 
 /* Removable chips (tags / authorized groups) + add-dropdown. */
 .chip.removable { display: inline-flex; align-items: center; gap: 5px; padding-right: 5px; }
-.chip-x { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 0; border-radius: 50%; background: transparent; color: var(--jl-ink-faint); font-size: .7rem; cursor: pointer; }
-.chip-x:hover { background: color-mix(in srgb, var(--jl-red) 16%, transparent); color: var(--jl-red); }
+.chip-x { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: .7rem; cursor: pointer; }
+.chip-x:hover { background: color-mix(in srgb, currentColor 20%, transparent); }
 .add-select {
   margin-top: 8px; font: inherit; font-size: .78rem; font-weight: 600; color: var(--jl-blue);
   background: var(--jl-surface); border: 1px dashed var(--jl-line-strong); border-radius: 8px; padding: 5px 8px; cursor: pointer;
@@ -599,13 +599,13 @@
 
 /* List (multi-value) tags: rendered as a chip (like single labels) with an inline name + dropdown. */
 .chip.list-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px 2px 10px; }
-.list-chip .lc-name { color: var(--jl-ink-soft); }
 .list-chip .lc-name::after { content: ":"; }
 .lc-select {
-  font: inherit; font-size: .78rem; font-weight: 600; color: var(--jl-ink);
+  font: inherit; font-size: .78rem; font-weight: 600; color: inherit;
   border: 0; background: transparent; padding: 1px 2px; margin: 0; cursor: pointer; max-width: 170px;
 }
 .lc-select:focus { outline: none; }
+.lc-select option { background: var(--jl-surface); color: var(--jl-ink); }
 
 /* Verknüpfte Akten: one clickable row per link (navigates to that case) + its actions. */
 .lnk { display: flex; align-items: center; gap: 8px; padding: 6px 0; }

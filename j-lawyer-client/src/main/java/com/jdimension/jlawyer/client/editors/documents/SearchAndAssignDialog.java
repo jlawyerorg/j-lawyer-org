@@ -881,8 +881,8 @@ public class SearchAndAssignDialog extends javax.swing.JDialog implements Progre
         ClientSettings s = ClientSettings.getInstance();
         List<String> tags = s.getArchiveFileTagsInUse();
         List<String> documentTags = s.getDocumentTagsInUse();
-        TagUtils.populateTags(tags, cmdTagFilter, popTagFilter, null, ClientSettings.getInstance().getArchiveFileMvTagDefs(), com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
-        TagUtils.populateTags(documentTags, cmdDocumentTagFilter, popDocumentTagFilter, null, ClientSettings.getInstance().getDocumentMvTagDefs(), com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        TagUtils.populateTags(tags, cmdTagFilter, popTagFilter, null, ClientSettings.getInstance().getArchiveFileTags());
+        TagUtils.populateTags(documentTags, cmdDocumentTagFilter, popDocumentTagFilter, null, ClientSettings.getInstance().getDocumentTags());
 
         ComponentUtils.restoreDialogSize(this);
 

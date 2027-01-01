@@ -663,7 +663,6 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.imports;
 
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.CalendarEntryTemplate;
 import com.jdimension.jlawyer.persistence.CalendarEntryTemplateFacadeLocal;
 import com.jdimension.jlawyer.persistence.FormTypeBean;
@@ -672,11 +671,11 @@ import com.jdimension.jlawyer.persistence.PartyTypeBean;
 import com.jdimension.jlawyer.persistence.PartyTypeBeanFacadeLocal;
 import com.jdimension.jlawyer.persistence.ServerSettingsBean;
 import com.jdimension.jlawyer.persistence.ServerSettingsBeanFacadeLocal;
+import com.jdimension.jlawyer.persistence.TagDefinition;
 import com.jdimension.jlawyer.pojo.ServerFormPlugin;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.server.services.settings.ServerSettingsKeys;
 import com.jdimension.jlawyer.services.FormsServiceLocal;
-import com.jdimension.jlawyer.services.SystemManagementLocal;
+import com.jdimension.jlawyer.services.TaggingServiceLocal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -690,15 +689,15 @@ public class DefaultPersistence implements ImporterPersistence {
 
     private static final Logger log = Logger.getLogger(DefaultPersistence.class.getName());
 
-    private SystemManagementLocal sys = null;
+    private TaggingServiceLocal tagging = null;
     private ServerSettingsBeanFacadeLocal set = null;
     private PartyTypeBeanFacadeLocal partyTypes = null;
     private CalendarEntryTemplateFacadeLocal eventTemplates = null;
     private FormTypeBeanFacadeLocal forms = null;
     private FormsServiceLocal formsSvc = null;
 
-    public DefaultPersistence(SystemManagementLocal sys, ServerSettingsBeanFacadeLocal set, PartyTypeBeanFacadeLocal partyTypes, CalendarEntryTemplateFacadeLocal eventTemplates, FormTypeBeanFacadeLocal forms, FormsServiceLocal formsSvc) {
-        this.sys = sys;
+    public DefaultPersistence(TaggingServiceLocal tagging, ServerSettingsBeanFacadeLocal set, PartyTypeBeanFacadeLocal partyTypes, CalendarEntryTemplateFacadeLocal eventTemplates, FormTypeBeanFacadeLocal forms, FormsServiceLocal formsSvc) {
+        this.tagging = tagging;
         this.set = set;
         this.partyTypes = partyTypes;
         this.eventTemplates = eventTemplates;
@@ -706,59 +705,57 @@ public class DefaultPersistence implements ImporterPersistence {
         this.formsSvc = formsSvc;
     }
 
-    private boolean tagExists(String tagName, String optionGroup) {
-        if (tagName == null) {
-            tagName = "";
-        }
-        AppOptionGroupBean[] dtos = this.sys.getOptionGroup(optionGroup);
-        for (AppOptionGroupBean dto : dtos) {
-            if (tagName.equals(dto.getValue())) {
+    /**
+     * A name counts as existing in any spelling and kind, as the service would reject it and with
+     * that roll back the whole import.
+     */
+    private boolean tagExists(String tagName, String entityType) throws Exception {
+        for (TagDefinition t : this.tagging.getTagDefinitions(entityType)) {
+            if (t.getName().equalsIgnoreCase(tagName == null ? "" : tagName.trim())) {
                 return true;
             }
         }
         return false;
     }
 
-    private boolean createTag(String tagName, String optionGroup) {
-        AppOptionGroupBean dto = new AppOptionGroupBean();
-        dto.setOptionGroup(optionGroup);
-        dto.setValue(tagName);
-        this.sys.createOptionGroup(dto);
+    private boolean createTag(String tagName, String entityType) throws Exception {
+        this.tagging.importTagDefinition(entityType, tagName);
         return true;
     }
 
+    private List<String> getSimpleTags(String entityType) throws Exception {
+        List<String> result = new ArrayList<>();
+        for (TagDefinition t : this.tagging.getTagDefinitions(entityType)) {
+            if (!t.isListTag()) {
+                result.add(t.getName());
+            }
+        }
+        return result;
+    }
+
     @Override
-    public boolean caseTagExists(String tagName) {
-        return tagExists(tagName, OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS);
+    public boolean caseTagExists(String tagName) throws Exception {
+        return tagExists(tagName, TagDefinition.ENTITY_CASE);
     }
 
     @Override
     public boolean createCaseTag(String tagName) throws Exception {
-        return createTag(tagName, OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS);
+        return createTag(tagName, TagDefinition.ENTITY_CASE);
     }
 
     @Override
-    public List<String> getCaseTags() {
-        return getOptionGroup(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS);
+    public List<String> getCaseTags() throws Exception {
+        return getSimpleTags(TagDefinition.ENTITY_CASE);
     }
 
     @Override
-    public List<String> getAddressTags() {
-        return getOptionGroup(OptionConstants.OPTIONGROUP_ADDRESSTAGS);
+    public List<String> getAddressTags() throws Exception {
+        return getSimpleTags(TagDefinition.ENTITY_ADDRESS);
     }
 
     @Override
-    public List<String> getDocumentTags() {
-        return getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
-    }
-
-    private List<String> getOptionGroup(String groupName) {
-        ArrayList<String> result = new ArrayList<>();
-        AppOptionGroupBean[] options = this.sys.getOptionGroup(groupName);
-        for (AppOptionGroupBean o : options) {
-            result.add(o.getValue());
-        }
-        return result;
+    public List<String> getDocumentTags() throws Exception {
+        return getSimpleTags(TagDefinition.ENTITY_DOCUMENT);
     }
 
     private String getCustomFieldLabel(String prefix, int index) {
@@ -875,23 +872,23 @@ public class DefaultPersistence implements ImporterPersistence {
     }
 
     @Override
-    public boolean addressTagExists(String tagName) {
-        return tagExists(tagName, OptionConstants.OPTIONGROUP_ADDRESSTAGS);
+    public boolean addressTagExists(String tagName) throws Exception {
+        return tagExists(tagName, TagDefinition.ENTITY_ADDRESS);
     }
 
     @Override
     public boolean createAddressTag(String tagName) throws Exception {
-        return createTag(tagName, OptionConstants.OPTIONGROUP_ADDRESSTAGS);
+        return createTag(tagName, TagDefinition.ENTITY_ADDRESS);
     }
 
     @Override
-    public boolean documentTagExists(String tagName) {
-        return tagExists(tagName, OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
+    public boolean documentTagExists(String tagName) throws Exception {
+        return tagExists(tagName, TagDefinition.ENTITY_DOCUMENT);
     }
 
     @Override
     public boolean createDocumentTag(String tagName) throws Exception {
-        return createTag(tagName, OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
+        return createTag(tagName, TagDefinition.ENTITY_DOCUMENT);
     }
 
     @Override

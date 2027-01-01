@@ -674,7 +674,6 @@ import com.jdimension.jlawyer.client.utils.FileUtils;
 import com.jdimension.jlawyer.client.utils.StringUtils;
 import com.jdimension.jlawyer.client.utils.TemplatesUtil;
 import com.jdimension.jlawyer.client.utils.ThreadUtils;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.CaseFolder;
@@ -1105,29 +1104,14 @@ public class BulkSaveEntry extends javax.swing.JPanel {
     
     private final java.util.Set<String> docMvTagNames = new java.util.HashSet<>();
 
-    public void setDocumentTags(List<String> tagsInUse, HashMap<String, AppOptionGroupBean[]> mvTagDefs, String mvTagPrefix) {
-        // expand multi-value (list) tags into per-value entries "tagName: value", mixed with the regular tags
-        List<String> expandedTags = new ArrayList<>();
+    /**
+     * @param tags the tags to offer, list tags as one entry per value "name: value"
+     * @param listTagNames the names of the list tags
+     */
+    public void setDocumentTags(List<String> tags, java.util.Set<String> listTagNames) {
         this.docMvTagNames.clear();
-        if (mvTagDefs != null && mvTagPrefix != null) {
-            for (java.util.Map.Entry<String, AppOptionGroupBean[]> entry : mvTagDefs.entrySet()) {
-                String tagName = entry.getKey().substring(mvTagPrefix.length());
-                this.docMvTagNames.add(tagName);
-                if (entry.getValue() != null) {
-                    for (AppOptionGroupBean ogb : entry.getValue()) {
-                        expandedTags.add(tagName + ": " + ogb.getValue());
-                    }
-                }
-            }
-        }
-        if (tagsInUse != null) {
-            for (String t : tagsInUse) {
-                if (!this.docMvTagNames.contains(t) && !expandedTags.contains(t)) {
-                    expandedTags.add(t);
-                }
-            }
-        }
-        this.buildPopup(this.cmdDocTags, this.popDocTags, expandedTags, this.lblSelectedTags);
+        this.docMvTagNames.addAll(listTagNames);
+        this.buildPopup(this.cmdDocTags, this.popDocTags, tags, this.lblSelectedTags);
     }
     
     public List<String> getDocumentTags() {

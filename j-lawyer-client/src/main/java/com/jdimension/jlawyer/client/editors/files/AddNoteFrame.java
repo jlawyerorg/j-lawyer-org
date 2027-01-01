@@ -663,6 +663,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.client.editors.files;
 
+import java.util.List;
 import com.jdimension.jlawyer.client.calendar.CalendarUtils;
 import com.jdimension.jlawyer.client.components.MultiCalDialog;
 import com.jdimension.jlawyer.client.configuration.UserListCellRenderer;
@@ -825,10 +826,7 @@ public class AddNoteFrame extends javax.swing.JFrame implements AssistantFlowAda
 
         DefaultComboBoxModel dm = new DefaultComboBoxModel();
         dm.addElement("");
-        ArrayList<String> allTags = new ArrayList<>();
-        for (AppOptionGroupBean tag : settings.getArchiveFileTagDtos()) {
-            allTags.add(tag.getValue());
-        }
+        List<String> allTags = settings.getArchiveFileTags().getSimpleTagNames();
         StringUtils.sortIgnoreCase(allTags);
         for (String s : allTags) {
             dm.addElement(s);
@@ -837,10 +835,7 @@ public class AddNoteFrame extends javax.swing.JFrame implements AssistantFlowAda
 
         DefaultComboBoxModel dm2 = new DefaultComboBoxModel();
         dm2.addElement("");
-        ArrayList<String> allTags2 = new ArrayList<>();
-        for (AppOptionGroupBean tag : settings.getDocumentTagDtos()) {
-            allTags2.add(tag.getValue());
-        }
+        List<String> allTags2 = settings.getDocumentTags().getSimpleTagNames();
         StringUtils.sortIgnoreCase(allTags2);
         for (String s : allTags2) {
             dm2.addElement(s);

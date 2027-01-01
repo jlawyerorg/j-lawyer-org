@@ -663,6 +663,7 @@
  */
 package com.jdimension.jlawyer.client.desktop;
 
+import com.jdimension.jlawyer.ui.tagging.ConfiguredTags;
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.ListMultimap;
 import com.jdimension.jlawyer.client.editors.*;
@@ -671,7 +672,6 @@ import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.utils.ComponentUtils;
 import com.jdimension.jlawyer.client.utils.StringUtils;
 import com.jdimension.jlawyer.client.utils.ThreadUtils;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileTagsBean;
@@ -752,7 +752,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
      * A tag filter split into plain tag names and, for multi-value tags, the selected values
      * per tag name. The values map is null if no multi-value tag value is selected at all.
      */
-    private static class TagFilter {
+    static class TagFilter {
 
         private final String[] names;
         private final HashMap<String, String[]> values;
@@ -777,14 +777,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
      * is passed to the server as tag name, the value goes into the values map so that the server
      * can restrict the tag to the selected values.
      */
-    private static TagFilter parseFilterTags(String[] filterTags, HashMap<String, AppOptionGroupBean[]> mvTagDefs, String mvTagPrefix) {
-        java.util.Set<String> mvTagNames = new java.util.HashSet<>();
-        if (mvTagDefs != null) {
-            for (String key : mvTagDefs.keySet()) {
-                mvTagNames.add(key.substring(mvTagPrefix.length()));
-            }
-        }
-
+    static TagFilter parseFilterTags(String[] filterTags, java.util.Set<String> mvTagNames) {
         java.util.Set<String> names = new java.util.LinkedHashSet<>();
         HashMap<String, List<String>> valuesBuilder = new HashMap<>();
         for (String ft : filterTags) {
@@ -809,32 +802,9 @@ public class TaggedTimerTask extends java.util.TimerTask {
         return new TagFilter(names.toArray(new String[0]), values);
     }
 
-    private void buildPopup(JButton button, JPopupMenu popup, List<String> tagsInUse, String[] lastFilterTags, String userSettingsKey) {
-        buildPopup(button, popup, tagsInUse, lastFilterTags, userSettingsKey, null, null);
-    }
-
-    private void buildPopup(JButton button, JPopupMenu popup, List<String> tagsInUse, String[] lastFilterTags, String userSettingsKey, HashMap<String, AppOptionGroupBean[]> mvTagDefs, String mvTagPrefix) {
-        // Expand multi-value tags into per-value entries
-        List<String> expandedTags = new ArrayList<>();
-        java.util.Set<String> mvTagNames = new java.util.HashSet<>();
-        if (mvTagDefs != null && mvTagPrefix != null) {
-            for (java.util.Map.Entry<String, AppOptionGroupBean[]> entry : mvTagDefs.entrySet()) {
-                String groupName = entry.getKey();
-                String tagName = groupName.substring(mvTagPrefix.length());
-                mvTagNames.add(tagName);
-                for (AppOptionGroupBean ogb : entry.getValue()) {
-                    expandedTags.add(tagName + ": " + ogb.getValue());
-                }
-            }
-        }
-        if (tagsInUse != null) {
-            for (String t : tagsInUse) {
-                if (!mvTagNames.contains(t) && !expandedTags.contains(t)) {
-                    expandedTags.add(t);
-                }
-            }
-        }
-        StringUtils.sortIgnoreCase(expandedTags);
+    private void buildPopup(JButton button, JPopupMenu popup, List<String> tagsInUse, String[] lastFilterTags, String userSettingsKey, ConfiguredTags configured) {
+        // list tags as one entry per value
+        List<String> expandedTags = configured.getFilterEntries(tagsInUse);
 
         // update combobox with tags that are currently in use, but only if there was an actual change
         List<String> currentComboItems = new ArrayList<>();
@@ -952,11 +922,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
             List<String> caseTagsInUse = settings.getArchiveFileTagsInUse();
             
             if (stopped) return;
-            AppOptionGroupBean[] allCaseTags = settings.getArchiveFileTagDtos();
-            List<String> allCaseTagsAsString = new ArrayList<>();
-            for (AppOptionGroupBean aog : allCaseTags) {
-                allCaseTagsAsString.add(aog.getValue());
-            }
+            List<String> allCaseTagsAsString = settings.getArchiveFileTags().getSimpleTagNames();
             for (String t : caseTagsInUse) {
                 if (!allCaseTagsAsString.contains(t)) {
                     allCaseTagsAsString.add(t);
@@ -966,7 +932,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
             if (stopped) return;
             if (this.rebuildPopup && !(this.popTags.isVisible())) {
                 UserSettings.getInstance().migrateFrom(settings, UserSettings.CONF_DESKTOP_LASTFILTERTAG);
-                this.buildPopup(this.tagMenu, this.popTags, allCaseTagsAsString, lastFilterTags, UserSettings.CONF_DESKTOP_LASTFILTERTAG, settings.getArchiveFileMvTagDefs(), com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
+                this.buildPopup(this.tagMenu, this.popTags, allCaseTagsAsString, lastFilterTags, UserSettings.CONF_DESKTOP_LASTFILTERTAG, settings.getArchiveFileTags());
             }
 
             if (stopped) return;
@@ -977,11 +943,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
             
             if (stopped) return;
             List<String> docTagsInUse = settings.getDocumentTagsInUse();
-            AppOptionGroupBean[] allDocTags = settings.getDocumentTagDtos();
-            List<String> allDocTagsAsString = new ArrayList<>();
-            for (AppOptionGroupBean aog : allDocTags) {
-                allDocTagsAsString.add(aog.getValue());
-            }
+            List<String> allDocTagsAsString = settings.getDocumentTags().getSimpleTagNames();
             for (String t : docTagsInUse) {
                 if (!allDocTagsAsString.contains(t)) {
                     allDocTagsAsString.add(t);
@@ -991,7 +953,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
             if (stopped) return;
             if (this.rebuildPopup && !(this.popDocumentTags.isVisible())) {
                 UserSettings.getInstance().migrateFrom(settings, UserSettings.CONF_DESKTOP_LASTFILTERDOCUMENTTAG);
-                this.buildPopup(this.tagDocumentMenu, this.popDocumentTags, allDocTagsAsString, lastFilterDocumentTags, UserSettings.CONF_DESKTOP_LASTFILTERDOCUMENTTAG, settings.getDocumentMvTagDefs(), com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+                this.buildPopup(this.tagDocumentMenu, this.popDocumentTags, allDocTagsAsString, lastFilterDocumentTags, UserSettings.CONF_DESKTOP_LASTFILTERDOCUMENTTAG, settings.getDocumentTags());
             }
 
             if (lastFilterTags.length == 0 && lastFilterDocumentTags.length == 0) {
@@ -1009,8 +971,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
             ArchiveFileServiceRemote fileService = locator.lookupArchiveFileServiceRemote();
 
             // Parse filter tags into tag names and value maps for multi-value tag support
-            TagFilter caseFilter = parseFilterTags(lastFilterTags, settings.getArchiveFileMvTagDefs(),
-                    com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
+            TagFilter caseFilter = parseFilterTags(lastFilterTags, settings.getArchiveFileTags().getListTagNames());
             String[] parsedTagNames = caseFilter.getNames();
             HashMap<String, String[]> caseTagValues = caseFilter.getValues();
 
@@ -1044,8 +1005,7 @@ public class TaggedTimerTask extends java.util.TimerTask {
 
             if (stopped) return;
             // Parse document filter tags into tag names and value maps for multi-value tag support
-            TagFilter docFilter = parseFilterTags(lastFilterDocumentTags, settings.getDocumentMvTagDefs(),
-                    com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+            TagFilter docFilter = parseFilterTags(lastFilterDocumentTags, settings.getDocumentTags().getListTagNames());
             String[] parsedDocTagNames = docFilter.getNames();
             HashMap<String, String[]> documentTagValues = docFilter.getValues();
 

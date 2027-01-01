@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TranslocoModule } from '@jsverse/transloco';
-import { MultiValueTagDef } from '../akten/case.models';
+import { ConfiguredTags } from './tag-definition.models';
 
 /** One applied label: a plain label has an empty `value`; a list (multi-value) label carries one. */
 export interface LabelValue { name: string; value: string; }
@@ -8,7 +8,8 @@ export interface LabelValue { name: string; value: string; }
 /**
  * Reusable label ("Etikett") editor rendered exactly like the case detail's Etiketten card:
  * list (multi-value) labels as an inline name + dropdown chip, plain labels as removable chips, and
- * an "+ hinzufügen" dropdown for the remaining plain-label templates. Fully controlled — it never
+ * an "+ hinzufügen" dropdown for the remaining plain labels, in the order and colors of the tag
+ * definitions. Fully controlled — it never
  * mutates state itself, it emits the new label set via {@link changed} and the host persists it.
  */
 @Component({
@@ -18,24 +19,24 @@ export interface LabelValue { name: string; value: string; }
   imports: [TranslocoModule],
   template: `
     <div class="le-chips">
-      @for (def of listDefs(); track def.tagName) {
-        <span class="le-chip le-list">
-          <span class="le-name">{{ def.tagName }}</span>
-          <select #sel class="le-select" [disabled]="disabled()" (change)="setList(def.tagName, sel.value)">
-            <option value="" [selected]="!listValue(def.tagName)">—</option>
-            @for (v of def.values; track v) {
-              <option [value]="v" [selected]="listValue(def.tagName) === v">{{ v }}</option>
+      @for (def of definitions().listTags; track def.id) {
+        <span class="le-chip le-list" [style]="definitions().style(def.name, listValue(def.name))">
+          <span class="le-name">{{ def.name }}</span>
+          <select #sel class="le-select" [disabled]="disabled()" (change)="setList(def.name, sel.value)">
+            <option value="" [selected]="!listValue(def.name)">—</option>
+            @for (v of def.values; track v.id) {
+              <option [value]="v.value" [selected]="listValue(def.name) === v.value">{{ v.value }}</option>
             }
           </select>
         </span>
       }
       @for (name of singleNames(); track name) {
-        <span class="le-chip le-removable">{{ name }}
+        <span class="le-chip le-removable" [style]="definitions().style(name)">{{ name }}
           <button type="button" class="le-x" [disabled]="disabled()" (click)="removeSingle(name)"
                   [title]="'labelEditor.remove' | transloco">✕</button>
         </span>
       }
-      @if (!singleNames().length && !listDefs().length) {
+      @if (!singleNames().length && !definitions().listTags.length) {
         <span class="le-muted">{{ 'labelEditor.none' | transloco }}</span>
       }
     </div>
@@ -55,15 +56,15 @@ export interface LabelValue { name: string; value: string; }
     }
     .le-removable { display: inline-flex; align-items: center; gap: 5px; padding-right: 5px; }
     .le-x { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 0; border-radius: 50%;
-      background: transparent; color: var(--jl-ink-faint); font-size: .7rem; cursor: pointer; }
-    .le-x:hover:not(:disabled) { background: color-mix(in srgb, var(--jl-red) 16%, transparent); color: var(--jl-red); }
+      background: transparent; color: inherit; font-size: .7rem; cursor: pointer; }
+    .le-x:hover:not(:disabled) { background: color-mix(in srgb, currentColor 20%, transparent); }
     .le-x:disabled { opacity: .5; cursor: default; }
     .le-list { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px 2px 10px; }
-    .le-list .le-name { color: var(--jl-ink-soft); }
     .le-list .le-name::after { content: ":"; }
-    .le-select { font: inherit; font-size: .78rem; font-weight: 600; color: var(--jl-ink);
+    .le-select { font: inherit; font-size: .78rem; font-weight: 600; color: inherit;
       border: 0; background: transparent; padding: 1px 2px; margin: 0; cursor: pointer; max-width: 170px; }
     .le-select:focus { outline: none; }
+    .le-select option { background: var(--jl-surface); color: var(--jl-ink); }
     .le-muted { color: var(--jl-ink-faint); font-size: .78rem; }
     .le-add {
       margin-top: 8px; font: inherit; font-size: .78rem; font-weight: 600; color: var(--jl-blue);
@@ -75,25 +76,22 @@ export interface LabelValue { name: string; value: string; }
 export class LabelEditorComponent {
   /** Currently applied labels. */
   readonly labels = input<LabelValue[]>([]);
-  /** Plain-label template names available to add. */
-  readonly singleDict = input<string[]>([]);
-  /** List (multi-value) label definitions. */
-  readonly listDefs = input<MultiValueTagDef[]>([]);
+  /** The labels that can be assigned. */
+  readonly definitions = input.required<ConfiguredTags>();
   readonly disabled = input<boolean>(false);
 
   readonly changed = output<LabelValue[]>();
 
-  private readonly listNames = computed(() => new Set(this.listDefs().map((d) => d.tagName)));
+  /** Names of the plain (non-list) labels currently applied, in display order. */
+  protected readonly singleNames = computed(() => {
+    const defs = this.definitions();
+    return defs.sorted(this.labels().filter((l) => !defs.isListTag(l.name))).map((l) => l.name);
+  });
 
-  /** Names of the plain (non-list) labels currently applied. */
-  protected readonly singleNames = computed(() =>
-    this.labels().filter((l) => !this.listNames().has(l.name)).map((l) => l.name));
-
-  /** Plain-label templates not yet applied (and not list-label names). */
+  /** Plain labels not yet applied, in display order. */
   protected readonly available = computed(() => {
     const present = new Set(this.labels().map((l) => l.name));
-    const list = this.listNames();
-    return this.singleDict().filter((n) => !present.has(n) && !list.has(n));
+    return this.definitions().simpleNames.filter((n) => !present.has(n));
   });
 
   protected listValue(name: string): string {

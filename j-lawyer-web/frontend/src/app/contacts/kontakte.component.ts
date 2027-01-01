@@ -14,12 +14,13 @@ import { ContactsService } from './contacts.service';
 import { ContactEditorComponent } from './contact-editor.component';
 import { ContactRelationEditorComponent } from './contact-relation-editor.component';
 import { LabelEditorComponent, LabelValue } from '../shared/label-editor.component';
-import { MultiValueTagDef } from '../akten/case.models';
 import {
   ContactCase, ContactData, ContactDetail, ContactDocSortKey, ContactDocument, ContactFilter,
   ContactRelation, ContactRelationWrite, ContactTag,
 } from './contact.models';
 import { CustomField, CustomFieldsService } from '../settings/custom-fields.service';
+import { ConfiguredTags } from '../shared/tag-definition.models';
+import { TagDefinitionService } from '../shared/tag-definition.service';
 
 type ContactTab = 'overview' | 'cases' | 'relations' | 'documents';
 
@@ -147,7 +148,7 @@ type ContactTab = 'overview' | 'cases' | 'relations' | 'documents';
                     @if (contactTags() === null) {
                       <p class="muted">{{ 'kontakte.loading' | transloco }}</p>
                     } @else {
-                      <jl-label-editor [labels]="tagLabels()" [singleDict]="tagTemplates()" [listDefs]="multiTagDefs()"
+                      <jl-label-editor [labels]="tagLabels()" [definitions]="tagDefs()"
                                        [disabled]="tagBusy()" (changed)="onTagsChanged($event)" />
                       @if (tagError()) { <p class="up-error">{{ 'kontakte.tags.error' | transloco }}</p> }
                     }
@@ -404,6 +405,7 @@ type ContactTab = 'overview' | 'cases' | 'relations' | 'documents';
 export class KontakteComponent {
   protected readonly cases = inject(ContactsService);
   private readonly customFieldsSvc = inject(CustomFieldsService);
+  private readonly tagDefinitions = inject(TagDefinitionService);
   /** Configured (non-empty) custom fields for addresses (shown read-only in the detail). */
   protected readonly addressCustomFields = signal<CustomField[]>([]);
   /** Reads the selected contact's custom-field value by slot key. */
@@ -459,10 +461,9 @@ export class KontakteComponent {
   /** Id of the document currently being deleted (disables its row button), or null. */
   protected readonly docDeleting = signal<string | null>(null);
 
-  // Etiketten: the contact's labels (null = loading) plus the configured templates/list labels.
+  // Etiketten: the contact's labels (null = loading) plus the configured ones.
   protected readonly contactTags = signal<ContactTag[] | null>(null);
-  protected readonly tagTemplates = signal<string[]>([]);
-  protected readonly multiTagDefs = signal<MultiValueTagDef[]>([]);
+  protected readonly tagDefs = signal(new ConfiguredTags([]));
   protected readonly tagBusy = signal(false);
   protected readonly tagError = signal(false);
   /** The labels as the shared label editor expects them (name + value). */
@@ -476,8 +477,7 @@ export class KontakteComponent {
 
   constructor() {
     this.cases.reload();
-    this.cases.tagTemplates().subscribe((t) => this.tagTemplates.set(t));
-    this.cases.multiValueTags().subscribe((m) => this.multiTagDefs.set(m));
+    this.tagDefinitions.configured('address').subscribe((d) => this.tagDefs.set(d));
     this.customFieldsSvc.labels('address').subscribe((l) => this.addressCustomFields.set(this.customFieldsSvc.configuredFields(l)));
     // A :id route param (deep link / pinned shortcut) selects that contact.
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {

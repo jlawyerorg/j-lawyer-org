@@ -700,5 +700,20 @@ public interface OptionConstants {
     public static final String OPTIONGROUP_TIMESHEETDESCRIPTIONS="timesheet.descriptions";
     
     public static final String OPTIONGROUP_PDFSTAMPS="document.pdfstamps";
-    
+
+    /**
+     * Tags used to be stored as option groups. The names of these groups are still used by the REST
+     * API v7.
+     *
+     * @param optionGroup name of an option group, may be null
+     * @return true if it is the name of a group of simple tags or of a list tag
+     */
+    public static boolean isTagOptionGroup(String optionGroup) {
+        return OPTIONGROUP_ARCHIVEFILETAGS.equals(optionGroup)
+                || OPTIONGROUP_DOCUMENTTAGS.equals(optionGroup)
+                || OPTIONGROUP_ADDRESSTAGS.equals(optionGroup)
+                || (optionGroup != null && (optionGroup.startsWith(OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX)
+                || optionGroup.startsWith(OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX)
+                || optionGroup.startsWith(OPTIONGROUP_ADDRESSTAGS_MV_PREFIX)));
+    }
 }

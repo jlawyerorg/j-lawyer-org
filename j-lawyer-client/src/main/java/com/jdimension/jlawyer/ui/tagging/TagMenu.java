@@ -663,16 +663,15 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.ui.tagging;
 
+import java.util.Set;
+import java.util.LinkedHashMap;
 import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.utils.DesktopUtils;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.ui.StayOpenCheckBoxMenuItem;
 import java.awt.Component;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.function.Consumer;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
@@ -739,39 +738,36 @@ public class TagMenu {
      * Collects the tags to offer: the configured ones, list tags with one entry per value, and
      * active ones that are not configured (anymore), so that they can be removed.
      *
-     * @param configured the configured tags, may be null
-     * @param listTagDefs the list tags by option group, may be null
-     * @param listTagPrefix prefix of the option groups of list tags
+     * @param configured the configured tags
      * @param active the tags currently set
-     * @return the entries, sorted by display text
+     * @return the entries: list tags by sort value, then simple tags by sort value, then active tags
+     * without a definition by name; the values of a list tag alphabetically
      */
-    public static List<TagMenuEntry> buildEntries(AppOptionGroupBean[] configured, HashMap<String, AppOptionGroupBean[]> listTagDefs, String listTagPrefix, List<TagMenuEntry> active) {
-        Map<String, TagMenuEntry> entries = new TreeMap<>();
-        List<String> listTagNames = new ArrayList<>();
-        if (listTagDefs != null) {
-            for (Map.Entry<String, AppOptionGroupBean[]> def : listTagDefs.entrySet()) {
-                String name = def.getKey().substring(listTagPrefix.length());
-                listTagNames.add(name);
-                if (def.getValue() != null) {
-                    for (AppOptionGroupBean value : def.getValue()) {
-                        add(entries, new TagMenuEntry(name, value.getValue()));
-                    }
+    public static List<TagMenuEntry> buildEntries(ConfiguredTags configured, List<TagMenuEntry> active) {
+        Map<String, TagMenuEntry> entries = new LinkedHashMap<>();
+        Set<String> listTagNames = configured.getListTagNames();
+        for (String name : listTagNames) {
+            List<String> values = configured.getValues(name);
+            for (TagMenuEntry a : active) {
+                // a value that was deleted from the definition
+                if (a.getName().equals(name) && a.getValue() != null && !values.contains(a.getValue())) {
+                    values.add(a.getValue());
                 }
             }
-        }
-        if (configured != null) {
-            for (AppOptionGroupBean tag : configured) {
-                if (!listTagNames.contains(tag.getValue())) {
-                    add(entries, new TagMenuEntry(tag.getValue(), null));
-                }
+            values.sort(String.CASE_INSENSITIVE_ORDER);
+            for (String value : values) {
+                add(entries, new TagMenuEntry(name, value));
             }
         }
-        for (TagMenuEntry a : active) {
+        for (String name : configured.getSimpleTagNames()) {
+            add(entries, new TagMenuEntry(name, null));
+        }
+        List<TagMenuEntry> undefined = new ArrayList<>(active);
+        undefined.sort((a, b) -> a.getDisplayText().compareToIgnoreCase(b.getDisplayText()));
+        for (TagMenuEntry a : undefined) {
             add(entries, a);
         }
-        List<TagMenuEntry> result = new ArrayList<>(entries.values());
-        result.sort((a, b) -> a.getDisplayText().compareToIgnoreCase(b.getDisplayText()));
-        return result;
+        return new ArrayList<>(entries.values());
     }
 
     private static void add(Map<String, TagMenuEntry> entries, TagMenuEntry entry) {

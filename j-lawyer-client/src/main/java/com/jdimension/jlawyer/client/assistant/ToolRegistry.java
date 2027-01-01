@@ -4,6 +4,8 @@
  */
 package com.jdimension.jlawyer.client.assistant;
 
+import com.jdimension.jlawyer.persistence.TagDefinition;
+import com.jdimension.jlawyer.ui.tagging.ConfiguredTags;
 import com.jdimension.jlawyer.ai.Message;
 import com.jdimension.jlawyer.ai.ToolCall;
 import com.jdimension.jlawyer.ai.ToolDefinition;
@@ -6277,113 +6279,65 @@ public class ToolRegistry {
 
 
     private String executeListDocumentTags(JsonObject args) throws Exception {
-        SystemManagementRemote sys = ToolJsonUtils.getLocator().lookupSystemManagementRemote();
+        ConfiguredTags tags = new ConfiguredTags(ToolJsonUtils.getLocator().lookupTaggingServiceRemote().getTagDefinitions(TagDefinition.ENTITY_DOCUMENT));
 
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
-
-        return buildTagListJson(boolTags, mvGroups, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        return buildTagListJson(tags);
     }
 
     private String executeListCaseTags(JsonObject args) throws Exception {
-        SystemManagementRemote sys = ToolJsonUtils.getLocator().lookupSystemManagementRemote();
+        ConfiguredTags tags = new ConfiguredTags(ToolJsonUtils.getLocator().lookupTaggingServiceRemote().getTagDefinitions(TagDefinition.ENTITY_CASE));
 
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
-
-        return buildTagListJson(boolTags, mvGroups, OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
+        return buildTagListJson(tags);
     }
 
-    private String buildTagListJson(AppOptionGroupBean[] boolTags,
-                                    HashMap<String, AppOptionGroupBean[]> mvGroups,
-                                    String mvPrefix) {
+    private String buildTagListJson(ConfiguredTags tags) {
         StringBuilder sb = new StringBuilder();
-        sb.append("{\"booleanTags\": [");
-        if (boolTags != null) {
-            for (int i = 0; i < boolTags.length; i++) {
-                if (i > 0) sb.append(", ");
-                sb.append("\"").append(ToolJsonUtils.escapeJson(boolTags[i].getValue())).append("\"");
-            }
-        }
-        sb.append("], \"multiValueTags\": [");
-        if (mvGroups != null) {
-            boolean first = true;
-            for (Map.Entry<String, AppOptionGroupBean[]> entry : mvGroups.entrySet()) {
-                if (!first) sb.append(", ");
-                first = false;
-                String tagName = entry.getKey().substring(mvPrefix.length());
-                sb.append("{\"name\": \"").append(ToolJsonUtils.escapeJson(tagName)).append("\"");
-                sb.append(", \"values\": [");
-                AppOptionGroupBean[] vals = entry.getValue();
-                if (vals != null) {
-                    for (int i = 0; i < vals.length; i++) {
-                        if (i > 0) sb.append(", ");
-                        sb.append("\"").append(ToolJsonUtils.escapeJson(vals[i].getValue())).append("\"");
-                    }
-                }
-                sb.append("]}");
-            }
+        sb.append("{\"booleanTags\": ").append(jsonArray(tags.getSimpleTagNames())).append(", \"multiValueTags\": [");
+        boolean first = true;
+        for (String tagName : tags.getListTagNames()) {
+            if (!first) sb.append(", ");
+            first = false;
+            sb.append("{\"name\": \"").append(ToolJsonUtils.escapeJson(tagName)).append("\", \"values\": ");
+            sb.append(jsonArray(tags.getValues(tagName))).append("}");
         }
         sb.append("]}");
         return sb.toString();
     }
 
-    private String validateTag(String tagName, String tagValue,
-                               AppOptionGroupBean[] boolTags,
-                               HashMap<String, AppOptionGroupBean[]> mvGroups,
-                               String mvPrefix) {
-        // Check if it's a boolean tag
-        if (boolTags != null) {
-            for (AppOptionGroupBean b : boolTags) {
-                if (tagName.equals(b.getValue())) {
-                    if (tagValue != null && !tagValue.trim().isEmpty()) {
-                        return "{\"error\": \"Etikett '" + ToolJsonUtils.escapeJson(tagName)
-                                + "' ist ein einfaches Etikett und akzeptiert keinen Wert (tagValue). tagValue weglassen oder null setzen.\"}";
-                    }
-                    return null;
-                }
-            }
+    private static String jsonArray(List<String> values) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < values.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append("\"").append(ToolJsonUtils.escapeJson(values.get(i))).append("\"");
         }
+        return sb.append("]").toString();
+    }
 
-        // Check if it's a multivalue tag
-        if (mvGroups != null) {
-            String mvKey = mvPrefix + tagName;
-            AppOptionGroupBean[] allowedVals = mvGroups.get(mvKey);
-            if (allowedVals != null) {
-                if (tagValue == null || tagValue.trim().isEmpty()) {
-                    StringBuilder sb = new StringBuilder();
-                    sb.append("{\"error\": \"Etikett '").append(ToolJsonUtils.escapeJson(tagName));
-                    sb.append("' ist ein Mehrwert-Etikett und benötigt einen tagValue.\", \"allowedValues\": [");
-                    for (int i = 0; i < allowedVals.length; i++) {
-                        if (i > 0) sb.append(", ");
-                        sb.append("\"").append(ToolJsonUtils.escapeJson(allowedVals[i].getValue())).append("\"");
-                    }
-                    sb.append("]}");
-                    return sb.toString();
-                }
-                for (AppOptionGroupBean v : allowedVals) {
-                    if (tagValue.trim().equals(v.getValue())) {
-                        return null;
-                    }
-                }
-                // tagValue not in allowed values
-                StringBuilder sb = new StringBuilder();
-                sb.append("{\"error\": \"Wert '").append(ToolJsonUtils.escapeJson(tagValue.trim()));
-                sb.append("' ist nicht erlaubt für Etikett '").append(ToolJsonUtils.escapeJson(tagName));
-                sb.append("'.\", \"allowedValues\": [");
-                for (int i = 0; i < allowedVals.length; i++) {
-                    if (i > 0) sb.append(", ");
-                    sb.append("\"").append(ToolJsonUtils.escapeJson(allowedVals[i].getValue())).append("\"");
-                }
-                sb.append("]}");
-                return sb.toString();
+    private String validateTag(String tagName, String tagValue, ConfiguredTags tags) {
+        boolean hasValue = tagValue != null && !tagValue.trim().isEmpty();
+        if (tags.getSimpleTagNames().contains(tagName)) {
+            if (hasValue) {
+                return "{\"error\": \"Etikett '" + ToolJsonUtils.escapeJson(tagName)
+                        + "' ist ein einfaches Etikett und akzeptiert keinen Wert (tagValue). tagValue weglassen oder null setzen.\"}";
             }
+            return null;
+        }
+        if (tags.getListTagNames().contains(tagName)) {
+            List<String> allowed = tags.getValues(tagName);
+            if (!hasValue) {
+                return "{\"error\": \"Etikett '" + ToolJsonUtils.escapeJson(tagName)
+                        + "' ist ein Mehrwert-Etikett und benötigt einen tagValue.\", \"allowedValues\": " + jsonArray(allowed) + "}";
+            }
+            if (allowed.contains(tagValue.trim())) {
+                return null;
+            }
+            return "{\"error\": \"Wert '" + ToolJsonUtils.escapeJson(tagValue.trim()) + "' ist nicht erlaubt für Etikett '"
+                    + ToolJsonUtils.escapeJson(tagName) + "'.\", \"allowedValues\": " + jsonArray(allowed) + "}";
         }
 
         // Tag name not found at all — return available tags
-        String availableTags = buildTagListJson(boolTags, mvGroups, mvPrefix);
         return "{\"error\": \"Etikett '" + ToolJsonUtils.escapeJson(tagName)
-                + "' existiert nicht.\", \"availableTags\": " + availableTags + "}";
+                + "' existiert nicht.\", \"availableTags\": " + buildTagListJson(tags) + "}";
     }
 
     private String executeSetDocumentTag(JsonObject args) throws Exception {
@@ -6399,11 +6353,9 @@ public class ToolRegistry {
         }
         boolean active = (activeStr == null || !"false".equalsIgnoreCase(activeStr.trim()));
 
-        SystemManagementRemote sys = ToolJsonUtils.getLocator().lookupSystemManagementRemote();
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        ConfiguredTags tags = new ConfiguredTags(ToolJsonUtils.getLocator().lookupTaggingServiceRemote().getTagDefinitions(TagDefinition.ENTITY_DOCUMENT));
 
-        String validationError = validateTag(tagName.trim(), tagValue, boolTags, mvGroups, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        String validationError = validateTag(tagName.trim(), tagValue, tags);
         if (validationError != null) {
             return validationError;
         }
@@ -6450,11 +6402,9 @@ public class ToolRegistry {
         }
         boolean active = (activeStr == null || !"false".equalsIgnoreCase(activeStr.trim()));
 
-        SystemManagementRemote sys = ToolJsonUtils.getLocator().lookupSystemManagementRemote();
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
+        ConfiguredTags tags = new ConfiguredTags(ToolJsonUtils.getLocator().lookupTaggingServiceRemote().getTagDefinitions(TagDefinition.ENTITY_CASE));
 
-        String validationError = validateTag(tagName.trim(), tagValue, boolTags, mvGroups, OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
+        String validationError = validateTag(tagName.trim(), tagValue, tags);
         if (validationError != null) {
             return validationError;
         }
@@ -6488,12 +6438,9 @@ public class ToolRegistry {
     }
 
     private String executeListContactTags(JsonObject args) throws Exception {
-        SystemManagementRemote sys = ToolJsonUtils.getLocator().lookupSystemManagementRemote();
+        ConfiguredTags tags = new ConfiguredTags(ToolJsonUtils.getLocator().lookupTaggingServiceRemote().getTagDefinitions(TagDefinition.ENTITY_ADDRESS));
 
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_ADDRESSTAGS);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX);
-
-        return buildTagListJson(boolTags, mvGroups, OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX);
+        return buildTagListJson(tags);
     }
 
     private String executeSetContactTag(JsonObject args) throws Exception {
@@ -6509,11 +6456,9 @@ public class ToolRegistry {
         }
         boolean active = (activeStr == null || !"false".equalsIgnoreCase(activeStr.trim()));
 
-        SystemManagementRemote sys = ToolJsonUtils.getLocator().lookupSystemManagementRemote();
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_ADDRESSTAGS);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX);
+        ConfiguredTags tags = new ConfiguredTags(ToolJsonUtils.getLocator().lookupTaggingServiceRemote().getTagDefinitions(TagDefinition.ENTITY_ADDRESS));
 
-        String validationError = validateTag(tagName.trim(), tagValue, boolTags, mvGroups, OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX);
+        String validationError = validateTag(tagName.trim(), tagValue, tags);
         if (validationError != null) {
             return validationError;
         }
@@ -7524,15 +7469,13 @@ public class ToolRegistry {
         List<String> tagNames = new ArrayList<>();
         String tagsArg = (String) args.get("tags");
         if (tagsArg != null && !tagsArg.trim().isEmpty()) {
-            SystemManagementRemote sys = locator.lookupSystemManagementRemote();
-            AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
-            HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+            ConfiguredTags tags = new ConfiguredTags(locator.lookupTaggingServiceRemote().getTagDefinitions(TagDefinition.ENTITY_DOCUMENT));
             for (String tagName : tagsArg.split(",")) {
                 tagName = tagName.trim();
                 if (tagName.isEmpty()) {
                     continue;
                 }
-                String validationError = validateTag(tagName, null, boolTags, mvGroups, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+                String validationError = validateTag(tagName, null, tags);
                 if (validationError != null) {
                     return validationError;
                 }
@@ -7807,15 +7750,13 @@ public class ToolRegistry {
             }
             String tagsArg = trimmedArg(args, "tags");
             if (tagsArg != null) {
-                SystemManagementRemote sys = locator.lookupSystemManagementRemote();
-                AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
-                HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+                ConfiguredTags tags = new ConfiguredTags(locator.lookupTaggingServiceRemote().getTagDefinitions(TagDefinition.ENTITY_DOCUMENT));
                 for (String tagName : tagsArg.split(",")) {
                     tagName = tagName.trim();
                     if (tagName.isEmpty()) {
                         continue;
                     }
-                    String validationError = validateTag(tagName, null, boolTags, mvGroups, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+                    String validationError = validateTag(tagName, null, tags);
                     if (validationError != null) {
                         return validationError;
                     }
@@ -8266,15 +8207,13 @@ public class ToolRegistry {
         if (tagsArg == null || tagsArg.trim().isEmpty()) {
             return null;
         }
-        SystemManagementRemote sys = ToolJsonUtils.getLocator().lookupSystemManagementRemote();
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        ConfiguredTags tags = new ConfiguredTags(ToolJsonUtils.getLocator().lookupTaggingServiceRemote().getTagDefinitions(TagDefinition.ENTITY_DOCUMENT));
         for (String tagName : tagsArg.split(",")) {
             tagName = tagName.trim();
             if (tagName.isEmpty()) {
                 continue;
             }
-            String validationError = validateTag(tagName, null, boolTags, mvGroups, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+            String validationError = validateTag(tagName, null, tags);
             if (validationError != null) {
                 return validationError;
             }

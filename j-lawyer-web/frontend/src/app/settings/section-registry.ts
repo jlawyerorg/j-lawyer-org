@@ -11,7 +11,7 @@
 export type SectionKind = 'optionGroup' | 'users' | 'groups' | 'firmProfile'
   | 'invoiceTypes' | 'invoicePools' | 'invoicePositions' | 'financeSettings' | 'partyTypes'
   | 'caseNumbering' | 'folderTemplates' | 'scanSettings' | 'backupSettings'
-  | 'stirlingSettings' | 'beaSettings' | 'multiValueTags' | 'searchIndex' | 'customFields' | 'cardDavSync'
+  | 'stirlingSettings' | 'beaSettings' | 'simpleTags' | 'multiValueTags' | 'searchIndex' | 'customFields' | 'cardDavSync'
   | 'nameTemplates' | 'calendarSetups' | 'calendarEntryTemplates' | 'bankStatementConfigs'
   | 'timesheetTemplates' | 'timesheetSettings'
   | 'assistantServers' | 'assistantPrompts' | 'assistantReplacements'
@@ -30,7 +30,7 @@ export interface SettingsSection {
   kind: SectionKind;
   /** Option-group key for `kind === 'optionGroup'`. */
   optionGroup?: string;
-  /** Entity type ('case' | 'address' | 'document') for `kind === 'multiValueTags'`. */
+  /** Entity type ('case' | 'address' | 'document') for `kind === 'simpleTags'` and `'multiValueTags'`. */
   entityType?: string;
 }
 
@@ -69,14 +69,14 @@ export const GENERAL_SECTIONS: SettingsSection[] = [
   optGroup('nationality', 'settings.section.nationality', G_ADDR, 'address.nationality', 'staatsangehoerigkeit'),
   optGroup('state', 'settings.section.state', G_ADDR, 'address.state', 'bundesland'),
   optGroup('country', 'settings.section.country', G_ADDR, 'address.country', 'land'),
-  optGroup('addressTags', 'settings.section.addressTags', G_ADDR, 'address.tags', 'etikett label'),
+  { id: 'addressTags', titleKey: 'settings.section.addressTags', groupKey: G_ADDR, kind: 'simpleTags', entityType: 'address', keywords: 'etikett label farbe' },
   { id: 'addressMvTags', titleKey: 'settings.section.addressMvTags', groupKey: G_ADDR, kind: 'multiValueTags', entityType: 'address', keywords: 'listenetikett etikett label werteliste mehrwert' },
 
   optGroup('subjectField', 'settings.section.subjectField', G_CASE, 'archiveFile.subjectField', 'sachgebiet'),
-  optGroup('caseTags', 'settings.section.caseTags', G_CASE, 'archiveFile.tags', 'etikett label akte'),
+  { id: 'caseTags', titleKey: 'settings.section.caseTags', groupKey: G_CASE, kind: 'simpleTags', entityType: 'case', keywords: 'etikett label akte farbe' },
   { id: 'caseMvTags', titleKey: 'settings.section.caseMvTags', groupKey: G_CASE, kind: 'multiValueTags', entityType: 'case', keywords: 'listenetikett etikett label werteliste mehrwert akte' },
 
-  optGroup('documentTags', 'settings.section.documentTags', G_DOC, 'document.tags', 'etikett label dokument'),
+  { id: 'documentTags', titleKey: 'settings.section.documentTags', groupKey: G_DOC, kind: 'simpleTags', entityType: 'document', keywords: 'etikett label dokument farbe' },
   { id: 'documentMvTags', titleKey: 'settings.section.documentMvTags', groupKey: G_DOC, kind: 'multiValueTags', entityType: 'document', keywords: 'listenetikett etikett label werteliste mehrwert dokument' },
   optGroup('pdfStamps', 'settings.section.pdfStamps', G_DOC, 'document.pdfstamps', 'stempel'),
 

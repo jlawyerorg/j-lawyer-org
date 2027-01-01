@@ -767,11 +767,11 @@ public class QuickArchiveFileSearchPanel extends javax.swing.JPanel implements T
     }
 
     public void populateTags(List<String> tags) {
-        TagUtils.populateTags(tags, cmdTagFilter, popTagFilter, null, ClientSettings.getInstance().getArchiveFileMvTagDefs(), com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
+        TagUtils.populateTags(tags, cmdTagFilter, popTagFilter, null, ClientSettings.getInstance().getArchiveFileTags());
     }
 
     public void populateDocumentTags(List<String> tags) {
-        TagUtils.populateTags(tags, cmdDocumentTagFilter, popDocumentTagFilter, null, ClientSettings.getInstance().getDocumentMvTagDefs(), com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        TagUtils.populateTags(tags, cmdDocumentTagFilter, popDocumentTagFilter, null, ClientSettings.getInstance().getDocumentTags());
     }
 
     public void clearInputs() {

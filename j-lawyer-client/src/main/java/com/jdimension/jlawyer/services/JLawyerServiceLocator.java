@@ -920,6 +920,15 @@ public class JLawyerServiceLocator {
         }
     }
 
+    public TaggingServiceRemote lookupTaggingServiceRemote() {
+        try {
+            return (TaggingServiceRemote) ic.lookup("ejb:j-lawyer-server/j-lawyer-server-ejb//TaggingService!com.jdimension.jlawyer.services.TaggingServiceRemote");
+        } catch (NamingException ne) {
+            Logger.getLogger(JLawyerServiceLocator.class.getName()).log(Level.SEVERE, "exception caught", ne);
+            throw new RuntimeException(ne);
+        }
+    }
+
     public SystemManagementRemote lookupSystemManagementRemote() {
         try {
             return (SystemManagementRemote) ic.lookup("ejb:j-lawyer-server/j-lawyer-server-ejb//SystemManagement!com.jdimension.jlawyer.services.SystemManagementRemote");

@@ -8,13 +8,14 @@ import {
   normalizeConfig, OpenInvoice, RecentCase, TaggedItem, UserOption,
 } from './desktop.models';
 import { LinkedDocumentDto, toLinkedDocuments } from '../calendar/linked-documents.util';
+import { TagEntityType } from '../shared/tag-definition.models';
+import { TagDefinitionService } from '../shared/tag-definition.service';
 
 const CASES_V7 = `${API_ROOT}/v7/cases`;
 const CASES_V8 = `${API_ROOT}/v8/cases`;
 const CONTACTS_V8 = `${API_ROOT}/v8/contacts`;
 const CALENDAR_V8 = `${API_ROOT}/v8/calendar`;
 const DUEDATE_V6 = `${API_ROOT}/v6/cases/duedate`;
-const CONFIG_V7 = `${API_ROOT}/v7/configuration`;
 const MESSAGES_V7 = `${API_ROOT}/v7/messages`;
 const PROFILE_V8 = `${API_ROOT}/v8/profile`;
 const SECURITY_V6 = `${API_ROOT}/v6/security`;
@@ -32,7 +33,6 @@ interface EventDto {
 }
 interface InvoiceDto { id: string; invoiceNumber: string; status: string; totalGross: number; currency: string; caseId: string; dueDate: string; }
 interface CaseByTagDto { id: string; fileNumber: string; name: string; lawyer: string; assistant: string; tags: string[]; }
-interface OptionDto { id: string; optionGroup: string; value: string; }
 interface DocByTagDto { id: string; caseId: string; name: string; tags: string[]; }
 interface MentionDto { id: string; principal: string; done: boolean; }
 interface MessageDto { id: string; sent: number | string; sender: string; content: string; caseContext: string; caseFileNumber: string; caseName: string; mentions: MentionDto[]; }
@@ -49,6 +49,7 @@ const MESSAGE_WINDOW_DAYS = 30;
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
   private readonly http = inject(HttpClient);
+  private readonly tagDefinitions = inject(TagDefinitionService);
 
   // --- per-user dashboard config (opaque JSON blob, server-persisted) ---
 
@@ -139,16 +140,15 @@ export class DashboardService {
     );
   }
 
-  /** The defined case-tag names (Wertevorrat archiveFile.tags). */
-  caseTags(): Observable<string[]> { return this.optionValues('archiveFile.tags'); }
+  /** The defined simple case tags by name. */
+  caseTags(): Observable<string[]> { return this.tagNames('case'); }
 
-  /** The defined document-tag names (Wertevorrat document.tags). */
-  docTags(): Observable<string[]> { return this.optionValues('document.tags'); }
+  /** The defined simple document tags by name. */
+  docTags(): Observable<string[]> { return this.tagNames('document'); }
 
-  private optionValues(group: string): Observable<string[]> {
-    return this.http.get<OptionDto[]>(`${CONFIG_V7}/optiongroups/${group}`).pipe(
-      map((opts) => (opts ?? []).map((o) => o.value).filter((v): v is string => !!v)),
-      catchError(() => of([])),
+  private tagNames(entityType: TagEntityType): Observable<string[]> {
+    return this.tagDefinitions.configured(entityType).pipe(
+      map((tags) => [...tags.simpleNames].sort((a, b) => a.localeCompare(b))),
     );
   }
 

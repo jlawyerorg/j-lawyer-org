@@ -664,7 +664,6 @@ package com.jdimension.jlawyer.ai.tools;
 
 import org.json.simple.JsonObject;
 import com.jdimension.jlawyer.persistence.AddressBean;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.CalendarSetup;
 import com.jdimension.jlawyer.persistence.DocumentFolderTemplate;
@@ -675,9 +674,9 @@ import com.jdimension.jlawyer.persistence.Invoice;
 import com.jdimension.jlawyer.persistence.InvoicePosition;
 import com.jdimension.jlawyer.persistence.InvoicePool;
 import com.jdimension.jlawyer.persistence.MailboxSetup;
+import com.jdimension.jlawyer.persistence.TagDefinition;
 import com.jdimension.jlawyer.persistence.Timesheet;
 import com.jdimension.jlawyer.persistence.TimesheetPosition;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
 import com.jdimension.jlawyer.services.SystemManagementLocal;
 import java.text.SimpleDateFormat;
@@ -685,9 +684,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import org.jlawyer.data.tree.GenericNode;
 
 /**
@@ -767,11 +764,11 @@ public class GeneralTools implements ServerToolHandler {
             case "letter_heads":
                 return executeListLetterHeads(ctx);
             case "document_tags":
-                return executeListTags(ctx, OptionConstants.OPTIONGROUP_DOCUMENTTAGS, OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+                return executeListTags(ctx, TagDefinition.ENTITY_DOCUMENT);
             case "case_tags":
-                return executeListTags(ctx, OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS, OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
+                return executeListTags(ctx, TagDefinition.ENTITY_CASE);
             case "contact_tags":
-                return executeListTags(ctx, OptionConstants.OPTIONGROUP_ADDRESSTAGS, OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX);
+                return executeListTags(ctx, TagDefinition.ENTITY_ADDRESS);
             default:
                 return ToolJson.error("Unbekanntes kind: " + kind + ". Erlaubt: " + REFERENCE_DATA_KINDS);
         }
@@ -911,6 +908,10 @@ public class GeneralTools implements ServerToolHandler {
         return sb.toString();
     }
 
+    private String executeListTags(ToolContext ctx, String entityType) throws Exception {
+        return TagToolSupport.listJson(ctx.getServices().tagging().getTagDefinitions(entityType));
+    }
+
     private String executeListMailboxes(ToolContext ctx) throws Exception {
         // only the mailboxes the schedule owner has access to
         List<MailboxSetup> mailboxes = ctx.getServices().security().getMailboxesForUser(ctx.getPrincipalId());
@@ -944,53 +945,6 @@ public class GeneralTools implements ServerToolHandler {
                     sb.append(", ");
                 }
                 sb.append("\"").append(ToolJson.escapeJson(heads.get(i))).append("\"");
-            }
-        }
-        sb.append("]}");
-        return sb.toString();
-    }
-
-    private String executeListTags(ToolContext ctx, String boolGroup, String mvPrefix) throws Exception {
-        SystemManagementLocal sys = ctx.getServices().system();
-        AppOptionGroupBean[] boolTags = sys.getOptionGroup(boolGroup);
-        HashMap<String, AppOptionGroupBean[]> mvGroups = sys.getOptionGroupsByPrefix(mvPrefix);
-        return buildTagListJson(boolTags, mvGroups, mvPrefix);
-    }
-
-    private String buildTagListJson(AppOptionGroupBean[] boolTags,
-            HashMap<String, AppOptionGroupBean[]> mvGroups,
-            String mvPrefix) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("{\"booleanTags\": [");
-        if (boolTags != null) {
-            for (int i = 0; i < boolTags.length; i++) {
-                if (i > 0) {
-                    sb.append(", ");
-                }
-                sb.append("\"").append(ToolJson.escapeJson(boolTags[i].getValue())).append("\"");
-            }
-        }
-        sb.append("], \"multiValueTags\": [");
-        if (mvGroups != null) {
-            boolean first = true;
-            for (Map.Entry<String, AppOptionGroupBean[]> entry : mvGroups.entrySet()) {
-                if (!first) {
-                    sb.append(", ");
-                }
-                first = false;
-                String tagName = entry.getKey().substring(mvPrefix.length());
-                sb.append("{\"name\": \"").append(ToolJson.escapeJson(tagName)).append("\"");
-                sb.append(", \"values\": [");
-                AppOptionGroupBean[] vals = entry.getValue();
-                if (vals != null) {
-                    for (int i = 0; i < vals.length; i++) {
-                        if (i > 0) {
-                            sb.append(", ");
-                        }
-                        sb.append("\"").append(ToolJson.escapeJson(vals[i].getValue())).append("\"");
-                    }
-                }
-                sb.append("]}");
             }
         }
         sb.append("]}");

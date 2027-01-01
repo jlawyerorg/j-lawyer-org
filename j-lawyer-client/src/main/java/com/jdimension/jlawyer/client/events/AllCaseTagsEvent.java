@@ -663,10 +663,11 @@
  */
 package com.jdimension.jlawyer.client.events;
 
+import com.jdimension.jlawyer.persistence.TagDefinition;
+import java.util.List;
 import com.jdimension.jlawyer.client.editors.EditorsRegistry;
 import com.jdimension.jlawyer.client.editors.ShowURLDialog;
 import com.jdimension.jlawyer.client.utils.VersionUtils;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import java.awt.Desktop;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
@@ -679,12 +680,12 @@ import javax.swing.ImageIcon;
  */
 public class AllCaseTagsEvent extends Event {
 
-    private AppOptionGroupBean[] tagDtos;
+    private List<TagDefinition> tags;
     
     
-    public AllCaseTagsEvent(AppOptionGroupBean[] tagDtos) {
+    public AllCaseTagsEvent(List<TagDefinition> tags) {
         super(Event.TYPE_ALLCASETAGS);
-        this.tagDtos=tagDtos;
+        this.tags=tags;
         
     }
 
@@ -696,17 +697,17 @@ public class AllCaseTagsEvent extends Event {
     }
 
     /**
-     * @return the tagDtos
+     * @return the tags
      */
-    public AppOptionGroupBean[] getTagDtos() {
-        return tagDtos;
+    public List<TagDefinition> getTags() {
+        return tags;
     }
 
     /**
-     * @param tagDtos the tagDtos to set
+     * @param tags the tags to set
      */
-    public void setTagDtos(AppOptionGroupBean[] tagDtos) {
-        this.tagDtos = tagDtos;
+    public void setTags(List<TagDefinition> tags) {
+        this.tags = tags;
     }
 
 

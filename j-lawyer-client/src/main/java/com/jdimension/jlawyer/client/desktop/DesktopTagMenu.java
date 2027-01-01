@@ -669,7 +669,6 @@ import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.utils.DesktopUtils;
 import com.jdimension.jlawyer.persistence.ArchiveFileTagsBean;
 import com.jdimension.jlawyer.persistence.DocumentTagsBean;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.ui.tagging.TagMenu;
@@ -846,8 +845,8 @@ final class DesktopTagMenu {
         ClientSettings settings = ClientSettings.getInstance();
         boolean document = documentId != null;
         List<TagMenuEntry> entries = document
-                ? TagMenu.buildEntries(settings.getDocumentTagDtos(), settings.getDocumentMvTagDefs(), OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX, active)
-                : TagMenu.buildEntries(settings.getArchiveFileTagDtos(), settings.getArchiveFileMvTagDefs(), OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX, active);
+                ? TagMenu.buildEntries(settings.getDocumentTags(), active)
+                : TagMenu.buildEntries(settings.getArchiveFileTags(), active);
         String shortTitle = title.length() > MAX_TITLE_LENGTH ? title.substring(0, MAX_TITLE_LENGTH) + "..." : title;
 
         TagMenu menu = new TagMenu(shortTitle, entries, active,

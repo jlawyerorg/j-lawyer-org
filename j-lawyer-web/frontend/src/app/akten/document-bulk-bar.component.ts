@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { forkJoin, Observable } from 'rxjs';
 import { IconComponent } from '../shared/icon.component';
+import { TagDefinitionService } from '../shared/tag-definition.service';
 import { CaseDocument } from './case.models';
 import { CasesService } from './cases.service';
 import { FolderOption } from './document-actions.component';
@@ -176,6 +177,7 @@ export class DocumentBulkBarComponent {
   readonly properties = output<void>();
 
   private readonly cases = inject(CasesService);
+  private readonly tagDefinitions = inject(TagDefinitionService);
   private readonly transloco = inject(TranslocoService);
 
   protected readonly none = HIGHLIGHT_NONE;
@@ -202,9 +204,9 @@ export class DocumentBulkBarComponent {
     if (kind === 'date') { this.dateValue.set(''); }
     if (kind === 'label') {
       this.labelValue.set('');
-      this.cases.documentTagDictionary().subscribe((d) => {
-        this.dictionary.set(d);
-        if (d.length && !this.labelValue()) { this.labelValue.set(d[0]); }
+      this.tagDefinitions.configured('document').subscribe((d) => {
+        this.dictionary.set(d.simpleNames);
+        if (d.simpleNames.length && !this.labelValue()) { this.labelValue.set(d.simpleNames[0]); }
       });
     }
     this.dialog.set(kind);

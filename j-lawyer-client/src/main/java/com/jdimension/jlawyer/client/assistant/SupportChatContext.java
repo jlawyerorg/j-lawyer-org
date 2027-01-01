@@ -18,6 +18,9 @@
  */
 package com.jdimension.jlawyer.client.assistant;
 
+import com.jdimension.jlawyer.services.TaggingServiceRemote;
+import com.jdimension.jlawyer.persistence.TagDefinition;
+import com.jdimension.jlawyer.ui.tagging.ConfiguredTags;
 import com.jdimension.jlawyer.ai.AiCapability;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
@@ -30,9 +33,7 @@ import com.jdimension.jlawyer.persistence.PartyTypeBean;
 import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import org.apache.log4j.Logger;
 
 /**
@@ -123,15 +124,11 @@ public class SupportChatContext {
         }
 
         try {
-            Map<String, AppOptionGroupBean[]> groups = locator.lookupSystemManagementRemote().getOptionGroups(Arrays.asList(
-                    OptionConstants.OPTIONGROUP_SUBJECTFIELDS,
-                    OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS,
-                    OptionConstants.OPTIONGROUP_DOCUMENTTAGS,
-                    OptionConstants.OPTIONGROUP_ADDRESSTAGS));
-            appendSection(sections, "Sachgebiete", null, optionValues(groups.get(OptionConstants.OPTIONGROUP_SUBJECTFIELDS)));
-            appendSection(sections, "Etiketten für Akten", null, optionValues(groups.get(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS)));
-            appendSection(sections, "Etiketten für Dokumente", null, optionValues(groups.get(OptionConstants.OPTIONGROUP_DOCUMENTTAGS)));
-            appendSection(sections, "Etiketten für Kontakte", null, optionValues(groups.get(OptionConstants.OPTIONGROUP_ADDRESSTAGS)));
+            appendSection(sections, "Sachgebiete", null, optionValues(locator.lookupSystemManagementRemote().getOptionGroup(OptionConstants.OPTIONGROUP_SUBJECTFIELDS)));
+            TaggingServiceRemote tagging = locator.lookupTaggingServiceRemote();
+            appendSection(sections, "Etiketten für Akten", null, new ConfiguredTags(tagging.getTagDefinitions(TagDefinition.ENTITY_CASE)).getSimpleTagNames());
+            appendSection(sections, "Etiketten für Dokumente", null, new ConfiguredTags(tagging.getTagDefinitions(TagDefinition.ENTITY_DOCUMENT)).getSimpleTagNames());
+            appendSection(sections, "Etiketten für Kontakte", null, new ConfiguredTags(tagging.getTagDefinitions(TagDefinition.ENTITY_ADDRESS)).getSimpleTagNames());
         } catch (Exception ex) {
             log.warn("unable to load subject fields and tags for the support chat context", ex);
         }

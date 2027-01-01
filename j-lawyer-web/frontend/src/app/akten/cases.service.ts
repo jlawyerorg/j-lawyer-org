@@ -7,7 +7,7 @@ import {
   AccountEntry, AccountEntryWrite, CaseDetail, CaseDocument, CaseGroup, CaseHistoryEntry, CaseInvoice, CaseLink, CaseMessage, CaseOverview,
   CasePayment, CaseStatus, CaseTag, CaseTimesheet, CaseUserRef, CaseWrite, ContactRef, DocDateMode, DocFolder,
   DocCorrespondent, DocMessage, DocMetadataPatch, DocMetadataWrite, DocMetaWrite, DocSortKey, DocTag, DocumentNameTemplate, DueDate, HIGHLIGHT_NONE, InvoicePool, InvoicePositionItem, InvoicePositionWrite, InvoiceType, InvoiceWrite,
-  MultiValueTagDef, Party, PartyRelation, PartyTypeOption, PartyUpdate, PartyWrite, PaymentWrite, PositionTemplate,
+  Party, PartyRelation, PartyTypeOption, PartyUpdate, PartyWrite, PaymentWrite, PositionTemplate,
   PositionWrite, RunningPosition, SortDir, TimesheetPosition, TimesheetWrite,
 } from './case.models';
 
@@ -18,7 +18,6 @@ const CASES_V4 = `${API_ROOT}/v4/cases`;
 const CASES_V5 = `${API_ROOT}/v5/cases`;
 const CASES_V6 = `${API_ROOT}/v6/cases`;
 const CASES_V7 = `${API_ROOT}/v7/cases`;
-const DOCTAGS_TEMPLATES_V7 = `${API_ROOT}/v7/configuration/optiongroups/document.tags`;
 const INVOICES_V7 = `${API_ROOT}/v7/invoices`;
 const CASES_V8 = `${API_ROOT}/v8/cases`;
 const TIMESHEETS_V8 = `${API_ROOT}/v8/timesheets`;
@@ -26,7 +25,6 @@ const CONTACTS_V8 = `${API_ROOT}/v8/contacts`;
 const USERS_V6 = `${API_ROOT}/v6/security/users`;
 const GROUPS_V6 = `${API_ROOT}/v6/security/groups`;
 const MESSAGES_V7 = `${API_ROOT}/v7/messages`;
-const TAG_TEMPLATES_V7 = `${API_ROOT}/v7/configuration/optiongroups/archiveFile.tags`;
 const CALENDARS_V4 = `${API_ROOT}/v4/calendars/list`;
 const PARTY_TYPES = `${API_ROOT}/v1/cases/party/types`;
 const PAGE_SIZE = 50;
@@ -129,7 +127,6 @@ interface TimesheetPositionDto {
 }
 interface PositionTemplateDto { id: string; name?: string; description?: string; unitPrice?: number; taxRate?: number; }
 interface TagDto { id: string; name: string; tagValue?: string; }
-interface MultiValueTagDto { tagName?: string; values?: string[]; }
 interface GroupDto { id: string; name: string; abbreviation?: string; }
 interface MessageDto { id: string; sent: number | string; sender: string; content: string; }
 
@@ -600,34 +597,6 @@ export class CasesService {
     );
   }
 
-  private multiValueTags$?: Observable<MultiValueTagDef[]>;
-
-  /** The configured list-tag ("multi-value") definitions for cases (name + value set). Cached. */
-  multiValueTags(): Observable<MultiValueTagDef[]> {
-    this.multiValueTags$ ??= this.http.get<MultiValueTagDto[]>(`${API_ROOT}/v7/configuration/tags/multivalue/case`).pipe(
-      map((rows) => (rows ?? [])
-        .filter((t) => t.tagName)
-        .map((t) => ({ tagName: t.tagName!, values: (t.values ?? []).filter(Boolean) }))),
-      catchError(() => of([])),
-      shareReplay(1),
-    );
-    return this.multiValueTags$;
-  }
-
-  private docMultiValueTags$?: Observable<MultiValueTagDef[]>;
-
-  /** The configured list-tag ("multi-value") definitions for documents (name + value set). Cached. */
-  documentMultiValueTags(): Observable<MultiValueTagDef[]> {
-    this.docMultiValueTags$ ??= this.http.get<MultiValueTagDto[]>(`${API_ROOT}/v7/configuration/tags/multivalue/document`).pipe(
-      map((rows) => (rows ?? [])
-        .filter((t) => t.tagName)
-        .map((t) => ({ tagName: t.tagName!, values: (t.values ?? []).filter(Boolean) }))),
-      catchError(() => of([])),
-      shareReplay(1),
-    );
-    return this.docMultiValueTags$;
-  }
-
   /** Loads the user groups allowed to access the case ("Berechtigungen", GET /v7/cases/{id}/groups); [] on error. */
   allowedGroups(id: string): Observable<CaseGroup[]> {
     return this.http.get<GroupDto[]>(`${CASES_V7}/${id}/groups`).pipe(
@@ -658,18 +627,6 @@ export class CasesService {
       return this.http.put(`${CASES_V7}/${encodeURIComponent(caseId)}/groups`,
         groups.map((g) => ({ id: g.id, name: g.name, abbreviation: g.abbreviation })));
     }).pipe(finalize(() => this.saving.set(false)));
-  }
-
-  private tagTemplates$?: Observable<string[]>;
-
-  /** The configured case-tag templates (GET /v7/configuration/optiongroups/archiveFile.tags). Cached. */
-  tagTemplates(): Observable<string[]> {
-    this.tagTemplates$ ??= this.http.get<{ value?: string }[]>(TAG_TEMPLATES_V7).pipe(
-      map((rows) => (rows ?? []).map((o) => (o.value ?? '').trim()).filter(Boolean)),
-      catchError(() => of([])),
-      shareReplay(1),
-    );
-    return this.tagTemplates$;
   }
 
   /**
@@ -898,18 +855,6 @@ export class CasesService {
   /** Removes a label by its tag id (DELETE /v5/cases/documents/tags/{tagId}). */
   deleteDocumentTag(tagId: string): Observable<unknown> {
     return this.write(this.http.delete(`${CASES_V5}/documents/tags/${encodeURIComponent(tagId)}`));
-  }
-
-  private docTagDict$?: Observable<string[]>;
-
-  /** The configured document-label names ("Etiketten", GET /v7/configuration/optiongroups/document.tags). Cached. */
-  documentTagDictionary(): Observable<string[]> {
-    this.docTagDict$ ??= this.http.get<{ value?: string }[]>(DOCTAGS_TEMPLATES_V7).pipe(
-      map((rows) => (rows ?? []).map((r) => r.value ?? '').filter(Boolean).sort((a, b) => a.localeCompare(b))),
-      catchError(() => of([])),
-      shareReplay(1),
-    );
-    return this.docTagDict$;
   }
 
   /** Creates a document folder within a case (PUT /v3/cases/{caseId}/folders/create). */

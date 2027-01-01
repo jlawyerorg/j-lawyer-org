@@ -663,6 +663,7 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.client.editors.files;
 
+import com.jdimension.jlawyer.ui.tagging.ConfiguredTags;
 import java.util.Map;
 import com.jdimension.jlawyer.services.DocumentMetadata;
 import com.formdev.flatlaf.FlatClientProperties;
@@ -681,7 +682,6 @@ import com.jdimension.jlawyer.client.utils.FileUtils;
 import com.jdimension.jlawyer.client.utils.FrameUtils;
 import com.jdimension.jlawyer.client.utils.StringUtils;
 import com.jdimension.jlawyer.client.utils.ThreadUtils;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
@@ -743,7 +743,6 @@ public class BulkSaveDialog extends javax.swing.JDialog implements NewEventEntry
     protected CaseFolder caseFolder = null;
     protected CaseFolder rootFolder = null;
 
-    private HashMap<String, AppOptionGroupBean[]> docMvTagDefs = null;
     private final java.util.Set<String> caseMvTagNames = new java.util.HashSet<>();
     private final java.util.Set<String> docMvTagNames = new java.util.HashSet<>();
     protected DocumentNameTemplate nameTemplate=null;
@@ -851,27 +850,17 @@ public class BulkSaveDialog extends javax.swing.JDialog implements NewEventEntry
             ClientSettings settings = ClientSettings.getInstance();
 
             String[] lastBulkSaveCaseTags = UserSettings.getInstance().getSettingArray(UserSettings.CONF_BULKSAVE_LASTCASETAGS_PREFIX + this.sourceType, new String[]{""});
-            AppOptionGroupBean[] allCaseTags = settings.getArchiveFileTagDtos();
-            List<String> allCaseTagsAsString = new ArrayList<>();
-            for (AppOptionGroupBean aog : allCaseTags) {
-                allCaseTagsAsString.add(aog.getValue());
-            }
-
-            HashMap<String, AppOptionGroupBean[]> caseMvTagDefs = settings.getArchiveFileMvTagDefs();
-            collectMvTagNames(caseMvTagDefs, com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX, this.caseMvTagNames);
-            this.buildCheckboxPopup(this.cmdCaseTags, this.popCaseTags, allCaseTagsAsString, lastBulkSaveCaseTags, UserSettings.CONF_BULKSAVE_LASTCASETAGS_PREFIX + this.sourceType, this.lblCaseTags, caseMvTagDefs, com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
+            ConfiguredTags caseTags = settings.getArchiveFileTags();
+            this.caseMvTagNames.clear();
+            this.caseMvTagNames.addAll(caseTags.getListTagNames());
+            this.buildCheckboxPopup(this.cmdCaseTags, this.popCaseTags, caseTags, lastBulkSaveCaseTags, UserSettings.CONF_BULKSAVE_LASTCASETAGS_PREFIX + this.sourceType, this.lblCaseTags);
             lblCaseTags.setText(ComponentUtils.getSelectedPopupMenuItemsAsString(this.popCaseTags));
 
             String[] lastBulkSaveDocumentTags = UserSettings.getInstance().getSettingArray(UserSettings.CONF_BULKSAVE_LASTDOCTAGS_PREFIX + this.sourceType, new String[]{""});
-            AppOptionGroupBean[] allDocTags = settings.getDocumentTagDtos();
-            List<String> allDocTagsAsString = new ArrayList<>();
-            for (AppOptionGroupBean aog : allDocTags) {
-                allDocTagsAsString.add(aog.getValue());
-            }
-
-            this.docMvTagDefs = settings.getDocumentMvTagDefs();
-            collectMvTagNames(this.docMvTagDefs, com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX, this.docMvTagNames);
-            this.buildCheckboxPopup(this.cmdCommonTags, this.popCommonDocumentTags, allDocTagsAsString, lastBulkSaveDocumentTags, UserSettings.CONF_BULKSAVE_LASTDOCTAGS_PREFIX + this.sourceType, this.lblCommonTags, this.docMvTagDefs, com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+            ConfiguredTags docTags = settings.getDocumentTags();
+            this.docMvTagNames.clear();
+            this.docMvTagNames.addAll(docTags.getListTagNames());
+            this.buildCheckboxPopup(this.cmdCommonTags, this.popCommonDocumentTags, docTags, lastBulkSaveDocumentTags, UserSettings.CONF_BULKSAVE_LASTDOCTAGS_PREFIX + this.sourceType, this.lblCommonTags);
             lblCommonTags.setText(ComponentUtils.getSelectedPopupMenuItemsAsString(this.popCommonDocumentTags));
 
         } catch (Exception ex) {
@@ -912,30 +901,11 @@ public class BulkSaveDialog extends javax.swing.JDialog implements NewEventEntry
         }
     }
 
-    private void buildCheckboxPopup(JButton button, JPopupMenu popup, List<String> tagsInUse, String[] lastFilterTags, String userSettingsKey, JLabel allValues, HashMap<String, AppOptionGroupBean[]> mvTagDefs, String mvTagPrefix) {
+    private void buildCheckboxPopup(JButton button, JPopupMenu popup, ConfiguredTags tags, String[] lastFilterTags, String userSettingsKey, JLabel allValues) {
 
-        // expand multi-value (list) tags into per-value entries "tagName: value", mixed with the regular tags
-        List<String> expandedTags = new ArrayList<>();
-        final java.util.Set<String> mvTagNames = new java.util.HashSet<>();
-        if (mvTagDefs != null && mvTagPrefix != null) {
-            for (java.util.Map.Entry<String, AppOptionGroupBean[]> entry : mvTagDefs.entrySet()) {
-                String tagName = entry.getKey().substring(mvTagPrefix.length());
-                mvTagNames.add(tagName);
-                if (entry.getValue() != null) {
-                    for (AppOptionGroupBean ogb : entry.getValue()) {
-                        expandedTags.add(tagName + ": " + ogb.getValue());
-                    }
-                }
-            }
-        }
-        if (tagsInUse != null) {
-            for (String t : tagsInUse) {
-                if (!mvTagNames.contains(t) && !expandedTags.contains(t)) {
-                    expandedTags.add(t);
-                }
-            }
-        }
-        StringUtils.sortIgnoreCase(expandedTags);
+        // list tags as one entry per value "tagName: value", mixed with the simple tags
+        List<String> expandedTags = tags.getFilterEntries(tags.getSimpleTagNames());
+        final java.util.Set<String> mvTagNames = tags.getListTagNames();
 
         popup.removeAll();
         boolean hasSelection = false;
@@ -989,18 +959,6 @@ public class BulkSaveDialog extends javax.swing.JDialog implements NewEventEntry
             });
         }
 
-    }
-
-    /**
-     * Collects the list tag names (option group key without prefix) into the target set.
-     */
-    private static void collectMvTagNames(HashMap<String, AppOptionGroupBean[]> defs, String prefix, java.util.Set<String> target) {
-        target.clear();
-        if (defs != null) {
-            for (String groupName : defs.keySet()) {
-                target.add(groupName.substring(prefix.length()));
-            }
-        }
     }
 
     /**
@@ -1597,7 +1555,7 @@ public class BulkSaveDialog extends javax.swing.JDialog implements NewEventEntry
         BulkSaveEntryRow row = new BulkSaveEntryRow(e, this);
         this.rows.put(e, row);
         this.pnlEntries.add(row);
-        e.setDocumentTags(ComponentUtils.getPopupMenuItems(this.popCommonDocumentTags), this.docMvTagDefs, com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        e.setDocumentTags(ComponentUtils.getPopupMenuItems(this.popCommonDocumentTags), this.docMvTagNames);
         e.selectDocumentTags(ComponentUtils.getSelectedPopupMenuItems(this.popCommonDocumentTags));
         e.setCaseFolder(this.rootFolder, caseFolder);
         e.setAllNameTemplates(allNameTemplates);
