@@ -667,7 +667,6 @@ import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.settings.UserSettings;
 import com.jdimension.jlawyer.client.utils.FileChooserUtils;
 import com.jdimension.jlawyer.client.utils.StringUtils;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.BankStatementsCSVConfig;
 import com.jdimension.jlawyer.persistence.Invoice;
 import com.jdimension.jlawyer.persistence.Payment;
@@ -778,10 +777,9 @@ public class ImportBankStatementFrame extends javax.swing.JFrame {
         }
 
         try {
-            AppOptionGroupBean[] allCaseTags = settings.getArchiveFileTagDtos();
-            for (AppOptionGroupBean aog : allCaseTags) {
-                allCaseTagsAsString.add(aog.getValue());
-            }
+            List<String> tagNames = settings.getArchiveFileTags().getSimpleTagNames();
+            StringUtils.sortIgnoreCase(tagNames);
+            allCaseTagsAsString.addAll(tagNames);
         } catch (Exception ex) {
             log.error("Error loading case tags", ex);
         }

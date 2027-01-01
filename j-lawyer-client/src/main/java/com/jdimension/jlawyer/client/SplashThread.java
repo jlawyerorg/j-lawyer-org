@@ -663,6 +663,8 @@
  */
 package com.jdimension.jlawyer.client;
 
+import com.jdimension.jlawyer.services.TaggingServiceRemote;
+import com.jdimension.jlawyer.persistence.TagDefinition;
 import com.inet.jortho.SpellChecker;
 import com.jdimension.jlawyer.client.configuration.BackupConfigurationDialog;
 import com.jdimension.jlawyer.client.configuration.ProfileDialog;
@@ -800,9 +802,9 @@ public class SplashThread implements Runnable {
         AppOptionGroupBean[] dictateSignDtos = null;
         AppOptionGroupBean[] reviewReasonDtos = null;
         AppOptionGroupBean[] subjectFieldDtos = null;
-        AppOptionGroupBean[] afTagDtos = null;
-        AppOptionGroupBean[] adrTagDtos = null;
-        AppOptionGroupBean[] docTagDtos = null;
+        List<TagDefinition> afTags = null;
+        List<TagDefinition> adrTags = null;
+        List<TagDefinition> docTags = null;
         AppOptionGroupBean[] titles = null;
         AppOptionGroupBean[] titlesInAddress = null;
         AppOptionGroupBean[] countries = null;
@@ -821,9 +823,6 @@ public class SplashThread implements Runnable {
         AppUserBean[] allUsers = null;
         List<AppUserBean> loginEnabledUsers=null;
         List<AppUserBean> messagingEnabledUsers=null;
-        HashMap<String, AppOptionGroupBean[]> afMvTagDefs = null;
-        HashMap<String, AppOptionGroupBean[]> docMvTagDefs = null;
-        HashMap<String, AppOptionGroupBean[]> adrMvTagDefs = null;
         try {
             SystemManagementRemote mgmt = locator.lookupSystemManagementRemote();
             ArchiveFileServiceRemote afs = locator.lookupArchiveFileServiceRemote();
@@ -839,9 +838,6 @@ public class SplashThread implements Runnable {
             optionGroupNames.add(OptionConstants.OPTIONGROUP_TIMESHEETINTERVALMINUTES);
             optionGroupNames.add(OptionConstants.OPTIONGROUP_TIMESHEETDESCRIPTIONS);
             optionGroupNames.add(OptionConstants.OPTIONGROUP_SUBJECTFIELDS);
-            optionGroupNames.add(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS);
-            optionGroupNames.add(OptionConstants.OPTIONGROUP_ADDRESSTAGS);
-            optionGroupNames.add(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
             optionGroupNames.add(OptionConstants.OPTIONGROUP_TITLES);
             optionGroupNames.add(OptionConstants.OPTIONGROUP_TITLESINADDRESS);
             optionGroupNames.add(OptionConstants.OPTIONGROUP_COUNTRY);
@@ -861,9 +857,6 @@ public class SplashThread implements Runnable {
             timesheetIntervals = optionGroups.get(OptionConstants.OPTIONGROUP_TIMESHEETINTERVALMINUTES);
             timesheetDescriptions = optionGroups.get(OptionConstants.OPTIONGROUP_TIMESHEETDESCRIPTIONS);
             subjectFieldDtos = optionGroups.get(OptionConstants.OPTIONGROUP_SUBJECTFIELDS);
-            afTagDtos = optionGroups.get(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS);
-            adrTagDtos = optionGroups.get(OptionConstants.OPTIONGROUP_ADDRESSTAGS);
-            docTagDtos = optionGroups.get(OptionConstants.OPTIONGROUP_DOCUMENTTAGS);
             titles = optionGroups.get(OptionConstants.OPTIONGROUP_TITLES);
             titlesInAddress = optionGroups.get(OptionConstants.OPTIONGROUP_TITLESINADDRESS);
             countries = optionGroups.get(OptionConstants.OPTIONGROUP_COUNTRY);
@@ -875,9 +868,10 @@ public class SplashThread implements Runnable {
             professions = optionGroups.get(OptionConstants.OPTIONGROUP_PROFESSION);
             roles = optionGroups.get(OptionConstants.OPTIONGROUP_ROLE);
 
-            afMvTagDefs = mgmt.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX);
-            docMvTagDefs = mgmt.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
-            adrMvTagDefs = mgmt.getOptionGroupsByPrefix(OptionConstants.OPTIONGROUP_ADDRESSTAGS_MV_PREFIX);
+            TaggingServiceRemote tagging = locator.lookupTaggingServiceRemote();
+            afTags = tagging.getTagDefinitions(TagDefinition.ENTITY_CASE);
+            docTags = tagging.getTagDefinitions(TagDefinition.ENTITY_DOCUMENT);
+            adrTags = tagging.getTagDefinitions(TagDefinition.ENTITY_ADDRESS);
 
             this.updateProgress(false, 15+this.numberOfMods, 4, "");
             updateStatus(java.util.ResourceBundle.getBundle("com/jdimension/jlawyer/client/SplashThread").getString("status.option.5"), true);
@@ -916,12 +910,9 @@ public class SplashThread implements Runnable {
         settings.setSalutationDtos(salutationDtos);
         settings.setDictateSignDtos(dictateSignDtos);
         settings.setSubjectFieldDtos(subjectFieldDtos);
-        settings.setArchiveFileTagDtos(afTagDtos);
-        settings.setAddressTagDtos(adrTagDtos);
-        settings.setDocumentTagDtos(docTagDtos);
-        settings.setArchiveFileMvTagDefs(afMvTagDefs);
-        settings.setDocumentMvTagDefs(docMvTagDefs);
-        settings.setAddressMvTagDefs(adrMvTagDefs);
+        settings.setArchiveFileTags(afTags);
+        settings.setAddressTags(adrTags);
+        settings.setDocumentTags(docTags);
         settings.setTimesheetIntervals(timesheetIntervals);
         settings.setTimesheetDescriptions(timesheetDescriptions);
         UserSettings.getInstance().setLawyerUsers(lawyerUsers);

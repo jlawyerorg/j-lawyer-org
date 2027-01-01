@@ -663,6 +663,8 @@
  */
 package com.jdimension.jlawyer.client.editors.files;
 
+import java.util.Set;
+import com.jdimension.jlawyer.ui.tagging.ConfiguredTags;
 import com.iradraconis.shrinkify.ShrinkifyGui;
 import java.util.concurrent.CompletableFuture;
 import com.jdimension.jlawyer.ai.AiCapability;
@@ -774,7 +776,6 @@ import com.jdimension.jlawyer.ui.tagging.ArchiveFileTagActionListener;
 import com.jdimension.jlawyer.ui.tagging.DocumentTagActionListener;
 import com.jdimension.jlawyer.ui.tagging.TagSelectedAction;
 import com.jdimension.jlawyer.server.constants.ArchiveFileConstants;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.ui.tagging.LinkedCaseChip;
 import com.jdimension.jlawyer.ui.tagging.MultiValueTag;
 import com.jdimension.jlawyer.ui.tagging.TagToggleButton;
@@ -1653,69 +1654,50 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                 Collection<DocumentTagsBean> tags = remote.getDocumentTags(selectedDoc.getId());
 
                 ArrayList<String> activeTags = new ArrayList<>();
-                ArrayList<String> sortedTags = new ArrayList<>();
                 HashMap<String, Date> tagDates = new HashMap<>();
                 HashMap<String, String> activeTagValues = new HashMap<>();
                 for (Object t : tags) {
                     DocumentTagsBean tag = (DocumentTagsBean) t;
                     activeTags.add(tag.getTagName());
-                    sortedTags.add(tag.getTagName());
                     tagDates.put(tag.getTagName(), tag.getDateSet());
                     if (tag.getTagValue() != null) {
                         activeTagValues.put(tag.getTagName(), tag.getTagValue());
                     }
                 }
 
-                AppOptionGroupBean[] tagOptions = settings.getDocumentTagDtos();
-                for (AppOptionGroupBean aog : tagOptions) {
+                ConfiguredTags configuredTags = settings.getDocumentTags();
 
-                    if (!sortedTags.contains(aog.getValue())) {
-                        sortedTags.add(aog.getValue());
+                // list tags first
+                for (String mvTagName : configuredTags.getListTagNames()) {
+                    MultiValueTag mvTag = configuredTags.createListTag(mvTagName);
+                    if (activeTagValues.containsKey(mvTagName)) {
+                        mvTag.setSelectedValue(activeTagValues.get(mvTagName));
                     }
-                }
-
-                StringUtils.sortIgnoreCase(sortedTags);
-
-                // collect multi-value tag names
-                HashMap<String, AppOptionGroupBean[]> mvTagDefs = settings.getDocumentMvTagDefs();
-                ArrayList<String> mvTagNames = getDocumentMvTagNames(mvTagDefs);
-
-                // add multi-value document tags first
-                if (mvTagDefs != null) {
-                    for (String mvTagName : mvTagNames) {
-                        MultiValueTag mvTag = new MultiValueTag(mvTagName, getDocumentMvTagValues(mvTagDefs, mvTagName));
-                        if (activeTagValues.containsKey(mvTagName)) {
-                            mvTag.setSelectedValue(activeTagValues.get(mvTagName));
-                        }
-                        mvTag.setEnabled(!this.readOnly);
-                        final String docId = selectedDoc.getId();
-                        final ArchiveFilePanel panel = this;
-                        mvTag.addValueChangeListener(e -> {
-                            try {
-                                if (docId == null) {
-                                    return;
-                                }
-                                DocumentTagsBean tagBean = new DocumentTagsBean();
-                                tagBean.setTagName(mvTag.getTagName());
-                                String selectedValue = mvTag.getSelectedValue();
-                                tagBean.setTagValue(selectedValue);
-                                boolean active = selectedValue != null;
-                                remote.setDocumentTag(docId, tagBean, active);
-                                panel.updateDocumentTagsOverview();
-                            } catch (Exception ex) {
-                                log.error("Error setting multi-value document tag", ex);
+                    mvTag.setEnabled(!this.readOnly);
+                    final String docId = selectedDoc.getId();
+                    final ArchiveFilePanel panel = this;
+                    mvTag.addValueChangeListener(e -> {
+                        try {
+                            if (docId == null) {
+                                return;
                             }
-                        });
-                        target.add(mvTag);
-                    }
+                            DocumentTagsBean tagBean = new DocumentTagsBean();
+                            tagBean.setTagName(mvTag.getTagName());
+                            String selectedValue = mvTag.getSelectedValue();
+                            tagBean.setTagValue(selectedValue);
+                            boolean active = selectedValue != null;
+                            remote.setDocumentTag(docId, tagBean, active);
+                            panel.updateDocumentTagsOverview();
+                        } catch (Exception ex) {
+                            log.error("Error setting multi-value document tag", ex);
+                        }
+                    });
+                    target.add(mvTag);
                 }
 
-                // add boolean tags
-                for (String tagString : sortedTags) {
-                    if (mvTagNames.contains(tagString)) {
-                        continue;
-                    }
-                    TagToggleButton tb = new TagToggleButton(tagString, tagDates.get(tagString));
+                // then simple tags
+                for (String tagString : configuredTags.getSimpleTagNames(activeTags)) {
+                    TagToggleButton tb = configuredTags.createSimpleTag(tagString, tagDates.get(tagString));
                     if (activeTags.contains(tagString)) {
                         tb.setSelected(true);
                     } else {
@@ -1743,19 +1725,9 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     selectedDocIds.add(d.getId());
                 }
 
-                // Alle potenziellen Tags aus Optionen
-                ArrayList<String> allTags = new ArrayList<>();
-                AppOptionGroupBean[] tagOptions = settings.getDocumentTagDtos();
-                for (AppOptionGroupBean aog : tagOptions) {
-                    if (!allTags.contains(aog.getValue())) {
-                        allTags.add(aog.getValue());
-                    }
-                }
-
+                ConfiguredTags configuredTags = settings.getDocumentTags();
                 // Listen-Etiketten: werden als Auswahlliste dargestellt, nicht als Umschalter
-                HashMap<String, AppOptionGroupBean[]> mvTagDefs = settings.getDocumentMvTagDefs();
-                ArrayList<String> mvTagNames = getDocumentMvTagNames(mvTagDefs);
-                allTags.removeAll(mvTagNames);
+                Set<String> mvTagNames = configuredTags.getListTagNames();
                 // Listen-Etikett -> Dokument-ID -> Wert
                 Map<String, Map<String, String>> mvValuesByTag = new java.util.HashMap<>();
                 // Listen-Etikett -> Wert -> Dokumentnamen (für Tooltip)
@@ -1788,10 +1760,6 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                                 // Listen-Etikett ohne Wert - kein einfaches Etikett
                                 continue;
                             }
-                            // zur Gesamtliste hinzufügen, falls noch nicht enthalten
-                            if (!allTags.contains(tagName)) {
-                                allTags.add(tagName);
-                            }
                             tagUsageCount.put(tagName, tagUsageCount.getOrDefault(tagName, 0) + 1);
                             // Dokumentnamen für Tooltip sammeln
                             ArrayList<String> docList = tagToDocNames.get(tagName);
@@ -1807,49 +1775,45 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                     JOptionPane.showMessageDialog(this, "Fehler beim Laden der Dokumentetiketten: " + t.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
                 }
 
-                StringUtils.sortIgnoreCase(allTags);
-
                 int selectionSize = selectedDocs.size();
 
                 // Listen-Etiketten zuerst, wie bei der Einzelauswahl
-                if (mvTagDefs != null) {
-                    for (String mvTagName : mvTagNames) {
-                        MultiValueTag mvTag = new MultiValueTag(mvTagName, getDocumentMvTagValues(mvTagDefs, mvTagName));
-                        Map<String, String> docValues = mvValuesByTag.getOrDefault(mvTagName, new java.util.HashMap<>());
-                        java.util.HashSet<String> distinctValues = new java.util.HashSet<>(docValues.values());
-                        if (docValues.size() == selectionSize && distinctValues.size() == 1) {
-                            // alle haben denselben Wert
-                            mvTag.setSelectedValue(distinctValues.iterator().next());
-                            mvTag.setToolTipText("gleicher Wert in allen ausgewählten Dokumenten");
-                        } else if (docValues.isEmpty()) {
-                            mvTag.setSelectedValue(null);
-                            mvTag.setToolTipText("nicht vergeben in der Auswahl");
-                        } else {
-                            mvTag.setMixedState(buildMixedMvTagTooltip(mvDocNamesByTag.get(mvTagName), docValues.size(), selectionSize));
-                        }
-                        mvTag.setEnabled(!this.readOnly);
-                        mvTag.addValueChangeListener(e -> {
-                            if (mvTag.isMixedSelected()) {
-                                return;
-                            }
-                            String selectedValue = mvTag.getSelectedValue();
-                            DocumentTagsBean tagBean = new DocumentTagsBean();
-                            tagBean.setTagName(mvTag.getTagName());
-                            tagBean.setTagValue(selectedValue);
-                            try {
-                                remote.setDocumentTags(selectedDocIds, tagBean, selectedValue != null);
-                                this.updateDocumentTagsOverview();
-                            } catch (Throwable ex) {
-                                log.error("Error setting multi-value tag '" + mvTag.getTagName() + "' for multiple documents", ex);
-                                JOptionPane.showMessageDialog(this, "Fehler beim Setzen des Dokumentetiketts: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-                            }
-                        });
-                        target.add(mvTag);
+                for (String mvTagName : mvTagNames) {
+                    MultiValueTag mvTag = configuredTags.createListTag(mvTagName);
+                    Map<String, String> docValues = mvValuesByTag.getOrDefault(mvTagName, new java.util.HashMap<>());
+                    java.util.HashSet<String> distinctValues = new java.util.HashSet<>(docValues.values());
+                    if (docValues.size() == selectionSize && distinctValues.size() == 1) {
+                        // alle haben denselben Wert
+                        mvTag.setSelectedValue(distinctValues.iterator().next());
+                        mvTag.setToolTipText("gleicher Wert in allen ausgewählten Dokumenten");
+                    } else if (docValues.isEmpty()) {
+                        mvTag.setSelectedValue(null);
+                        mvTag.setToolTipText("nicht vergeben in der Auswahl");
+                    } else {
+                        mvTag.setMixedState(buildMixedMvTagTooltip(mvDocNamesByTag.get(mvTagName), docValues.size(), selectionSize));
                     }
+                    mvTag.setEnabled(!this.readOnly);
+                    mvTag.addValueChangeListener(e -> {
+                        if (mvTag.isMixedSelected()) {
+                            return;
+                        }
+                        String selectedValue = mvTag.getSelectedValue();
+                        DocumentTagsBean tagBean = new DocumentTagsBean();
+                        tagBean.setTagName(mvTag.getTagName());
+                        tagBean.setTagValue(selectedValue);
+                        try {
+                            remote.setDocumentTags(selectedDocIds, tagBean, selectedValue != null);
+                            this.updateDocumentTagsOverview();
+                        } catch (Throwable ex) {
+                            log.error("Error setting multi-value tag '" + mvTag.getTagName() + "' for multiple documents", ex);
+                            JOptionPane.showMessageDialog(this, "Fehler beim Setzen des Dokumentetiketts: " + ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+                        }
+                    });
+                    target.add(mvTag);
                 }
 
-                for (String tagString : allTags) {
-                    TagToggleButton tb = new TagToggleButton(tagString, null);
+                for (String tagString : configuredTags.getSimpleTagNames(tagUsageCount.keySet())) {
+                    TagToggleButton tb = configuredTags.createSimpleTag(tagString, null);
                     Integer usedIn = tagUsageCount.getOrDefault(tagString, 0);
                     boolean allHave = usedIn == selectionSize;
                     boolean noneHave = usedIn == 0;
@@ -1861,7 +1825,9 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
                         // gemischter Zustand: kursiv und Fett + Tooltip
                         try {
                             tb.setFont(tb.getFont().deriveFont(java.awt.Font.BOLD | java.awt.Font.ITALIC));
-                            tb.setForeground(DefaultColorTheme.COLOR_LOGO_GREEN);
+                            if (!tb.hasTagColor()) {
+                                tb.setForeground(DefaultColorTheme.COLOR_LOGO_GREEN);
+                            }
                         } catch (Throwable t) {
                             // falls Font nicht gesetzt werden kann: ignorieren, aber loggen
                             log.warn("Could not set mixed-state bold/italic font", t);
@@ -1919,38 +1885,6 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
     }
 
     /**
-     * @param mvTagDefs the multi-value document tag definitions, may be null
-     * @return the names of the multi-value document tags, sorted ignoring case
-     */
-    private static ArrayList<String> getDocumentMvTagNames(HashMap<String, AppOptionGroupBean[]> mvTagDefs) {
-        ArrayList<String> mvTagNames = new ArrayList<>();
-        if (mvTagDefs != null) {
-            for (String groupName : mvTagDefs.keySet()) {
-                mvTagNames.add(groupName.substring(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX.length()));
-            }
-        }
-        StringUtils.sortIgnoreCase(mvTagNames);
-        return mvTagNames;
-    }
-
-    /**
-     * @param mvTagDefs the multi-value document tag definitions
-     * @param mvTagName name of the multi-value tag
-     * @return the allowed values of the tag, sorted ignoring case
-     */
-    private static String[] getDocumentMvTagValues(HashMap<String, AppOptionGroupBean[]> mvTagDefs, String mvTagName) {
-        AppOptionGroupBean[] values = mvTagDefs.get(OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX + mvTagName);
-        String[] valueStrings = new String[values != null ? values.length : 0];
-        if (values != null) {
-            for (int i = 0; i < values.length; i++) {
-                valueStrings[i] = values[i].getValue();
-            }
-            java.util.Arrays.sort(valueStrings, String.CASE_INSENSITIVE_ORDER);
-        }
-        return valueStrings;
-    }
-
-    /**
      * Maps an entry of {@code getDocumentTagsForCase} to its multi-value tag. Multi-value tags
      * are returned as "name: value", boolean tags just as "name".
      *
@@ -1958,7 +1892,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
      * @param mvTagNames names of all multi-value tags
      * @return the multi-value tag name, or null if the entry is a boolean tag
      */
-    private static String getMvTagNameForEntry(String entry, List<String> mvTagNames) {
+    private static String getMvTagNameForEntry(String entry, java.util.Collection<String> mvTagNames) {
         if (entry == null) {
             return null;
         }
@@ -3073,7 +3007,7 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
             txtSearchDocumentNamesKeyReleased(null);
         };
 
-        TagUtils.populateTags(ClientSettings.getInstance().getDocumentTagsInUse(), this.cmdDocumentTagFilter, this.popDocumentTagFilter, tagAction, ClientSettings.getInstance().getDocumentMvTagDefs(), com.jdimension.jlawyer.server.constants.OptionConstants.OPTIONGROUP_DOCUMENTTAGS_MV_PREFIX);
+        TagUtils.populateTags(ClientSettings.getInstance().getDocumentTagsInUse(), this.cmdDocumentTagFilter, this.popDocumentTagFilter, tagAction, ClientSettings.getInstance().getDocumentTags());
         log.info("[AKTE-LOAD] setArchiveFileDTO ENDE: ArchiveFileDetailLoadAction gestartet");
 
     }
@@ -3277,17 +3211,9 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         this.togCaseSync.setEnabled(false);
 
         this.tagPanel.removeAll();
-        ArrayList<String> sortedTags = new ArrayList<>();
-        AppOptionGroupBean[] tagOptions = ClientSettings.getInstance().getArchiveFileTagDtos();
-        for (AppOptionGroupBean aog : tagOptions) {
-            if (!sortedTags.contains(aog.getValue())) {
-                sortedTags.add(aog.getValue());
-            }
-        }
-        StringUtils.sortIgnoreCase(sortedTags);
-
-        for (String tagString : sortedTags) {
-            TagToggleButton tb = new TagToggleButton(tagString, null);
+        ConfiguredTags configuredTags = ClientSettings.getInstance().getArchiveFileTags();
+        for (String tagString : configuredTags.getSimpleTagNames()) {
+            TagToggleButton tb = configuredTags.createSimpleTag(tagString, null);
             tb.setSelected(false);
             tb.setEnabled(!this.readOnly);
             tb.addActionListener(new ArchiveFileTagActionListener(null, null, this));
@@ -3297,17 +3223,9 @@ public class ArchiveFilePanel extends javax.swing.JPanel implements ThemeableEdi
         ThreadUtils.repaintComponent(tagPanel);
 
         this.documentTagPanel.removeAll();
-        ArrayList<String> sortedDocumentTags = new ArrayList<>();
-        AppOptionGroupBean[] documentTagOptions = ClientSettings.getInstance().getDocumentTagDtos();
-        for (AppOptionGroupBean aog : documentTagOptions) {
-            if (!sortedDocumentTags.contains(aog.getValue())) {
-                sortedDocumentTags.add(aog.getValue());
-            }
-        }
-        StringUtils.sortIgnoreCase(sortedDocumentTags);
-
-        for (String tagString : sortedDocumentTags) {
-            TagToggleButton tb = new TagToggleButton(tagString, null);
+        ConfiguredTags configuredDocumentTags = ClientSettings.getInstance().getDocumentTags();
+        for (String tagString : configuredDocumentTags.getSimpleTagNames()) {
+            TagToggleButton tb = configuredDocumentTags.createSimpleTag(tagString, null);
             tb.setSelected(false);
             tb.setEnabled(!this.readOnly);
             tb.addActionListener(new ArchiveFileTagActionListener(null, null, this));

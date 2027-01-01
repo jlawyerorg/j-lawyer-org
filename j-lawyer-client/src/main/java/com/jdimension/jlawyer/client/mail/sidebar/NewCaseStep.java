@@ -663,6 +663,7 @@
  */
 package com.jdimension.jlawyer.client.mail.sidebar;
 
+import com.jdimension.jlawyer.ui.tagging.ConfiguredTags;
 import com.jdimension.jlawyer.client.configuration.GroupMembershipsTableModel;
 import com.jdimension.jlawyer.client.configuration.UserListCellRenderer;
 import com.jdimension.jlawyer.client.editors.files.OptionsComboBoxModel;
@@ -675,7 +676,6 @@ import com.jdimension.jlawyer.client.wizard.*;
 import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.AppUserBean;
 import com.jdimension.jlawyer.persistence.Group;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
 import com.jdimension.jlawyer.ui.tagging.MultiValueTag;
 import com.jdimension.jlawyer.ui.tagging.TagToggleButton;
@@ -771,49 +771,17 @@ public class NewCaseStep extends javax.swing.JPanel implements WizardStepInterfa
         this.tagPanel.setLayout(new WrapLayout());
 
         this.tagPanel.removeAll();
-        ArrayList<String> sortedTags = new ArrayList<>();
-        AppOptionGroupBean[] tagOptions = ClientSettings.getInstance().getArchiveFileTagDtos();
-        for (AppOptionGroupBean aog : tagOptions) {
-            if (!sortedTags.contains(aog.getValue())) {
-                sortedTags.add(aog.getValue());
-            }
-        }
-        StringUtils.sortIgnoreCase(sortedTags);
+        ConfiguredTags configuredTags = ClientSettings.getInstance().getArchiveFileTags();
 
-        // collect multi-value tag names to exclude from boolean rendering
-        HashMap<String, AppOptionGroupBean[]> mvTagDefs = ClientSettings.getInstance().getArchiveFileMvTagDefs();
-        ArrayList<String> mvTagNames = new ArrayList<>();
-        if (mvTagDefs != null) {
-            for (String groupName : mvTagDefs.keySet()) {
-                String tagName = groupName.substring(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX.length());
-                mvTagNames.add(tagName);
-            }
+        // list tags first
+        for (String mvTagName : configuredTags.getListTagNames()) {
+            MultiValueTag mvTag = configuredTags.createListTag(mvTagName);
+            ThreadUtils.addComponent(tagPanel, mvTag);
         }
 
-        // add multi-value tags first
-        if (mvTagDefs != null) {
-            ArrayList<String> mvTagNamesSorted = new ArrayList<>(mvTagNames);
-            StringUtils.sortIgnoreCase(mvTagNamesSorted);
-            for (String mvTagName : mvTagNamesSorted) {
-                AppOptionGroupBean[] values = mvTagDefs.get(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS_MV_PREFIX + mvTagName);
-                String[] valueStrings = new String[values != null ? values.length : 0];
-                if (values != null) {
-                    for (int vi = 0; vi < values.length; vi++) {
-                        valueStrings[vi] = values[vi].getValue();
-                    }
-                    java.util.Arrays.sort(valueStrings, String.CASE_INSENSITIVE_ORDER);
-                }
-                MultiValueTag mvTag = new MultiValueTag(mvTagName, valueStrings);
-                ThreadUtils.addComponent(tagPanel, mvTag);
-            }
-        }
-
-        // add boolean tags
-        for (String tagString : sortedTags) {
-            if (mvTagNames.contains(tagString)) {
-                continue;
-            }
-            TagToggleButton tb = new TagToggleButton(tagString, null);
+        // then simple tags
+        for (String tagString : configuredTags.getSimpleTagNames()) {
+            TagToggleButton tb = configuredTags.createSimpleTag(tagString, null);
             tb.setSelected(false);
             //tb.addActionListener(new ArchiveFileTagActionListener(null, null, this));
             ThreadUtils.addComponent(tagPanel, tb);

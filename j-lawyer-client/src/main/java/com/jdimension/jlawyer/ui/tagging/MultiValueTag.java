@@ -668,6 +668,8 @@ import com.formdev.flatlaf.ui.FlatLineBorder;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Insets;
+import java.util.HashMap;
+import java.util.Map;
 import themes.colors.DefaultColorTheme;
 
 /**
@@ -684,6 +686,7 @@ public class MultiValueTag extends javax.swing.JPanel {
 
     private String tagName;
     private boolean mixed = false;
+    private Map<String, Color> valueColors = new HashMap<>();
 
     /**
      * Creates new form MultiValueTag
@@ -761,12 +764,15 @@ public class MultiValueTag extends javax.swing.JPanel {
             jLabel1.setForeground(DefaultColorTheme.COLOR_DARK_GREY);
             jComboBox1.setForeground(DefaultColorTheme.COLOR_DARK_GREY);
         } else {
-            setBackground(DefaultColorTheme.COLOR_LOGO_BLUE);
-            jComboBox1.setBackground(DefaultColorTheme.COLOR_LOGO_BLUE);
-            jComboBox1.putClientProperty(FlatClientProperties.STYLE, "buttonBackground: #0000; buttonArrowColor: #ffffff");
+            Color valueColor = this.valueColors.get(String.valueOf(selected));
+            Color background = valueColor == null ? DefaultColorTheme.COLOR_LOGO_BLUE : valueColor;
+            Color text = valueColor == null ? Color.WHITE : TagColors.textOn(valueColor);
+            setBackground(background);
+            jComboBox1.setBackground(background);
+            jComboBox1.putClientProperty(FlatClientProperties.STYLE, "buttonBackground: #0000; buttonArrowColor: " + String.format("#%06x", text.getRGB() & 0xFFFFFF));
             jLabel1.setFont(jLabel1.getFont().deriveFont(Font.BOLD));
-            jLabel1.setForeground(Color.WHITE);
-            jComboBox1.setForeground(Color.WHITE);
+            jLabel1.setForeground(text);
+            jComboBox1.setForeground(text);
         }
     }
 
@@ -860,6 +866,19 @@ public class MultiValueTag extends javax.swing.JPanel {
         return this.mixed && MIXED_CAPTION.equals(this.jComboBox1.getSelectedItem());
     }
 
+    /**
+     * @param valueColors colors by value, values without an entry use the default color
+     */
+    public void setValueColors(Map<String, Color> valueColors) {
+        this.valueColors = valueColors;
+        if (this.isEnabled()) {
+            applyValueStyle();
+        }
+    }
+
+    Color getTextColor() {
+        return this.jLabel1.getForeground();
+    }
 
     public String getTagName() {
         return tagName;

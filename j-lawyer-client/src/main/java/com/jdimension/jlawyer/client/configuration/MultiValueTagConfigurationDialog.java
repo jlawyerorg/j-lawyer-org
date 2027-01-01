@@ -663,598 +663,230 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.client.configuration;
 
-import com.jdimension.jlawyer.client.settings.ClientSettings;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
-import com.jdimension.jlawyer.services.AddressServiceRemote;
-import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
-import com.jdimension.jlawyer.services.JLawyerServiceLocator;
-import com.jdimension.jlawyer.services.SystemManagementRemote;
-import java.awt.event.InputEvent;
-import java.awt.event.KeyEvent;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
+import com.jdimension.jlawyer.persistence.TagDefinition;
+import com.jdimension.jlawyer.persistence.TagDefinitionValue;
+import com.jdimension.jlawyer.ui.tagging.TagColors;
+import java.util.Objects;
 import javax.swing.DefaultListModel;
+import javax.swing.ImageIcon;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
-import javax.swing.event.ListSelectionEvent;
-import javax.swing.event.ListSelectionListener;
-import org.apache.log4j.Logger;
+import javax.swing.ListSelectionModel;
 
 /**
+ * Configuration of the list tags of cases, documents or contacts: name and sort value, and their
+ * values with an optional color.
  *
  * @author jens
  */
 public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
 
-    public static final String ENTITY_TYPE_CASE = "case";
-    public static final String ENTITY_TYPE_DOCUMENT = "document";
-    public static final String ENTITY_TYPE_ADDRESS = "address";
-
-    private static final Logger log = Logger.getLogger(MultiValueTagConfigurationDialog.class.getName());
-
-    private String optionGroupPrefix;
-    private String entityTypeLabel;
-    private String entityType;
-    private String booleanTagsOptionGroup;
-
-    private JPopupMenu popTagNames;
-    private JMenuItem mnuRenameTag;
-    private JMenuItem mnuDeleteTag;
-
-    private JPopupMenu popValues;
-    private JMenuItem mnuRenameValue;
-    private JMenuItem mnuDeleteValue;
+    private final TagConfigurationSupport support;
+    private final String entityType;
+    private final String entityTypeLabel;
+    private final JMenuItem mnuValueColor = new JMenuItem("Farbe");
 
     /**
      * Creates new form MultiValueTagConfigurationDialog
+     *
+     * @param parent
+     * @param modal
+     * @param entityType one of the entity types in TagDefinition
+     * @param entityTypeLabel name of the entity type as the first part of a compound
      */
-    public MultiValueTagConfigurationDialog(java.awt.Frame parent, boolean modal, String optionGroupPrefix, String entityTypeLabel) {
+    public MultiValueTagConfigurationDialog(java.awt.Frame parent, boolean modal, String entityType, String entityTypeLabel) {
         super(parent, modal);
-        this.optionGroupPrefix = optionGroupPrefix;
+        this.entityType = entityType;
         this.entityTypeLabel = entityTypeLabel;
+        this.support = new TagConfigurationSupport(this, entityType);
         initComponents();
-
-        // determine entity type and boolean tags option group from prefix
-        if (optionGroupPrefix != null) {
-            if (optionGroupPrefix.startsWith("archiveFile.")) {
-                this.entityType = ENTITY_TYPE_CASE;
-                this.booleanTagsOptionGroup = "archiveFile.tags";
-            } else if (optionGroupPrefix.startsWith("document.")) {
-                this.entityType = ENTITY_TYPE_DOCUMENT;
-                this.booleanTagsOptionGroup = "document.tags";
-            } else if (optionGroupPrefix.startsWith("address.")) {
-                this.entityType = ENTITY_TYPE_ADDRESS;
-                this.booleanTagsOptionGroup = "address.tags";
-            }
-        }
 
         this.setTitle(entityTypeLabel + "-Listenetiketten bearbeiten");
         this.jLabel1.setText(entityTypeLabel + "-Listenetiketten");
+        this.lstTagNames.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        this.lstTagNames.setCellRenderer(new TagConfigurationSupport.Renderer());
+        this.lstValues.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        this.lstValues.setCellRenderer(new TagConfigurationSupport.Renderer());
 
-        // set up tag names list
-        this.lstTagNames.setModel(new DefaultListModel<String>());
-        this.lstValues.setModel(new DefaultListModel<String>());
-
-        // disable right side initially
-        enableValueControls(false);
-
-        // context menu for tag names
-        popTagNames = new JPopupMenu();
-        mnuRenameTag = new JMenuItem("Umbenennen");
-        mnuRenameTag.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/edit.png")));
-        mnuRenameTag.addActionListener(e -> renameTagAction());
+        JMenuItem mnuRenameTag = new JMenuItem("Umbenennen", new ImageIcon(getClass().getResource("/icons/edit.png")));
+        mnuRenameTag.addActionListener(e -> this.renameTag());
+        JMenuItem mnuSortValue = new JMenuItem("Sortierwert");
+        mnuSortValue.addActionListener(e -> this.changeSortValue());
+        JMenuItem mnuDeleteTag = new JMenuItem("Löschen", new ImageIcon(getClass().getResource("/icons/editdelete.png")));
+        mnuDeleteTag.addActionListener(e -> this.deleteTag());
+        JPopupMenu popTagNames = new JPopupMenu();
         popTagNames.add(mnuRenameTag);
-        mnuDeleteTag = new JMenuItem("Löschen");
-        mnuDeleteTag.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/editdelete.png")));
-        mnuDeleteTag.addActionListener(e -> deleteTagAction());
+        popTagNames.add(mnuSortValue);
         popTagNames.add(mnuDeleteTag);
+        TagConfigurationSupport.installMenu(this.lstTagNames, popTagNames);
 
-        // context menu for values
-        popValues = new JPopupMenu();
-        mnuRenameValue = new JMenuItem("Umbenennen");
-        mnuRenameValue.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/edit.png")));
-        mnuRenameValue.addActionListener(e -> renameValueAction());
+        JMenuItem mnuRenameValue = new JMenuItem("Umbenennen", new ImageIcon(getClass().getResource("/icons/edit.png")));
+        mnuRenameValue.addActionListener(e -> this.renameValue());
+        this.mnuValueColor.addActionListener(e -> this.changeValueColor());
+        JMenuItem mnuDeleteValue = new JMenuItem("Löschen", new ImageIcon(getClass().getResource("/icons/editdelete.png")));
+        mnuDeleteValue.addActionListener(e -> this.deleteValue());
+        JPopupMenu popValues = new JPopupMenu();
         popValues.add(mnuRenameValue);
-        mnuDeleteValue = new JMenuItem("Löschen");
-        mnuDeleteValue.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/editdelete.png")));
-        mnuDeleteValue.addActionListener(e -> deleteValueAction());
+        popValues.add(this.mnuValueColor);
         popValues.add(mnuDeleteValue);
+        TagConfigurationSupport.installMenu(this.lstValues, popValues);
 
-        // mouse listeners for context menus
-        this.lstTagNames.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mousePressed(java.awt.event.MouseEvent evt) {
-                if (evt.getModifiers() == InputEvent.BUTTON2_MASK || evt.getModifiers() == InputEvent.BUTTON2_DOWN_MASK || evt.getModifiers() == InputEvent.BUTTON3_MASK || evt.getModifiers() == InputEvent.BUTTON3_DOWN_MASK) {
-                    if (lstTagNames.getSelectedValue() != null) {
-                        popTagNames.show(lstTagNames, evt.getX(), evt.getY());
-                    }
-                }
+        this.lstTagNames.addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                this.showValues();
             }
         });
-
-        this.lstValues.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mousePressed(java.awt.event.MouseEvent evt) {
-                if (evt.getModifiers() == InputEvent.BUTTON2_MASK || evt.getModifiers() == InputEvent.BUTTON2_DOWN_MASK || evt.getModifiers() == InputEvent.BUTTON3_MASK || evt.getModifiers() == InputEvent.BUTTON3_DOWN_MASK) {
-                    if (lstValues.getSelectedValue() != null) {
-                        popValues.show(lstValues, evt.getX(), evt.getY());
-                    }
-                }
-            }
-        });
-
-        // selection listener for tag names - load values for selected tag
-        this.lstTagNames.addListSelectionListener(new ListSelectionListener() {
-            @Override
-            public void valueChanged(ListSelectionEvent e) {
-                if (!e.getValueIsAdjusting()) {
-                    loadValuesForSelectedTag();
-                }
-            }
-        });
-
-        // button listeners
-        this.cmdAddTag.addActionListener(e -> addTagAction());
-        this.cmdAddValue.addActionListener(e -> addValueAction());
+        this.lstValues.addListSelectionListener(e -> this.cmdValueColor.setEnabled(!this.lstValues.isSelectionEmpty()));
+        this.cmdSortValue.addActionListener(e -> this.changeSortValue());
+        this.cmdValueColor.addActionListener(e -> this.changeValueColor());
+        this.cmdAddTag.addActionListener(e -> this.addTag());
+        this.txtNewTagName.addActionListener(e -> this.addTag());
+        this.cmdAddValue.addActionListener(e -> this.addValue());
+        this.txtNewValue.addActionListener(e -> this.addValue());
         this.cmdClose.addActionListener(e -> {
-            setVisible(false);
-            dispose();
+            this.setVisible(false);
+            this.dispose();
         });
 
-        // enter key on text fields
-        this.txtNewTagName.addKeyListener(new java.awt.event.KeyAdapter() {
-            @Override
-            public void keyPressed(java.awt.event.KeyEvent evt) {
-                if (evt.getKeyCode() == KeyEvent.VK_ENTER) {
-                    addTagAction();
-                }
-            }
-        });
-        this.txtNewValue.addKeyListener(new java.awt.event.KeyAdapter() {
-            @Override
-            public void keyPressed(java.awt.event.KeyEvent evt) {
-                if (evt.getKeyCode() == KeyEvent.VK_ENTER) {
-                    addValueAction();
-                }
-            }
-        });
-
-        // load existing multi-value tags
-        loadTagNames();
+        this.reload();
     }
 
-    private void refreshCache() {
-        try {
-            ClientSettings settings = ClientSettings.getInstance();
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            SystemManagementRemote mgmt = locator.lookupSystemManagementRemote();
-            HashMap<String, AppOptionGroupBean[]> updatedDefs = mgmt.getOptionGroupsByPrefix(this.optionGroupPrefix);
-            if (ENTITY_TYPE_CASE.equals(this.entityType)) {
-                settings.setArchiveFileMvTagDefs(updatedDefs);
-            } else if (ENTITY_TYPE_DOCUMENT.equals(this.entityType)) {
-                settings.setDocumentMvTagDefs(updatedDefs);
-            } else if (ENTITY_TYPE_ADDRESS.equals(this.entityType)) {
-                settings.setAddressMvTagDefs(updatedDefs);
+    private void reload() {
+        this.support.load(this.lstTagNames, true);
+        this.showValues();
+    }
+
+    /**
+     * Shows the values of the selected tag, or disables the right side if none is selected.
+     */
+    private void showValues() {
+        TagDefinition tag = this.lstTagNames.getSelectedValue();
+        TagDefinitionValue selected = this.lstValues.getSelectedValue();
+        DefaultListModel<TagDefinitionValue> model = new DefaultListModel<>();
+        if (tag != null) {
+            for (TagDefinitionValue v : tag.getSortedValues()) {
+                model.addElement(v);
             }
-        } catch (Exception ex) {
-            log.error("Error refreshing multi-value tag cache", ex);
         }
-    }
-
-    private void enableValueControls(boolean enabled) {
-        this.lstValues.setEnabled(enabled);
-        this.txtNewValue.setEnabled(enabled);
-        this.cmdAddValue.setEnabled(enabled);
-        if (!enabled) {
-            this.jLabel2.setText("Werte für gewähltes Etikett:");
-            ((DefaultListModel<String>) this.lstValues.getModel()).clear();
-        }
-    }
-
-    private void loadTagNames() {
-        DefaultListModel<String> model = (DefaultListModel<String>) this.lstTagNames.getModel();
-        model.clear();
-        try {
-            ClientSettings settings = ClientSettings.getInstance();
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            SystemManagementRemote mgmt = locator.lookupSystemManagementRemote();
-            HashMap<String, AppOptionGroupBean[]> groups = mgmt.getOptionGroupsByPrefix(this.optionGroupPrefix);
-            List<String> tagNames = new ArrayList<>();
-            for (String groupName : groups.keySet()) {
-                String tagName = groupName.substring(this.optionGroupPrefix.length());
-                tagNames.add(tagName);
+        this.lstValues.setModel(model);
+        for (int i = 0; selected != null && i < model.getSize(); i++) {
+            if (model.getElementAt(i).getId().equals(selected.getId())) {
+                this.lstValues.setSelectedIndex(i);
             }
-            java.util.Collections.sort(tagNames, String.CASE_INSENSITIVE_ORDER);
-            for (String tagName : tagNames) {
-                model.addElement(tagName);
-            }
-        } catch (Exception ex) {
-            log.error("Error loading multi-value tags", ex);
-            JOptionPane.showMessageDialog(this, ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
         }
+        this.jLabel2.setText(tag == null ? "Werte für gewähltes Etikett:" : "Werte für: " + tag.getName());
+        this.cmdSortValue.setEnabled(tag != null);
+        this.lstValues.setEnabled(tag != null);
+        this.txtNewValue.setEnabled(tag != null);
+        this.cmdAddValue.setEnabled(tag != null);
+        this.cmdValueColor.setEnabled(!this.lstValues.isSelectionEmpty());
     }
 
-    private void loadValuesForSelectedTag() {
-        String selectedTag = this.lstTagNames.getSelectedValue();
-        if (selectedTag == null) {
-            enableValueControls(false);
+    private void addTag() {
+        String name = this.txtNewTagName.getText().trim();
+        if (name.isEmpty()) {
             return;
         }
-        enableValueControls(true);
-        this.jLabel2.setText("Werte für: " + selectedTag);
-        DefaultListModel<String> model = (DefaultListModel<String>) this.lstValues.getModel();
-        model.clear();
-        try {
-            ClientSettings settings = ClientSettings.getInstance();
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            SystemManagementRemote mgmt = locator.lookupSystemManagementRemote();
-            String optionGroup = this.optionGroupPrefix + selectedTag;
-            AppOptionGroupBean[] values = mgmt.getOptionGroup(optionGroup);
-            Arrays.sort(values, new AppOptionGroupBeanComparator());
-            for (AppOptionGroupBean bean : values) {
-                model.addElement(bean.getValue());
-            }
-        } catch (Exception ex) {
-            log.error("Error loading values for tag " + selectedTag, ex);
-            JOptionPane.showMessageDialog(this, ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+        String[] id = new String[1];
+        if (this.support.apply(tagging -> id[0] = tagging.createTagDefinition(this.entityType, name, true, null, null).getId())) {
+            this.txtNewTagName.setText("");
+            this.reload();
+            TagConfigurationSupport.select(this.lstTagNames, id[0]);
+            this.txtNewValue.requestFocus();
         }
     }
 
-    private boolean tagNameCollidesWithBooleanTags(String tagName) {
-        try {
-            ClientSettings settings = ClientSettings.getInstance();
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            SystemManagementRemote mgmt = locator.lookupSystemManagementRemote();
-            AppOptionGroupBean[] booleanTags = mgmt.getOptionGroup(this.booleanTagsOptionGroup);
-            for (AppOptionGroupBean bean : booleanTags) {
-                if (bean.getValue().equalsIgnoreCase(tagName)) {
-                    return true;
-                }
-            }
-        } catch (Exception ex) {
-            log.error("Error checking boolean tags", ex);
+    private void renameTag() {
+        TagDefinition tag = this.lstTagNames.getSelectedValue();
+        if (tag == null) {
+            return;
         }
-        return false;
+        String name = this.support.askName("Neuer Name:", tag.getName());
+        if (name == null) {
+            return;
+        }
+        Boolean updateAssigned = this.support.askUpdateAssigned("Sollen vorhandene Werte an Akten/Adressen/Dokumenten ebenfalls umbenannt werden?", "Umbenennen");
+        if (updateAssigned == null) {
+            return;
+        }
+        tag.setName(name);
+        this.support.apply(tagging -> tagging.updateTagDefinition(tag, updateAssigned));
+        this.reload();
     }
 
-    private void addTagAction() {
-        String newTagName = this.txtNewTagName.getText().trim();
-        if (newTagName.isEmpty()) {
+    private void changeSortValue() {
+        TagDefinition tag = this.lstTagNames.getSelectedValue();
+        if (tag != null) {
+            this.support.changeSortValue(tag);
+            this.reload();
+        }
+    }
+
+    private void deleteTag() {
+        TagDefinition tag = this.lstTagNames.getSelectedValue();
+        if (tag == null) {
             return;
         }
+        Boolean updateAssigned = this.support.askUpdateAssigned("Das Listenetikett '" + tag.getName() + "' wird mit allen Werten gelöscht. Sollen vorhandene " + this.entityTypeLabel + "-Etiketten ebenfalls entfernt werden?", "Löschen");
+        if (updateAssigned != null) {
+            this.support.apply(tagging -> tagging.removeTagDefinition(tag.getId(), updateAssigned));
+            this.reload();
+        }
+    }
 
-        if (newTagName.contains(":") || newTagName.contains("=") || newTagName.contains(",")) {
-            JOptionPane.showMessageDialog(this, "Der Name darf keinen Doppelpunkt, kein Gleichheitszeichen und kein Komma enthalten.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+    private void addValue() {
+        TagDefinition tag = this.lstTagNames.getSelectedValue();
+        String value = this.txtNewValue.getText().trim();
+        if (tag == null || value.isEmpty()) {
             return;
         }
-
-        // check for collision with boolean tags
-        if (tagNameCollidesWithBooleanTags(newTagName)) {
-            JOptionPane.showMessageDialog(this, "Ein Etikett mit diesem Namen existiert bereits als Ja/Nein-Etikett.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-            return;
+        if (this.support.apply(tagging -> tagging.addTagValue(tag.getId(), value, null))) {
+            this.txtNewValue.setText("");
+            this.reload();
         }
-
-        // check for duplicate in existing multi-value tags
-        DefaultListModel<String> model = (DefaultListModel<String>) this.lstTagNames.getModel();
-        for (int i = 0; i < model.getSize(); i++) {
-            if (model.getElementAt(i).equalsIgnoreCase(newTagName)) {
-                JOptionPane.showMessageDialog(this, "Ein Listenetikett mit diesem Namen existiert bereits.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-        }
-
-        // create option group (with empty initial entry is not needed - the group is created implicitly when first value is added)
-        // just add the tag name to the list - the option group will be created when the first value is added
-        model.addElement(newTagName);
-        this.txtNewTagName.setText("");
-        this.lstTagNames.setSelectedValue(newTagName, true);
         this.txtNewValue.requestFocus();
     }
 
-    private void addValueAction() {
-        String selectedTag = this.lstTagNames.getSelectedValue();
-        if (selectedTag == null) {
+    private void renameValue() {
+        TagDefinitionValue value = this.lstValues.getSelectedValue();
+        if (value == null) {
             return;
         }
-        String newValue = this.txtNewValue.getText().trim();
-        if (newValue.isEmpty()) {
+        String text = this.support.askName("Neuer Wert:", value.getValue());
+        if (text == null) {
             return;
         }
-
-        if (newValue.contains(":") || newValue.contains("=") || newValue.contains(",")) {
-            JOptionPane.showMessageDialog(this, "Der Wert darf keinen Doppelpunkt, kein Gleichheitszeichen und kein Komma enthalten.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+        Boolean updateAssigned = this.support.askUpdateAssigned("Sollen vorhandene " + this.entityTypeLabel + "-Etiketten mit diesem Wert ebenfalls geändert werden?", "Umbenennen");
+        if (updateAssigned == null) {
             return;
         }
-
-        // check for duplicate
-        DefaultListModel<String> model = (DefaultListModel<String>) this.lstValues.getModel();
-        for (int i = 0; i < model.getSize(); i++) {
-            if (model.getElementAt(i).equalsIgnoreCase(newValue)) {
-                JOptionPane.showMessageDialog(this, "Dieser Wert existiert bereits.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-        }
-
-        try {
-            ClientSettings settings = ClientSettings.getInstance();
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            SystemManagementRemote mgmt = locator.lookupSystemManagementRemote();
-            String optionGroup = this.optionGroupPrefix + selectedTag;
-            AppOptionGroupBean dto = new AppOptionGroupBean();
-            dto.setOptionGroup(optionGroup);
-            dto.setValue(newValue);
-            mgmt.createOptionGroup(dto);
-            model.addElement(newValue);
-            refreshCache();
-        } catch (Exception ex) {
-            log.error("Error adding value", ex);
-            JOptionPane.showMessageDialog(this, ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        this.txtNewValue.setText("");
-        this.txtNewValue.requestFocus();
+        value.setValue(text);
+        this.support.apply(tagging -> tagging.updateTagValue(value, updateAssigned));
+        this.reload();
     }
 
-    private void renameTagAction() {
-        String selectedTag = this.lstTagNames.getSelectedValue();
-        if (selectedTag == null) {
+    private void changeValueColor() {
+        TagDefinitionValue value = this.lstValues.getSelectedValue();
+        if (value == null) {
             return;
         }
-
-        String newName = JOptionPane.showInputDialog(this, "Neuer Name:", selectedTag);
-        if (newName == null || newName.trim().isEmpty() || newName.trim().equals(selectedTag)) {
-            return;
-        }
-        newName = newName.trim();
-
-        if (newName.contains(":") || newName.contains("=") || newName.contains(",")) {
-            JOptionPane.showMessageDialog(this, "Der Name darf keinen Doppelpunkt, kein Gleichheitszeichen und kein Komma enthalten.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        // check collision with boolean tags
-        if (tagNameCollidesWithBooleanTags(newName)) {
-            JOptionPane.showMessageDialog(this, "Ein Etikett mit diesem Namen existiert bereits als Ja/Nein-Etikett.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        // check for duplicate
-        DefaultListModel<String> model = (DefaultListModel<String>) this.lstTagNames.getModel();
-        for (int i = 0; i < model.getSize(); i++) {
-            if (model.getElementAt(i).equalsIgnoreCase(newName)) {
-                JOptionPane.showMessageDialog(this, "Ein Listenetikett mit diesem Namen existiert bereits.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-        }
-
-        try {
-            ClientSettings settings = ClientSettings.getInstance();
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            SystemManagementRemote mgmt = locator.lookupSystemManagementRemote();
-
-            // rename option group: remove all old entries and create under new group name
-            String oldGroupName = this.optionGroupPrefix + selectedTag;
-            String newGroupName = this.optionGroupPrefix + newName;
-            AppOptionGroupBean[] oldValues = mgmt.getOptionGroup(oldGroupName);
-            for (AppOptionGroupBean bean : oldValues) {
-                mgmt.removeOptionGroup(bean.getId());
-            }
-            for (AppOptionGroupBean bean : oldValues) {
-                AppOptionGroupBean dto = new AppOptionGroupBean();
-                dto.setOptionGroup(newGroupName);
-                dto.setValue(bean.getValue());
-                mgmt.createOptionGroup(dto);
-            }
-
-            // ask whether to rename in existing tag rows
-            int response = JOptionPane.showConfirmDialog(this, "Sollen vorhandene Etiketten an " + this.entityTypeLabel + " ebenfalls umbenannt werden?", "Umbenennen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.YES_OPTION) {
-                renameTagNameInAssignments(selectedTag, newName);
-            }
-
-            int index = this.lstTagNames.getSelectedIndex();
-            model.setElementAt(newName, index);
-            this.lstTagNames.setSelectedIndex(index);
-            refreshCache();
-
-        } catch (Exception ex) {
-            log.error("Error renaming tag", ex);
-            JOptionPane.showMessageDialog(this, ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+        Integer color = TagColors.choose(this, value.getColor());
+        if (!Objects.equals(color, value.getColor())) {
+            value.setColor(color);
+            this.support.apply(tagging -> tagging.updateTagValue(value, false));
+            this.reload();
         }
     }
 
-    private void renameTagNameInAssignments(String oldName, String newName) throws Exception {
-        ClientSettings settings = ClientSettings.getInstance();
-        JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-        if (ENTITY_TYPE_CASE.equals(this.entityType)) {
-            locator.lookupArchiveFileServiceRemote().renameCaseTagName(oldName, newName);
-        } else if (ENTITY_TYPE_DOCUMENT.equals(this.entityType)) {
-            locator.lookupArchiveFileServiceRemote().renameDocumentTagName(oldName, newName);
-        } else if (ENTITY_TYPE_ADDRESS.equals(this.entityType)) {
-            locator.lookupAddressServiceRemote().renameContactTagName(oldName, newName);
-        }
-    }
-
-    private void deleteTagAction() {
-        String selectedTag = this.lstTagNames.getSelectedValue();
-        if (selectedTag == null) {
+    private void deleteValue() {
+        TagDefinitionValue value = this.lstValues.getSelectedValue();
+        if (value == null) {
             return;
         }
-
-        int confirm = JOptionPane.showConfirmDialog(this, "Listenetikett '" + selectedTag + "' wirklich löschen?", "Löschen", JOptionPane.YES_NO_OPTION);
-        if (confirm != JOptionPane.YES_OPTION) {
-            return;
-        }
-
-        try {
-            ClientSettings settings = ClientSettings.getInstance();
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            SystemManagementRemote mgmt = locator.lookupSystemManagementRemote();
-
-            // remove all option group entries
-            String optionGroup = this.optionGroupPrefix + selectedTag;
-            AppOptionGroupBean[] values = mgmt.getOptionGroup(optionGroup);
-            for (AppOptionGroupBean bean : values) {
-                mgmt.removeOptionGroup(bean.getId());
-            }
-
-            // ask whether to remove existing tag rows
-            int response = JOptionPane.showConfirmDialog(this, "Sollen vorhandene Etiketten an " + this.entityTypeLabel + " ebenfalls entfernt werden?", "Löschen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.YES_OPTION) {
-                deleteTagNameInAssignments(selectedTag);
-            }
-
-            ((DefaultListModel<String>) this.lstTagNames.getModel()).removeElement(selectedTag);
-            enableValueControls(false);
-            refreshCache();
-
-        } catch (Exception ex) {
-            log.error("Error deleting tag", ex);
-            JOptionPane.showMessageDialog(this, ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void deleteTagNameInAssignments(String tagName) throws Exception {
-        ClientSettings settings = ClientSettings.getInstance();
-        JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-        if (ENTITY_TYPE_CASE.equals(this.entityType)) {
-            locator.lookupArchiveFileServiceRemote().deleteCaseTagsByName(tagName);
-        } else if (ENTITY_TYPE_DOCUMENT.equals(this.entityType)) {
-            locator.lookupArchiveFileServiceRemote().deleteDocumentTagsByName(tagName);
-        } else if (ENTITY_TYPE_ADDRESS.equals(this.entityType)) {
-            locator.lookupAddressServiceRemote().deleteContactTagsByName(tagName);
-        }
-    }
-
-    private void renameValueAction() {
-        String selectedTag = this.lstTagNames.getSelectedValue();
-        String selectedValue = this.lstValues.getSelectedValue();
-        if (selectedTag == null || selectedValue == null) {
-            return;
-        }
-
-        String newValue = JOptionPane.showInputDialog(this, "Neuer Wert:", selectedValue);
-        if (newValue == null || newValue.trim().isEmpty() || newValue.trim().equals(selectedValue)) {
-            return;
-        }
-        newValue = newValue.trim();
-
-        if (newValue.contains(":") || newValue.contains("=") || newValue.contains(",")) {
-            JOptionPane.showMessageDialog(this, "Der Wert darf keinen Doppelpunkt, kein Gleichheitszeichen und kein Komma enthalten.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        // check for duplicate
-        DefaultListModel<String> model = (DefaultListModel<String>) this.lstValues.getModel();
-        for (int i = 0; i < model.getSize(); i++) {
-            if (model.getElementAt(i).equalsIgnoreCase(newValue)) {
-                JOptionPane.showMessageDialog(this, "Dieser Wert existiert bereits.", com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-        }
-
-        try {
-            ClientSettings settings = ClientSettings.getInstance();
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            SystemManagementRemote mgmt = locator.lookupSystemManagementRemote();
-
-            // rename in option group: remove old, create new
-            String optionGroup = this.optionGroupPrefix + selectedTag;
-            AppOptionGroupBean[] allValues = mgmt.getOptionGroup(optionGroup);
-            for (AppOptionGroupBean bean : allValues) {
-                if (bean.getValue().equals(selectedValue)) {
-                    mgmt.removeOptionGroup(bean.getId());
-                    break;
-                }
-            }
-            AppOptionGroupBean dto = new AppOptionGroupBean();
-            dto.setOptionGroup(optionGroup);
-            dto.setValue(newValue);
-            mgmt.createOptionGroup(dto);
-
-            // ask whether to rename in existing tag rows
-            int response = JOptionPane.showConfirmDialog(this, "Sollen vorhandene Werte an " + this.entityTypeLabel + " ebenfalls umbenannt werden?", "Umbenennen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.YES_OPTION) {
-                renameTagValueInAssignments(selectedTag, selectedValue, newValue);
-            }
-
-            int index = this.lstValues.getSelectedIndex();
-            model.setElementAt(newValue, index);
-            this.lstValues.setSelectedIndex(index);
-            refreshCache();
-
-        } catch (Exception ex) {
-            log.error("Error renaming value", ex);
-            JOptionPane.showMessageDialog(this, ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void renameTagValueInAssignments(String tagName, String oldValue, String newValue) throws Exception {
-        ClientSettings settings = ClientSettings.getInstance();
-        JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-        if (ENTITY_TYPE_CASE.equals(this.entityType)) {
-            locator.lookupArchiveFileServiceRemote().renameCaseTagValue(tagName, oldValue, newValue);
-        } else if (ENTITY_TYPE_DOCUMENT.equals(this.entityType)) {
-            locator.lookupArchiveFileServiceRemote().renameDocumentTagValue(tagName, oldValue, newValue);
-        } else if (ENTITY_TYPE_ADDRESS.equals(this.entityType)) {
-            locator.lookupAddressServiceRemote().renameContactTagValue(tagName, oldValue, newValue);
-        }
-    }
-
-    private void deleteValueAction() {
-        String selectedTag = this.lstTagNames.getSelectedValue();
-        String selectedValue = this.lstValues.getSelectedValue();
-        if (selectedTag == null || selectedValue == null) {
-            return;
-        }
-
-        int confirm = JOptionPane.showConfirmDialog(this, "Wert '" + selectedValue + "' wirklich löschen?", "Löschen", JOptionPane.YES_NO_OPTION);
-        if (confirm != JOptionPane.YES_OPTION) {
-            return;
-        }
-
-        try {
-            ClientSettings settings = ClientSettings.getInstance();
-            JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-            SystemManagementRemote mgmt = locator.lookupSystemManagementRemote();
-
-            // remove from option group
-            String optionGroup = this.optionGroupPrefix + selectedTag;
-            AppOptionGroupBean[] allValues = mgmt.getOptionGroup(optionGroup);
-            for (AppOptionGroupBean bean : allValues) {
-                if (bean.getValue().equals(selectedValue)) {
-                    mgmt.removeOptionGroup(bean.getId());
-                    break;
-                }
-            }
-
-            // ask whether to remove existing tag rows with this value
-            int response = JOptionPane.showConfirmDialog(this, "Sollen vorhandene Etiketten mit diesem Wert an " + this.entityTypeLabel + " ebenfalls entfernt werden?", "Löschen", JOptionPane.YES_NO_OPTION);
-            if (response == JOptionPane.YES_OPTION) {
-                deleteTagValueInAssignments(selectedTag, selectedValue);
-            }
-
-            ((DefaultListModel<String>) this.lstValues.getModel()).removeElement(selectedValue);
-            refreshCache();
-
-        } catch (Exception ex) {
-            log.error("Error deleting value", ex);
-            JOptionPane.showMessageDialog(this, ex.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void deleteTagValueInAssignments(String tagName, String tagValue) throws Exception {
-        ClientSettings settings = ClientSettings.getInstance();
-        JLawyerServiceLocator locator = JLawyerServiceLocator.getInstance(settings.getLookupProperties());
-        if (ENTITY_TYPE_CASE.equals(this.entityType)) {
-            locator.lookupArchiveFileServiceRemote().deleteCaseTagsByNameAndValue(tagName, tagValue);
-        } else if (ENTITY_TYPE_DOCUMENT.equals(this.entityType)) {
-            locator.lookupArchiveFileServiceRemote().deleteDocumentTagsByNameAndValue(tagName, tagValue);
-        } else if (ENTITY_TYPE_ADDRESS.equals(this.entityType)) {
-            locator.lookupAddressServiceRemote().deleteContactTagsByNameAndValue(tagName, tagValue);
+        Boolean updateAssigned = this.support.askUpdateAssigned("Der Wert '" + value.getValue() + "' wird gelöscht. Sollen vorhandene " + this.entityTypeLabel + "-Etiketten mit diesem Wert ebenfalls entfernt werden?", "Löschen");
+        if (updateAssigned != null) {
+            this.support.apply(tagging -> tagging.removeTagValue(value.getId(), updateAssigned));
+            this.reload();
         }
     }
 
@@ -1274,12 +906,14 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
         lstTagNames = new javax.swing.JList<>();
         cmdAddTag = new javax.swing.JButton();
         txtNewTagName = new javax.swing.JTextField();
+        cmdSortValue = new javax.swing.JButton();
         jPanel2 = new javax.swing.JPanel();
         jLabel2 = new javax.swing.JLabel();
         jScrollPane2 = new javax.swing.JScrollPane();
         lstValues = new javax.swing.JList<>();
         cmdAddValue = new javax.swing.JButton();
         txtNewValue = new javax.swing.JTextField();
+        cmdValueColor = new javax.swing.JButton();
         cmdClose = new javax.swing.JButton();
         jSeparator1 = new javax.swing.JSeparator();
 
@@ -1291,16 +925,14 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
         jLabel1.setFont(jLabel1.getFont());
         jLabel1.setText("Listenetiketten");
 
-        lstTagNames.setModel(new javax.swing.AbstractListModel<String>() {
-            String[] strings = { "Item 1", "Item 2", "Item 3", "Item 4", "Item 5" };
-            public int getSize() { return strings.length; }
-            public String getElementAt(int i) { return strings[i]; }
-        });
         jScrollPane1.setViewportView(lstTagNames);
 
         cmdAddTag.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/agt_action_success.png"))); // NOI18N
         cmdAddTag.setText("hinzufügen");
         cmdAddTag.setToolTipText("Etikett hinzufügen");
+
+        cmdSortValue.setText("Sortierwert...");
+        cmdSortValue.setToolTipText("Position des gewählten Etiketts ändern");
 
         javax.swing.GroupLayout jPanel1Layout = new javax.swing.GroupLayout(jPanel1);
         jPanel1.setLayout(jPanel1Layout);
@@ -1311,7 +943,8 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
                 .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(jPanel1Layout.createSequentialGroup()
                         .addComponent(jLabel1)
-                        .addGap(0, 0, Short.MAX_VALUE))
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                        .addComponent(cmdSortValue))
                     .addComponent(jScrollPane1)
                     .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel1Layout.createSequentialGroup()
                         .addComponent(txtNewTagName, javax.swing.GroupLayout.DEFAULT_SIZE, 347, Short.MAX_VALUE)
@@ -1323,7 +956,9 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
             jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel1Layout.createSequentialGroup()
                 .addContainerGap()
-                .addComponent(jLabel1)
+                .addGroup(jPanel1Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel1)
+                    .addComponent(cmdSortValue))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jScrollPane1, javax.swing.GroupLayout.DEFAULT_SIZE, 307, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -1337,16 +972,14 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
 
         jLabel2.setText("Werte für gewähltes Etikett:");
 
-        lstValues.setModel(new javax.swing.AbstractListModel<String>() {
-            String[] strings = { "Item 1", "Item 2", "Item 3", "Item 4", "Item 5" };
-            public int getSize() { return strings.length; }
-            public String getElementAt(int i) { return strings[i]; }
-        });
         jScrollPane2.setViewportView(lstValues);
 
         cmdAddValue.setIcon(new javax.swing.ImageIcon(getClass().getResource("/icons/agt_action_success.png"))); // NOI18N
         cmdAddValue.setText("hinzufügen");
         cmdAddValue.setToolTipText("Wert zur Auswahl hinzufügen");
+
+        cmdValueColor.setText("Farbe...");
+        cmdValueColor.setToolTipText("Farbe des gewählten Werts ändern");
 
         javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
         jPanel2.setLayout(jPanel2Layout);
@@ -1357,7 +990,8 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
                 .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(jPanel2Layout.createSequentialGroup()
                         .addComponent(jLabel2)
-                        .addGap(0, 0, Short.MAX_VALUE))
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                        .addComponent(cmdValueColor))
                     .addComponent(jScrollPane2)
                     .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel2Layout.createSequentialGroup()
                         .addComponent(txtNewValue, javax.swing.GroupLayout.DEFAULT_SIZE, 236, Short.MAX_VALUE)
@@ -1369,7 +1003,9 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
             jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel2Layout.createSequentialGroup()
                 .addContainerGap()
-                .addComponent(jLabel2)
+                .addGroup(jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel2)
+                    .addComponent(cmdValueColor))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jScrollPane2, javax.swing.GroupLayout.DEFAULT_SIZE, 307, Short.MAX_VALUE)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -1416,52 +1052,12 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
         pack();
     }// </editor-fold>//GEN-END:initComponents
 
-    /**
-     * @param args the command line arguments
-     */
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
-         */
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ClassNotFoundException ex) {
-            java.util.logging.Logger.getLogger(MultiValueTagConfigurationDialog.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (InstantiationException ex) {
-            java.util.logging.Logger.getLogger(MultiValueTagConfigurationDialog.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (IllegalAccessException ex) {
-            java.util.logging.Logger.getLogger(MultiValueTagConfigurationDialog.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
-            java.util.logging.Logger.getLogger(MultiValueTagConfigurationDialog.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
-        }
-        //</editor-fold>
-
-        /* Create and display the dialog */
-        java.awt.EventQueue.invokeLater(new Runnable() {
-            public void run() {
-                MultiValueTagConfigurationDialog dialog = new MultiValueTagConfigurationDialog(new javax.swing.JFrame(), true, null, null);
-                dialog.addWindowListener(new java.awt.event.WindowAdapter() {
-                    @Override
-                    public void windowClosing(java.awt.event.WindowEvent e) {
-                        System.exit(0);
-                    }
-                });
-                dialog.setVisible(true);
-            }
-        });
-    }
-
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton cmdAddTag;
     private javax.swing.JButton cmdAddValue;
     private javax.swing.JButton cmdClose;
+    private javax.swing.JButton cmdSortValue;
+    private javax.swing.JButton cmdValueColor;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;
     private javax.swing.JPanel jPanel1;
@@ -1470,8 +1066,8 @@ public class MultiValueTagConfigurationDialog extends javax.swing.JDialog {
     private javax.swing.JScrollPane jScrollPane2;
     private javax.swing.JSeparator jSeparator1;
     private javax.swing.JSplitPane jSplitPane1;
-    private javax.swing.JList<String> lstTagNames;
-    private javax.swing.JList<String> lstValues;
+    private javax.swing.JList<TagDefinition> lstTagNames;
+    private javax.swing.JList<TagDefinitionValue> lstValues;
     private javax.swing.JTextField txtNewTagName;
     private javax.swing.JTextField txtNewValue;
     // End of variables declaration//GEN-END:variables

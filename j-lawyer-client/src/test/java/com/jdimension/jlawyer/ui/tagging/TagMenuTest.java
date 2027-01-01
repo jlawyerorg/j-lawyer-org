@@ -663,11 +663,10 @@ For more information on this, and how to apply and follow the GNU AGPL, see
  */
 package com.jdimension.jlawyer.ui.tagging;
 
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
+import com.jdimension.jlawyer.persistence.TagDefinition;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JPopupMenu;
@@ -678,26 +677,19 @@ import org.junit.Test;
 
 public class TagMenuTest {
 
-    private static final String PREFIX = "archiveFile.tags.mv.";
-
     private final List<String> calls = new ArrayList<>();
     private List<TagMenuEntry> lastActive = null;
     private boolean fail = false;
     private boolean failOnSet = false;
 
-    private static AppOptionGroupBean[] options(String... values) {
-        AppOptionGroupBean[] result = new AppOptionGroupBean[values.length];
-        for (int i = 0; i < values.length; i++) {
-            result[i] = new AppOptionGroupBean();
-            result[i].setValue(values[i]);
+    private static ConfiguredTags configured(String... simpleTags) {
+        List<TagDefinition> tags = new ArrayList<>();
+        int sortValue = 0;
+        for (String name : simpleTags) {
+            tags.add(ConfiguredTagsTest.tag(name, sortValue += 10, null));
         }
-        return result;
-    }
-
-    private static HashMap<String, AppOptionGroupBean[]> listTags() {
-        HashMap<String, AppOptionGroupBean[]> defs = new HashMap<>();
-        defs.put(PREFIX + "Stand", options("Klage", "Beratung"));
-        return defs;
+        tags.add(ConfiguredTagsTest.listTag("Stand", 99, "Klage", "Beratung"));
+        return new ConfiguredTags(tags);
     }
 
     private static List<String> texts(List<TagMenuEntry> entries) {
@@ -709,7 +701,7 @@ public class TagMenuTest {
     }
 
     private JPopupMenu menu(TagMenuEntry... active) {
-        List<TagMenuEntry> entries = TagMenu.buildEntries(options("Dringend", "Stand"), listTags(), PREFIX, Arrays.asList(active));
+        List<TagMenuEntry> entries = TagMenu.buildEntries(configured("Dringend"), Arrays.asList(active));
         return new TagMenu("Etiketten der Akte 1/26", entries, Arrays.asList(active), "keine", (name, value, on) -> {
             if (fail || (failOnSet && on)) {
                 throw new Exception("abgelehnt");
@@ -733,22 +725,22 @@ public class TagMenuTest {
     }
 
     @Test
-    public void entriesAreSortedAndListTagsExpanded() {
-        assertEquals(Arrays.asList("alt", "Dringend", "Stand: Beratung", "Stand: Klage"),
-                texts(TagMenu.buildEntries(options("Dringend", "alt", "Stand"), listTags(), PREFIX, Collections.emptyList())));
+    public void listTagsComeFirstThenSimpleTagsBySortValue() {
+        assertEquals(Arrays.asList("Stand: Beratung", "Stand: Klage", "Dringend", "alt"),
+                texts(TagMenu.buildEntries(configured("Dringend", "alt"), Collections.emptyList())));
     }
 
     @Test
     public void activeTagsWithoutConfigurationAreListedOnce() {
         List<TagMenuEntry> active = Arrays.asList(new TagMenuEntry("Dringend", null), new TagMenuEntry("Entfallen", null),
                 new TagMenuEntry("Stand", "Entfernt"));
-        assertEquals(Arrays.asList("Dringend", "Entfallen", "Stand: Beratung", "Stand: Entfernt", "Stand: Klage"),
-                texts(TagMenu.buildEntries(options("Dringend"), listTags(), PREFIX, active)));
+        assertEquals(Arrays.asList("Stand: Beratung", "Stand: Entfernt", "Stand: Klage", "Dringend", "Entfallen"),
+                texts(TagMenu.buildEntries(configured("Dringend"), active)));
     }
 
     @Test
     public void missingConfigurationIsAccepted() {
-        assertTrue(TagMenu.buildEntries(null, null, PREFIX, Collections.emptyList()).isEmpty());
+        assertTrue(TagMenu.buildEntries(new ConfiguredTags(null), Collections.emptyList()).isEmpty());
     }
 
     @Test
@@ -768,7 +760,7 @@ public class TagMenuTest {
         item(popup, "Stand: Klage").doClick(0);
         assertEquals(Arrays.asList("Stand|Klage|true"), calls);
         assertFalse(item(popup, "Stand: Beratung").isSelected());
-        assertEquals(Arrays.asList("Dringend", "Stand: Klage"), texts(lastActive));
+        assertEquals(Arrays.asList("Stand: Klage", "Dringend"), texts(lastActive));
     }
 
     @Test

@@ -663,16 +663,15 @@
  */
 package com.jdimension.jlawyer.client.desktop;
 
+import com.jdimension.jlawyer.services.TaggingServiceRemote;
+import com.jdimension.jlawyer.persistence.TagDefinition;
 import com.jdimension.jlawyer.client.editors.files.QuickArchiveFileSearchPanel;
 import com.jdimension.jlawyer.client.events.AllCaseTagsEvent;
 import com.jdimension.jlawyer.client.events.EventBroker;
 import com.jdimension.jlawyer.client.settings.ClientSettings;
 import com.jdimension.jlawyer.client.utils.StringUtils;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
-import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.ArchiveFileServiceRemote;
 import com.jdimension.jlawyer.services.JLawyerServiceLocator;
-import com.jdimension.jlawyer.services.SystemManagementRemote;
 import java.awt.Component;
 import java.util.List;
 import javax.swing.*;
@@ -717,23 +716,23 @@ public class UpdateArchiveFileTagsTask extends java.util.TimerTask {
 
             if (stopped) return;
             ArchiveFileServiceRemote fileService = locator.lookupArchiveFileServiceRemote();
-            SystemManagementRemote sys = locator.lookupSystemManagementRemote();
+            TaggingServiceRemote tagging = locator.lookupTaggingServiceRemote();
             
             if (stopped) return;
-            AppOptionGroupBean[] tagDtos = sys.getOptionGroup(OptionConstants.OPTIONGROUP_ARCHIVEFILETAGS);
-            settings.setArchiveFileTagDtos(tagDtos);
+            List<TagDefinition> tags = tagging.getTagDefinitions(TagDefinition.ENTITY_CASE);
+            settings.setArchiveFileTags(tags);
             
             if (stopped) return;
             EventBroker eb=EventBroker.getInstance();
-            eb.publishEvent(new AllCaseTagsEvent(tagDtos));
+            eb.publishEvent(new AllCaseTagsEvent(tags));
 
             if (stopped) return;
             List<String> tagsInUse = fileService.searchTagsInUse();
             settings.setArchiveFileTagsInUse(tagsInUse);
 
-            for (AppOptionGroupBean og : tagDtos) {
-                if (!tagsInUse.contains(og.getValue())) {
-                    tagsInUse.add(og.getValue());
+            for (String name : settings.getArchiveFileTags().getSimpleTagNames()) {
+                if (!tagsInUse.contains(name)) {
+                    tagsInUse.add(name);
                 }
             }
 

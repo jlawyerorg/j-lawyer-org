@@ -663,6 +663,8 @@
  */
 package com.jdimension.jlawyer.client.settings;
 
+import com.jdimension.jlawyer.persistence.TagDefinition;
+import com.jdimension.jlawyer.ui.tagging.ConfiguredTags;
 import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import com.jdimension.jlawyer.persistence.CalendarEntryTemplate;
 import com.jdimension.jlawyer.server.modules.ModuleMetadata;
@@ -679,7 +681,6 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Properties;
 import org.apache.log4j.Logger;
@@ -830,12 +831,9 @@ public class ClientSettings {
     private AppOptionGroupBean[] complimentaryCloseDtos=null;
     private AppOptionGroupBean[] dictateSignDtos=null;
     private AppOptionGroupBean[] subjectFieldDtos=null;
-    private AppOptionGroupBean[] afTagDtos=null;
-    private AppOptionGroupBean[] adrTagDtos=null;
-    private AppOptionGroupBean[] docTagDtos=null;
-    private HashMap<String, AppOptionGroupBean[]> afMvTagDefs=null;
-    private HashMap<String, AppOptionGroupBean[]> docMvTagDefs=null;
-    private HashMap<String, AppOptionGroupBean[]> adrMvTagDefs=null;
+    private ConfiguredTags afTags=new ConfiguredTags(null);
+    private ConfiguredTags adrTags=new ConfiguredTags(null);
+    private ConfiguredTags docTags=new ConfiguredTags(null);
     private AppOptionGroupBean[] titles=null;
     private AppOptionGroupBean[] titlesInAddress=null;
     private AppOptionGroupBean[] countries=null;
@@ -1064,37 +1062,37 @@ public class ClientSettings {
     }
 
     /**
-     * @return the tagDtos
+     * @return the tags defined for cases, never null
      */
-    public AppOptionGroupBean[] getArchiveFileTagDtos() {
-        return afTagDtos;
+    public ConfiguredTags getArchiveFileTags() {
+        return this.afTags;
     }
     
     public List<String> getArchiveFileTagsInUse() {
         return this.afTagsInUse;
     }
 
-    /**
-     * @param tagDtos the tagDtos to set
-     */
-    public void setArchiveFileTagDtos(AppOptionGroupBean[] tagDtos) {
-        this.afTagDtos = tagDtos;
+    public void setArchiveFileTags(List<TagDefinition> definitions) {
+        this.afTags = new ConfiguredTags(definitions);
     }
     
     public void setArchiveFileTagsInUse(List<String> tags) {
         this.afTagsInUse = tags;
     }
     
-    public AppOptionGroupBean[] getDocumentTagDtos() {
-        return docTagDtos;
+    /**
+     * @return the tags defined for documents, never null
+     */
+    public ConfiguredTags getDocumentTags() {
+        return this.docTags;
     }
     
     public List<String> getDocumentTagsInUse() {
         return this.docTagsInUse;
     }
 
-    public void setDocumentTagDtos(AppOptionGroupBean[] docDtos) {
-        this.docTagDtos = docDtos;
+    public void setDocumentTags(List<TagDefinition> definitions) {
+        this.docTags = new ConfiguredTags(definitions);
     }
     
     public void setDocumentTagsInUse(List<String> tags) {
@@ -1102,49 +1100,22 @@ public class ClientSettings {
     }
     
     /**
-     * @return the tagDtos
+     * @return the tags defined for contacts, never null
      */
-    public AppOptionGroupBean[] getAddressTagDtos() {
-        return adrTagDtos;
+    public ConfiguredTags getAddressTags() {
+        return this.adrTags;
     }
     
     public List<String> getAddressTagsInUse() {
         return this.adrTagsInUse;
     }
 
-    /**
-     * @param tagDtos the tagDtos to set
-     */
-    public void setAddressTagDtos(AppOptionGroupBean[] tagDtos) {
-        this.adrTagDtos = tagDtos;
+    public void setAddressTags(List<TagDefinition> definitions) {
+        this.adrTags = new ConfiguredTags(definitions);
     }
     
     public void setAddressTagsInUse(List<String> tags) {
         this.adrTagsInUse = tags;
-    }
-
-    public HashMap<String, AppOptionGroupBean[]> getArchiveFileMvTagDefs() {
-        return afMvTagDefs;
-    }
-
-    public void setArchiveFileMvTagDefs(HashMap<String, AppOptionGroupBean[]> defs) {
-        this.afMvTagDefs = defs;
-    }
-
-    public HashMap<String, AppOptionGroupBean[]> getDocumentMvTagDefs() {
-        return docMvTagDefs;
-    }
-
-    public void setDocumentMvTagDefs(HashMap<String, AppOptionGroupBean[]> defs) {
-        this.docMvTagDefs = defs;
-    }
-
-    public HashMap<String, AppOptionGroupBean[]> getAddressMvTagDefs() {
-        return adrMvTagDefs;
-    }
-
-    public void setAddressMvTagDefs(HashMap<String, AppOptionGroupBean[]> defs) {
-        this.adrMvTagDefs = defs;
     }
 
     /**

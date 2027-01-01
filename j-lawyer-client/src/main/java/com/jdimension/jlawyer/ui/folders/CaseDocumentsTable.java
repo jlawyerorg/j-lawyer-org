@@ -1426,46 +1426,6 @@ public class CaseDocumentsTable extends JPanel {
         }
     }
 
-    /**
-     * A filled circle in a highlight color, or a faint ring if no color is set.
-     */
-    private static class HighlightDotIcon implements Icon {
-
-        private static final int SIZE = 14;
-        private final Color color;
-
-        HighlightDotIcon(Color color) {
-            this.color = color;
-        }
-
-        @Override
-        public void paintIcon(Component c, java.awt.Graphics g, int x, int y) {
-            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-            try {
-                g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-                if (this.color != null) {
-                    g2.setColor(this.color);
-                    g2.fillOval(x, y, SIZE, SIZE);
-                } else {
-                    g2.setColor(new Color(0xD0D0D0));
-                    g2.drawOval(x, y, SIZE - 1, SIZE - 1);
-                }
-            } finally {
-                g2.dispose();
-            }
-        }
-
-        @Override
-        public int getIconWidth() {
-            return SIZE;
-        }
-
-        @Override
-        public int getIconHeight() {
-            return SIZE;
-        }
-    }
-
     // ---- preview ------------------------------------------------------------------------
 
     // the internal viewer in a dialog - a double click opens the external application
@@ -1669,11 +1629,11 @@ public class CaseDocumentsTable extends JPanel {
 
             switch (col) {
                 case "hl1":
-                    this.setIcon(new HighlightDotIcon(d.getHighlight1() > Integer.MIN_VALUE ? new Color(d.getHighlight1()) : null));
+                    this.setIcon(new themes.colors.HighlightDotIcon(d.getHighlight1() > Integer.MIN_VALUE ? new Color(d.getHighlight1()) : null));
                     this.setHorizontalAlignment(SwingConstants.CENTER);
                     break;
                 case "hl2":
-                    this.setIcon(new HighlightDotIcon(d.getHighlight2() > Integer.MIN_VALUE ? new Color(d.getHighlight2()) : null));
+                    this.setIcon(new themes.colors.HighlightDotIcon(d.getHighlight2() > Integer.MIN_VALUE ? new Color(d.getHighlight2()) : null));
                     this.setHorizontalAlignment(SwingConstants.CENTER);
                     break;
                 case "preview":

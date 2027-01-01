@@ -664,7 +664,6 @@
 package com.jdimension.jlawyer.ui.tagging;
 
 import com.jdimension.jlawyer.client.utils.StringUtils;
-import com.jdimension.jlawyer.persistence.AppOptionGroupBean;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.text.DateFormat;
@@ -803,31 +802,10 @@ public class TagUtils {
         }
     }
 
-    public static void populateTags(List<String> tags, JButton cmdTagFilter, JPopupMenu popTagFilter, TagSelectedAction action, HashMap<String, AppOptionGroupBean[]> mvTagDefs, String mvTagPrefix) {
-        // Build expanded tag list including multi-value tag values
-        List<String> expandedTags = new ArrayList<>();
-        Set<String> mvTagNames = new HashSet<>();
-
-        if (mvTagDefs != null && mvTagPrefix != null) {
-            for (Map.Entry<String, AppOptionGroupBean[]> entry : mvTagDefs.entrySet()) {
-                String groupName = entry.getKey();
-                String tagName = groupName.substring(mvTagPrefix.length());
-                mvTagNames.add(tagName);
-                for (AppOptionGroupBean ogb : entry.getValue()) {
-                    expandedTags.add(tagName + ": " + ogb.getValue());
-                }
-            }
-        }
-
-        if (tags != null) {
-            for (String t : tags) {
-                if (!mvTagNames.contains(t) && !expandedTags.contains(t)) {
-                    expandedTags.add(t);
-                }
-            }
-        }
-
-        Collections.sort(expandedTags, String.CASE_INSENSITIVE_ORDER);
+    public static void populateTags(List<String> tags, JButton cmdTagFilter, JPopupMenu popTagFilter, TagSelectedAction action, ConfiguredTags configured) {
+        // expanded tag list including the values of list tags
+        List<String> expandedTags = configured.getFilterEntries(tags);
+        Set<String> mvTagNames = configured.getListTagNames();
 
         ActionListener al = new ActionListener() {
             @Override
