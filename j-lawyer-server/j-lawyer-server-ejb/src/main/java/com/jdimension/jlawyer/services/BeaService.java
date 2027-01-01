@@ -688,8 +688,11 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.Resource;
 import javax.annotation.security.RolesAllowed;
 import javax.ejb.EJB;
@@ -737,6 +740,9 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
             .cookieHandler(new java.net.CookieManager())
             .connectTimeout(Duration.ofSeconds(30))
             .build();
+
+    /** maximum number of message IDs beA returns per request */
+    private static final int MESSAGE_IDS_PAGE_SIZE = 1000;
 
     // ========== Method-specific read timeouts ==========
     private static final Duration TIMEOUT_15S = Duration.ofSeconds(15);
@@ -1057,6 +1063,76 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
     @Override
     public void deleteMessage(String safeId, String messageId) throws Exception {
         authenticatedDelete("/api/v1/postboxes/" + encode(safeId) + "/messages/" + encode(messageId), TIMEOUT_30S);
+    }
+
+    @Override
+    public Map<String, String> deleteMessagesPermanently(String safeId, List<String> messageIds) throws Exception {
+        List<BeaFolder> folders = getFolders(safeId);
+        BeaFolder trash = folders.stream().filter(f -> BeaFolder.TYPE_TRASH.equals(f.getType())).findFirst()
+                .orElseThrow(() -> new Exception("Papierkorb des beA-Postfachs nicht gefunden"));
+        // cannot be undone, so never rely on the caller for the location of the messages
+        Set<String> inTrash = findInFolderTree(safeId, messageIds, trash.getId(), folders);
+
+        Map<String, String> failed = new LinkedHashMap<>();
+        for (String messageId : messageIds) {
+            if (!inTrash.contains(messageId)) {
+                failed.put(messageId, "Nachricht liegt nicht im Papierkorb");
+                continue;
+            }
+            String path = "/api/v1/postboxes/" + encode(safeId) + "/messages/" + encode(messageId) + "/permanent";
+            HttpResponse<String> response;
+            try {
+                response = sendAuthenticatedDelete(path, TIMEOUT_30S);
+                if (response.statusCode() != 404 && response.statusCode() != 405) {
+                    checkDeleteResponse(path, response);
+                    continue;
+                }
+            } catch (Exception ex) {
+                log.error("Could not permanently delete message " + messageId + " of " + safeId, ex);
+                failed.put(messageId, ex.getMessage() != null ? ex.getMessage() : ex.toString());
+                continue;
+            }
+            log.error("beAstie does not support permanent deletion (DELETE " + path + "): HTTP " + response.statusCode() + " - " + response.body());
+            throw new Exception("Die installierte beAstie-Version kann Nachrichten nicht endgültig löschen. Bitte beAstie aktualisieren.");
+        }
+        return failed;
+    }
+
+    /**
+     * Determines which of the given messages are located in a folder or any of its sub folders.
+     */
+    private Set<String> findInFolderTree(String safeId, List<String> messageIds, long rootFolderId, List<BeaFolder> folders) throws Exception {
+        Set<String> found = new HashSet<>();
+        List<Long> tree = new ArrayList<>();
+        tree.add(rootFolderId);
+        for (int i = 0; i < tree.size(); i++) {
+            long folderId = tree.get(i);
+            BeaMessageFilter page = new BeaMessageFilter();
+            page.setLimit(MESSAGE_IDS_PAGE_SIZE);
+            page.setSortCriterion("RECEIVED");
+            page.setSortDirection("DESC");
+            List<String> ids;
+            int offset = 0;
+            do {
+                page.setOffset(offset);
+                ids = searchMessageIds(safeId, folderId, page);
+                for (String id : ids) {
+                    if (messageIds.contains(id)) {
+                        found.add(id);
+                    }
+                }
+                if (found.containsAll(messageIds)) {
+                    return found;
+                }
+                offset += ids.size();
+            } while (ids.size() >= MESSAGE_IDS_PAGE_SIZE);
+            for (BeaFolder f : folders) {
+                if (f.getParentId() == folderId && !tree.contains(f.getId())) {
+                    tree.add(f.getId());
+                }
+            }
+        }
+        return found;
     }
 
     @Override
@@ -1531,6 +1607,10 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
     }
 
     private void authenticatedDelete(String path, Duration timeout) throws Exception {
+        checkDeleteResponse(path, sendAuthenticatedDelete(path, timeout));
+    }
+
+    private HttpResponse<String> sendAuthenticatedDelete(String path, Duration timeout) throws Exception {
         String token = getToken();
         HttpResponse<String> response = sendDeleteRequest(path, token, timeout);
         if (response.statusCode() == 401) {
@@ -1539,6 +1619,10 @@ public class BeaService implements BeaServiceRemote, BeaServiceLocal {
             token = getToken();
             response = sendDeleteRequest(path, token, timeout);
         }
+        return response;
+    }
+
+    private void checkDeleteResponse(String path, HttpResponse<String> response) throws Exception {
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             throwIfBeaFault("DELETE", path, response.statusCode(), response.body());
             throw new Exception("beAstie request failed (DELETE " + path + "): HTTP " + response.statusCode() + " - " + response.body());

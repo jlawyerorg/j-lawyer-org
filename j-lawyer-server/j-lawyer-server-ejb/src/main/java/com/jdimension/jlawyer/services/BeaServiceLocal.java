@@ -723,6 +723,8 @@ public interface BeaServiceLocal {
 
     void deleteMessage(String safeId, String messageId) throws Exception;
 
+    Map<String, String> deleteMessagesPermanently(String safeId, List<String> messageIds) throws Exception;
+
     boolean restoreMessage(String safeId, String messageId) throws Exception;
 
     boolean moveMessage(String safeId, String messageId, long targetFolderId) throws Exception;

@@ -1863,6 +1863,12 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
             modelIndices[i] = this.tblMails.convertRowIndexToModel(selected[i]);
         }
 
+        // ask only after the messages are collected - the table may change while the dialog is open
+        final boolean permanently = BeaTrash.isInTrash(tn);
+        if (permanently && JOptionPane.showConfirmDialog(this, selected.length + " Nachricht(en) endgültig löschen?" + System.lineSeparator() + "Dies kann nicht rückgängig gemacht werden.", "Endgültig löschen", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
+            return;
+        }
+
         // Execute deletion in background
         new javax.swing.SwingWorker<java.util.List<Integer>, Void>() {
             private Exception error = null;
@@ -1877,7 +1883,23 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
                     EditorsRegistry.getInstance().updateStatus("Lösche Nachrichten...");
 
                     BeaAccess bea = BeaAccess.getInstance();
-                    boolean isTrash = tf.getType().equals(BeaFolder.TYPE_TRASH);
+                    if (permanently) {
+                        java.util.List<String> ids = new java.util.ArrayList<>();
+                        for (BeaMessageHeader mh : headers) {
+                            ids.add(mh.getId());
+                        }
+                        java.util.Map<String, String> notDeleted = bea.deleteMessagesPermanently(tf.getSafeId(), ids);
+                        for (int i = 0; i < headers.length; i++) {
+                            String reason = notDeleted.get(headers[i].getId());
+                            if (reason == null) {
+                                successfulIndices.add(modelIndices[i]);
+                            } else {
+                                failed++;
+                                lastFailure = reason;
+                            }
+                        }
+                        return successfulIndices;
+                    }
 
                     for (int i = selected.length - 1; i > -1; i--) {
                         if (isCancelled()) {
@@ -1886,13 +1908,7 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
 
                         try {
                             BeaMessageHeader mh = headers[i];
-                            boolean success;
-                            if (isTrash) {
-                                success = bea.deleteMessage(tf.getSafeId(), mh);
-                            } else {
-                                success = bea.moveMessageToTrash(tf.getSafeId(), mh);
-                            }
-                            if (success) {
+                            if (bea.moveMessageToTrash(tf.getSafeId(), mh)) {
                                 successfulIndices.add(modelIndices[i]);
                             } else {
                                 failed++;
@@ -1955,54 +1971,24 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
             return;
         }
 
-        // Use ProgressIndicator for better UX with cancellable progress dialog
+        if (JOptionPane.showConfirmDialog(this, "Alle Nachrichten im Papierkorb endgültig löschen, auch aktuell nicht angezeigte?" + System.lineSeparator() + "Dies kann nicht rückgängig gemacht werden.", "Papierkorb leeren", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
+            return;
+        }
+
         final ProgressIndicator pi = new ProgressIndicator(EditorsRegistry.getInstance().getMainWindow(), true);
+        pi.setShowCancelButton(false);
 
-        new javax.swing.SwingWorker<Integer, Integer>() {
-            private Exception error = null;
-            private int failed = 0;
-            private String lastFailure = "";
-            private ArrayList<BeaMessageHeader> all = null;
+        new javax.swing.SwingWorker<java.util.Map<String, String>, Void>() {
 
             @Override
-            protected Integer doInBackground() throws Exception {
-                try {
-                    BeaAccess bea = BeaAccess.getInstance();
-                    all = new ArrayList<>(bea.getFolderOverview(tf.getSafeId(), tf, BeaAccess.getFilter(tf.getType())));
-
-                    pi.setMax(all.size());
-                    pi.progress("Lösche Nachrichten...");
-                    SwingUtilities.invokeLater(() -> pi.setVisible(true));
-
-                    for (int i = 0; i < all.size(); i++) {
-                        if (isCancelled()) {
-                            break;
-                        }
-
-                        try {
-                            BeaMessageHeader m = all.get(i);
-                            final int current = i + 1;
-                            publish(current);
-                            bea.deleteMessage(tf.getSafeId(), m);
-                        } catch (Throwable t) {
-                            log.error(t);
-                            failed++;
-                            lastFailure = t.getMessage();
-                        }
-                    }
-                } catch (Exception ex) {
-                    error = ex;
-                    log.error("Error emptying trash", ex);
-                }
-                return failed;
-            }
-
-            @Override
-            protected void process(java.util.List<Integer> chunks) {
-                if (!chunks.isEmpty()) {
-                    int latest = chunks.get(chunks.size() - 1);
-                    pi.progress("Lösche Nachricht " + latest + " von " + (all != null ? all.size() : "?") + "...");
-                }
+            protected java.util.Map<String, String> doInBackground() throws Exception {
+                pi.progress("Lösche Nachrichten...");
+                SwingUtilities.invokeLater(() -> pi.setVisible(true));
+                return BeaAccess.getInstance().emptyTrash(tf.getSafeId(), tf, (done, total) -> SwingUtilities.invokeLater(() -> {
+                    pi.setMax(total);
+                    pi.setValue(done);
+                    pi.setProgressString("" + done + " von " + total + " Nachrichten verarbeitet...");
+                }));
             }
 
             @Override
@@ -2010,15 +1996,20 @@ public class BeaInboxPanel extends javax.swing.JPanel implements SaveToCaseExecu
                 pi.setVisible(false);
                 pi.dispose();
 
-                if (error != null) {
-                    JOptionPane.showMessageDialog(BeaInboxPanel.this, "Papierkorb konnte nicht geleert werden: " + error.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
-                } else {
-                    tblMails.setModel(new DefaultTableModel(new String[]{"", "", "", "Betreff", "Absender", "Empfänger", "Datum", "Az Absender", "Az Empfänger"}, 0));
-
-                    if (failed > 0) {
-                        JOptionPane.showMessageDialog(BeaInboxPanel.this, "" + failed + " Vorgänge fehlgeschlagen, letzte Meldung: " + lastFailure, com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
+                try {
+                    java.util.Map<String, String> failed = get();
+                    if (!failed.isEmpty()) {
+                        String lastFailure = new ArrayList<>(failed.values()).get(failed.size() - 1);
+                        JOptionPane.showMessageDialog(BeaInboxPanel.this, "" + failed.size() + " Nachricht(en) konnten nicht gelöscht werden, letzte Meldung: " + lastFailure, com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
                     }
+                } catch (Exception ex) {
+                    log.error("Error emptying trash", ex);
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    JOptionPane.showMessageDialog(BeaInboxPanel.this, "Papierkorb konnte nicht geleert werden: " + cause.getMessage(), com.jdimension.jlawyer.client.utils.DesktopUtils.POPUP_TITLE_ERROR, JOptionPane.ERROR_MESSAGE);
                 }
+
+                // show what is actually left in the trash, also after errors
+                treeFoldersValueChangedImpl(new TreeSelectionEvent(tblMails, new TreePath(tn.getPath()), false, null, null), 4, -1);
             }
         }.execute();
 
