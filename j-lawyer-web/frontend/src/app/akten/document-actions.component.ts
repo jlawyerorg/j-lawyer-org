@@ -7,7 +7,7 @@ import { ConfiguredTags } from '../shared/tag-definition.models';
 import { TagDefinitionService } from '../shared/tag-definition.service';
 import { CaseDocument, DocMetaWrite, DocTag } from './case.models';
 import { CasesService } from './cases.service';
-import { baseMeta, CONVERTIBLE_EXT, HIGHLIGHT_NONE, HIGHLIGHTS, toLocalDate, toServerDate } from './document-actions.util';
+import { baseMeta, CONVERTIBLE_EXT, HIGHLIGHT_NONE, HIGHLIGHTS, isTemplateFile, toLocalDate, toServerDate, TransferMode } from './document-actions.util';
 
 /** A folder option for the "move" dropdown (flattened, indented by depth). */
 export interface FolderOption {
@@ -41,7 +41,7 @@ type DialogKind = 'rename' | 'date' | 'move' | 'tags' | 'replace';
 
     @if (open()) {
       <div class="menu-backdrop" (click)="open.set(false)"></div>
-      <div class="menu" role="menu">
+      <div class="menu" role="menu" [style]="menuStyle()">
         <div class="grp">{{ 'akten.docs.grpOpen' | transloco }}</div>
         <button type="button" role="menuitem" (click)="emitAnd(preview)">
           <jl-icon name="file-text" [size]="15" /> {{ 'akten.docs.preview' | transloco }}
@@ -106,6 +106,15 @@ type DialogKind = 'rename' | 'date' | 'move' | 'tags' | 'replace';
         <button type="button" role="menuitem" (click)="openDialog('replace')">
           <jl-icon name="edit" [size]="15" /> {{ 'akten.docs.editExternal' | transloco }}
         </button>
+
+        <div class="sep"></div>
+        <div class="grp">{{ 'akten.docs.transfer.group' | transloco }}</div>
+        <button type="button" role="menuitem" (click)="startTransfer('duplicate')"><jl-icon name="file-text" [size]="15" /> {{ 'akten.docs.transfer.menu.duplicate' | transloco }}</button>
+        <button type="button" role="menuitem" (click)="startTransfer('copy')"><jl-icon name="cases" [size]="15" /> {{ 'akten.docs.transfer.menu.copy' | transloco }}</button>
+        <button type="button" role="menuitem" (click)="startTransfer('move')"><jl-icon name="cases" [size]="15" /> {{ 'akten.docs.transfer.menu.move' | transloco }}</button>
+        @if (canBeTemplate()) {
+          <button type="button" role="menuitem" (click)="startTransfer('template')"><jl-icon name="doc" [size]="15" /> {{ 'akten.docs.transfer.menu.template' | transloco }}</button>
+        }
 
         @if (canConvert() || canOcr()) {
           <div class="sep"></div>
@@ -246,8 +255,9 @@ type DialogKind = 'rename' | 'date' | 'move' | 'tags' | 'replace';
     .kebab:hover, .kebab.on { background: var(--jl-surface-alt); color: var(--jl-ink); }
     .kebab:disabled { opacity: .5; cursor: default; }
     .menu-backdrop { position: fixed; inset: 0; z-index: 40; }
-    .menu { position: absolute; top: 34px; right: 0; z-index: 41; min-width: 232px; padding: 6px; display: flex; flex-direction: column;
+    .menu { position: fixed; z-index: 41; min-width: 232px; overflow-y: auto; padding: 6px; display: flex; flex-direction: column;
       background: var(--jl-surface); border: 1px solid var(--jl-line-strong); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.22); }
+    .menu > * { flex-shrink: 0; }
     .menu button[role=menuitem] { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--jl-ink); font: inherit; font-size: .86rem; text-align: left; cursor: pointer; }
     .menu button[role=menuitem]:hover:not(:disabled) { background: var(--jl-surface-alt); }
     .menu button[role=menuitem]:disabled { opacity: .45; cursor: default; }
@@ -316,6 +326,9 @@ export class DocumentActionsComponent {
   /** Shows the instant messages linked to the document. */
   readonly messages = output<void>();
 
+  /** Duplicate, copy/move to another case or save as template. */
+  readonly transfer = output<TransferMode>();
+
   private readonly cases = inject(CasesService);
   private readonly tagDefinitions = inject(TagDefinitionService);
   private readonly transloco = inject(TranslocoService);
@@ -324,6 +337,7 @@ export class DocumentActionsComponent {
   protected readonly highlights = HIGHLIGHTS;
 
   protected readonly open = signal(false);
+  protected readonly menuStyle = signal<Record<string, string>>({});
   protected readonly busy = signal(false);
   protected readonly dialog = signal<DialogKind | null>(null);
 
@@ -337,6 +351,7 @@ export class DocumentActionsComponent {
   protected readonly tagDefs = signal(new ConfiguredTags([]));
 
   protected readonly canConvert = computed(() => CONVERTIBLE_EXT.has(this.doc().ext));
+  protected readonly canBeTemplate = computed(() => isTemplateFile(this.doc().ext));
   protected readonly canOcr = computed(() => this.doc().ext === 'PDF');
 
   /**
@@ -371,7 +386,21 @@ export class DocumentActionsComponent {
 
   protected toggle(ev: Event): void {
     ev.stopPropagation();
+    // fixed, so that the scrolling document list does not cut it off; on the side with more space
+    const button = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const below = innerHeight - button.bottom;
+    const up = button.top > below;
+    this.menuStyle.set({
+      right: `${document.documentElement.clientWidth - button.right}px`,
+      [up ? 'bottom' : 'top']: `${(up ? innerHeight - button.top : button.bottom) + 4}px`,
+      'max-height': `${Math.max(button.top, below) - 12}px`,
+    });
     this.open.update((o) => !o);
+  }
+
+  protected startTransfer(mode: TransferMode): void {
+    this.open.set(false);
+    this.transfer.emit(mode);
   }
 
   /** Emits a delegated action (preview/download/delete) and closes the menu. */

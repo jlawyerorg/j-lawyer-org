@@ -31,6 +31,8 @@ import { OFFICE_EDITABLE_EXT } from './document-actions.util';
 import { OfficeConfigService } from '../settings/office-config.service';
 import { DocumentBulkBarComponent } from './document-bulk-bar.component';
 import { DocumentMetadataDialogComponent } from './document-metadata-dialog.component';
+import { DocumentTransferDialogComponent } from './document-transfer-dialog.component';
+import { isTemplateFile, TransferMode } from './document-actions.util';
 import { DocumentMessagesDialogComponent } from './document-messages-dialog.component';
 import { DocumentFromTemplateComponent, DocumentFromTemplateResult } from './document-from-template.component';
 import { CaseTimelineComponent } from './case-timeline.component';
@@ -107,7 +109,7 @@ interface TimesheetView extends CaseTimesheet {
     TimesheetEditorComponent, TimesheetDetailComponent, PositionEditorComponent, AccountEntryEditorComponent,
     InvoiceEditorComponent, InvoicePositionsComponent, PaymentEditorComponent, DocumentActionsComponent, OfficeEditorComponent,
     DocumentBulkBarComponent, CaseTimelineComponent, DocumentMetadataDialogComponent, DocumentMessagesDialogComponent,
-    DocumentFromTemplateComponent, EmailComposeComponent, BeaComposeComponent],
+    DocumentFromTemplateComponent, DocumentTransferDialogComponent, EmailComposeComponent, BeaComposeComponent],
   template: `
     <div class="master-detail" [class.show-detail]="selectedId()">
       <!-- Aktenliste -->
@@ -555,7 +557,8 @@ interface TimesheetView extends CaseTimesheet {
                       <jl-document-bulk-bar [docs]="selectedDocs()" [caseId]="selectedId() ?? ''" [folders]="docFolderOptions()"
                                             (changed)="onBulkChanged()" (clear)="clearDocSel()" (download)="downloadSelected()"
                                             (properties)="openDocProperties(selectedDocs())"
-                                            (sendEmail)="startSend('email')" (sendBea)="startSend('bea')" />
+                                            (sendEmail)="startSend('email')" (sendBea)="startSend('bea')"
+                                            (transfer)="openTransfer(selectedDocs(), $event)" />
                     }
                     @for (row of docRows(); track row.doc.id) {
                       @let doc = row.doc;
@@ -633,7 +636,8 @@ interface TimesheetView extends CaseTimesheet {
                           <jl-document-actions (click)="$event.stopPropagation()" [doc]="doc" [caseId]="selectedId() ?? ''"
                                                [folders]="docFolderOptions()" (changed)="reloadDetail()"
                                                (preview)="preview(doc)" (download)="download(doc)" (remove)="confirmDeleteDoc(doc)"
-                                               (properties)="openDocProperties([doc])" (messages)="openDocMessages(doc)" />
+                                               (properties)="openDocProperties([doc])" (messages)="openDocMessages(doc)"
+                                               (transfer)="openTransfer([doc], $event)" />
                         </span>
                       </div>
                     } @empty {
@@ -641,6 +645,10 @@ interface TimesheetView extends CaseTimesheet {
                     }
                   </div>
                 </section>
+                @if (transferDialog(); as td) {
+                  <jl-document-transfer-dialog [docs]="td.docs" [mode]="td.mode" [caseId]="c.id"
+                                               (changed)="onDocsTransferred()" (closed)="transferDialog.set(null)" />
+                }
                 @if (metaDialogDocs(); as md) {
                   <jl-document-metadata-dialog [docs]="md" [allDocs]="c.documents" [caseId]="c.id" [parties]="c.parties"
                                                (saved)="onDocPropertiesSaved()" (closed)="metaDialogDocs.set(null)" />
@@ -1423,6 +1431,8 @@ export class AktenComponent {
   /** Ids of parent documents whose attachments are collapsed (parents are expanded by default). */
   protected readonly docCollapsed = signal<Set<string>>(new Set());
   /** Documents edited in the "Eigenschaften" dialog (one = single, several = bulk); null = closed. */
+  /** Documents to duplicate, copy, move or save as templates. */
+  protected readonly transferDialog = signal<{ docs: CaseDocument[]; mode: TransferMode } | null>(null);
   protected readonly metaDialogDocs = signal<CaseDocument[] | null>(null);
   /** Document whose linked instant messages are shown; null = closed. */
   protected readonly msgDialogDoc = signal<CaseDocument | null>(null);
@@ -1851,6 +1861,17 @@ export class AktenComponent {
   /** Opens the "Eigenschaften" dialog for one or several documents. */
   protected openDocProperties(docs: CaseDocument[]): void {
     if (docs.length) { this.metaDialogDocs.set(docs); }
+  }
+
+  protected openTransfer(docs: CaseDocument[], mode: TransferMode): void {
+    const usable = mode === 'template' ? docs.filter((d) => isTemplateFile(d.ext)) : docs;
+    if (usable.length) { this.transferDialog.set({ docs: usable, mode }); }
+  }
+
+  protected onDocsTransferred(): void {
+    const transfer = this.transferDialog();
+    if (transfer?.mode === 'move' && transfer.docs.some((d) => d.id === this.previewDoc()?.id)) { this.previewDoc.set(null); }
+    this.onBulkChanged();
   }
 
   protected onDocPropertiesSaved(): void {

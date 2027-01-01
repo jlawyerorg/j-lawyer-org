@@ -825,6 +825,18 @@ export class CasesService {
     return this.write(this.http.put(`${CASES_BASE}/document/update-metadata`, data));
   }
 
+  /** Duplicates a document within its case, keeping folder and metadata (POST /v8/cases/documents/{id}/duplicate). */
+  duplicateDocument(documentId: string, fileName: string): Observable<unknown> {
+    return this.write(this.http.post(`${CASES_V8}/documents/${encodeURIComponent(documentId)}/duplicate`, { fileName }));
+  }
+
+  /** Copies or moves documents into a case with metadata and labels (POST /v8/cases/documents/transfer). */
+  transferDocuments(data: {
+    documentIds: string[]; targetCaseId: string; targetFolderId: string; newFileNames: Record<string, string>; move: boolean;
+  }): Observable<unknown> {
+    return this.write(this.http.post(`${CASES_V8}/documents/transfer`, data));
+  }
+
   /** Converts a document to PDF and stores it in the case (PUT /v6/cases/document/{id}/to-pdf). */
   convertDocumentToPdf(documentId: string): Observable<unknown> {
     return this.write(this.http.put(`${CASES_V6}/document/${encodeURIComponent(documentId)}/to-pdf`, {}));

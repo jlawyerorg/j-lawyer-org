@@ -22,9 +22,11 @@ import javax.ejb.Local;
 import javax.ws.rs.core.Response;
 import org.jlawyer.io.rest.v8.pojo.RestfulCaseLinkRequestV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulDocumentContentUpdateV8;
+import org.jlawyer.io.rest.v8.pojo.RestfulDocumentDuplicateV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulDocumentMetadataPatchV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulDocumentMetadataV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulDocumentParentV8;
+import org.jlawyer.io.rest.v8.pojo.RestfulDocumentTransferV8;
 
 /**
  * Local business interface of the v8 cases list endpoint (richer overview than v1).
@@ -81,5 +83,9 @@ public interface CasesEndpointLocalV8 {
     Response getDocumentMessages(String id);
 
     Response resolveDocumentCorrespondent(String id, String keyType, String key, String name, int direction);
+
+    Response duplicateDocument(String id, RestfulDocumentDuplicateV8 body);
+
+    Response transferDocuments(RestfulDocumentTransferV8 body);
 
 }

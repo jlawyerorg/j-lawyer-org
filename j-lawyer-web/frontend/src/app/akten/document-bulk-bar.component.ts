@@ -7,7 +7,7 @@ import { TagDefinitionService } from '../shared/tag-definition.service';
 import { CaseDocument } from './case.models';
 import { CasesService } from './cases.service';
 import { FolderOption } from './document-actions.component';
-import { baseMeta, HIGHLIGHT_NONE, HIGHLIGHTS, isConvertible, isPdf, toServerDate } from './document-actions.util';
+import { baseMeta, HIGHLIGHT_NONE, HIGHLIGHTS, isConvertible, isPdf, isTemplateFile, toServerDate, TransferMode } from './document-actions.util';
 
 type BulkDialog = 'date' | 'move' | 'label';
 
@@ -60,6 +60,11 @@ type BulkDialog = 'date' | 'move' | 'label';
             <button type="button" role="menuitem" (click)="openDialog('date')"><jl-icon name="calendar" [size]="15" /> {{ 'akten.docs.setDate' | transloco }}</button>
             <button type="button" role="menuitem" (click)="openDialog('move')" [disabled]="folders().length < 2"><jl-icon name="folder" [size]="15" /> {{ 'akten.docs.move' | transloco }}</button>
             <button type="button" role="menuitem" (click)="openDialog('label')"><jl-icon name="tag" [size]="15" /> {{ 'akten.docs.bulk.addLabel' | transloco }}</button>
+            <button type="button" role="menuitem" (click)="startTransfer('copy')"><jl-icon name="cases" [size]="15" /> {{ 'akten.docs.transfer.menu.copy' | transloco }}</button>
+            <button type="button" role="menuitem" (click)="startTransfer('move')"><jl-icon name="cases" [size]="15" /> {{ 'akten.docs.transfer.menu.move' | transloco }}</button>
+            @if (anyTemplate()) {
+              <button type="button" role="menuitem" (click)="startTransfer('template')"><jl-icon name="doc" [size]="15" /> {{ 'akten.docs.transfer.menu.template' | transloco }}</button>
+            }
             @if (anyConvertible()) {
               <button type="button" role="menuitem" (click)="toPdf()"><jl-icon name="doc" [size]="15" /> {{ 'akten.docs.toPdf' | transloco }}</button>
             }
@@ -186,6 +191,9 @@ export class DocumentBulkBarComponent {
   /** Send the selected documents via beA. */
   readonly sendBea = output<void>();
 
+  /** Copy/move the selected documents to another case or save them as templates. */
+  readonly transfer = output<TransferMode>();
+
   private readonly cases = inject(CasesService);
   private readonly tagDefinitions = inject(TagDefinitionService);
   private readonly transloco = inject(TranslocoService);
@@ -202,10 +210,16 @@ export class DocumentBulkBarComponent {
   protected readonly dictionary = signal<string[]>([]);
 
   protected readonly anyConvertible = computed(() => this.docs().some((d) => isConvertible(d.ext)));
+  protected readonly anyTemplate = computed(() => this.docs().some((d) => isTemplateFile(d.ext)));
   protected readonly anyPdf = computed(() => this.docs().some((d) => isPdf(d.ext)));
 
   protected rootLabel(): string {
     return this.transloco.translate('akten.docs.rootFolder');
+  }
+
+  protected startTransfer(mode: TransferMode): void {
+    this.menu.set(false);
+    this.transfer.emit(mode);
   }
 
   protected openDialog(kind: BulkDialog): void {

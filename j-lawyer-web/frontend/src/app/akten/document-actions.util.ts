@@ -47,6 +47,14 @@ export const OFFICE_EDITABLE_EXT = new Set([
   'ODP', 'OTP', 'FODP', 'PPT', 'PPTX', 'PPTM', 'POT', 'POTX', 'POTM', 'PPS',
 ]);
 
+/** What the transfer dialog does with the selected documents. */
+export type TransferMode = 'duplicate' | 'copy' | 'move' | 'template';
+
+/** File types the server can fill with placeholders, i.e. usable as document templates. */
+export function isTemplateFile(ext: string): boolean {
+  return ext === 'ODT' || ext === 'ODS' || ext === 'DOCX';
+}
+
 export function isConvertible(ext: string): boolean {
   return CONVERTIBLE_EXT.has(ext);
 }

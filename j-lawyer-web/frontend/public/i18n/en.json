@@ -1042,6 +1042,44 @@
         "title": "Messages on {{name}}",
         "none": "No messages on this document.",
         "count": "{{n}} message(s)"
+      },
+      "transfer": {
+        "group": "Copy",
+        "menu": {
+          "duplicate": "Duplicate",
+          "copy": "Copy to another case",
+          "move": "Move to another case",
+          "template": "Save as template"
+        },
+        "title": {
+          "duplicate": "Duplicate document",
+          "copy": "Copy to another case",
+          "move": "Move to another case",
+          "template": "Save as document template"
+        },
+        "submit": {
+          "duplicate": "Duplicate",
+          "copy": "Copy",
+          "move": "Move",
+          "template": "Save"
+        },
+        "case": "Target case",
+        "noCase": "No matching case found.",
+        "archived": "This case is archived and will stay archived.",
+        "fileName": "File name",
+        "conflict": "Marked names are already in use in the target case, its recycle bin or the template folder.",
+        "moveHint": "The originals go to this case's recycle bin. Their links to calendar entries are removed.",
+        "done": {
+          "copy": "{{n}} document(s) copied to {{target}}.",
+          "move": "{{n}} document(s) moved to {{target}}.",
+          "template": "{{n}} template(s) saved: {{target}}"
+        },
+        "error": {
+          "locked": "A document is locked by another user and cannot be moved.",
+          "forbidden": "You are not permitted to do this or to access the case.",
+          "missing": "Document, case or folder not found. Please reload.",
+          "failed": "The action failed."
+        }
       }
     },
     "docLoading": "Loading document …",

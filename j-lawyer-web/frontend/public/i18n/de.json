@@ -1042,6 +1042,44 @@
         "title": "Nachrichten zu {{name}}",
         "none": "Keine Nachrichten zu diesem Dokument.",
         "count": "{{n}} Nachricht(en)"
+      },
+      "transfer": {
+        "group": "Kopieren",
+        "menu": {
+          "duplicate": "Duplizieren",
+          "copy": "In andere Akte kopieren",
+          "move": "In andere Akte verschieben",
+          "template": "Als Vorlage speichern"
+        },
+        "title": {
+          "duplicate": "Dokument duplizieren",
+          "copy": "In andere Akte kopieren",
+          "move": "In andere Akte verschieben",
+          "template": "Als Dokumentvorlage speichern"
+        },
+        "submit": {
+          "duplicate": "Duplizieren",
+          "copy": "Kopieren",
+          "move": "Verschieben",
+          "template": "Speichern"
+        },
+        "case": "Zielakte",
+        "noCase": "Keine passende Akte gefunden.",
+        "archived": "Diese Akte ist abgelegt. Sie bleibt es auch danach.",
+        "fileName": "Dateiname",
+        "conflict": "Markierte Namen sind in der Zielakte, deren Papierkorb oder dem Vorlagenordner bereits vergeben.",
+        "moveHint": "Die Originale kommen in den Papierkorb dieser Akte. Ihre Verknüpfungen mit Kalendereinträgen werden entfernt.",
+        "done": {
+          "copy": "{{n}} Dokument(e) nach {{target}} kopiert.",
+          "move": "{{n}} Dokument(e) nach {{target}} verschoben.",
+          "template": "{{n}} Vorlage(n) gespeichert: {{target}}"
+        },
+        "error": {
+          "locked": "Ein Dokument ist durch einen anderen Nutzer gesperrt und kann nicht verschoben werden.",
+          "forbidden": "Keine Berechtigung für diese Aktion oder Akte.",
+          "missing": "Dokument, Akte oder Ordner wurde nicht gefunden. Bitte neu laden.",
+          "failed": "Die Aktion ist fehlgeschlagen."
+        }
       }
     },
     "docLoading": "Dokument wird geladen …",

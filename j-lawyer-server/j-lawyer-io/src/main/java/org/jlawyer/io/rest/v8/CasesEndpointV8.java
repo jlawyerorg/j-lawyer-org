@@ -23,6 +23,7 @@ import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileDocumentsBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileHistoryBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileTagsBean;
+import com.jdimension.jlawyer.persistence.CaseFolder;
 import com.jdimension.jlawyer.persistence.DocumentTagsBean;
 import com.jdimension.jlawyer.documents.DocumentPreview;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
@@ -33,10 +34,15 @@ import com.jdimension.jlawyer.services.CaseLinkExistsException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jlawyer.io.rest.v8.pojo.RestfulDocumentContentUpdateV8;
+import org.jlawyer.io.rest.v8.pojo.RestfulDocumentDuplicateV8;
+import org.jlawyer.io.rest.v8.pojo.RestfulDocumentTransferV8;
 import com.jdimension.jlawyer.services.DocumentMetadata;
 import org.jlawyer.io.rest.v8.pojo.RestfulDocumentMetadataPatchV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulDocumentMetadataV8;
@@ -55,6 +61,7 @@ import javax.ws.rs.Consumes;
 import javax.ws.rs.DELETE;
 import javax.ws.rs.DefaultValue;
 import javax.ws.rs.GET;
+import javax.ws.rs.POST;
 import javax.ws.rs.PUT;
 import javax.ws.rs.Path;
 import javax.ws.rs.PathParam;
@@ -1359,6 +1366,176 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             log.error("Can not resolve correspondent for case " + id, ex);
             return RestErrorResponses.serverError(ex);
         }
+    }
+
+    /**
+     * Duplicates a document within its case. The duplicate is stored in the same folder and keeps
+     * the metadata (title, keywords, received date, correspondent) and the dictation sign, but not
+     * the labels, highlights, favorite flag and parent document.
+     *
+     * @param id document ID
+     * @param body the file name of the duplicate
+     * @response 400 File name missing
+     * @response 401 User not authorized
+     * @response 403 User not authenticated or without access to the case
+     * @response 404 Document not found
+     * @response 409 The case or its recycle bin already has a document with this name
+     */
+    @Override
+    @POST
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @Path("/documents/{id}/duplicate")
+    @RolesAllowed({"writeArchiveFileRole"})
+    @io.swagger.annotations.ApiOperation(value = "Duplicates a document within its case, returns sourceId, id, name and caseId")
+    public Response duplicateDocument(@PathParam("id") String id, RestfulDocumentDuplicateV8 body) {
+        try {
+            if (body == null || isBlank(body.getFileName())) {
+                return Response.status(Response.Status.BAD_REQUEST).build();
+            }
+            String fileName = body.getFileName().trim();
+            InitialContext ic = new InitialContext();
+            ArchiveFileServiceLocal cases = (ArchiveFileServiceLocal) ic.lookup(LOOKUP_CASES);
+            ArchiveFileDocumentsBean source = cases.getDocument(id);
+            if (source.isDeleted()) {
+                return RestErrorResponses.notFound("Dokument " + source.getName() + " liegt im Papierkorb");
+            }
+            String caseId = source.getArchiveFileKey().getId();
+            if (cases.doesDocumentExist(caseId, fileName)) {
+                return namesTaken(List.of(fileName));
+            }
+            DocumentMetadata metadata = DocumentMetadata.fromDocument(source);
+            metadata.setParentId(null);
+            ArchiveFileDocumentsBean copy = cases.addDocument(caseId, fileName, cases.getDocumentContent(id), source.getDictateSign(), null, metadata);
+            if (source.getFolder() != null) {
+                cases.moveDocumentsToFolder(List.of(copy.getId()), source.getFolder().getId());
+            }
+            return Response.ok(transferred(id, copy, caseId)).build();
+        } catch (Exception ex) {
+            log.error("Can not duplicate document " + id, ex);
+            return RestErrorResponses.serverError(ex);
+        }
+    }
+
+    /**
+     * Copies or moves documents into a case with their metadata, labels, highlights and favorite
+     * flag. Attachments transferred together with their parent document stay attached to it. Moved
+     * documents go to the recycle bin of their former case and lose their links to calendar
+     * entries. Everything is checked first, so a rejected request changes nothing.
+     *
+     * @param body the documents, the target case and folder, optional new names and the move flag
+     * @response 400 Documents or target case missing, or a document to move is already in the target case
+     * @response 401 User not authorized
+     * @response 403 User not authenticated or without access to a case
+     * @response 404 Document, target case or target folder not found
+     * @response 409 File names are in use in the target case ("names") or a document to move is locked
+     */
+    @Override
+    @POST
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @Path("/documents/transfer")
+    @RolesAllowed({"writeArchiveFileRole"})
+    @io.swagger.annotations.ApiOperation(value = "Copies or moves documents into a case, returns sourceId, id, name and caseId of each new document")
+    public Response transferDocuments(RestfulDocumentTransferV8 body) {
+        try {
+            if (body == null || body.getDocumentIds() == null || body.getDocumentIds().isEmpty() || isBlank(body.getTargetCaseId())) {
+                return Response.status(Response.Status.BAD_REQUEST).build();
+            }
+            InitialContext ic = new InitialContext();
+            ArchiveFileServiceLocal cases = (ArchiveFileServiceLocal) ic.lookup(LOOKUP_CASES);
+            String targetId = body.getTargetCaseId();
+            ArchiveFileBean target = cases.getArchiveFile(targetId);
+            if (target == null) {
+                return RestErrorResponses.notFound("Zielakte existiert nicht");
+            }
+            String folderId = isBlank(body.getTargetFolderId()) ? null : body.getTargetFolderId();
+            if (folderId != null && !containsFolder(target.getRootFolder(), folderId)) {
+                return RestErrorResponses.notFound("Zielordner existiert nicht");
+            }
+
+            ArrayList<String> ids = new ArrayList<>(new LinkedHashSet<>(body.getDocumentIds()));
+            HashMap<String, String> names = new HashMap<>();
+            Set<String> used = new HashSet<>();
+            ArrayList<String> taken = new ArrayList<>();
+            boolean locked = false;
+            for (String id : ids) {
+                ArchiveFileDocumentsBean doc = cases.getDocument(id);
+                if (doc.isDeleted()) {
+                    return RestErrorResponses.notFound("Dokument " + doc.getName() + " liegt im Papierkorb");
+                }
+                if (body.isMove() && targetId.equals(doc.getArchiveFileKey().getId())) {
+                    return Response.status(Response.Status.BAD_REQUEST).build();
+                }
+                locked |= doc.isLocked();
+                String name = body.getNewFileNames() == null ? null : body.getNewFileNames().get(id);
+                name = isBlank(name) ? doc.getName() : name.trim();
+                names.put(id, name);
+                if (!used.add(name.toLowerCase()) || cases.doesDocumentExist(targetId, name)) {
+                    taken.add(name);
+                }
+            }
+            if (!taken.isEmpty()) {
+                return namesTaken(taken);
+            }
+
+            Map<String, ArchiveFileDocumentsBean> copies;
+            if (!body.isMove()) {
+                copies = cases.copyDocumentsToCase(ids, targetId, folderId, names);
+            } else {
+                try {
+                    copies = cases.moveDocumentsToCase(ids, targetId, folderId, names);
+                } catch (Exception ex) {
+                    // the service refuses documents locked by another user before it copies anything
+                    if (locked && RestErrorResponses.statusFor(ex) == Response.Status.INTERNAL_SERVER_ERROR.getStatusCode()) {
+                        return conflict(ex.getMessage(), List.of());
+                    }
+                    throw ex;
+                }
+            }
+            ArrayList<Map<String, Object>> result = new ArrayList<>();
+            for (String id : ids) {
+                result.add(transferred(id, copies.get(id), targetId));
+            }
+            return Response.ok(result).build();
+        } catch (Exception ex) {
+            log.error("Can not copy or move documents", ex);
+            return RestErrorResponses.serverError(ex);
+        }
+    }
+
+    private static Map<String, Object> transferred(String sourceId, ArchiveFileDocumentsBean copy, String caseId) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("sourceId", sourceId);
+        result.put("id", copy.getId());
+        result.put("name", copy.getName());
+        result.put("caseId", caseId);
+        return result;
+    }
+
+    private static Response namesTaken(List<String> names) {
+        return conflict("Dateiname in der Akte oder deren Papierkorb bereits vergeben: " + String.join(", ", names), names);
+    }
+
+    private static Response conflict(String message, List<String> names) {
+        Map<String, Object> error = new LinkedHashMap<>();
+        error.put("status", Response.Status.CONFLICT.getStatusCode());
+        error.put("error", "Conflict");
+        error.put("message", message);
+        error.put("names", names);
+        return Response.status(Response.Status.CONFLICT).entity(error).build();
+    }
+
+    private static boolean containsFolder(CaseFolder folder, String id) {
+        if (folder == null) {
+            return false;
+        }
+        if (id.equals(folder.getId())) {
+            return true;
+        }
+        return folder.getChildren() != null && folder.getChildren().stream().anyMatch(child -> containsFolder(child, id));
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 
 }
