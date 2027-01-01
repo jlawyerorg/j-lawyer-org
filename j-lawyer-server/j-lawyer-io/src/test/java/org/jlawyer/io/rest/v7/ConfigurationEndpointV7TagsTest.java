@@ -140,6 +140,48 @@ public class ConfigurationEndpointV7TagsTest {
     }
 
     @Test
+    public void rejectedFirstValueLeavesNoEmptyListTag() throws Exception {
+        for (String invalid : new String[]{"Klage, Berufung", " ", null}) {
+            assertEquals(invalid, 400, endpoint.createOption(option(null, "archiveFile.tags.mv.Neu", invalid)).getStatus());
+            assertEquals(409, endpoint.addMultiValueTagValue("case", op("Neu", invalid, null, null)).getStatus());
+            assertEquals(409, endpoint.renameMultiValueTagValue("case", op("Neu", "x", null, invalid)).getStatus());
+        }
+        assertEquals(2, tagging.getTagDefinitions("case").size());
+    }
+
+    @Test
+    public void removingTheLastValueFreesTheNameOfTheListTag() throws Exception {
+        ok(endpoint.deleteOption(option(high.getId(), "archiveFile.tags.mv.Prio", null)));
+        ok(endpoint.createOption(option(null, "archiveFile.tags", "Prio")));
+        ok(endpoint.addMultiValueTagValue("case", op("Stand", "Klage", null, null)));
+        ok(endpoint.removeMultiValueTagValue("case", op("Stand", "Klage", null, null)));
+        ok(endpoint.createOption(option(null, "archiveFile.tags", "Stand")));
+        assertTrue(tagging.getTagDefinitions("case").stream().noneMatch(TagDefinition::isListTag));
+    }
+
+    @Test
+    public void renamingToAnExistingValueMergesBoth() throws Exception {
+        tagging.addTagValue(priority.getId(), "Mittel", null);
+        ok(endpoint.renameMultiValueTagValue("case", op("Prio", "unbekannt", null, "Hoch")));
+        ok(endpoint.renameMultiValueTagValue("case", op("Prio", "Mittel", null, "Hoch")));
+        assertEquals(Arrays.asList(high.getId() + "/archiveFile.tags.mv.Prio/Hoch"), options("archiveFile.tags.mv.Prio"));
+        assertEquals(Integer.valueOf(0xcc0033), high.getColor());
+        assertEquals(Arrays.asList("renameCaseTagValue[Prio, unbekannt, Hoch]", "renameCaseTagValue[Prio, Mittel, Hoch]"), TaggingTestContext.ASSIGNED_CALLS);
+    }
+
+    @Test
+    public void renamingToAnExistingListTagMergesTheirValues() throws Exception {
+        TagDefinition old = tagging.createTagDefinition("case", "Alt", true, null, null);
+        tagging.addTagValue(old.getId(), "Hoch", null);
+        tagging.addTagValue(old.getId(), "Mittel", 0xffcc00);
+        ok(endpoint.renameMultiValueTag("case", op("Alt", null, "Prio", null)));
+        assertEquals(Arrays.asList("Prio/40/null", "Dringend/30/" + 0xff0000), tags());
+        assertEquals(Arrays.asList("Hoch/" + 0xcc0033, "Mittel/" + 0xffcc00),
+                priority.getSortedValues().stream().map(v -> v.getValue() + "/" + v.getColor()).collect(Collectors.toList()));
+        assertEquals(Arrays.asList("renameCaseTagName[Alt, Prio]"), TaggingTestContext.ASSIGNED_CALLS);
+    }
+
+    @Test
     public void invalidMultiValueRequestsAreConflicts() {
         assertEquals(409, endpoint.addMultiValueTagValue("case", op("a:b", "x", null, null)).getStatus());
         assertEquals(409, endpoint.addMultiValueTagValue("case", op("Dringend", "x", null, null)).getStatus());

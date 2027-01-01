@@ -17,6 +17,7 @@
 package org.jlawyer.io.rest.v7;
 
 import com.jdimension.jlawyer.persistence.TagDefinition;
+import com.jdimension.jlawyer.services.InvalidRequestException;
 import com.jdimension.jlawyer.persistence.TagDefinitionValue;
 import com.jdimension.jlawyer.server.constants.OptionConstants;
 import com.jdimension.jlawyer.services.TaggingServiceLocal;
@@ -93,12 +94,48 @@ class TagOptionGroups {
             TagDefinition created = this.tagging.createTagDefinition(entityType, value, false, null, null);
             return option(created.getId(), group, created.getName());
         }
+        TagDefinitionValue created = this.addValue(entityType, listTagName, value);
+        return option(created.getId(), group, created.getValue());
+    }
+
+    /**
+     * Adds a value to a list tag and creates the list tag if it does not exist. An invalid value is
+     * rejected before the list tag is created, because a checked exception does not roll back.
+     */
+    TagDefinitionValue addValue(String entityType, String listTagName, String value) throws Exception {
         TagDefinition t = this.findListTag(entityType, listTagName);
         if (t == null) {
+            String invalid = value == null ? "Der Wert darf nicht leer sein." : ConfigurationEndpointV7.validateTagText(listTagName, value);
+            if (invalid != null) {
+                throw new InvalidRequestException(invalid);
+            }
             t = this.tagging.createTagDefinition(entityType, listTagName, true, null, null);
         }
-        TagDefinitionValue created = this.tagging.addTagValue(t.getId(), value, null);
-        return option(created.getId(), group, created.getValue());
+        return this.tagging.addTagValue(t.getId(), value, null);
+    }
+
+    /**
+     * Removes a value of a list tag. In v7 a list tag only exists through its values, so the last one
+     * takes the list tag with it.
+     */
+    void removeValue(String entityType, String listTagName, String valueId, boolean updateAssigned) throws Exception {
+        this.tagging.removeTagValue(valueId, updateAssigned);
+        TagDefinition t = this.findListTag(entityType, listTagName);
+        if (t != null && t.getValues().isEmpty()) {
+            this.tagging.removeTagDefinition(t.getId(), false);
+        }
+    }
+
+    /**
+     * Moves the values of a list tag that the target does not have yet and removes the list tag.
+     */
+    void mergeInto(TagDefinition source, TagDefinition target) throws Exception {
+        for (TagDefinitionValue v : source.getSortedValues()) {
+            if (target.getValues().stream().noneMatch(other -> other.getValue().equalsIgnoreCase(v.getValue()))) {
+                this.tagging.addTagValue(target.getId(), v.getValue(), v.getColor());
+            }
+        }
+        this.tagging.removeTagDefinition(source.getId(), false);
     }
 
     /**
@@ -126,10 +163,11 @@ class TagOptionGroups {
     }
 
     void remove(RestfulOptionV7 existing) throws Exception {
-        if (listTagName(existing.getOptionGroup()) == null) {
+        String listTagName = listTagName(existing.getOptionGroup());
+        if (listTagName == null) {
             this.tagging.removeTagDefinition(existing.getId(), false);
         } else {
-            this.tagging.removeTagValue(existing.getId(), false);
+            this.removeValue(entityType(existing.getOptionGroup()), listTagName, existing.getId(), false);
         }
     }
 

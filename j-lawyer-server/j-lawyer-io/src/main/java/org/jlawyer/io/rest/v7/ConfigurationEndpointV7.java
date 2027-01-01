@@ -1069,15 +1069,11 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         try {
             InitialContext ic = new InitialContext();
             TagOptionGroups tagGroups = tagGroups(ic);
-            TaggingServiceLocal tagging = (TaggingServiceLocal) ic.lookup(LOOKUP_TAGGING);
             TagDefinition tag = tagGroups.findListTag(entityType, op.getTagName().trim());
             if (TagOptionGroups.findValue(tag, op.getValue().trim()) != null) {
                 return Response.ok().build(); // already present
             }
-            if (tag == null) {
-                tag = tagging.createTagDefinition(entityType, op.getTagName(), true, null, null);
-            }
-            tagging.addTagValue(tag.getId(), op.getValue(), null);
+            tagGroups.addValue(entityType, op.getTagName().trim(), op.getValue());
             return Response.ok().build();
         } catch (Exception ex) {
             log.error("can not add multi-value tag value", ex);
@@ -1106,10 +1102,9 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         try {
             InitialContext ic = new InitialContext();
             TagOptionGroups tagGroups = tagGroups(ic);
-            TaggingServiceLocal tagging = (TaggingServiceLocal) ic.lookup(LOOKUP_TAGGING);
             TagDefinitionValue value = TagOptionGroups.findValue(tagGroups.findListTag(entityType, op.getTagName()), op.getValue());
             if (value != null) {
-                tagging.removeTagValue(value.getId(), true);
+                tagGroups.removeValue(entityType, op.getTagName(), value.getId(), true);
             } else {
                 cascadeDeleteByNameAndValue(ic, entityType, op.getTagName(), op.getValue());
             }
@@ -1142,16 +1137,18 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
         try {
             InitialContext ic = new InitialContext();
             TagOptionGroups tagGroups = tagGroups(ic);
-            TaggingServiceLocal tagging = (TaggingServiceLocal) ic.lookup(LOOKUP_TAGGING);
             TagDefinition tag = tagGroups.findListTag(entityType, op.getTagName());
             TagDefinitionValue value = TagOptionGroups.findValue(tag, op.getValue());
-            if (value != null) {
+            TagDefinitionValue target = TagOptionGroups.findValue(tag, op.getNewValue().trim());
+            if (value != null && (target == null || target == value)) {
                 tagGroups.renameValue(value, op.getNewValue(), true);
             } else {
-                if (tag == null) {
-                    tag = tagging.createTagDefinition(entityType, op.getTagName(), true, null, null);
+                // the value is not defined, or both values become one
+                if (target == null) {
+                    tagGroups.addValue(entityType, op.getTagName(), op.getNewValue());
+                } else if (value != null) {
+                    tagGroups.removeValue(entityType, op.getTagName(), value.getId(), false);
                 }
-                tagging.addTagValue(tag.getId(), op.getNewValue(), null);
                 cascadeRenameValue(ic, entityType, op.getTagName(), op.getValue(), op.getNewValue().trim());
             }
             return Response.ok().build();
@@ -1184,9 +1181,14 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
             InitialContext ic = new InitialContext();
             TagOptionGroups tagGroups = tagGroups(ic);
             TagDefinition tag = tagGroups.findListTag(entityType, op.getTagName());
-            if (tag != null) {
+            TagDefinition target = tagGroups.findListTag(entityType, op.getNewTagName().trim());
+            if (tag != null && (target == null || target.getId().equals(tag.getId()))) {
                 tagGroups.renameTag(tag, op.getNewTagName(), true);
             } else {
+                // the list tag is not defined, or both list tags become one
+                if (tag != null) {
+                    tagGroups.mergeInto(tag, target);
+                }
                 cascadeRenameName(ic, entityType, op.getTagName(), op.getNewTagName().trim());
             }
             return Response.ok().build();
@@ -1237,7 +1239,7 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
     }
 
     /** Validates a tag name and (optionally) a value against the reserved characters, returns an error message or null. */
-    private String validateTagText(String name, String value) {
+    static String validateTagText(String name, String value) {
         if (name == null || name.trim().isEmpty()) {
             return "Der Etikettname darf nicht leer sein.";
         }
