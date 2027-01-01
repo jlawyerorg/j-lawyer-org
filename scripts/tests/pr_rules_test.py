@@ -130,9 +130,10 @@ class RulesTest(unittest.TestCase):
             self.assertIn("by hand", self.header(expected=1))
             self.assertEqual(notice + code, self.read("Neu.java"))
 
-    def test_base_cannot_be_an_option(self):
+    def test_base_must_be_a_known_branch(self):
         for script in ("license-header.py", "openspec-archive-check.py"):
-            self.call(script, "--base=--all", expected=2)
+            for value in ("--all", "gibt-es-nicht"):
+                self.call(script, f"--base={value}", expected=1)
 
     def test_completed_change_must_be_archived(self):
         self.assertEqual("", self.call("openspec-archive-check.py"))

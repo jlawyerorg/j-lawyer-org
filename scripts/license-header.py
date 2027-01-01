@@ -5,9 +5,9 @@
 # version 3 or later. See the LICENSE file.
 """Puts the compact AGPLv3 header into new and changed Java files.
 
-Usage: license-header.py [--check] [--base <ref>] [<file>...]
+Usage: license-header.py [--check] [--base <branch>] [<file>...]
 
-Without files, it covers everything that differs from the merge base with <ref> (default:
+Without files, it covers everything that differs from the merge base with <branch> (default:
 origin/master), including uncommitted and untracked files. --check changes nothing and
 exits with 1 if a header is missing. Notices of other authors are kept and reported.
 """
@@ -85,6 +85,17 @@ def classify(comment):
     return MANUAL if holders or re.search(r"Affero|licen[sc]e", text, re.I) else INSERT
 
 
+def with_header(source, old_end):
+    """Puts the header in place of the old comment, which ends at old_end, or in front of the code."""
+    newline = "\r\n" if "\r\n" in source else "\n"
+    if old_end is None:
+        code = source.lstrip("\ufeff\r\n")
+        rest = newline * (1 if code.startswith("package") else 2) + code
+    else:
+        rest = source[old_end:]
+    return HEADER.replace("\n", newline) + rest
+
+
 def process(path, check):
     """Returns the state of the file; writes the header unless check is set."""
     source = path.read_bytes().decode("utf-8")
@@ -94,14 +105,7 @@ def process(path, check):
     else:  # an opened comment without an end needs a look, everything else has no comment
         state = MANUAL if source.lstrip("\ufeff \t\r\n").startswith("/*") else INSERT
     if state in (REPLACE, INSERT) and not check:
-        header = HEADER.replace("\n", "\r\n") if "\r\n" in source else HEADER
-        newline = "\r\n" if "\r\n" in source else "\n"
-        if state == REPLACE:
-            rest = source[comment.end():]
-        else:
-            source = source.lstrip("\ufeff\r\n")
-            rest = newline * (1 if source.startswith("package") else 2) + source
-        path.write_bytes((header + rest).encode("utf-8"))
+        path.write_bytes(with_header(source, comment.end() if state == REPLACE else None).encode("utf-8"))
     return state
 
 
@@ -109,15 +113,16 @@ def git(*arguments):
     return subprocess.run(["git", "-C", str(ROOT), *arguments], check=True, capture_output=True, text=True).stdout
 
 
-def git_ref(value):
-    """Accepts branch names and commit ids only, so that the value cannot act as a git option."""
-    if not re.fullmatch(r"\w[\w./-]*", value):
-        raise argparse.ArgumentTypeError(f"not a branch or commit: {value}")
-    return value
+def known_branch(name):
+    """Returns the branch as git lists it, so that no other value can reach a git command."""
+    for branch in git("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes").splitlines():
+        if branch == name:
+            return branch
+    sys.exit(f"unknown branch: {name}")
 
 
 def changed_files(base):
-    start = git("merge-base", "--end-of-options", base, "HEAD").strip()
+    start = git("merge-base", known_branch(base), "HEAD").strip()
     fields = git("diff", "--name-status", "-z", "-M", "--diff-filter=ACMR", start).split("\0")
     files = []
     while len(fields) > 1:
@@ -132,7 +137,7 @@ def changed_files(base):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--base", type=git_ref, default="origin/master")
+    parser.add_argument("--base", default="origin/master")
     parser.add_argument("files", nargs="*", type=Path)
     options = parser.parse_args()
     failed = 0
