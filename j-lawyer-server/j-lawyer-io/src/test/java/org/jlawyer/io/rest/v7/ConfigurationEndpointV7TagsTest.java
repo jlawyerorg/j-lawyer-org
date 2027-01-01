@@ -172,13 +172,14 @@ public class ConfigurationEndpointV7TagsTest {
     @Test
     public void renamingToAnExistingListTagMergesTheirValues() throws Exception {
         TagDefinition old = tagging.createTagDefinition("case", "Alt", true, null, null);
-        tagging.addTagValue(old.getId(), "Hoch", null);
-        tagging.addTagValue(old.getId(), "Mittel", 0xffcc00);
+        tagging.addTagValue(old.getId(), "hoch", null);
+        // a value from before the current rules
+        tagging.addTagValue(old.getId(), "Mittel", 0xffcc00).setValue("Mittel, eher hoch");
         ok(endpoint.renameMultiValueTag("case", op("Alt", null, "Prio", null)));
         assertEquals(Arrays.asList("Prio/40/null", "Dringend/30/" + 0xff0000), tags());
-        assertEquals(Arrays.asList("Hoch/" + 0xcc0033, "Mittel/" + 0xffcc00),
+        assertEquals(Arrays.asList("Hoch/" + 0xcc0033, "Mittel, eher hoch/" + 0xffcc00),
                 priority.getSortedValues().stream().map(v -> v.getValue() + "/" + v.getColor()).collect(Collectors.toList()));
-        assertEquals(Arrays.asList("renameCaseTagName[Alt, Prio]"), TaggingTestContext.ASSIGNED_CALLS);
+        assertEquals(Arrays.asList("renameTagValue[Alt, hoch, Hoch]", "renameTagName[Alt, Prio]"), TaggingTestContext.ASSIGNED_CALLS);
     }
 
     @Test

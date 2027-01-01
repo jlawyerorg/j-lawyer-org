@@ -1184,11 +1184,9 @@ public class ConfigurationEndpointV7 implements ConfigurationEndpointLocalV7 {
             TagDefinition target = tagGroups.findListTag(entityType, op.getNewTagName().trim());
             if (tag != null && (target == null || target.getId().equals(tag.getId()))) {
                 tagGroups.renameTag(tag, op.getNewTagName(), true);
+            } else if (tag != null) {
+                ((TaggingServiceLocal) ic.lookup(LOOKUP_TAGGING)).mergeListTags(tag.getId(), target.getId());
             } else {
-                // the list tag is not defined, or both list tags become one
-                if (tag != null) {
-                    tagGroups.mergeInto(tag, target);
-                }
                 cascadeRenameName(ic, entityType, op.getTagName(), op.getNewTagName().trim());
             }
             return Response.ok().build();

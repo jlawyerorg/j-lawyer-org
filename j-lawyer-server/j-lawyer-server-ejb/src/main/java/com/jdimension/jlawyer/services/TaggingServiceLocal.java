@@ -51,4 +51,15 @@ public interface TaggingServiceLocal {
      * @throws Exception if the name is invalid or already in use
      */
     TagDefinition importTagDefinition(String entityType, String name) throws Exception;
+
+    /**
+     * Moves the values of a list tag to another list tag of the same entity type, along with the assigned
+     * tags, and removes it. A value the target has already, ignoring case, is not added again; assigned
+     * tags get the spelling of the target. Requires the role adminRole.
+     *
+     * @param sourceId ID of the list tag to remove
+     * @param targetId ID of the list tag to keep
+     * @throws Exception if one of them does not exist or the assigned tags can not be changed
+     */
+    void mergeListTags(String sourceId, String targetId) throws Exception;
 }

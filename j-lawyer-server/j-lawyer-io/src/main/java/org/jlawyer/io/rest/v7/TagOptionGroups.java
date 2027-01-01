@@ -127,18 +127,6 @@ class TagOptionGroups {
     }
 
     /**
-     * Moves the values of a list tag that the target does not have yet and removes the list tag.
-     */
-    void mergeInto(TagDefinition source, TagDefinition target) throws Exception {
-        for (TagDefinitionValue v : source.getSortedValues()) {
-            if (target.getValues().stream().noneMatch(other -> other.getValue().equalsIgnoreCase(v.getValue()))) {
-                this.tagging.addTagValue(target.getId(), v.getValue(), v.getColor());
-            }
-        }
-        this.tagging.removeTagDefinition(source.getId(), false);
-    }
-
-    /**
      * Renames a simple tag or a value of a list tag without changing assigned tags.
      *
      * @param existing the option as returned by getOptions

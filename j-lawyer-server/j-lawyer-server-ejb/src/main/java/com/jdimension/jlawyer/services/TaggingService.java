@@ -145,14 +145,7 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
         if (!definition.isListTag()) {
             throw new InvalidRequestException("Das Etikett '" + definition.getName() + "' ist kein Listenetikett und kann keine Werte haben.");
         }
-        TagDefinitionValue newValue = new TagDefinitionValue();
-        newValue.setValue(checkValue(definition, value, null));
-        newValue.setId(new StringGenerator().getID().toString());
-        newValue.setDefinition(definition);
-        newValue.setColor(color);
-        this.definitionValues.create(newValue);
-        definition.getValues().add(newValue);
-        return newValue;
+        return this.createValue(definition, checkValue(definition, value, null), color);
     }
 
     @Override
@@ -190,6 +183,38 @@ public class TaggingService implements TaggingServiceRemote, TaggingServiceLocal
         if (updateAssigned) {
             this.changeAssigned(() -> this.removeAssignedValue(definition, value.getValue()));
         }
+    }
+
+    @Override
+    @RolesAllowed({"deleteOptionGroupRole"})
+    public void mergeListTags(String sourceId, String targetId) throws Exception {
+        TagDefinition source = this.findDefinition(sourceId);
+        TagDefinition target = this.findDefinition(targetId);
+        this.checkMayChangeAssigned();
+        this.changeAssigned(() -> {
+            for (TagDefinitionValue v : source.getSortedValues()) {
+                TagDefinitionValue existing = target.getValues().stream().filter(o -> o.getValue().equalsIgnoreCase(v.getValue())).findFirst().orElse(null);
+                if (existing == null) {
+                    // values from before the current rules are moved as they are
+                    this.createValue(target, v.getValue(), v.getColor());
+                } else if (!existing.getValue().equals(v.getValue())) {
+                    this.renameAssignedValue(source, v.getValue(), existing.getValue());
+                }
+            }
+            this.renameAssigned(source, source.getName(), target.getName());
+            this.definitions.remove(source);
+        });
+    }
+
+    private TagDefinitionValue createValue(TagDefinition definition, String text, Integer color) throws Exception {
+        TagDefinitionValue value = new TagDefinitionValue();
+        value.setValue(text);
+        value.setId(new StringGenerator().getID().toString());
+        value.setDefinition(definition);
+        value.setColor(color);
+        this.definitionValues.create(value);
+        definition.getValues().add(value);
+        return value;
     }
 
     private TagDefinition findDefinition(String id) throws Exception {
