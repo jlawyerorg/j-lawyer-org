@@ -7,7 +7,7 @@
 - [x] 1.6 Gegenprobe: Ein Test-PR mit absichtlich rotem Test muss fehlschlagen; danach ohne Merge schließen
 - [ ] 1.7 Nach zwei Wochen stabilem PR-Gate (entschieden am 29.12.2026): Tests in `main.yml` vor den Schritt „Docker Images“ setzen
 
-## 2. Orca-Umgebung (Details in `orca-setup.md`)
+## 2. Orca-Umgebung (Details in `doc/software-factory-orca.md`)
 - [x] 2.1 Server prüfen: JDK 17 mit JavaFX, Maven, Git, Python, OpenSpec, freier Plattenplatz, Berechtigungsmodus der Agenten, Rechte des `gh`-Logins; Lücken schließen
 - [x] 2.2 `scripts/seed-maven-repo.sh` auf relative Pfade umstellen und `lib-gav-map.txt` neu erzeugen; ein zweiter Lauf in einem anderen Ordner darf keinen Diff ergeben
 - [x] 2.3 `orca.yaml` und `.worktreeinclude` anlegen und nach `master` bringen
@@ -18,7 +18,7 @@
 - [ ] 2.8 Desktop: `orca-ide` registrieren, Standardhost und Benachrichtigungen setzen
 - [x] 2.9 Probe mit einem Wegwerf-Worktree: Setup läuft vor dem Agenten, `git status` ist leer, `mvn -pl <modul> -am verify` läuft für ein Server- und das Client-Modul, `~/.m2` enthält danach keine neuen j-lawyer-Artefakte; Spitzenverbrauch an RAM notieren
 - [ ] 2.10 Probe Trennung: Desktop während eines laufenden Schritts trennen und wieder verbinden; der Agent hat weitergearbeitet
-- [ ] 2.11 `orca-setup.md` mit den Ergebnissen berichtigen und nach `doc/software-factory-orca.md` übernehmen
+- [x] 2.11 `orca-setup.md` mit den Ergebnissen berichtigen und nach `doc/software-factory-orca.md` übernehmen
 
 ## 3. Auftragsablauf (nach 1.1–1.6; parallel zu 2 möglich)
 - [x] 3.1 `openspec/project.md`: Ausnahme von der Build-Regel für Worktrees von Aufträgen ergänzen; Deployment bleibt manuell
@@ -51,5 +51,5 @@
 - [ ] 6.1 Ergebnisse gegen die Kriterien aus `design.md` stellen, einschließlich nachträglich gefundener Fehler
   - Stand 31.12.2026: nützliche Befunde erfüllt (allein 11 angenommene in #3215); Aufwand laut Maintainer geringer als bisher; übersehene Fehler erst ab 28.01.2027 zu beurteilen, vier Wochen nach dem letzten Merge
 - [ ] 6.2 Entscheidung des Maintainers festhalten: ausbauen, beibehalten oder verwerfen; dabei Grenzen, Haltepunkte und Prüftiefe anpassen und über Prüfer einer zweiten Modellfamilie entscheiden
-  - Entschieden am 31.12.2026: vorerst beibehalten, mit denselben Grenzen und Haltepunkten; endgültige Entscheidung Ende Januar 2027
+  - Entschieden am 31.12.2026: vorerst beibehalten, mit denselben Haltepunkten; Grenzen danach auf 2 arbeitende Agenten und 6 offene Workspaces angehoben; endgültige Entscheidung Ende Januar 2027
 - [ ] 6.3 Beim Verwerfen Timer, Startskript, Labels, Kommando, Agenten, PR-Vorlage und Orca-Dateien entfernen und `agentic-job-workflow` sowie `orca-job-environment` vor dem Archivieren aus dem Change nehmen

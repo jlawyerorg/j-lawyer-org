@@ -11,7 +11,7 @@
 - **Zwei Prüfer mit frischem Kontext:** einer für den Plan, einer für die Änderung. Beide prüfen auch die Risiken dieses Projekts: REST- und EJB-Kompatibilität, Flyway-Migrationen, `.java`/`.form`-Paare, Berechtigungen.
 - **Nachweistabelle im PR:** jede Anforderung mit Beleg oder ausdrücklich als offen.
 - **Freigaben bleiben beim Maintainer:** Push, PR und Merge brauchen jeweils ein eigenes Wort. Lokal committen darf der Agent selbst, aber nur im Branch des Auftrags.
-- **Betrieb auf dem vorhandenen Orca-Server:** Aufträge laufen in Orca-Worktrees auf dem dauerhaft laufenden Server; Durchsicht, Freigabe und Abnahme erfolgen am Desktop. Einrichtung, Rechte und täglicher Ablauf stehen in [orca-setup.md](orca-setup.md).
+- **Betrieb auf dem vorhandenen Orca-Server:** Aufträge laufen in Orca-Worktrees auf dem dauerhaft laufenden Server; Durchsicht, Freigabe und Abnahme erfolgen am Desktop. Einrichtung, Rechte und täglicher Ablauf stehen in `doc/software-factory-orca.md`.
 - **Start per Label:** Setzt der Maintainer an einem Issue das Label `factory`, legt ein Skript auf dem Server den Workspace an und startet den Auftrag. Das Issue erscheint außerdem im GitHub-Projekt der laufenden Version und durchläuft dort `Queued`, `In Progress` und `Testing`. Das Label gibt nur den Start frei. Der Start von Hand bleibt möglich.
 - **Mehrere Aufträge mit Obergrenze:** zwei einstellbare Grenzen, eine für arbeitende und eine für insgesamt offene Aufträge. Startwerte sind 1 und 3; Builds laufen immer nacheinander.
 - **Aufträge über mehrere Repositories:** ein Workspace mit je einem Worktree pro beteiligtem Repository und je einem PR.

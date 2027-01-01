@@ -7,7 +7,7 @@ the maintainer set the label, title and text have not changed since and both lim
 Usage: factory-start.py [--dry-run]     (--dry-run only prints what would happen)
 
 Configuration: $FACTORY_CONFIG or ~/.config/j-lawyer-factory/config (KEY=value), see
-openspec/changes/add-software-factory-workflow/orca-setup.md.
+doc/software-factory-orca.md.
 """
 import fcntl
 import json

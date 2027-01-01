@@ -1,5 +1,5 @@
 # Setup of new Orca worktrees, see
-# openspec/changes/add-software-factory-workflow/orca-setup.md.
+# doc/software-factory-orca.md.
 # Orca ignores the whole file on a YAML error: test changes with a throwaway worktree.
 setupAgentStartupPolicy: wait-for-setup
 scripts:

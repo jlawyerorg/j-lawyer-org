@@ -1,6 +1,6 @@
 # Orca: Einrichtung und Nutzung für den Auftragsablauf
 
-Stand 29.12.2026, Orca 1.4.324 (Client) und 1.4.322 (Server). Grundlage sind die [Orca-Dokumentation](https://github.com/stablyai/orca/tree/main/docs/site/content/docs) und eine lesende Abfrage des gekoppelten Servers. Orca ändert sich schnell: Bei Abweichungen gilt `orca-ide <befehl> --help`. Das Dokument wird bei der Umsetzung nach `doc/software-factory-orca.md` übernommen.
+Stand 01.01.2027, Orca 1.4.326 (Client) und 1.4.322 (Server). Grundlage sind die [Orca-Dokumentation](https://github.com/stablyai/orca/tree/main/docs/site/content/docs) und der Betrieb seit Ende Dezember 2026. Orca ändert sich schnell: Bei Abweichungen gilt `orca-ide <befehl> --help`. Die Regeln für die Agenten stehen in `.claude/commands/factory/job.md`, Entscheidungen und Auswertung im OpenSpec-Change `add-software-factory-workflow`.
 
 `<server>` steht für den Namen des gekoppelten Servers aus `orca-ide environment list`. Adressen, Kopplungslinks und Tokens gehören nicht in dieses öffentliche Repository.
 
@@ -24,31 +24,19 @@ Agenten laufen auf dem Server weiter, wenn der Desktop aus ist. Umgekehrt gilt: 
 | Client bedienen, Oberfläche abnehmen, `.form` in NetBeans öffnen | Desktop, eigener Checkout des PR-Branches |
 | Gesamter Testlauf | GitHub Actions |
 
-### Vorgefundener Zustand und Handlungsbedarf
+### Stand des Servers
 
-| Befund | Bedeutung | Maßnahme |
+| Punkt | Stand | Zu beachten |
 |---|---|---|
-| Server läuft als überwachter Dienst, Fernaktualisierung möglich | gute Grundlage | beibehalten |
-| Client und Server haben verschiedene Versionen | derzeit verbunden; größere Abstände können das Protokoll brechen | gemeinsam aktualisieren (Abschnitt 6) |
-| 3 Kerne, rund 8 GB RAM | voraussichtlich zu wenig für mehrere gleichzeitige Maven-Läufe; nicht gemessen | Builds nacheinander, Grenzen für Aufträge, Speicher begrenzen |
-| Der Hauptordner steht auf einem Feature-Branch | Orca liest `.worktreeinclude` aus dem Hauptordner, nicht aus dem neuen Worktree | Hauptordner sauber auf `master` halten |
-| Kein Setup-Skript; Agenten starten sofort | Der Agent beginnt ohne `maven-repo/` | `orca.yaml` mit `wait-for-setup` |
-| Als Agent ist nur Claude Code erkannt | Prüfer sind zunächst dieselbe Modellfamilie | im PR ausweisen |
-| Auf dem Server laufen bereits Automationen für Issue-Triage und Aufräumvorschläge | nutzen dasselbe Benutzerkonto, `gh` und RAM | beibehalten; Rechte nach Abschnitt 4 prüfen |
-
-**Serverprüfung am 29.12.2026 (Aufgabe 2.1):**
-
-| Prüfpunkt | Ergebnis |
-|---|---|
-| Maven | fehlte; 3.9.12 installiert |
-| `JAVA_HOME` | zeigte auf ein OpenJDK 17 ohne JavaFX; in `/etc/profile.d/java.sh` und `~/.config/environment.d/java.conf` auf `/home/jens/bin/jdk-17.0.9-full` umgestellt |
-| Git, Python, Node, OpenSpec, Claude Code, `flock` | vorhanden; `jq` fehlt, die Skripte nutzen es nicht |
-| Plattenplatz | 46 GB frei |
-| cgroup v2 und Linger | vorhanden; Speichergrenzen gesetzt und in einem neuen Terminal bestätigt |
-| `gh`-Login | Scopes `repo`, `workflow`, `project` vorhanden |
-| Claude-Rechte | Regeln aus Abschnitt 4 eingetragen und erprobt: Commit läuft, Push, PR und Merge werden nachgefragt, Force-Push wird abgelehnt; `~/.claude/CLAUDE.md` fehlt |
-| Hauptordner | auf `master` umgestellt; `maven-repo/` neu befüllt, es enthielt `jboss-client.jar` von WildFly 15 |
-| Berechtigungsmodus der Agenten in Orca | steht auf „Auto“; neue Agenten starten mit `--permission-mode auto` |
+| Dienst | läuft überwacht, Fernaktualisierung möglich | Client und Server haben meist verschiedene Versionen; größere Abstände können das Protokoll brechen (Abschnitt 6, Aktualisieren) |
+| Leistung | 3 Kerne, rund 8 GB RAM | Builds nacheinander, Speicher je Terminal begrenzt, höchstens zwei arbeitende Agenten |
+| JDK | Liberica Full 17 mit JavaFX; `JAVA_HOME` in `/etc/profile.d/java.sh` und `~/.config/environment.d/java.conf` gesetzt | ein OpenJDK ohne JavaFX genügt nicht |
+| Maven | 3.9.12 | |
+| `gh`-Login | Scopes `repo`, `workflow`, `project` | `gh` kann je nach Version bei `gh issue edit` und `gh pr edit` scheitern; die Skripte nutzen deshalb `gh api` |
+| Hauptordner | auf `master`, `maven-repo/` befüllt | sauber halten: Orca liest `.worktreeinclude` von dort, der Timer das Startskript |
+| Agent | nur Claude Code, Start mit `--permission-mode auto` | Prüfer gehören zur selben Modellfamilie; im PR ausweisen |
+| Claude-Rechte | Regeln aus Abschnitt 4 eingetragen und erprobt | |
+| Automationen | Issue-Triage und Aufräumvorschläge laufen daneben | nutzen dasselbe Benutzerkonto, `gh` und RAM |
 
 ## 2. Desktop einrichten
 
@@ -83,7 +71,7 @@ Environment=ORCA_TERMINAL_MEMORY_SWAP_MAX=0
 Environment=MAVEN_OPTS=-Xmx2g
 ```
 
-`5G` und `2g` sind Startwerte für 8 GB und im Pilot zu überprüfen. Gemessen am 30.12.2026: `verify` für `j-lawyer-server-ejb` und `j-lawyer-client` samt Abhängigkeiten dauerte 6:05 Minuten, das Terminal belegte höchstens 3,3 GB einschließlich Dateicache. Die Terminalgrenzen gelten erst, wenn auch der Terminal-Prozess von Orca neu startet, am einfachsten nach einem Neustart des Servers. Voraussetzung sind cgroup v2 und `loginctl enable-linger <benutzer>`. `serve service uninstall` löscht solche Anpassungen.
+`5G` und `2g` haben sich bei 8 GB bisher bewährt. Gemessen am 30.12.2026: `verify` für `j-lawyer-server-ejb` und `j-lawyer-client` samt Abhängigkeiten dauerte 6:05 Minuten, das Terminal belegte höchstens 3,3 GB einschließlich Dateicache. Die Terminalgrenzen gelten erst, wenn auch der Terminal-Prozess von Orca neu startet, am einfachsten nach einem Neustart des Servers. Sie gelten je Terminal: Dass systemd für den Dienst selbst `infinity` anzeigt, ist richtig. Voraussetzung sind cgroup v2 und `loginctl enable-linger <benutzer>`. `serve service uninstall` löscht solche Anpassungen.
 
 ### Orca-Einstellungen
 
@@ -94,7 +82,7 @@ In der Kopfzeile der Settings den **Server** als Host wählen (kleine Auswahllis
 | Agents → Agent permissions | **Auto** (deutsche Oberfläche: „Genehmigen lassen“), nicht Yolo („Vollzugriff“) | Yolo überspringt Rückfragen und ist laut Dokumentation die Vorgabe; Manual („Genehmigung anfordern“) hielte Aufträge ständig an |
 | Agents → Default agent | Claude | einziger installierter Agent |
 | Agents → Agent status hooks | an | zeigt „arbeitet“, „wartet“, „fertig“ |
-| Experimental → Agent hibernation | aus | im Pilot keine zusätzliche Fehlerquelle |
+| Experimental → Agent hibernation | aus | vermeidet eine zusätzliche Fehlerquelle |
 | Experimental → Orchestration | nicht nötig | Prüfer laufen als Subagenten in derselben Sitzung |
 | Projekt j-lawyer-org → Workspace cleanup | aus | Worktrees enthalten bis zur Freigabe Arbeit, die noch nicht gepusht ist |
 | Projekt → Default base ref | `origin/master` | Aufträge starten vom aktuellen Stand |
@@ -105,13 +93,13 @@ In der Kopfzeile der Settings den **Server** als Host wählen (kleine Auswahllis
 
 Der Hauptordner auf dem Server ist nur Vorlage für Worktrees:
 
-1. Laufende Arbeit auf dem Feature-Branch sichern und in einen eigenen Worktree überführen. **Das entscheidet und erledigt der Maintainer.**
-2. `master` auschecken und aktualisieren.
-3. Einmal `./scripts/seed-maven-repo.sh` ausführen. Neue Worktrees erhalten davon eine Kopie.
+1. Er bleibt auf `master`. Eigene Arbeit gehört in einen eigenen Worktree.
+2. Nach Änderungen an `scripts/factory-start.py`, `scripts/factory-project-status.sh` oder `.worktreeinclude` dort `git pull` ausführen.
+3. Neue Worktrees erhalten eine Kopie von `maven-repo/`. Fehlt der Ordner, einmal `./scripts/seed-maven-repo.sh` ausführen.
 
 ## 4. Rechte und Sicherheit
 
-**Ein Worktree ist keine Sandbox.** Ein Agent kann alles lesen und ausführen, was der Benutzer auf dem Server darf. Der Server nutzt den GitHub-Login des Maintainers (Entscheidung 9 in `design.md`). Ein Agent könnte damit auch mergen, auf `master` pushen und private Repositories erreichen. Dieses Risiko ist bewusst akzeptiert. Zwei Ebenen fangen Versehen ab:
+**Ein Worktree ist keine Sandbox.** Ein Agent kann alles lesen und ausführen, was der Benutzer auf dem Server darf. Der Server nutzt den GitHub-Login des Maintainers (Entscheidung 9 in der `design.md` des OpenSpec-Changes). Ein Agent könnte damit auch mergen, auf `master` pushen und private Repositories erreichen. Dieses Risiko ist bewusst akzeptiert. Zwei Ebenen fangen Versehen ab:
 
 **Ebene 1, Claude Code auf dem Server.** In `~/.claude/settings.json` des Server-Benutzers, nicht im Repository, damit andere Mitwirkende nicht betroffen sind:
 
@@ -135,7 +123,7 @@ Der Hauptordner auf dem Server ist nur Vorlage für Worktrees:
 
 `deny` geht vor `ask`, `ask` vor `allow`; beide gelten auch im Modus „Auto“. Ob sie auch bei übersprungenen Rückfragen (Yolo) greifen, lässt die [Dokumentation](https://code.claude.com/docs/en/permissions) offen, ein weiterer Grund gegen Yolo. Die Muster fangen Versehen ab, sind aber **keine Sicherheitsgrenze**: `git -C . push` oder `sh -c '…'` erkennen sie zum Beispiel nicht. Die Nachfragen gelten für alle Projekte und Automationen dieses Server-Benutzers, also auch für die Arbeit in privaten Repositories. Deshalb wird ein Push auf `master` oder `main` nachgefragt und nicht verboten. `git commit` wird nicht nachgefragt, sonst bliebe jeder Auftrag daran hängen. In anderen Projekten auf dem Server verhindert dann nur eine Anweisung ungefragte Commits; sie gehört in `~/.claude/CLAUDE.md` des Server-Benutzers, mit Ausnahme für `/factory:job`.
 
-**Ebene 2, der Ablauf.** `/factory:job` hält an jeder Freigabe an.
+**Ebene 2, der Ablauf.** `/factory:job` hält an jeder Freigabe an, auch vor jeder neuen Migration.
 
 Außerdem:
 
@@ -209,22 +197,22 @@ Orcas Zeichen: Spinner = arbeitet, gelbes Fragezeichen = braucht eine Antwort, g
 
 **4. Freigeben: Push, Draft-PR.** Jeweils mit eigenem Wort an den Agenten oder selbst über Orcas Source-Control-Leiste. Ein Klick dort zählt als Freigabe. Bei Orcas KI-Texten für Commits und PRs aufpassen: Sie dürfen die Nachweistabelle nicht ersetzen.
 
-**5. Oberfläche abnehmen.** Auf dem Server ist der Swing-Client nicht sinnvoll bedienbar. Der Draft-PR wird deshalb auf dem Desktop in einem eigenen Ordner geprüft, damit laufende Arbeit unberührt bleibt:
+**5. Oberfläche abnehmen.** Auf dem Server ist der Swing-Client nicht sinnvoll bedienbar. Abgenommen wird deshalb auf dem Desktop, sobald der Branch gepusht ist, vor oder nach dem Öffnen des Draft-PRs. Ein eigener Ordner lässt laufende Arbeit unberührt:
 
 ```bash
 git fetch origin
 git worktree add ../j-lawyer-abnahme origin/j-dimension/fix-<nr>-kurzname
 ```
 
-Dort bauen, starten, die Schritte aus der Nachweistabelle durchgehen und `.form`-Dateien in NetBeans öffnen. Auch hier kein `mvn install`. Das Ergebnis im PR eintragen.
+Dort bauen, starten, die Schritte aus der Nachweistabelle durchgehen und `.form`-Dateien in NetBeans öffnen. Auch hier kein `mvn install`. Enthält der Branch eine Migration, eine Testdatenbank verwenden, die danach verworfen werden darf. Das Ergebnis dem Agenten mitteilen; er trägt es im PR ein und archiviert einen zugehörigen OpenSpec-Change im selben PR.
 
-**6. Mergen.** Nur der Maintainer, wenn alle Zeilen `met` sind und die CI auf dem letzten Commit grün ist. Bei mehreren Repositories in der Reihenfolge aus dem Plan. In `j-lawyer-org` veröffentlicht der Merge Docker-Images.
+**6. Mergen.** Nur der Maintainer oder der Agent auf dessen ausdrückliche Aufforderung, wenn alle Zeilen `met` sind und die CI auf dem letzten Commit grün ist. Die CI prüft neben Build und Tests, ob neue und geänderte Java-Dateien den kompakten AGPL-Header haben und ob abgeschlossene OpenSpec-Changes archiviert sind. Haben mehrere offene Aufträge Migrationen, gilt: in der Reihenfolge der Versionsnummern mergen. Flyway bricht ab, wenn nach einer höheren Version eine niedrigere hinzukommt. Bei mehreren Repositories in der Reihenfolge aus dem Plan. In `j-lawyer-org` veröffentlicht der Merge Docker-Images.
 
-**7. Aufräumen.** Nach dem Merge den Workspace in Orca löschen, ohne *Force Delete*. Damit wird der Platz für einen weiteren Auftrag frei. Verlangt Orca es doch, zuerst nachsehen, was noch nicht gesichert ist. Den Abnahme-Ordner mit `git worktree remove ../j-lawyer-abnahme` entfernen.
+**7. Aufräumen.** Nach dem Merge den Workspace in Orca löschen, ohne *Force Delete*. Damit wird der Platz für einen weiteren Auftrag frei, und das Startskript entfernt beim nächsten Lauf `factory-aktiv`. Verlangt Orca es doch, zuerst nachsehen, was noch nicht gesichert ist. Den Abnahme-Ordner mit `git worktree remove ../j-lawyer-abnahme` entfernen.
 
 ### Aktualisieren
 
-Nur wenn kein Auftrag arbeitet und der Start-Timer angehalten ist: zuerst den Desktop über *Update*, dann den Server über Settings → Remote hosts. Danach `status` prüfen und einen Wegwerf-Worktree anlegen. Während eines Pilotauftrags wird nicht aktualisiert.
+Nur wenn kein Auftrag arbeitet und der Start-Timer angehalten ist: zuerst den Desktop über *Update*, dann den Server über Settings → Remote hosts. Danach `status` prüfen und einen Wegwerf-Worktree anlegen.
 
 ## 7. Start per Label
 
@@ -251,8 +239,9 @@ Die Konfiguration liegt auf dem Server, **nicht im Repository**, zum Beispiel in
 
 ```ini
 MAINTAINER=<github-login>
-MAX_WORKING=1
-MAX_OPEN=3
+# gleichzeitig arbeitende Agenten / offene Workspaces von Aufträgen
+MAX_WORKING=2
+MAX_OPEN=6
 # der Timer kennt den PATH der Orca-Terminals nicht
 ORCA_CLI=~/.config/orca/cli/bin/orca
 # GitHub-Projekt für freigegebene Issues, je Version anpassen
@@ -261,11 +250,12 @@ PROJECT_NUMBER=21
 STATUS_RELEASED=Queued
 STATUS_WORKING="In Progress"
 STATUS_ACCEPTANCE=Testing
-# neutrales Label = Repository
+# nur für Aufträge über mehrere Repositories: neutrales Label = Repository
 REPO_LABELS="factory-repo-a=<repo> factory-repo-b=<repo>"
 ```
 
-- **Neue Starts anhalten:** Timer stoppen. Laufende Aufträge arbeiten weiter.
+- **Grenzen:** Ein Agent, der auf eine Antwort wartet oder fertig ist, zählt nur bei `MAX_OPEN`. Er belegt rund 300 MB RAM, sein Workspace 0,6 bis 1,6 GB Platte. `MAX_WORKING` ist die knappe Größe. Ist eine Grenze erreicht, bleibt das Issue auf `Queued` und startet von selbst, sobald Platz ist. Geänderte Werte gelten ab dem nächsten Lauf.
+- **Neue Starts anhalten:** Timer stoppen (`systemctl --user stop factory-start.timer`). Laufende Aufträge arbeiten weiter.
 - **Freigabe zurücknehmen:** Label `factory` entfernen, solange es noch nicht getauscht ist. Danach den Agenten in Orca anhalten und den Workspace löschen.
 - **GitHub-Projekt:** Derzeit [j-lawyer.org 4.1](https://github.com/orgs/jlawyerorg/projects/21). Steht das Issue dort schon in einem anderen Status, wird es auf `Queued` gesetzt. Schlägt das fehl, startet der Auftrag trotzdem; das Skript protokolliert den Fehler. Der `gh`-Login braucht dafür den Scope `project`. Nach einem Versionswechsel `PROJECT_NUMBER` anpassen.
 
@@ -278,13 +268,13 @@ REPO_LABELS="factory-repo-a=<repo> factory-repo-b=<repo>"
 
   Beide nutzen dafür `scripts/factory-project-status.sh <issue> <status>`. Das gilt auch für von Hand gestartete Aufträge mit Issue. Wartet der Agent auf eine Antwort, bleibt es bei `In Progress`; Korrekturen nach dem Draft-PR ändern `Testing` nicht.
 - **Warum keine Orca-Automation:** Orcas Ereignis `github.labeled` reagiert laut CLI-Hilfe nicht auf Labels, die man selbst setzt.
-- **Issue-Triage:** Sie wählt Labels aus der Liste des Repositories und nutzt denselben Login. Ihr Auftrag muss alle Labels, die mit `factory` beginnen, ausschließen.
+- **Issue-Triage:** Sie wählt Labels aus der Liste des Repositories und nutzt denselben Login. Ihr Auftrag schließt deshalb alle Labels aus, die mit `factory` beginnen. Das muss bei Änderungen an der Automation erhalten bleiben.
 
 ### Einrichtung des Timers
 
 Labels einmalig anlegen: `factory`, `factory-aktiv`, `factory-fehler`, bei Bedarf neutrale Labels für weitere Repositories (`factory-repo-…`).
 
-In `~/.config/systemd/user/factory-start.service` auf dem Server. Die Zeile `ExecStart` enthält zunächst `--dry-run`; nach dem zweiten Pilotauftrag wird es entfernt:
+In `~/.config/systemd/user/factory-start.service` auf dem Server. Zum Erproben einer neuen Einrichtung an `ExecStart` vorübergehend `--dry-run` anhängen:
 
 ```ini
 [Unit]
@@ -292,7 +282,7 @@ Description=Factory: freigegebene Issues starten
 
 [Service]
 Type=oneshot
-ExecStart=%h/dev/j-lawyer-org/scripts/factory-start.py --dry-run
+ExecStart=%h/dev/j-lawyer-org/scripts/factory-start.py
 ```
 
 In `~/.config/systemd/user/factory-start.timer`:
@@ -339,7 +329,7 @@ Danach gilt:
 - Dateien, die Orca aus dem Oberordner verlinkt, sind Originale. Schreiben verändert sie für alle.
 - Vor dem Löschen muss **jedes** Repository gesichert sein.
 
-**Noch zu prüfen (Aufgabe 2.6):** Der Server meldet, dass er die Auswahl von Repositories unterstützt. Ob `orca.yaml` und `.worktreeinclude` dabei für jedes Mitglied gelten und wo die Worktrees liegen, wurde nicht ausprobiert.
+**Noch nicht eingerichtet und erprobt (Aufgabe 2.6 des OpenSpec-Changes):** Der Server meldet, dass er die Auswahl von Repositories unterstützt. Ob `orca.yaml` und `.worktreeinclude` dabei für jedes Mitglied gelten und wo die Worktrees liegen, wurde nicht ausprobiert.
 
 ## 9. Wenn etwas nicht klappt
 
@@ -351,7 +341,9 @@ Danach gilt:
 | `maven-repo/` fehlt im Worktree | `.worktreeinclude` oder der Ordner fehlt im **Hauptordner** (falscher Branch?) |
 | Maven wird plötzlich beendet | Speichergrenze erreicht; nur betroffene Module bauen, dann Werte anpassen |
 | Agent findet `java`, `gh` oder `claude` nicht | Es gilt der `PATH` des Server-Dienstes, nicht der des Desktops |
-| Label gesetzt, nichts startet | Bis zu fünf Minuten warten; dann `scripts/factory-start.py --dry-run` auf dem Server: Es nennt den Grund (Grenze, geänderter Text, fremdes Label) |
+| Label gesetzt, nichts startet | Bis zu fünf Minuten warten; dann `journalctl --user -u factory-start` lesen oder `scripts/factory-start.py --dry-run` auf dem Server ausführen: Es nennt den Grund (Grenze, geänderter Text, fremdes Label) |
+| Nach Änderung von Titel oder Text startet das Issue nicht | Die Freigabe gilt nur für den gelesenen Text; Label `factory` entfernen und neu setzen |
+| Issue trägt `factory-fehler` | Start misslungen; Ursache im Protokoll, danach `factory` neu setzen |
 | Verbindung getrennt | Agenten laufen weiter; Netz und Server prüfen, dann neu verbinden |
 | Agent wartet ohne Meldung | Chat-Ansicht oder stummgeschalteter Workspace; Statuszeichen in der Seitenleiste ansehen |
 

@@ -45,7 +45,7 @@ Geprüft wurde Topping Out, Commit `87dbea7` (23.12.2026, MIT-Lizenz), anhand vo
 | Acceptance Ledger | übernehmen | Nachweistabelle in der PR-Beschreibung |
 | Eigenes Wort je Freigabe | übernehmen | entspricht der heutigen Arbeitsweise |
 | Board, Logbook, `foreman/`-Akten | nicht übernehmen | `openspec list`, archivierte Changes und `CLAUDE.md` genügen |
-| Orca als Arbeitsumgebung, Betrieb auf einem Server | übernehmen | vorhandener Orca-Server, siehe [orca-setup.md](orca-setup.md) |
+| Orca als Arbeitsumgebung, Betrieb auf einem Server | übernehmen | vorhandener Orca-Server, siehe `doc/software-factory-orca.md` |
 | Pane-Link zwischen Foreman und Builder | nicht übernehmen | eine Sitzung plant und baut |
 | Greptile, OpenRouter | nicht übernehmen | zusätzliche Dienste ohne belegten Nutzen für den Pilot |
 | Rehearsal (Prüfung im echten Verhalten) | vereinfacht | manuelle Abnahme mit konkreten Schritten |

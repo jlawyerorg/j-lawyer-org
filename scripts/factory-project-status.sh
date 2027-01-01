@@ -6,7 +6,7 @@
 # Usage: factory-project-status.sh <issue-number> <released|working|acceptance>
 #
 # Configuration: $FACTORY_CONFIG or ~/.config/j-lawyer-factory/config, shell syntax, see
-# openspec/changes/add-software-factory-workflow/orca-setup.md. Nothing happens without it.
+# doc/software-factory-orca.md. Nothing happens without it.
 #
 # A failure is logged and never stops the caller: the exit code is 0 unless the script is
 # called incorrectly (2).
