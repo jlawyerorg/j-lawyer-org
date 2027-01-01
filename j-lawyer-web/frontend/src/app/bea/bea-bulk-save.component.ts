@@ -10,13 +10,15 @@ import { LabelEditorComponent, LabelValue } from '../shared/label-editor.compone
 import { fileKind, kindGlyph } from '../shared/document-preview.models';
 import { CasesService } from '../akten/cases.service';
 import {
-  CaseOverview, CaseTag, DocFolder, DocumentNameTemplate, HIGHLIGHT_NONE, MultiValueTagDef,
+  CaseOverview, CaseTag, DocFolder, DocumentNameTemplate, HIGHLIGHT_NONE,
 } from '../akten/case.models';
 import { EventEditorComponent } from '../calendar/event-editor.component';
 import { CalendarService } from '../calendar/calendar.service';
 import { CaseRef, EventDraft } from '../calendar/calendar.models';
 import { CaseSuggestions } from '../communication/email.models';
 import { beaOrigin, originWriter } from '../akten/document-origin.util';
+import { ConfiguredTags } from '../shared/tag-definition.models';
+import { TagDefinitionService } from '../shared/tag-definition.service';
 import { BeaService } from './bea.service';
 import { BeaMessage } from './bea.models';
 
@@ -111,7 +113,7 @@ const CONCURRENCY = 3;
         @if (target()) {
           <div class="bs-section">
             <span class="bs-label">{{ 'bulkSave.caseLabels' | transloco }}</span>
-            <jl-label-editor [labels]="caseLabels()" [singleDict]="caseSingleDict()" [listDefs]="caseListDefs()"
+            <jl-label-editor [labels]="caseLabels()" [definitions]="caseTagDefs()"
                              [disabled]="saving()" (changed)="onCaseLabelsChanged($event)" />
           </div>
 
@@ -138,10 +140,10 @@ const CONCURRENCY = 3;
                 {{ 'bulkSave.applyAll' | transloco }}
               </button>
             </div>
-            @if (docSingleDict().length || docListDefs().length) {
+            @if (docTagDefs().any) {
               <div class="bs-apply-row bs-apply-labels">
                 <label>{{ 'bulkSave.docLabels' | transloco }}</label>
-                <jl-label-editor [labels]="applyTags()" [singleDict]="docSingleDict()" [listDefs]="docListDefs()"
+                <jl-label-editor [labels]="applyTags()" [definitions]="docTagDefs()"
                                  [disabled]="saving()" (changed)="applyTags.set($event)" />
                 <button type="button" class="bs-apply-btn" [disabled]="saving() || !applyTags().length" (click)="applyTagsToAll()">
                   {{ 'bulkSave.applyAll' | transloco }}
@@ -205,9 +207,8 @@ const CONCURRENCY = 3;
                       @case ('error') { <span class="bs-err"><jl-icon name="close" [size]="14" /></span> }
                     }
                   </div>
-                  @if ((docSingleDict().length || docListDefs().length) && e.include) {
-                    <jl-label-editor class="bs-entry-labels" [labels]="e.tags" [singleDict]="docSingleDict()"
-                                     [listDefs]="docListDefs()" [disabled]="saving()"
+                  @if (docTagDefs().any && e.include) {
+                    <jl-label-editor class="bs-entry-labels" [labels]="e.tags" [definitions]="docTagDefs()" [disabled]="saving()"
                                      (changed)="setEntryTags(e.key, $event)" />
                   }
                 </div>
@@ -249,6 +250,7 @@ const CONCURRENCY = 3;
 })
 export class BeaBulkSaveComponent implements OnInit {
   private readonly api = inject(BeaService);
+  private readonly tagDefinitions = inject(TagDefinitionService);
   private readonly cases = inject(CasesService);
   private readonly calendar = inject(CalendarService);
   private readonly transloco = inject(TranslocoService);
@@ -270,13 +272,11 @@ export class BeaBulkSaveComponent implements OnInit {
   protected readonly templates = signal<DocumentNameTemplate[]>([]);
   private readonly existingNames = signal<Set<string>>(new Set());
 
-  protected readonly docSingleDict = signal<string[]>([]);
-  protected readonly docListDefs = signal<MultiValueTagDef[]>([]);
+  protected readonly docTagDefs = signal(new ConfiguredTags([]));
   protected readonly applyTags = signal<LabelValue[]>([]);
 
   protected readonly caseTags = signal<CaseTag[]>([]);
-  protected readonly caseSingleDict = signal<string[]>([]);
-  protected readonly caseListDefs = signal<MultiValueTagDef[]>([]);
+  protected readonly caseTagDefs = signal(new ConfiguredTags([]));
   protected readonly caseLabels = computed<LabelValue[]>(() =>
     this.caseTags().map((t) => ({ name: t.name, value: t.value })));
 
@@ -343,10 +343,8 @@ export class BeaBulkSaveComponent implements OnInit {
       takeUntilDestroyed(),
     ).subscribe((rows) => this.results.set(rows));
 
-    this.cases.documentTagDictionary().subscribe((d) => this.docSingleDict.set(d));
-    this.cases.documentMultiValueTags().subscribe((d) => this.docListDefs.set(d));
-    this.cases.tagTemplates().subscribe((t) => this.caseSingleDict.set(t));
-    this.cases.multiValueTags().subscribe((d) => this.caseListDefs.set(d));
+    this.tagDefinitions.configured('document').subscribe((d) => this.docTagDefs.set(d));
+    this.tagDefinitions.configured('case').subscribe((d) => this.caseTagDefs.set(d));
   }
 
   ngOnInit(): void {

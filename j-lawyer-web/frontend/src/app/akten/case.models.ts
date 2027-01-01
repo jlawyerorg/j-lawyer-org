@@ -129,12 +129,6 @@ export interface CaseTag {
   value: string;
 }
 
-/** A configured list-tag definition (GET /v7/configuration/tags/multivalue/case): a name + its value set. */
-export interface MultiValueTagDef {
-  tagName: string;
-  values: string[];
-}
-
 /** A user group (all groups: GET /v6/security/groups; case's allowed groups: GET /v7/cases/{id}/groups). */
 export interface CaseGroup {
   id: string;
