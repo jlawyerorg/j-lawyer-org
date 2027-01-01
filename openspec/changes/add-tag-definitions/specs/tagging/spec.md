@@ -8,6 +8,11 @@ Definitions of boolean and multi-value tags for cases, documents and contacts SH
 - **AND** they SHALL have no color and sort values that result in the previous order
 - **AND** the migrated entries SHALL no longer exist in `server_options`
 
+#### Scenario: Tag subscriptions survive the update
+- **GIVEN** a user has subscribed to the case tag "Dringend" and to "Priorität: Hoch" on the desktop
+- **WHEN** the installation is updated
+- **THEN** both subscriptions SHALL still be active without any action by the user
+
 #### Scenario: Conflicting definitions in existing data
 - **WHEN** existing data contains the same boolean tag twice, or a boolean tag with the name of a multi-value tag
 - **THEN** the migration SHALL complete with one definition per name, preferring the multi-value tag

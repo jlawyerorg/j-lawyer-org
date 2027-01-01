@@ -42,3 +42,4 @@
 - [ ] 8.6 Manual (maintainer): web client: order and colors on a case, document (single and bulk) and contact, in the light and dark theme; change color and sort value in the settings
 - [ ] 8.7 Manual (maintainer): tag rules, tag filters, desktop tag tabs and Ingo use the migrated tags
 - [ ] 8.8 Manual (maintainer): the changed `.form` files open in the NetBeans GUI builder
+- [ ] 8.9 Manual (maintainer): desktop tag subscriptions set before the update are still active, in the desktop and web client
