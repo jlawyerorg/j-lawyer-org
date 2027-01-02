@@ -1620,6 +1620,26 @@
       "createError": "The document could not be created.",
       "moveError": "The document was created but could not be moved to the target folder.",
       "pdfError": "The document was created but the PDF conversion failed."
+    },
+    "export": {
+      "button": "Export",
+      "running": "Being created …",
+      "html": "Case as HTML",
+      "htmlHint": "All data and documents as ZIP, readable without j-lawyer",
+      "pdf": "All documents as one PDF",
+      "pdfHint": "Order and cover page in the next step",
+      "zip": "Download as ZIP",
+      "asPdf": "Download as PDF",
+      "notConverted": "{{n}} document(s) could not be converted to PDF and are included in their original format.",
+      "error": "The export failed. {{reason}}",
+      "cases": {
+        "title": "Export several cases",
+        "hint": "You can choose from the cases enabled for synchronisation with the app. The export has data and documents as HTML pages in a ZIP archive.",
+        "selected": "{{n}} of {{total}} selected",
+        "all": "All",
+        "none": "None",
+        "empty": "No case is enabled for the app for you."
+      }
     }
   },
   "kontakte": {

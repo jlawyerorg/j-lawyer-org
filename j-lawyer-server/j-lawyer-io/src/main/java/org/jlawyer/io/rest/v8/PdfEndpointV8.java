@@ -229,7 +229,7 @@ public class PdfEndpointV8 implements PdfEndpointLocalV8 {
      *
      * @param body the documents in order, the name of the new document and the options
      * @param preview true to return the result as base64content instead of storing it
-     * @response 400 Documents or name missing, documents of several cases, a document can not be converted, or none can be read
+     * @response 400 Documents or name missing, documents of several cases, or none of them can be converted and read
      * @response 409 The case or its recycle bin already has a document with this name ("names")
      * @response 401 User not authorized
      * @response 403 User not authenticated or without access to the case
@@ -240,7 +240,7 @@ public class PdfEndpointV8 implements PdfEndpointLocalV8 {
     @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
     @Path("/merge")
     @RolesAllowed({"writeArchiveFileRole"})
-    @io.swagger.annotations.ApiOperation(value = "Merges documents into a new PDF, returns id, name, size and skipped (name and reason of unreadable documents)")
+    @io.swagger.annotations.ApiOperation(value = "Merges documents into a new PDF, returns id, name, size and skipped (name and reason of documents that can not be converted or read)")
     public Response merge(RestfulPdfMergeV8 body, @QueryParam("preview") @DefaultValue("false") boolean preview) {
         try {
             if (body == null || body.getDocumentIds() == null || body.getDocumentIds().isEmpty() || (!preview && isBlank(body.getFileName()))) {
@@ -262,8 +262,17 @@ public class PdfEndpointV8 implements PdfEndpointLocalV8 {
             }
             DocUtilityServiceLocal converter = (DocUtilityServiceLocal) new InitialContext().lookup(LOOKUP_DOCUTILITY);
             List<PdfTools.Source> sources = new ArrayList<>();
+            Map<String, String> skipped = new LinkedHashMap<>();
             for (ArchiveFileDocumentsBean doc : docs) {
-                sources.add(new PdfTools.Source(doc.getName(), converter.getAsPdf(doc.getId())));
+                try {
+                    sources.add(new PdfTools.Source(doc.getName(), converter.getAsPdf(doc.getId())));
+                } catch (Exception ex) {
+                    log.warn("leaving out " + doc.getName() + ", it can not be converted", ex);
+                    skipped.put(doc.getName(), ex instanceof InvalidRequestException ? ex.getMessage() : "Umwandlung in PDF fehlgeschlagen");
+                }
+            }
+            if (sources.isEmpty()) {
+                throw new InvalidRequestException("Keines der Dokumente kann zusammengeführt werden: " + String.join(", ", skipped.values()));
             }
             ArchiveFileBean archiveFile = first.getArchiveFileKey();
             String title = archiveFile.getFileNumber() + " " + archiveFile.getName() + " (" + date(new Date()) + ")";
@@ -276,7 +285,8 @@ public class PdfEndpointV8 implements PdfEndpointLocalV8 {
             addDetail(details, "geändert", date(archiveFile.getDateChanged()));
             PdfTools.Merged merged = PdfTools.merge(title, details, sources, body.isTableOfContents(), body.isPageNumbers());
             Map<String, Object> result = preview ? previewOf(merged.getPdf()) : add(cases, first, fileName, merged.getPdf(), false);
-            result.put("skipped", merged.getSkipped());
+            skipped.putAll(merged.getSkipped());
+            result.put("skipped", skipped);
             return Response.ok(result).build();
         } catch (Exception ex) {
             log.error("PDF tool merge failed", ex);

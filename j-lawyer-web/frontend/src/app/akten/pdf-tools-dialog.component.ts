@@ -253,6 +253,8 @@ export class PdfToolsDialogComponent implements OnInit {
   readonly docs = input.required<CaseDocument[]>();
   readonly caseId = input.required<string>();
   readonly tool = input.required<PdfTool>();
+  /** File number and name of the case, for the name of a merged document. */
+  readonly caseTitle = input('');
   /** Possible recipients of encrypted documents. */
   readonly parties = input<Party[]>([]);
 
@@ -599,6 +601,11 @@ export class PdfToolsDialogComponent implements OnInit {
     const dot = doc.name.lastIndexOf('.');
     const stem = dot > 0 ? doc.name.slice(0, dot) : doc.name;
     if (this.tool() === 'split') { this.fileName.set(stem); return; }
+    if (this.tool() === 'merge' && this.caseTitle()) {
+      // sv: yyyy-MM-dd in local time
+      this.fileName.set(uniqueFileName(`${new Date().toLocaleDateString('sv')}_${this.caseTitle().replace(/[\\/:*?"<>|]+/g, '-')}.pdf`, this.taken));
+      return;
+    }
     const t = (key: string) => this.transloco.translate(`akten.docs.pdf.suffix.${key}`);
     const prefix = this.stamp().text.trim().replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60);
     this.fileName.set(uniqueFileName(this.tool() === 'stamp' ? `${prefix || t('stamp')}_${stem}.pdf` : `${stem}_${t(this.tool())}.pdf`, this.taken));

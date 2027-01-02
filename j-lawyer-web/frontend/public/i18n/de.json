@@ -1620,6 +1620,26 @@
       "createError": "Das Dokument konnte nicht erstellt werden.",
       "moveError": "Das Dokument wurde erstellt, konnte aber nicht in den Zielordner verschoben werden.",
       "pdfError": "Das Dokument wurde erstellt, die PDF-Konvertierung ist jedoch fehlgeschlagen."
+    },
+    "export": {
+      "button": "Exportieren",
+      "running": "Wird erstellt …",
+      "html": "Akte als HTML",
+      "htmlHint": "Alle Daten und Dokumente als ZIP, ohne j-lawyer lesbar",
+      "pdf": "Alle Dokumente als ein PDF",
+      "pdfHint": "Reihenfolge und Deckblatt im nächsten Schritt",
+      "zip": "Als ZIP herunterladen",
+      "asPdf": "Als PDF herunterladen",
+      "notConverted": "{{n}} Dokument(e) ließen sich nicht in PDF umwandeln und sind im ursprünglichen Format enthalten.",
+      "error": "Der Export ist fehlgeschlagen. {{reason}}",
+      "cases": {
+        "title": "Mehrere Akten exportieren",
+        "hint": "Zur Auswahl stehen die Akten, die für die Synchronisation mit der App aktiviert sind. Der Export enthält Daten und Dokumente als HTML-Seiten in einem ZIP.",
+        "selected": "{{n}} von {{total}} ausgewählt",
+        "all": "Alle",
+        "none": "Keine",
+        "empty": "Für Sie ist keine Akte für die App aktiviert."
+      }
     }
   },
   "kontakte": {

@@ -120,6 +120,9 @@ type DialogKind = 'rename' | 'date' | 'move' | 'tags' | 'replace';
           <div class="sep"></div>
           <div class="grp">{{ 'akten.docs.grpConvert' | transloco }}</div>
           @if (canConvert()) {
+            <button type="button" role="menuitem" (click)="open.set(false); downloadPdf.emit()">
+              <jl-icon name="download" [size]="15" /> {{ 'akten.export.asPdf' | transloco }}
+            </button>
             <button type="button" role="menuitem" (click)="toPdf()">
               <jl-icon name="doc" [size]="15" /> {{ 'akten.docs.toPdf' | transloco }}
             </button>
@@ -333,6 +336,8 @@ export class DocumentActionsComponent {
   readonly changed = output<void>();
   readonly preview = output<void>();
   readonly download = output<void>();
+  /** Downloads the document converted to PDF. */
+  readonly downloadPdf = output<void>();
   readonly remove = output<void>();
   /** Opens the "Eigenschaften" dialog (title, keywords, received date, correspondent, parent). */
   readonly properties = output<void>();

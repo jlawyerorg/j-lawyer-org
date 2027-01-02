@@ -110,6 +110,7 @@ public class EndpointServiceLocator extends Application
         s.add(org.jlawyer.io.rest.v8.NotificationsEndpointV8.class);
         s.add(org.jlawyer.io.rest.v8.TemplateFilesEndpointV8.class);
         s.add(org.jlawyer.io.rest.v8.PdfEndpointV8.class);
+        s.add(org.jlawyer.io.rest.v8.ExportEndpointV8.class);
         return s;
     }
 }

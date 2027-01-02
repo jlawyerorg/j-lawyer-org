@@ -16,7 +16,7 @@ type BulkDialog = 'date' | 'move' | 'label';
  * Swing client applies across a multi-selection (favorite, highlight, creation date, move to
  * folder, add label, convert to PDF, OCR, delete, download) — each fans out over the selection via
  * forkJoin against the existing per-document REST endpoints. Emits `changed` after a successful
- * batch (parent reloads + clears) and `download` (parent downloads each selected document).
+ * batch (parent reloads + clears) and `download` (parent downloads the selected documents, several as a ZIP archive).
  */
 @Component({
   selector: 'jl-document-bulk-bar',
@@ -27,8 +27,8 @@ type BulkDialog = 'date' | 'move' | 'label';
     <div class="bar">
       <span class="count">{{ 'akten.docs.bulk.selected' | transloco: { n: docs().length } }}</span>
 
-      <button type="button" class="ba" (click)="download.emit()">
-        <jl-icon name="download" [size]="15" /> {{ 'akten.docs.download' | transloco }}
+      <button type="button" class="ba" (click)="download.emit(false)" [disabled]="busy() || downloading()">
+        <jl-icon name="download" [size]="15" /> {{ (downloading() ? 'akten.export.running' : docs().length > 1 ? 'akten.export.zip' : 'akten.docs.download') | transloco }}
       </button>
       <button type="button" class="ba" (click)="sendEmail.emit()" [disabled]="busy()">
         <jl-icon name="mail" [size]="15" /> {{ 'akten.docs.bulk.sendEmail' | transloco }}
@@ -66,6 +66,7 @@ type BulkDialog = 'date' | 'move' | 'label';
               <button type="button" role="menuitem" (click)="startTransfer('template')"><jl-icon name="doc" [size]="15" /> {{ 'akten.docs.transfer.menu.template' | transloco }}</button>
             }
             @if (anyConvertible()) {
+              <button type="button" role="menuitem" [disabled]="downloading()" (click)="menu.set(false); download.emit(true)"><jl-icon name="download" [size]="15" /> {{ 'akten.export.asPdf' | transloco }}</button>
               <button type="button" role="menuitem" (click)="toPdf()"><jl-icon name="doc" [size]="15" /> {{ 'akten.docs.toPdf' | transloco }}</button>
             }
             @if (anyPdf()) {
@@ -193,7 +194,10 @@ export class DocumentBulkBarComponent {
 
   readonly changed = output<void>();
   readonly clear = output<void>();
-  readonly download = output<void>();
+  /** Downloads the selected documents, converted to PDF if true. */
+  readonly download = output<boolean>();
+  /** A download is being prepared. */
+  readonly downloading = input(false);
   /** Opens the bulk "Eigenschaften" dialog (title, keywords, received date, correspondent). */
   readonly properties = output<void>();
   /** Send the selected documents as e-mail attachments (desktop: "per E-Mail senden"). */

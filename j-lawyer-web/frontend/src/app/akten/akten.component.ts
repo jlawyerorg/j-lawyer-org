@@ -33,6 +33,9 @@ import { DocumentBulkBarComponent } from './document-bulk-bar.component';
 import { DocumentMetadataDialogComponent } from './document-metadata-dialog.component';
 import { DocumentTransferDialogComponent } from './document-transfer-dialog.component';
 import { PdfToolsDialogComponent } from './pdf-tools-dialog.component';
+import { CaseExportDialogComponent } from './case-export-dialog.component';
+import { CaseExportMenuComponent } from './case-export-menu.component';
+import { ExportService } from './export.service';
 import { isConvertible, isPdf, isTemplateFile, PdfTool, TransferMode } from './document-actions.util';
 import { DocumentMessagesDialogComponent } from './document-messages-dialog.component';
 import { DocumentFromTemplateComponent, DocumentFromTemplateResult } from './document-from-template.component';
@@ -110,14 +113,18 @@ interface TimesheetView extends CaseTimesheet {
     TimesheetEditorComponent, TimesheetDetailComponent, PositionEditorComponent, AccountEntryEditorComponent,
     InvoiceEditorComponent, InvoicePositionsComponent, PaymentEditorComponent, DocumentActionsComponent, OfficeEditorComponent,
     DocumentBulkBarComponent, CaseTimelineComponent, DocumentMetadataDialogComponent, DocumentMessagesDialogComponent,
-    DocumentFromTemplateComponent, PdfToolsDialogComponent, DocumentTransferDialogComponent, EmailComposeComponent, BeaComposeComponent],
+    DocumentFromTemplateComponent, PdfToolsDialogComponent, CaseExportDialogComponent, CaseExportMenuComponent, DocumentTransferDialogComponent, EmailComposeComponent, BeaComposeComponent],
   template: `
+    @if (caseExport()) { <jl-case-export-dialog (closed)="caseExport.set(false)" /> }
     <div class="master-detail" [class.show-detail]="selectedId()">
       <!-- Aktenliste -->
       <section class="list">
         <header class="list-head">
           <h1>{{ 'akten.title' | transloco }}</h1>
           <span class="count">{{ cases.total() }}</span>
+          <button type="button" class="hbtn" (click)="caseExport.set(true)" [title]="'akten.export.cases.title' | transloco" [attr.aria-label]="'akten.export.cases.title' | transloco">
+            <jl-icon name="download" [size]="15" />
+          </button>
           <button type="button" class="btn-primary" (click)="openNewCase()" [disabled]="newCaseLoading()">
             <jl-icon name="plus" [size]="14" />{{ 'akten.new' | transloco }}
           </button>
@@ -187,6 +194,7 @@ interface TimesheetView extends CaseTimesheet {
                 <button type="button" class="hbtn" (click)="openEditCase()" [title]="'akten.editCase' | transloco">
                   <jl-icon name="edit" [size]="15" /> {{ 'akten.edit' | transloco }}
                 </button>
+                <jl-case-export-menu [caseId]="c.id" [hasDocuments]="c.documents.length > 0" (pdf)="exportAsPdf(c.documents)" />
               </span>
             </div>
             <div class="meta">
@@ -556,7 +564,7 @@ interface TimesheetView extends CaseTimesheet {
                     @if (sendPreparing()) { <p class="muted">{{ 'akten.docs.bulk.sendPreparing' | transloco }}</p> }
                     @if (selectedDocs().length) {
                       <jl-document-bulk-bar [docs]="selectedDocs()" [caseId]="selectedId() ?? ''" [folders]="docFolderOptions()"
-                                            (changed)="onBulkChanged()" (clear)="clearDocSel()" (download)="downloadSelected()"
+                                            (changed)="onBulkChanged()" (clear)="clearDocSel()" (download)="downloadDocs(selectedDocs(), $event)" [downloading]="downloading()"
                                             (properties)="openDocProperties(selectedDocs())"
                                             (sendEmail)="startSend('email')" (sendBea)="startSend('bea')"
                                             (transfer)="openTransfer(selectedDocs(), $event)" (pdfTool)="openPdfTool(selectedDocs(), $event)" />
@@ -636,7 +644,7 @@ interface TimesheetView extends CaseTimesheet {
                           </button>
                           <jl-document-actions (click)="$event.stopPropagation()" [doc]="doc" [caseId]="selectedId() ?? ''"
                                                [folders]="docFolderOptions()" (changed)="reloadDetail()"
-                                               (preview)="preview(doc)" (download)="download(doc)" (remove)="confirmDeleteDoc(doc)"
+                                               (preview)="preview(doc)" (download)="download(doc)" (downloadPdf)="downloadDocs([doc], true)" (remove)="confirmDeleteDoc(doc)"
                                                (properties)="openDocProperties([doc])" (messages)="openDocMessages(doc)"
                                                (transfer)="openTransfer([doc], $event)" (pdfTool)="openPdfTool([doc], $event)" />
                         </span>
@@ -651,7 +659,7 @@ interface TimesheetView extends CaseTimesheet {
                                                (changed)="onDocsTransferred()" (closed)="transferDialog.set(null)" />
                 }
                 @if (pdfDialog(); as pd) {
-                  <jl-pdf-tools-dialog [docs]="pd.docs" [tool]="pd.tool" [caseId]="c.id" [parties]="c.parties"
+                  <jl-pdf-tools-dialog [docs]="pd.docs" [tool]="pd.tool" [caseId]="c.id" [parties]="c.parties" [caseTitle]="c.fileNumber + ' ' + c.name"
                                        (changed)="onPdfToolDone()" (closed)="pdfDialog.set(null)" />
                 }
                 @if (metaDialogDocs(); as md) {
@@ -1438,6 +1446,10 @@ export class AktenComponent {
   /** Documents edited in the "Eigenschaften" dialog (one = single, several = bulk); null = closed. */
   /** Documents to duplicate, copy, move or save as templates. */
   protected readonly transferDialog = signal<{ docs: CaseDocument[]; mode: TransferMode } | null>(null);
+  private readonly exports = inject(ExportService);
+  protected readonly downloading = signal(false);
+  /** Whether the dialog to export several cases is open. */
+  protected readonly caseExport = signal(false);
   protected readonly pdfDialog = signal<{ docs: CaseDocument[]; tool: PdfTool } | null>(null);
   protected readonly metaDialogDocs = signal<CaseDocument[] | null>(null);
   /** Document whose linked instant messages are shown; null = closed. */
@@ -2246,9 +2258,23 @@ export class AktenComponent {
     this.reloadDetail();
   }
 
-  /** Downloads every selected document (client-side, one after another). */
-  protected downloadSelected(): void {
-    this.selectedDocs().forEach((d) => this.download(d));
+  /** Downloads documents, several of them as a ZIP archive. */
+  protected downloadDocs(docs: CaseDocument[], pdf: boolean): void {
+    if (docs.length === 1 && !pdf) { this.download(docs[0]); return; }
+    this.downloading.set(true);
+    this.exports.documents(docs.map((d) => d.id), pdf).subscribe({
+      next: (notConverted) => {
+        this.downloading.set(false);
+        if (notConverted) { alert(this.transloco.translate('akten.export.notConverted', { n: notConverted })); }
+      },
+      error: (e: Error) => { this.downloading.set(false); alert(this.transloco.translate('akten.export.error', { reason: e.message })); },
+    });
+  }
+
+  /** Merges all documents of the case; the dialog is part of the documents tab. */
+  protected exportAsPdf(docs: CaseDocument[]): void {
+    this.selectTab('documents');
+    this.openPdfTool(docs, 'merge');
   }
 
   // ----- Ordner (document folders: create / delete) -----

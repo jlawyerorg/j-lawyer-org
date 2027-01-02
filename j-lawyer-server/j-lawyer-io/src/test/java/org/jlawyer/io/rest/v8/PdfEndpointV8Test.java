@@ -157,6 +157,12 @@ public class PdfEndpointV8Test {
         ok(endpoint.merge(body, false));
         Assert.assertEquals("KonvertiertEinsZweiDrei", text(stored));
         Assert.assertEquals(Collections.singletonList("add c1 alles.pdf"), changes);
+        add("d5", "c1", "kaputt.odt");
+        body.setDocumentIds(Arrays.asList("d5", "d1"));
+        Assert.assertEquals("[kaputt.odt]", ((Map<?, ?>) ok(endpoint.merge(body, true)).get("skipped")).keySet().toString());
+        body.setDocumentIds(Collections.singletonList("d5"));
+        Assert.assertEquals("nothing left", 400, endpoint.merge(body, true).getStatus());
+        body.setDocumentIds(Arrays.asList("d3", "d1"));
         body.setFileName("B.pdf");
         Assert.assertEquals(409, endpoint.merge(body, false).getStatus());
         body.setFileName("x.pdf");
@@ -302,6 +308,9 @@ public class PdfEndpointV8Test {
                     case "getDocumentPreview":
                         return "c.odt".equals(docs.get((String) a[0]).getName()) ? new DocumentPreview(pdf("Ansicht")) : null;
                     case "getAsPdf":
+                        if ("d5".equals(a[0])) {
+                            throw new Exception("timeout");
+                        }
                         return "d3".equals(a[0]) ? pdf("Konvertiert") : pdf;
                     case "doesDocumentExist":
                         return docs.values().stream().anyMatch(d -> d.getArchiveFileKey().getId().equals(a[0]) && d.getName().equalsIgnoreCase((String) a[1]));
