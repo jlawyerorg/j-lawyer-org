@@ -47,6 +47,8 @@ import {
               <p class="pad">{{ 'preview.error' | transloco }}</p>
             } @else if (kind() === 'image' && image()) {
               <img class="viewer-img" [src]="image()" [alt]="pd.name" />
+            } @else if (kind() === 'audio' && audio()) {
+              <div class="pad"><audio controls style="width: 100%" [src]="audio()" [attr.aria-label]="pd.name"></audio></div>
             } @else if (kind() === 'text') {
               <pre class="viewer-text">{{ text() }}</pre>
             } @else if (kind() === 'html') {
@@ -173,11 +175,14 @@ export class DocumentPreviewComponent {
   protected readonly loading = signal(false);
   protected readonly error = signal(false);
   protected readonly image = signal<string | null>(null);
+  /** Blob URL of a sound file. */
+  protected readonly audio = signal<string | null>(null);
   protected readonly text = signal('');
   protected readonly pdfSafeUrl = signal<SafeResourceUrl | null>(null);
   protected readonly eml = signal<EmailPreview | null>(null);
   protected readonly bea = signal<BeaPreview | null>(null);
 
+  /** The blob URL in use, of a PDF or a sound file. */
   private pdfBlobUrl: string | null = null;
   private seq = 0;
 
@@ -366,6 +371,9 @@ export class DocumentPreviewComponent {
       // only yields image/{png,jpeg,gif,webp,bmp} for the 'image' kind (never SVG),
       // so no bypassSecurityTrust* is needed here.
       this.image.set(`data:${mime};base64,${b64}`);
+    } else if (kind === 'audio') {
+      this.pdfBlobUrl = URL.createObjectURL(new Blob([base64ToBytes(b64)], { type: mime }));
+      this.audio.set(this.pdfBlobUrl);
     } else if (kind === 'text') {
       this.text.set(bytesToText(base64ToBytes(b64)));
     } else if (kind === 'pdf') {
@@ -401,6 +409,7 @@ export class DocumentPreviewComponent {
   }
 
   private revokePdfUrl(): void {
+    this.audio.set(null);
     if (this.pdfBlobUrl) {
       URL.revokeObjectURL(this.pdfBlobUrl);
       this.pdfBlobUrl = null;

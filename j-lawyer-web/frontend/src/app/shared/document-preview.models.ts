@@ -26,9 +26,10 @@ export interface DocumentContentDto {
  * How a document can be previewed in the browser (constrained by the app CSP). `office` documents
  * are rendered via a server-produced PDF (StirlingPDF); `eml`/`bea` via a server-parsed structured view.
  */
-export type DocPreviewKind = 'pdf' | 'image' | 'text' | 'html' | 'office' | 'eml' | 'bea' | 'none';
+export type DocPreviewKind = 'pdf' | 'image' | 'text' | 'html' | 'office' | 'eml' | 'bea' | 'audio' | 'none';
 
 const IMAGE_EXTS = new Set(['PNG', 'JPG', 'JPEG', 'GIF', 'WEBP', 'BMP']);
+const AUDIO_EXTS = new Set(['WAV', 'MP3', 'OGG', 'M4A', 'WEBM']);
 const TEXT_EXTS = new Set(['TXT', 'MD', 'CSV', 'LOG', 'XML', 'JSON', 'YML', 'YAML']);
 /** HTML documents get an editable rich-text (WYSIWYG) editor rather than a read-only viewer. */
 const HTML_EXTS = new Set(['HTML', 'HTM']);
@@ -113,6 +114,9 @@ export function previewKindOf(ext: string): DocPreviewKind {
   if (IMAGE_EXTS.has(e)) {
     return 'image';
   }
+  if (AUDIO_EXTS.has(e)) {
+    return 'audio';
+  }
   if (TEXT_EXTS.has(e)) {
     return 'text';
   }
@@ -132,6 +136,11 @@ export function mimeOf(ext: string): string {
     case 'GIF': return 'image/gif';
     case 'WEBP': return 'image/webp';
     case 'BMP': return 'image/bmp';
+    case 'WAV': return 'audio/wav';
+    case 'MP3': return 'audio/mpeg';
+    case 'OGG': return 'audio/ogg';
+    case 'M4A': return 'audio/mp4';
+    case 'WEBM': return 'audio/webm';
     case 'TXT':
     case 'LOG': return 'text/plain';
     case 'MD': return 'text/markdown';
@@ -161,9 +170,25 @@ export function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-/** Decodes UTF-8 bytes into a string (for text previews). */
+/** Encodes raw bytes as Base64, in parts because the argument list of a call is limited. */
+export function bytesToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+/**
+ * Decodes a text document. Notes written by older desktop clients on Windows are not UTF-8 but
+ * Windows-1252 (desktop: HtmlPanel.decodeContent).
+ */
 export function bytesToText(bytes: Uint8Array): string {
-  return new TextDecoder('utf-8').decode(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
 }
 
 /** Encodes a string as Base64 of its UTF-8 bytes (for saving edited text/HTML content). */

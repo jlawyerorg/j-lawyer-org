@@ -537,7 +537,7 @@
 .dropzone.over { border-color: var(--jl-blue); background: color-mix(in srgb, var(--jl-blue) 12%, transparent); color: var(--jl-blue); }
 .dropzone.busy { opacity: .7; pointer-events: none; }
 /* Upload dropzone + "Aus Vorlage …" side by side (stacked on narrow screens). */
-.up-row { display: flex; gap: 8px; margin: 0 0 10px; }
+.up-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
 .up-row .dropzone { flex: 1 1 auto; margin: 0; }
 .tpl-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 0 auto; padding: 10px 14px;

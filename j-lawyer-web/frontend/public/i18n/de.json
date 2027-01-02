@@ -1640,6 +1640,52 @@
         "none": "Keine",
         "empty": "Für Sie ist keine Akte für die App aktiviert."
       }
+    },
+    "newNote": {
+      "action": "Neue Notiz",
+      "title": "Neue Notiz",
+      "name": "Notiz",
+      "fileName": "Dateiname",
+      "head": "Aktennotiz vom {{date}} Uhr",
+      "user": "Nutzer: {{user}}",
+      "caseTag": "Aktenetikett setzen",
+      "documentTag": "Dokumentetikett setzen",
+      "noTag": "– keines –",
+      "followUp": "Danach Wiedervorlage oder Frist anlegen",
+      "create": "Erstellen",
+      "discard": "Notiz verwerfen?",
+      "error": "Die Notiz konnte nicht gespeichert werden. Möglicherweise liegt ein Dokument mit diesem Namen im Papierkorb der Akte.",
+      "tagError": "Die Notiz ist gespeichert, aber nicht alle Etiketten konnten gesetzt werden."
+    },
+    "voiceMemo": {
+      "action": "Sprachnotiz",
+      "title": "Sprachnotiz aufnehmen",
+      "edit": "Aufnahme bearbeiten",
+      "name": "Sprachmemo",
+      "record": "Aufnahme",
+      "resume": "Weiter aufnehmen",
+      "pause": "Pause / Stopp",
+      "recording": "Aufnahme läuft …",
+      "play": "Abspielen",
+      "stop": "Stopp",
+      "delete": "Auswahl löschen",
+      "undo": "Rückgängig",
+      "insert": "Einfügen",
+      "overwrite": "Überschreiben",
+      "device": "Mikrofon",
+      "position": "Position in der Aufnahme",
+      "selection": "Auswahl {{from}} bis {{to}}",
+      "discard": "Aufnahme verwerfen?",
+      "error": {
+        "insecure": "Der Browser erlaubt das Mikrofon nur über eine verschlüsselte Verbindung (https).",
+        "unsupported": "Dieser Browser unterstützt keine Aufnahme.",
+        "denied": "Der Zugriff auf das Mikrofon wurde nicht erlaubt. Bitte in den Einstellungen des Browsers freigeben.",
+        "noDevice": "Es wurde kein Mikrofon gefunden.",
+        "start": "Die Aufnahme konnte nicht gestartet werden.",
+        "decode": "Die Aufnahme konnte nicht verarbeitet werden.",
+        "load": "Die Aufnahme konnte nicht geladen werden.",
+        "save": "Die Aufnahme konnte nicht gespeichert werden. Möglicherweise liegt ein Dokument mit diesem Namen im Papierkorb der Akte."
+      }
     }
   },
   "kontakte": {

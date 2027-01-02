@@ -116,6 +116,10 @@ type DialogKind = 'rename' | 'date' | 'move' | 'tags' | 'replace';
           <button type="button" role="menuitem" (click)="startTransfer('template')"><jl-icon name="doc" [size]="15" /> {{ 'akten.docs.transfer.menu.template' | transloco }}</button>
         }
 
+        @if (doc().ext === 'WAV') {
+          <button type="button" role="menuitem" (click)="open.set(false); editAudio.emit()"><jl-icon name="mic" [size]="15" /> {{ 'akten.voiceMemo.edit' | transloco }}</button>
+        }
+
         @if (canConvert() || canOcr()) {
           <div class="sep"></div>
           <div class="grp">{{ 'akten.docs.grpConvert' | transloco }}</div>
@@ -336,6 +340,8 @@ export class DocumentActionsComponent {
   readonly changed = output<void>();
   readonly preview = output<void>();
   readonly download = output<void>();
+  /** Opens a sound file in the voice memo dialog. */
+  readonly editAudio = output<void>();
   /** Downloads the document converted to PDF. */
   readonly downloadPdf = output<void>();
   readonly remove = output<void>();

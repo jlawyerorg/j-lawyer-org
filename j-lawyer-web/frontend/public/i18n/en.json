@@ -1640,6 +1640,52 @@
         "none": "None",
         "empty": "No case is enabled for the app for you."
       }
+    },
+    "newNote": {
+      "action": "New note",
+      "title": "New note",
+      "name": "Note",
+      "fileName": "File name",
+      "head": "Case note of {{date}}",
+      "user": "User: {{user}}",
+      "caseTag": "Set case tag",
+      "documentTag": "Set document tag",
+      "noTag": "– none –",
+      "followUp": "Create a follow-up or deadline afterwards",
+      "create": "Create",
+      "discard": "Discard the note?",
+      "error": "The note could not be saved. There may be a document with this name in the recycle bin of the case.",
+      "tagError": "The note is saved, but not all tags could be set."
+    },
+    "voiceMemo": {
+      "action": "Voice memo",
+      "title": "Record voice memo",
+      "edit": "Edit recording",
+      "name": "Voice memo",
+      "record": "Record",
+      "resume": "Continue recording",
+      "pause": "Pause / stop",
+      "recording": "Recording …",
+      "play": "Play",
+      "stop": "Stop",
+      "delete": "Delete selection",
+      "undo": "Undo",
+      "insert": "Insert",
+      "overwrite": "Overwrite",
+      "device": "Microphone",
+      "position": "Position in the recording",
+      "selection": "Selection {{from}} to {{to}}",
+      "discard": "Discard the recording?",
+      "error": {
+        "insecure": "The browser only allows the microphone on an encrypted connection (https).",
+        "unsupported": "This browser does not support recording.",
+        "denied": "Access to the microphone was not allowed. Please allow it in the settings of the browser.",
+        "noDevice": "No microphone was found.",
+        "start": "The recording could not be started.",
+        "decode": "The recording could not be processed.",
+        "load": "The recording could not be loaded.",
+        "save": "The recording could not be saved. There may be a document with this name in the recycle bin of the case."
+      }
     }
   },
   "kontakte": {

@@ -140,7 +140,9 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 })
 export class HtmlEditorComponent {
   /** The case document id to load and (auto-)save. */
-  readonly documentId = input.required<string>();
+  readonly documentId = input('');
+  /** HTML to edit without a document; the parent reads the result with {@link html} and saves it. */
+  readonly draft = input<string | null>(null);
   /** When true, styling adapts to an in-flow side-panel (vs full-page pop-out). */
   readonly embedded = input(false);
 
@@ -165,11 +167,17 @@ export class HtmlEditorComponent {
     // (Re)load whenever the document id changes.
     effect(() => {
       const id = this.documentId();
+      const draft = this.draft();
       this.destroyEditor();
       this.contentHtml.set(null);
       this.dirty = false;
       this.saveState.set('idle');
       this.error.set(false);
+      if (draft != null) {
+        this.contentHtml.set(draft);
+        this.loading.set(false);
+        return;
+      }
       this.loading.set(true);
       this.load(id);
     });
@@ -229,13 +237,26 @@ export class HtmlEditorComponent {
       content: html,
       onUpdate: () => {
         this.dirty = true;
-        this.saveState.set('idle');
-        this.saveTrigger.next();
+        if (this.draft() == null) {
+          this.saveState.set('idle');
+          this.saveTrigger.next();
+        }
         this.tick.update((v) => v + 1);
       },
       onSelectionUpdate: () => this.tick.update((v) => v + 1),
       onTransaction: () => this.tick.update((v) => v + 1),
     });
+    if (this.draft() != null) { this.editor.commands.focus('end'); }
+  }
+
+  /** The edited content as a complete HTML document. */
+  html(): string {
+    return this.wrap(this.editor?.getHTML() ?? this.draft() ?? '');
+  }
+
+  /** Whether a draft was changed; documents are saved automatically. */
+  changed(): boolean {
+    return this.dirty;
   }
 
   private doSave(): void {
@@ -259,7 +280,7 @@ export class HtmlEditorComponent {
 
   /** Fire a final save on teardown (pop-out closed / preview switched) if there are unsaved edits. */
   private flush(): void {
-    if (this.editor && this.dirty) {
+    if (this.editor && this.dirty && this.draft() == null) {
       const full = this.wrap(this.editor.getHTML());
       this.content.updateContent(this.documentId(), textToBase64(full)).subscribe({ error: () => {} });
       this.dirty = false;

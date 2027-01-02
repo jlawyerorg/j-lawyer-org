@@ -29,13 +29,15 @@
     CSP is added as an Undertow response header, it MUST also carry frame-src 'self'
     blob:, otherwise it overrides this <meta> and re-breaks embedded PDF preview.
 
+    media-src 'self' blob: is needed the same way to play sound files of a case.
+
     NOTE (Decision 6, spike): http://localhost:9980 in frame-src/form-action is the Collabora
     Office server for in-browser editing. This is a SPIKE value — in Phase 3 the allowed origin
     must come from the configured office.baseUrl (a per-installation Undertow response header),
     not be hard-coded here.
   -->
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self' blob: http://localhost:9980 http://localhost:8082; object-src 'none'; base-uri 'self'; form-action 'self' http://localhost:9980 http://localhost:8082">
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self' blob: http://localhost:9980 http://localhost:8082; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' http://localhost:9980 http://localhost:8082">
 
   <meta name="color-scheme" content="light dark">
 </head>

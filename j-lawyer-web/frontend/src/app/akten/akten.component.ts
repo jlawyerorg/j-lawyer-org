@@ -36,6 +36,8 @@ import { PdfToolsDialogComponent } from './pdf-tools-dialog.component';
 import { CaseExportDialogComponent } from './case-export-dialog.component';
 import { CaseExportMenuComponent } from './case-export-menu.component';
 import { ExportService } from './export.service';
+import { NoteDialogComponent } from './note-dialog.component';
+import { VoiceMemoDialogComponent } from './voice-memo-dialog.component';
 import { isConvertible, isPdf, isTemplateFile, PdfTool, TransferMode } from './document-actions.util';
 import { DocumentMessagesDialogComponent } from './document-messages-dialog.component';
 import { DocumentFromTemplateComponent, DocumentFromTemplateResult } from './document-from-template.component';
@@ -113,7 +115,7 @@ interface TimesheetView extends CaseTimesheet {
     TimesheetEditorComponent, TimesheetDetailComponent, PositionEditorComponent, AccountEntryEditorComponent,
     InvoiceEditorComponent, InvoicePositionsComponent, PaymentEditorComponent, DocumentActionsComponent, OfficeEditorComponent,
     DocumentBulkBarComponent, CaseTimelineComponent, DocumentMetadataDialogComponent, DocumentMessagesDialogComponent,
-    DocumentFromTemplateComponent, PdfToolsDialogComponent, CaseExportDialogComponent, CaseExportMenuComponent, DocumentTransferDialogComponent, EmailComposeComponent, BeaComposeComponent],
+    DocumentFromTemplateComponent, PdfToolsDialogComponent, CaseExportDialogComponent, CaseExportMenuComponent, NoteDialogComponent, VoiceMemoDialogComponent, DocumentTransferDialogComponent, EmailComposeComponent, BeaComposeComponent],
   template: `
     @if (caseExport()) { <jl-case-export-dialog (closed)="caseExport.set(false)" /> }
     <div class="master-detail" [class.show-detail]="selectedId()">
@@ -554,6 +556,10 @@ interface TimesheetView extends CaseTimesheet {
                         <jl-icon name="file-text" [size]="16" /><span>{{ 'akten.fromTemplate.action' | transloco }}</span>
                       </button>
                     </div>
+                    <div class="up-row">
+                      <button type="button" class="tpl-btn" (click)="noteDialog.set(true)"><jl-icon name="edit" [size]="16" /><span>{{ 'akten.newNote.action' | transloco }}</span></button>
+                      <button type="button" class="tpl-btn" (click)="voiceMemo.set({ doc: null })"><jl-icon name="mic" [size]="16" /><span>{{ 'akten.voiceMemo.action' | transloco }}</span></button>
+                    </div>
                     <input #fileInput type="file" multiple hidden (change)="onUpload($event)" />
                     <input #cameraInput type="file" accept="image/*" capture="environment" hidden (change)="onUpload($event)" />
                     <button type="button" class="cam-btn" [disabled]="docUploading()" (click)="cameraInput.click()">
@@ -644,7 +650,7 @@ interface TimesheetView extends CaseTimesheet {
                           </button>
                           <jl-document-actions (click)="$event.stopPropagation()" [doc]="doc" [caseId]="selectedId() ?? ''"
                                                [folders]="docFolderOptions()" (changed)="reloadDetail()"
-                                               (preview)="preview(doc)" (download)="download(doc)" (downloadPdf)="downloadDocs([doc], true)" (remove)="confirmDeleteDoc(doc)"
+                                               (preview)="preview(doc)" (download)="download(doc)" (downloadPdf)="downloadDocs([doc], true)" (editAudio)="voiceMemo.set({ doc })" (remove)="confirmDeleteDoc(doc)"
                                                (properties)="openDocProperties([doc])" (messages)="openDocMessages(doc)"
                                                (transfer)="openTransfer([doc], $event)" (pdfTool)="openPdfTool([doc], $event)" />
                         </span>
@@ -670,6 +676,14 @@ interface TimesheetView extends CaseTimesheet {
                   <jl-document-from-template [caseId]="c.id" [folders]="docFolderOptions()" [initialFolderId]="uploadTargetFolderId()"
                                              [existingNames]="docNameList()" [parties]="c.parties"
                                              (created)="onDocFromTemplate($event)" (closed)="templateDocDialog.set(false)" />
+                }
+                @if (noteDialog()) {
+                  <jl-note-dialog [caseId]="c.id" [caseTitle]="c.fileNumber + ' ' + c.name" [folders]="docFolderOptions()" [initialFolderId]="uploadTargetFolderId()"
+                                  [existingNames]="docNameList()" (created)="onNoteCreated($event.followUp)" (closed)="noteDialog.set(false)" />
+                }
+                @if (voiceMemo(); as vm) {
+                  <jl-voice-memo-dialog [caseId]="c.id" [doc]="vm.doc" [folders]="docFolderOptions()" [initialFolderId]="uploadTargetFolderId()"
+                                        [existingNames]="docNameList()" (saved)="onVoiceMemoSaved()" (closed)="voiceMemo.set(null)" />
                 }
                 @if (msgDialogDoc(); as mdoc) {
                   <jl-document-messages-dialog [doc]="mdoc" [caseId]="c.id" (sent)="reloadDetail()" (closed)="msgDialogDoc.set(null)" />
@@ -1450,6 +1464,9 @@ export class AktenComponent {
   protected readonly downloading = signal(false);
   /** Whether the dialog to export several cases is open. */
   protected readonly caseExport = signal(false);
+  protected readonly noteDialog = signal(false);
+  /** The voice memo dialog, with the document to edit or null for a new memo. */
+  protected readonly voiceMemo = signal<{ doc: CaseDocument | null } | null>(null);
   protected readonly pdfDialog = signal<{ docs: CaseDocument[]; tool: PdfTool } | null>(null);
   protected readonly metaDialogDocs = signal<CaseDocument[] | null>(null);
   /** Document whose linked instant messages are shown; null = closed. */
@@ -2289,6 +2306,19 @@ export class AktenComponent {
 
   /** Names of a case's documents (duplicate check in the "from template" dialog). */
   protected readonly docNameList = computed(() => (this.selected()?.documents ?? []).map((d) => d.name));
+
+  protected onNoteCreated(followUp: boolean): void {
+    this.noteDialog.set(false);
+    this.reloadDetail();
+    if (followUp) { this.openNewEvent(); }
+  }
+
+  protected onVoiceMemoSaved(): void {
+    // an edited memo has to be loaded again
+    if (this.voiceMemo()?.doc?.id === this.previewDoc()?.id) { this.previewDoc.set(null); }
+    this.voiceMemo.set(null);
+    this.reloadDetail();
+  }
 
   /** A document was created from a template: close, reload the documents and optionally preview it. */
   protected onDocFromTemplate(res: DocumentFromTemplateResult): void {
