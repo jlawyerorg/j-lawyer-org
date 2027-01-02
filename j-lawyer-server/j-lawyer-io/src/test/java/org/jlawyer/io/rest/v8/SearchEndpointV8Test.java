@@ -25,6 +25,7 @@ import com.jdimension.jlawyer.persistence.Invoice;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
@@ -74,6 +75,16 @@ public class SearchEndpointV8Test {
         Assert.assertEquals(400, endpoint.searchEvents("", 10).getStatus());
         Assert.assertEquals(400, endpoint.searchInvoices("", 10).getStatus());
         Assert.assertNull(requestedTerm);
+    }
+
+    @Test
+    public void fulltextReturnsAsManyHitsAsTheDesktopClientRequests() {
+        result = new ArrayList<>();
+        Assert.assertEquals(200, endpoint.searchFulltext("dateiname:vertrag", 1000, null).getStatus());
+        Assert.assertEquals("dateiname:vertrag", requestedTerm);
+        Assert.assertEquals(200, endpoint.searchFulltext("x", 5000, null).getStatus());
+        Assert.assertEquals(400, endpoint.searchFulltext("x", 5001, null).getStatus());
+        Assert.assertEquals(400, endpoint.searchFulltext("x", 0, null).getStatus());
     }
 
     @Test

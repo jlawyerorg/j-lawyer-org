@@ -59,6 +59,8 @@ import { Mailbox } from '../communication/email.models';
 import { BeaComposeComponent } from '../bea/bea-compose.component';
 import { BeaService } from '../bea/bea.service';
 import { ContactsService } from '../contacts/contacts.service';
+import { DocumentsService } from '../documents/documents.service';
+import { highlightSegments, Segment } from '../documents/search-query.util';
 import { RecipientSuggestion } from '../contacts/contact.models';
 import {
   AccountEntry, AccountEntryWrite, CaseDetail, CaseDocument, CaseGroup, CaseHistoryEntry, CaseInvoice, CaseLink, CaseMessage,
@@ -98,6 +100,9 @@ type ZeitenFilter = 'all' | 'open' | 'closed';
 interface TimesheetView extends CaseTimesheet {
   positions: TimesheetPosition[];
 }
+
+/** Hits of the content search within one case (as the desktop client). */
+const MAX_CASE_HITS = 5000;
 
 /**
  * Akten (cases) module — responsive master-detail (design-mockup.html): searchable case
@@ -531,6 +536,8 @@ interface TimesheetView extends CaseTimesheet {
                       <input type="search" [value]="docSearch()" [placeholder]="'akten.docs.searchPlaceholder' | transloco"
                              (input)="docSearch.set($any($event.target).value)" />
                       @if (docSearch()) { <button type="button" class="clear" (click)="clearDocSearch()" aria-label="clear">✕</button> }
+                      <button type="button" class="ft-toggle" [class.on]="docFulltext()" [attr.aria-pressed]="docFulltext()" (click)="toggleDocFulltext()"
+                              [title]="'akten.docs.fulltextHint' | transloco">{{ 'akten.docs.fulltext' | transloco }}</button>
                     </div>
                     <div class="dl-tools">
                       <span class="sort-label">{{ 'akten.docs.sortBy' | transloco }}</span>
@@ -545,6 +552,8 @@ interface TimesheetView extends CaseTimesheet {
                     </div>
                   </header>
                   <div class="col-body">
+                    @if (docHitsState() === 'loading') { <p class="muted ft-note">{{ 'akten.docs.fulltextSearching' | transloco }}</p> }
+                    @else if (docHitsState() === 'error') { <p class="ft-note err" role="alert">{{ 'akten.docs.fulltextError' | transloco }}</p> }
                     <div class="up-row">
                       <div class="dropzone" [class.over]="dragOver()" [class.busy]="docUploading()"
                            (dragover)="onDragOver($event)" (dragleave)="onDragLeave()" (drop)="onDrop($event)"
@@ -577,7 +586,7 @@ interface TimesheetView extends CaseTimesheet {
                     }
                     @for (row of docRows(); track row.doc.id) {
                       @let doc = row.doc;
-                      <div class="doc doc-row" [class.previewable]="canPreview(doc)" [class.sel]="isDocSelected(doc.id)" [class.child]="row.depth > 0"
+                      <div class="doc doc-row" [class.previewable]="canPreview(doc)" [class.sel]="isDocSelected(doc.id)" [class.child]="row.depth > 0" [class.marked]="markedDocId() === doc.id" [attr.data-doc]="doc.id"
                            [style.padding-left.px]="row.depth ? 14 + row.depth * 28 : null"
                            (click)="canPreview(doc) ? preview(doc) : download(doc)">
                         <button type="button" class="doc-cbx" [class.on]="isDocSelected(doc.id)"
@@ -627,6 +636,9 @@ interface TimesheetView extends CaseTimesheet {
                           <span class="dmeta">
                             @if (doc.title) { <span class="dfile">{{ doc.name }}</span> · }{{ (cases.docDateMode() === 'change' ? doc.changeDate : doc.date) | date: 'dd.MM.yyyy' }} · {{ doc.size }}@if (doc.version > 1) { · v{{ doc.version }} }@if (showFolderColumn() && docFolderLabel(doc)) { · <span class="dfolder"><jl-icon name="folder" [size]="11" /> {{ docFolderLabel(doc) }}</span> }
                           </span>
+                          @if (docSnippet(doc); as snippet) {
+                            <span class="dsnip">@for (seg of snippet; track $index) { @if (seg.mark) { <mark>{{ seg.text }}</mark> } @else { {{ seg.text }} } }</span>
+                          }
                           @if (doc.tags.length || doc.keywords.length) {
                             <span class="dtags">
                               @for (t of docTags(doc); track t.name) { <span class="dtag" [style]="docTagDefs().style(t.name, t.value)">{{ t.value ? t.name + ': ' + t.value : t.name }}</span> }
@@ -1390,6 +1402,7 @@ export class AktenComponent {
   private readonly emailApi = inject(EmailService);
   private readonly beaApi = inject(BeaService);
   private readonly contactsApi = inject(ContactsService);
+  private readonly documentSearch = inject(DocumentsService);
   private readonly beaState$ = toObservable(this.beaApi.sessionState);
   protected readonly tracking = inject(TimesheetTrackingService);
   private readonly customFieldsSvc = inject(CustomFieldsService);
@@ -1444,6 +1457,8 @@ export class AktenComponent {
   protected readonly docWide = signal(this.wideQuery?.matches ?? false);
   /** A document id from a ?doc= deep link, opened once its case detail has loaded. */
   private pendingDocId: string | null = null;
+  /** Whether the pending document is only marked in the list (?mark=) instead of opened (?doc=). */
+  private pendingDocMark = false;
   /** Tab from a ?tab= deep link, until its case is selected. */
   private pendingTab: CaseTab | null = null;
 
@@ -1473,6 +1488,22 @@ export class AktenComponent {
   protected readonly msgDialogDoc = signal<CaseDocument | null>(null);
   /** Free-text filter over the case's documents (by name/tag). When set it searches case-wide. */
   protected readonly docSearch = signal('');
+  /** Whether {@link docSearch} also covers the document contents; remembered per user. */
+  protected readonly docFulltext = signal(false);
+  private readonly docHits = signal<{ key: string; state: 'loading' | 'ready' | 'error'; snippets: Map<string, string> } | null>(null);
+  /** The content search to run: case and term, or null when there is none. */
+  private readonly docHitsQuery = computed(() => {
+    const id = this.selectedId(), term = this.docSearch().trim();
+    return this.docFulltext() && id && term ? { id, term, key: `${id} ${term}` } : null;
+  });
+  /** The content hits for the current term only, never those of a former one. */
+  private readonly currentDocHits = computed(() => {
+    const q = this.docHitsQuery(), hits = this.docHits();
+    return q && hits?.key === q.key ? hits : null;
+  });
+  protected readonly docHitsState = computed(() => this.docHitsQuery() ? this.currentDocHits()?.state ?? 'loading' : null);
+  /** Document to point out after coming from the document search. */
+  protected readonly markedDocId = signal<string | null>(null);
 
   // Overview extras (labels, permissions, messages) — loaded eagerly with the case (overview is
   // the default tab). null while loading, [] when loaded/empty.
@@ -1649,6 +1680,15 @@ export class AktenComponent {
       this.wideQuery.addEventListener('change', onChange);
       inject(DestroyRef).onDestroy(() => this.wideQuery?.removeEventListener('change', onChange));
     }
+    this.documentSearch.caseFulltext().pipe(catchError(() => of(false)), takeUntilDestroyed()).subscribe((on) => this.docFulltext.set(on));
+    toObservable(this.docHitsQuery).pipe(
+      debounceTime(300),
+      switchMap((q) => !q ? of(null) : this.documentSearch.searchFulltext(q.term, MAX_CASE_HITS, q.id).pipe(
+        map((hits) => ({ key: q.key, state: 'ready' as const, snippets: new Map(hits.map((h) => [h.id, h.snippet])) })),
+        catchError(() => of({ key: q.key, state: 'error' as const, snippets: new Map<string, string>() })),
+      )),
+      takeUntilDestroyed(),
+    ).subscribe((hits) => this.docHits.set(hits));
     // Editing lookups (cached app-wide in the service): all groups + label definitions.
     this.cases.allGroups().subscribe((g) => this.allGroups.set(g));
     this.tagDefinitions.configured('case').subscribe((d) => this.tagDefs.set(d));
@@ -1675,7 +1715,8 @@ export class AktenComponent {
     // Optional ?doc=<id> deep link (e.g. from the dashboard "Nach Etikett" widget): once the
     // case detail is loaded, switch to the documents tab and open that document's preview.
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      this.pendingDocId = params.get('doc');
+      this.pendingDocId = params.get('doc') ?? params.get('mark');
+      this.pendingDocMark = params.has('mark') && !params.has('doc');
       this.tryOpenPendingDoc();
       // ?tab=<tab> opens a tab of the case (global search). The query params of a navigation to
       // another case arrive before its id, in which case select() applies the tab.
@@ -1968,9 +2009,10 @@ export class AktenComponent {
     const detail = this.selected();
     if (!detail) { return []; }
     const term = this.docSearch().trim().toLowerCase();
+    const hits = this.currentDocHits()?.snippets;
     const sel = this.docFolderSel();
     const docs = term
-      ? detail.documents.filter((d) => this.matchesSearch(d, term))
+      ? detail.documents.filter((d) => this.matchesSearch(d, term) || hits?.has(d.id))
       : detail.documents.filter((d) => sel.has(this.effectiveFolderId(d)));
     const { key, dir } = this.cases.docSort();
     const mode = this.cases.docDateMode();
@@ -2030,8 +2072,27 @@ export class AktenComponent {
     if (doc) {
       this.pendingDocId = null;
       this.activeTab.set('documents');
-      this.preview(doc);
+      if (this.pendingDocMark) { this.markDoc(doc.id); } else { this.preview(doc); }
     }
+  }
+
+  /** Points a document out in the list and scrolls to it. */
+  private markDoc(id: string): void {
+    this.markedDocId.set(id);
+    this.docMobilePane.set('list');
+    setTimeout(() => document.querySelector(`[data-doc="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }), 50);
+  }
+
+  protected toggleDocFulltext(): void {
+    this.docFulltext.update((on) => !on);
+    // the search itself works without the setting being stored
+    this.documentSearch.saveCaseFulltext(this.docFulltext()).subscribe({ error: () => { /* not remembered */ } });
+  }
+
+  /** The text around the match of the content search, null if there is none. */
+  protected docSnippet(doc: CaseDocument): Segment[] | null {
+    const snippet = this.currentDocHits()?.snippets.get(doc.id);
+    return snippet ? highlightSegments(snippet, this.docSearch()) : null;
   }
 
   /** Opens the shared preview overlay for a document (download-only kinds just download). */
@@ -2105,6 +2166,7 @@ export class AktenComponent {
     this.docSel.set(new Set());
     this.docMobilePane.set('folders');
     this.docSearch.set('');
+    this.markedDocId.set(null);
     this.cases.loadDetail(id).subscribe((detail) => {
       // ignore a stale response if the user already picked another case
       if (this.selectedId() === id) {

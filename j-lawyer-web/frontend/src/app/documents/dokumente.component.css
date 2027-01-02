@@ -19,12 +19,19 @@
 .search:focus-within { border-color: var(--jl-blue); }
 .search input { flex: 1; font: inherit; font-size: .95rem; border: 0; outline: 0; background: transparent; color: var(--jl-ink); }
 
-/* ---------- Filename-only toggle ---------- */
-.fn-toggle {
-  flex-shrink: 0; display: inline-flex; align-items: center; gap: 7px; margin: 0 18px 12px;
-  font-size: .84rem; font-weight: 600; color: var(--jl-ink-soft); cursor: pointer; user-select: none;
+.search-row { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 18px 10px; }
+.search-row .search { flex: 1 1 220px; margin: 0; min-width: 0; }
+.search-row .search input { min-width: 0; }
+.sel {
+  font: inherit; font-size: .86rem; padding: 8px 10px; border: 1px solid var(--jl-line-strong); border-radius: 10px;
+  background: var(--jl-surface); color: var(--jl-ink);
 }
-.fn-toggle input { accent-color: var(--jl-blue); cursor: pointer; }
+.syntax { flex-shrink: 0; margin: 0 18px 12px; max-height: 45vh; overflow-y: auto; font-size: .82rem; color: var(--jl-ink-soft); }
+.syntax summary { cursor: pointer; font-weight: 600; color: var(--jl-blue); }
+.syntax p { margin: 8px 0; max-width: 75ch; }
+.syntax dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; }
+.syntax dd { margin: 0; }
+.syntax code { font-size: .8rem; color: var(--jl-ink); }
 
 /* ---------- Results ---------- */
 .results { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding: 0 0 20px; }
@@ -55,6 +62,9 @@
   font-variant-numeric: tabular-nums; background: var(--jl-surface-alt);
   border-radius: 20px; padding: 2px 8px;
 }
+.score.good { color: color-mix(in srgb, var(--jl-green) 65%, var(--jl-ink)); }
+.score.mid { color: var(--jl-warning); }
+.score.low { color: var(--jl-red); }
 .snippet { margin: 0; font-size: .84rem; line-height: 1.5; color: var(--jl-ink-soft); }
 .snippet mark { background: color-mix(in srgb, var(--jl-warning) 40%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 
@@ -73,5 +83,5 @@
 
 @media (max-width: 560px) {
   .hit { padding: 12px 14px; }
-  .search { margin: 0 14px 10px; }
+  .search-row, .syntax { margin-left: 14px; margin-right: 14px; }
 }

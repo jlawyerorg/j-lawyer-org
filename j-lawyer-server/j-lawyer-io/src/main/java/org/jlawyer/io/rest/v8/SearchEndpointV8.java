@@ -73,7 +73,7 @@ public class SearchEndpointV8 implements SearchEndpointLocalV8 {
     private static final String LOOKUP_ADDRESSES = "java:global/j-lawyer-server/j-lawyer-server-ejb/AddressService!com.jdimension.jlawyer.services.AddressServiceLocal";
     private static final String LOOKUP_CALENDAR = "java:global/j-lawyer-server/j-lawyer-server-ejb/CalendarService!com.jdimension.jlawyer.services.CalendarServiceLocal";
     private static final String LOOKUP_INVOICES = "java:global/j-lawyer-server/j-lawyer-server-ejb/InvoiceService!com.jdimension.jlawyer.services.InvoiceServiceLocal";
-    private static final int MAX_DOCS_LIMIT = 500;
+    private static final int MAX_DOCS_LIMIT = 5000;
     private static final int MAX_RESULTS = 500;
     private static final Comparator<Date> NEWEST_FIRST = Comparator.nullsLast(Comparator.reverseOrder());
 
@@ -84,7 +84,7 @@ public class SearchEndpointV8 implements SearchEndpointLocalV8 {
      * access to are searched.
      *
      * @param query search query
-     * @param maxDocs maximum number of results
+     * @param maxDocs maximum number of results (1 to 5000)
      * @param caseId optional: id of the case to restrict the search to
      * @response 400 Missing or invalid search parameters
      * @response 401 User not authorized

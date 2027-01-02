@@ -1223,7 +1223,11 @@
           "smaller": "Vorschau, noch nicht gespeichert: {{old}} → {{size}}",
           "notSmaller": "Mit diesen Einstellungen wird das Dokument nicht kleiner ({{old}})."
         }
-      }
+      },
+      "fulltext": "Volltext",
+      "fulltextHint": "Auch im Inhalt der Dokumente suchen",
+      "fulltextSearching": "Inhalte werden durchsucht …",
+      "fulltextError": "Die Inhalte konnten nicht durchsucht werden. Angezeigt werden Treffer in Name, Bezeichnung, Etiketten, Schlagworten und Von/An."
     },
     "docLoading": "Dokument wird geladen …",
     "docError": "Dokument konnte nicht geladen werden.",
@@ -2136,12 +2140,33 @@
     "retry": "Erneut versuchen",
     "hint": "Geben Sie einen Suchbegriff ein, um alle Aktendokumente im Volltext zu durchsuchen.",
     "empty": "Keine Treffer.",
-    "emptyFileName": "Kein Dateiname enthält den Suchbegriff.",
-    "fileNameOnly": "Nur Dateinamen durchsuchen",
     "capped": "Die ersten {{max}} Treffer werden angezeigt — Suche verfeinern für genauere Ergebnisse.",
-    "score": "Relevanz",
+    "score": "Relevanz im Vergleich zum besten Treffer",
     "preview": "Vorschau",
-    "download": "Herunterladen"
+    "download": "Herunterladen",
+    "count": "{{n}} Treffer in {{s}} Sekunden",
+    "fieldPlaceholder": "Suchbegriff …",
+    "limit": "Maximale Anzahl Treffer",
+    "field": {
+      "label": "Suchen in",
+      "content": "Inhalt",
+      "filename": "Dateiname",
+      "casename": "Aktenname",
+      "casenumber": "Aktenzeichen",
+      "title": "Bezeichnung",
+      "keyword": "Schlagwort",
+      "correspondent": "Von/An"
+    },
+    "syntax": {
+      "title": "Hilfe zur Suche",
+      "content": "Ohne Feldangabe wird im Inhalt der Dokumente gesucht, außerdem in Bezeichnung und Schlagworten. Bei mehreren Wörtern genügt eines davon.",
+      "field": "Gezielt in einem Feld suchen: das Feld links auswählen oder das Kürzel selbst voranstellen. Groß- und Kleinschreibung spielt keine Rolle.",
+      "text": "Inhalt",
+      "substring": "findet jeden Namen, der „quittung“ enthält",
+      "wildcard": "* steht für beliebig viele Zeichen, ? für genau eines (nicht in der Inhaltssuche)",
+      "exact": "in Anführungszeichen: nur genau dieser Name",
+      "unsupported": "Nicht möglich sind mehrere Felder in einer Suche, AND/OR/NOT und das Ausschließen mit Minus."
+    }
   },
   "preview": {
     "openTab": "Im neuen Tab öffnen",

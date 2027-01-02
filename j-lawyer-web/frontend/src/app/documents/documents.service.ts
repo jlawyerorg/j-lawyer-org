@@ -5,6 +5,7 @@ import { API_ROOT } from '../core/api';
 import { SearchHit } from './search.models';
 
 const SEARCH_BASE = `${API_ROOT}/v8/search`;
+const CASE_SEARCH = `${API_ROOT}/v8/profile/case-search`;
 
 /** Wire shape returned by the fulltext endpoint (only the fields we consume). */
 interface SearchHitDto {
@@ -15,6 +16,7 @@ interface SearchHitDto {
   archiveFileNumber: string;
   snippet: string;
   score: number;
+  relevanceRanked?: boolean;
 }
 
 /**
@@ -25,16 +27,29 @@ interface SearchHitDto {
 export class DocumentsService {
   private readonly http = inject(HttpClient);
 
-  /** Runs a fulltext search over the document index; returns the ranked hits. */
-  searchFulltext(query: string, maxDocs = 50): Observable<SearchHit[]> {
-    const params = new HttpParams().set('query', query).set('maxDocs', String(maxDocs));
+  /** Runs a search over the document index, optionally within one case; returns the ranked hits. */
+  searchFulltext(query: string, maxDocs = 50, caseId?: string): Observable<SearchHit[]> {
+    let params = new HttpParams().set('query', query).set('maxDocs', String(maxDocs));
+    if (caseId) { params = params.set('caseId', caseId); }
     return this.http.get<SearchHitDto[]>(`${SEARCH_BASE}/fulltext`, { params }).pipe(
-      map((rows) => (rows ?? []).map(toHit)),
+      map((rows) => {
+        const best = rows?.[0]?.score ?? 0;
+        return (rows ?? []).map((r) => toHit(r, best));
+      }),
     );
+  }
+
+  /** Whether the search within a case covers the contents (setting shared with the desktop client). */
+  caseFulltext(): Observable<boolean> {
+    return this.http.get<{ fulltext: boolean }>(CASE_SEARCH).pipe(map((s) => s.fulltext === true));
+  }
+
+  saveCaseFulltext(fulltext: boolean): Observable<unknown> {
+    return this.http.put(CASE_SEARCH, { fulltext });
   }
 }
 
-function toHit(dto: SearchHitDto): SearchHit {
+function toHit(dto: SearchHitDto, best: number): SearchHit {
   return {
     id: dto.id,
     fileName: dto.fileName ?? '',
@@ -42,7 +57,7 @@ function toHit(dto: SearchHitDto): SearchHit {
     archiveFileName: dto.archiveFileName ?? '',
     archiveFileNumber: dto.archiveFileNumber ?? '',
     snippet: dto.snippet ?? '',
-    score: dto.score ?? 0,
+    relevance: dto.relevanceRanked !== false && best > 0 ? dto.score / best : null,
     ext: extensionOf(dto.fileName ?? ''),
   };
 }

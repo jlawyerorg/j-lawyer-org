@@ -45,6 +45,7 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.SecurityContext;
 import org.jboss.logging.Logger;
 import org.jlawyer.io.rest.v6.pojo.RestfulIdNameV6;
+import org.jlawyer.io.rest.v8.pojo.RestfulCaseSearchSettingsV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulDashboardConfigV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulInboxOrderV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulPasswordChangeV8;
@@ -370,6 +371,75 @@ public class ProfileEndpointV8 implements ProfileEndpointLocalV8 {
             return Response.ok(toInboxOrder(props)).build();
         } catch (Exception ex) {
             log.error("can not update inbox order", ex);
+            return RestErrorResponses.serverError(ex);
+        }
+    }
+
+    /**
+     * Returns how the current user searches the documents within a case. The setting is shared with
+     * the desktop client.
+     *
+     * @response 200 The caller's settings
+     * @response 401 Not authenticated
+     */
+    @Override
+    @GET
+    @Path("/case-search")
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @RolesAllowed({"loginRole"})
+    @io.swagger.annotations.ApiOperation(value = "Returns the document search settings of the current user", response = RestfulCaseSearchSettingsV8.class)
+    public Response getCaseSearchSettings() {
+        try {
+            String principalId = securityContext.getUserPrincipal().getName();
+            InitialContext ic = new InitialContext();
+            SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
+
+            AppUserBean user = system.getUser(principalId);
+            if (user == null) {
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
+            Properties props = system.getUserSettings(user);
+            return Response.ok(new RestfulCaseSearchSettingsV8(readBool(props, UserSettingsKeys.CONF_CASES_SEARCH_FULLTEXT_INCASE, false))).build();
+        } catch (Exception ex) {
+            log.error("can not get case search settings", ex);
+            return RestErrorResponses.serverError(ex);
+        }
+    }
+
+    /**
+     * Stores how the current user searches the documents within a case.
+     *
+     * @param request the settings to store
+     * @response 200 The stored settings
+     * @response 400 Missing settings
+     * @response 401 Not authenticated
+     */
+    @Override
+    @PUT
+    @Path("/case-search")
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @RolesAllowed({"loginRole"})
+    @io.swagger.annotations.ApiOperation(value = "Stores the document search settings of the current user", response = RestfulCaseSearchSettingsV8.class)
+    public Response updateCaseSearchSettings(RestfulCaseSearchSettingsV8 request) {
+        try {
+            if (request == null) {
+                return Response.status(Response.Status.BAD_REQUEST).build();
+            }
+            String principalId = securityContext.getUserPrincipal().getName();
+            InitialContext ic = new InitialContext();
+            SystemManagementLocal system = (SystemManagementLocal) ic.lookup(LOOKUP_SYSMAN);
+
+            AppUserBean user = system.getUser(principalId);
+            if (user == null) {
+                return Response.status(Response.Status.NOT_FOUND).build();
+            }
+            Properties props = system.getUserSettings(user);
+            // merged into the stored settings, so that the other keys are kept
+            props.setProperty(UserSettingsKeys.CONF_CASES_SEARCH_FULLTEXT_INCASE, Boolean.toString(request.isFulltext()));
+            system.setUserSettings(user, props);
+            return Response.ok(request).build();
+        } catch (Exception ex) {
+            log.error("can not update case search settings", ex);
             return RestErrorResponses.serverError(ex);
         }
     }

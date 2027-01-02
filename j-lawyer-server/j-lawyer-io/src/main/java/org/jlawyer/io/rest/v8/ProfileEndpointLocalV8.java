@@ -20,6 +20,7 @@ package org.jlawyer.io.rest.v8;
 
 import javax.ejb.Local;
 import javax.ws.rs.core.Response;
+import org.jlawyer.io.rest.v8.pojo.RestfulCaseSearchSettingsV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulDashboardConfigV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulInboxOrderV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulPasswordChangeV8;
@@ -41,5 +42,9 @@ public interface ProfileEndpointLocalV8 {
     Response getInboxOrder();
 
     Response updateInboxOrder(RestfulInboxOrderV8 request);
+
+    Response getCaseSearchSettings();
+
+    Response updateCaseSearchSettings(RestfulCaseSearchSettingsV8 request);
 
 }

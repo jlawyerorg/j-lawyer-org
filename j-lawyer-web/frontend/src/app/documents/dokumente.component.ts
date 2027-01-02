@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, PercentPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoModule } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
@@ -9,47 +9,61 @@ import { DocumentContentService } from '../shared/document-content.service';
 import { PreviewDoc, previewKindOf } from '../shared/document-preview.models';
 import { DocumentsService } from './documents.service';
 import { SearchHit } from './search.models';
+import { buildQuery, highlightSegments, SEARCH_FIELDS, SearchField, Segment } from './search-query.util';
 
-/** One highlighted segment of a snippet (matched terms are marked). */
-interface Segment {
-  text: string;
-  mark: boolean;
-}
-
-const MAX_DOCS = 50;
+/** Selectable result limits (desktop: cmbMaxDocs). */
+const LIMITS = [50, 100, 500, 1000];
 
 /**
  * Dokumente module — a global, Lucene-backed fulltext search across all case documents
  * (GET /v8/search/fulltext, ACL-restricted server-side). Hits can be previewed inline via
- * the shared {@link DocumentPreviewComponent}, downloaded, or opened in their case (deep
- * link /cases/:id). An optional filename-only toggle narrows the hits to those whose file
- * name matches, client-side. The query and toggle are mirrored to the URL (?q=, ?fn=) so
+ * the shared {@link DocumentPreviewComponent}, downloaded, or opened in their case, where the
+ * document is marked. Field, limit and query are mirrored to the URL (?q=, ?field=, ?max=) so
  * searches are shareable. OpenSpec change {@code add-web-client}.
  */
 @Component({
   selector: 'jl-dokumente',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule, IconComponent, RouterLink, DecimalPipe, DocumentPreviewComponent],
+  imports: [TranslocoModule, IconComponent, RouterLink, DecimalPipe, PercentPipe, DocumentPreviewComponent],
   template: `
     <section class="docs">
       <header class="docs-head">
         <h1>{{ 'dokumente.title' | transloco }}</h1>
         @if (hits(); as h) {
-          <span class="count">{{ displayHits().length }}{{ h.length >= maxDocs ? '+' : '' }}</span>
+          <span class="count">{{ 'dokumente.count' | transloco: { n: h.length, s: (seconds() | number: '1.2-2') } }}</span>
         }
       </header>
 
-      <label class="search">
-        <jl-icon name="search" [size]="16" />
-        <input type="search" [placeholder]="'dokumente.searchPlaceholder' | transloco"
-               [value]="query()" (input)="onSearch($any($event.target).value)" autofocus />
-      </label>
+      <div class="search-row">
+        <select class="sel" [attr.aria-label]="'dokumente.field.label' | transloco" [title]="'dokumente.field.label' | transloco" (change)="setField($any($event.target).value)">
+          @for (f of fields; track f) { <option [value]="f" [selected]="f === field()">{{ 'dokumente.field.' + f | transloco }}</option> }
+        </select>
+        <label class="search">
+          <jl-icon name="search" [size]="16" />
+          <input type="search" [placeholder]="(field() === 'content' ? 'dokumente.searchPlaceholder' : 'dokumente.fieldPlaceholder') | transloco"
+                 [value]="query()" (input)="onSearch($any($event.target).value)" autofocus />
+        </label>
+        <select class="sel" [attr.aria-label]="'dokumente.limit' | transloco" [title]="'dokumente.limit' | transloco" (change)="setLimit($any($event.target).value)">
+          @for (l of limits; track l) { <option [value]="l" [selected]="l === maxDocs()">{{ l }}</option> }
+        </select>
+      </div>
 
-      <label class="fn-toggle">
-        <input type="checkbox" [checked]="fileNameOnly()" (change)="toggleFileNameOnly($any($event.target).checked)" />
-        {{ 'dokumente.fileNameOnly' | transloco }}
-      </label>
+      <details class="syntax">
+        <summary>{{ 'dokumente.syntax.title' | transloco }}</summary>
+        <p>{{ 'dokumente.syntax.content' | transloco }}</p>
+        <p>{{ 'dokumente.syntax.field' | transloco }}</p>
+        <dl>
+          @for (f of fields; track f) { @if (prefixes[f]) { <dt><code>{{ prefixes[f] }}</code></dt><dd>{{ 'dokumente.field.' + f | transloco }}</dd> } }
+          <dt><code>text:</code></dt><dd>{{ 'dokumente.syntax.text' | transloco }}</dd>
+        </dl>
+        <dl>
+          <dt><code>dateiname:quittung</code></dt><dd>{{ 'dokumente.syntax.substring' | transloco }}</dd>
+          <dt><code>dateiname:*26-08*</code></dt><dd>{{ 'dokumente.syntax.wildcard' | transloco }}</dd>
+          <dt><code>dateiname:"quittung.pdf"</code></dt><dd>{{ 'dokumente.syntax.exact' | transloco }}</dd>
+        </dl>
+        <p>{{ 'dokumente.syntax.unsupported' | transloco }}</p>
+      </details>
 
       <div class="results">
         @if (loading()) {
@@ -61,22 +75,25 @@ const MAX_DOCS = 50;
           </p>
         } @else if (hits() === null) {
           <p class="muted pad hint">{{ 'dokumente.hint' | transloco }}</p>
-        } @else if (displayHits().length === 0) {
-          <p class="muted pad">{{ fileNameOnly() ? ('dokumente.emptyFileName' | transloco) : ('dokumente.empty' | transloco) }}</p>
+        } @else if (hits()?.length === 0) {
+          <p class="muted pad">{{ 'dokumente.empty' | transloco }}</p>
         } @else {
-          @if ((hits()?.length ?? 0) >= maxDocs) {
-            <p class="cap">{{ 'dokumente.capped' | transloco: { max: maxDocs } }}</p>
+          @if ((hits()?.length ?? 0) >= maxDocs()) {
+            <p class="cap">{{ 'dokumente.capped' | transloco: { max: maxDocs() } }}</p>
           }
-          @for (h of displayHits(); track h.id) {
+          @for (h of hits(); track h.id) {
             <article class="hit" [class.previewable]="canPreview(h)"
                      (click)="canPreview(h) ? preview(h) : download(h)">
               <span class="ext">{{ h.ext || '—' }}</span>
               <div class="hit-body">
                 <div class="hit-top">
                   <span class="hit-name">{{ h.fileName }}</span>
-                  <span class="score" [title]="'dokumente.score' | transloco">{{ h.score | number: '1.1-1' }}</span>
+                  @if (h.relevance !== null) {
+                    <span class="score" [class.good]="h.relevance >= 0.5" [class.mid]="h.relevance > 0.2 && h.relevance < 0.5" [class.low]="h.relevance <= 0.2"
+                          [title]="'dokumente.score' | transloco">{{ h.relevance | percent: '1.0-0' }}</span>
+                  }
                 </div>
-                @if (h.snippet && !fileNameOnly()) {
+                @if (h.snippet) {
                   <p class="snippet">
                     @for (seg of highlight(h.snippet); track $index) {
                       @if (seg.mark) { <mark>{{ seg.text }}</mark> } @else { {{ seg.text }} }
@@ -85,7 +102,7 @@ const MAX_DOCS = 50;
                 }
                 <div class="hit-foot" (click)="$event.stopPropagation()">
                   @if (h.archiveFileId) {
-                    <a class="case-link" [routerLink]="['/cases', h.archiveFileId]">
+                    <a class="case-link" [routerLink]="['/cases', h.archiveFileId]" [queryParams]="{ mark: h.id }">
                       <jl-icon name="cases" [size]="13" />{{ h.archiveFileNumber }} · {{ h.archiveFileName }}
                     </a>
                   }
@@ -115,36 +132,24 @@ export class DokumenteComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  protected readonly maxDocs = MAX_DOCS;
+  protected readonly limits = LIMITS;
+  protected readonly prefixes = SEARCH_FIELDS;
+  protected readonly fields = Object.keys(SEARCH_FIELDS) as SearchField[];
+  protected readonly maxDocs = signal(LIMITS[0]);
+  protected readonly field = signal<SearchField>('content');
   protected readonly query = signal('');
   /** null = no search run yet; [] = ran with no hits. */
   protected readonly hits = signal<SearchHit[] | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal(false);
-  /** When on, results are narrowed client-side to hits whose file name matches the terms. */
-  protected readonly fileNameOnly = signal(false);
+  /** Duration of the last search. */
+  protected readonly seconds = signal(0);
   /** The document currently shown in the shared preview overlay. */
   protected readonly previewDoc = signal<PreviewDoc | null>(null);
 
-  /** The hits actually shown: all of them, or (in filename-only mode) those matching by name. */
-  protected readonly displayHits = computed(() => {
-    const rows = this.hits() ?? [];
-    if (!this.fileNameOnly()) {
-      return rows;
-    }
-    const terms = this.terms();
-    if (!terms.length) {
-      return rows;
-    }
-    return rows.filter((h) => {
-      const name = h.fileName.toLowerCase();
-      return terms.every((t) => name.includes(t));
-    });
-  });
-
   private searchDebounce: ReturnType<typeof setTimeout> | null = null;
   private reqSeq = 0;
-  /** The term the current results belong to; guards against re-running the same search. */
+  /** The search the current results belong to; guards against re-running the same search. */
   private lastSearched = '';
 
   constructor() {
@@ -152,12 +157,19 @@ export class DokumenteComponent {
     // and browser back/forward replays them. The URL — not the input — drives the search.
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const q = (params.get('q') ?? '').trim();
-      this.fileNameOnly.set(params.get('fn') === '1');
+      const field = params.get('field') as SearchField;
+      // ?fn=1 is the former "file names only" switch, kept for saved links
+      this.field.set(this.fields.includes(field) ? field : params.get('fn') === '1' ? 'filename' : 'content');
+      const max = Number(params.get('max'));
+      this.maxDocs.set(LIMITS.includes(max) ? max : LIMITS[0]);
       this.query.set(q); // keep the input in sync (e.g. on a deep-linked load)
       if (!q) {
+        this.reqSeq++; // drops a search still under way
         this.lastSearched = '';
+        this.loading.set(false);
+        this.error.set(false);
         this.hits.set(null);
-      } else if (q !== this.lastSearched) {
+      } else if (this.searchKey(q) !== this.lastSearched) {
         this.runSearch(q);
       }
     });
@@ -166,25 +178,39 @@ export class DokumenteComponent {
   /** Debounces keystrokes, then reflects the term into the URL (?q=), which triggers the search. */
   protected onSearch(value: string): void {
     this.query.set(value);
-    if (this.searchDebounce) {
-      clearTimeout(this.searchDebounce);
-    }
-    this.searchDebounce = setTimeout(() => this.pushUrl(value.trim(), this.fileNameOnly()), 300);
+    this.cancelDebounce();
+    this.searchDebounce = setTimeout(() => this.pushUrl(), 300);
   }
 
-  /** Flips the filename-only refinement (mirrored to the URL as ?fn=1). */
-  protected toggleFileNameOnly(on: boolean): void {
-    this.fileNameOnly.set(on);
-    this.pushUrl(this.query().trim(), on);
+  protected setField(field: SearchField): void {
+    this.field.set(field);
+    this.pushUrl();
   }
 
-  private pushUrl(q: string, fileNameOnly: boolean): void {
+  protected setLimit(value: string): void {
+    this.maxDocs.set(Number(value));
+    this.pushUrl();
+  }
+
+  private cancelDebounce(): void {
+    if (this.searchDebounce) { clearTimeout(this.searchDebounce); }
+    this.searchDebounce = null;
+  }
+
+  private pushUrl(): void {
+    this.cancelDebounce();
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { q: q || null, fn: fileNameOnly ? '1' : null },
+      queryParams: {
+        q: this.query().trim() || null,
+        field: this.field() === 'content' ? null : this.field(),
+        max: this.maxDocs() === LIMITS[0] ? null : this.maxDocs(),
+      },
       replaceUrl: true,
     });
   }
+
+  private searchKey(q: string): string { return `${this.maxDocs()} ${buildQuery(this.field(), q)}`; }
 
   /** Runs the fulltext search for a term (also used for retry). */
   protected runSearch(term: string): void {
@@ -194,14 +220,16 @@ export class DokumenteComponent {
       return;
     }
     const seq = ++this.reqSeq;
-    this.lastSearched = q;
+    const start = performance.now();
+    this.lastSearched = this.searchKey(q);
     this.loading.set(true);
     this.error.set(false);
-    this.docs.searchFulltext(q, MAX_DOCS).subscribe({
+    this.docs.searchFulltext(buildQuery(this.field(), q), this.maxDocs()).subscribe({
       next: (rows) => {
         if (seq !== this.reqSeq) {
           return;
         }
+        this.seconds.set((performance.now() - start) / 1000);
         this.hits.set(rows);
         this.loading.set(false);
       },
@@ -215,26 +243,7 @@ export class DokumenteComponent {
     });
   }
 
-  /** The query split into lower-cased terms of length >= 2 (for highlighting + filename filter). */
-  private terms(): string[] {
-    return this.query().trim().toLowerCase().split(/\s+/).filter((t) => t.length >= 2);
-  }
-
-  /** Splits a snippet into plain/marked segments matching the query terms (CSP-safe, no innerHTML). */
-  protected highlight(snippet: string): Segment[] {
-    const terms = this.terms();
-    if (!terms.length) {
-      return [{ text: snippet, mark: false }];
-    }
-    const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    const re = new RegExp(`(${escaped.join('|')})`, 'gi');
-    // Splitting on a capturing group yields the matched terms as their own segments,
-    // so a segment is a match iff it equals one of the query terms (case-insensitively).
-    return snippet
-      .split(re)
-      .filter((s) => s.length > 0)
-      .map((s) => ({ text: s, mark: terms.includes(s.toLowerCase()) }));
-  }
+  protected highlight(snippet: string): Segment[] { return highlightSegments(snippet, this.query()); }
 
   /** True when the document can be previewed inline (vs. download-only). */
   protected canPreview(h: SearchHit): boolean {

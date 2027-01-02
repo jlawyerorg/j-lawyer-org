@@ -390,11 +390,18 @@
 .dl-title { display: flex; align-items: baseline; gap: 8px; width: 100%; }
 .dl-title .count { color: var(--jl-ink-faint); font-size: .82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dl-search {
-  display: flex; align-items: center; gap: 6px; width: 100%;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%;
   padding: 5px 9px; border: 1px solid var(--jl-line-strong); border-radius: 8px; color: var(--jl-ink-faint);
 }
-.dl-search input { flex: 1; min-width: 0; font: inherit; font-size: .84rem; border: 0; background: transparent; color: var(--jl-ink); outline: none; }
+.dl-search input { flex: 1 1 80px; min-width: 0; font: inherit; font-size: .84rem; border: 0; background: transparent; color: var(--jl-ink); outline: none; }
 .dl-search .clear { border: 0; background: transparent; cursor: pointer; color: var(--jl-ink-faint); font-size: .85rem; }
+.ft-toggle { flex: none; font: inherit; font-size: .74rem; font-weight: 600; padding: 2px 9px; border: 1px solid var(--jl-line-strong); border-radius: 20px; background: transparent; color: var(--jl-ink-soft); cursor: pointer; }
+.ft-toggle.on { border-color: var(--jl-blue); background: var(--jl-blue); color: #fff; }
+.ft-note { margin: 8px 14px 0; font-size: .8rem; }
+.ft-note.err { color: var(--jl-red); }
+.dsnip { font-size: .78rem; line-height: 1.45; color: var(--jl-ink-soft); overflow-wrap: anywhere; }
+.dsnip mark { background: color-mix(in srgb, var(--jl-warning) 40%, transparent); color: inherit; border-radius: 3px; }
+.docs .doc-row.marked { background: color-mix(in srgb, var(--jl-warning) 18%, transparent); box-shadow: inset 3px 0 var(--jl-warning); }
 .dl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; width: 100%; }
 .dl-tools .sort-label { font-size: .74rem; color: var(--jl-ink-faint); margin-right: 2px; }
 .sort-btn {

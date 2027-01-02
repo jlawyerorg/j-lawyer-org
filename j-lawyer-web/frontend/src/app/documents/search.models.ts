@@ -14,8 +14,8 @@ export interface SearchHit {
   archiveFileNumber: string;
   /** Context snippet around the match (may be empty). */
   snippet: string;
-  /** Lucene relevance score. */
-  score: number;
+  /** Relevance relative to the best hit (0..1); null for a search by field, which has no ranking. */
+  relevance: number | null;
   /** Upper-case file extension derived from the file name (e.g. "PDF"). */
   ext: string;
 }

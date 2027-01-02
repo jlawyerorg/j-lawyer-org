@@ -1223,7 +1223,11 @@
           "smaller": "Preview, not saved yet: {{old}} → {{size}}",
           "notSmaller": "The document does not get smaller with these settings ({{old}})."
         }
-      }
+      },
+      "fulltext": "Full text",
+      "fulltextHint": "Also search the contents of the documents",
+      "fulltextSearching": "Searching contents …",
+      "fulltextError": "The contents could not be searched. Shown are matches in name, title, labels, keywords and from/to."
     },
     "docLoading": "Loading document …",
     "docError": "Could not load document.",
@@ -2136,12 +2140,33 @@
     "retry": "Try again",
     "hint": "Enter a search term to full-text search across all case documents.",
     "empty": "No results.",
-    "emptyFileName": "No file name contains the search term.",
-    "fileNameOnly": "Search file names only",
     "capped": "Showing the first {{max}} results — refine your search for more precise results.",
-    "score": "Relevance",
+    "score": "Relevance compared to the best result",
     "preview": "Preview",
-    "download": "Download"
+    "download": "Download",
+    "count": "{{n}} results in {{s}} seconds",
+    "fieldPlaceholder": "Search term …",
+    "limit": "Maximum number of results",
+    "field": {
+      "label": "Search in",
+      "content": "Content",
+      "filename": "File name",
+      "casename": "Case name",
+      "casenumber": "File number",
+      "title": "Title",
+      "keyword": "Keyword",
+      "correspondent": "From/To"
+    },
+    "syntax": {
+      "title": "Search help",
+      "content": "Without a field, the contents of the documents are searched, as well as titles and keywords. With several words, one of them is enough.",
+      "field": "To search one field only, select it on the left or type its prefix yourself. Upper and lower case do not matter.",
+      "text": "Content",
+      "substring": "finds every name containing “quittung”",
+      "wildcard": "* stands for any number of characters, ? for exactly one (not when searching contents)",
+      "exact": "in quotation marks: only exactly this name",
+      "unsupported": "Several fields in one search, AND/OR/NOT and excluding words with a minus are not supported."
+    }
   },
   "preview": {
     "openTab": "Open in new tab",
