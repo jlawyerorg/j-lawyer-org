@@ -31,6 +31,7 @@ import javax.naming.Context;
 import javax.naming.spi.InitialContextFactory;
 import javax.ws.rs.core.SecurityContext;
 import org.jlawyer.io.rest.v8.pojo.RestfulCaseSearchSettingsV8;
+import org.jlawyer.io.rest.v8.pojo.RestfulProfileSettingsV8;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -74,6 +75,30 @@ public class ProfileEndpointV8Test {
         Assert.assertEquals("true", stored.getProperty(UserSettingsKeys.CONF_CASES_SEARCH_FULLTEXT_INCASE));
         Assert.assertEquals("x", stored.getProperty("other"));
         Assert.assertEquals(400, endpoint.updateCaseSearchSettings(null).getStatus());
+    }
+
+    @Test
+    public void timesheetDefaultsAreStoredInTheFormatOfTheDesktopClient() {
+        RestfulProfileSettingsV8 s = new RestfulProfileSettingsV8();
+        s.setDefaultTimesheetTemplateId("tpl1");
+        s.setDefaultTimesheetInterval(6);
+        s.setDefaultTimesheetActivity(" Telefonat ");
+        Assert.assertEquals(200, endpoint.updateSettings(s).getStatus());
+        Assert.assertEquals("tpl1", stored.getProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_TEMPLATE));
+        Assert.assertEquals("6", stored.getProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_INTERVAL));
+        Assert.assertEquals("Telefonat", stored.getProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_ACTIVITY));
+
+        // a client that does not know the fields keeps the values
+        Assert.assertEquals(200, endpoint.updateSettings(new RestfulProfileSettingsV8()).getStatus());
+        Assert.assertEquals("6", stored.getProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_INTERVAL));
+        Assert.assertEquals("tpl1", stored.getProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_TEMPLATE));
+
+        s.setDefaultTimesheetInterval(0);
+        Assert.assertEquals(200, endpoint.updateSettings(s).getStatus());
+        Assert.assertEquals("", stored.getProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_INTERVAL));
+
+        s.setDefaultTimesheetInterval(-1);
+        Assert.assertEquals(400, endpoint.updateSettings(s).getStatus());
     }
 
     private boolean fulltext() {

@@ -442,11 +442,21 @@ export class CasesService {
     );
   }
 
-  /** Number of the authenticated user's currently running timers (GET .../positions/running/count); 0 on error. */
-  runningCount(): Observable<number> {
-    return this.http.get<number>(`${TIMESHEETS_V8}/positions/running/count`).pipe(
-      map((n) => Number(n) || 0),
-      catchError(() => of(0)),
+  /** Ids of the authenticated user's currently running timers (GET .../positions/running); [] on error. */
+  runningIds(): Observable<string[]> {
+    return this.http.get<TimesheetPositionDto[]>(`${TIMESHEETS_V8}/positions/running`).pipe(
+      map((rows) => (rows ?? []).map((p) => p.id)),
+      catchError(() => of([] as string[])),
+    );
+  }
+
+  /**
+   * The authenticated user's last entries in the open projects of a case: every running one plus the
+   * latest finished one per project (GET .../cases/{id}/positions/last). Errors are passed on.
+   */
+  lastPositions(caseId: string): Observable<TimesheetPosition[]> {
+    return this.http.get<TimesheetPositionDto[]>(`${TIMESHEETS_V8}/cases/${encodeURIComponent(caseId)}/positions/last`).pipe(
+      map((rows) => (rows ?? []).map(toTimesheetPosition)),
     );
   }
 
@@ -478,14 +488,14 @@ export class CasesService {
     );
   }
 
-  /** Predefined position templates for a timesheet (GET /v8/timesheets/{id}/templates); [] on error. */
-  positionTemplates(timesheetId: string): Observable<PositionTemplate[]> {
+  /** Position templates allowed in a timesheet (GET /v8/timesheets/{id}/templates); [] on error unless `rethrow`. */
+  positionTemplates(timesheetId: string, rethrow = false): Observable<PositionTemplate[]> {
     return this.http.get<PositionTemplateDto[]>(`${TIMESHEETS_V8}/${timesheetId}/templates`).pipe(
       map((rows) => (rows ?? []).map((t) => ({
         id: t.id, name: t.name ?? '', description: t.description ?? '',
         unitPrice: t.unitPrice ?? 0, taxRate: t.taxRate ?? 0,
       }))),
-      catchError(() => of([])),
+      catchError((e) => (rethrow ? throwError(() => e) : of([]))),
     );
   }
 
@@ -522,8 +532,8 @@ export class CasesService {
   // ----- Timesheet (project) CRUD (v8) -----
 
   /** Creates a timesheet/project for a case (POST /v8/timesheets/cases/{caseId}). */
-  createTimesheet(caseId: string, data: TimesheetWrite): Observable<unknown> {
-    return this.timesheetWrite(this.http.post(`${TIMESHEETS_V8}/cases/${encodeURIComponent(caseId)}`, data));
+  createTimesheet(caseId: string, data: TimesheetWrite): Observable<CaseTimesheet> {
+    return this.timesheetWrite(this.http.post<TimesheetDto>(`${TIMESHEETS_V8}/cases/${encodeURIComponent(caseId)}`, data)).pipe(map(toTimesheet));
   }
 
   /** Updates a timesheet/project (PUT /v8/timesheets/{id}). */
@@ -572,17 +582,17 @@ export class CasesService {
   }
 
   /** Starts a running timer (POST /v8/timesheets/{id}/positions/start); the server timestamps the start. */
-  startPosition(timesheetId: string, pos: PositionWrite): Observable<unknown> {
-    return this.timesheetWrite(this.http.post(`${TIMESHEETS_V8}/${encodeURIComponent(timesheetId)}/positions/start`, pos));
+  startPosition(timesheetId: string, pos: PositionWrite): Observable<TimesheetPosition> {
+    return this.timesheetWrite(this.http.post<TimesheetPositionDto>(`${TIMESHEETS_V8}/${encodeURIComponent(timesheetId)}/positions/start`, pos)).pipe(map(toTimesheetPosition));
   }
 
   /** Stops a running timer (PUT /v8/timesheets/{id}/positions/{positionId}/stop); the server timestamps the stop. */
-  stopPosition(timesheetId: string, positionId: string, pos: PositionWrite): Observable<unknown> {
-    return this.timesheetWrite(this.http.put(`${TIMESHEETS_V8}/${encodeURIComponent(timesheetId)}/positions/${encodeURIComponent(positionId)}/stop`, pos));
+  stopPosition(timesheetId: string, positionId: string, pos: PositionWrite): Observable<TimesheetPosition> {
+    return this.timesheetWrite(this.http.put<TimesheetPositionDto>(`${TIMESHEETS_V8}/${encodeURIComponent(timesheetId)}/positions/${encodeURIComponent(positionId)}/stop`, pos)).pipe(map(toTimesheetPosition));
   }
 
   /** Wraps a timesheet write with the shared `saving` flag. */
-  private timesheetWrite(call: Observable<unknown>): Observable<unknown> {
+  private timesheetWrite<T>(call: Observable<T>): Observable<T> {
     return defer(() => {
       this.saving.set(true);
       return call;

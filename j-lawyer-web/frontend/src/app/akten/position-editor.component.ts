@@ -6,6 +6,7 @@ import { AuthService } from '../core/auth/auth.service';
 import { CasesService } from './cases.service';
 import { TimesheetTrackingService } from './timesheet-tracking.service';
 import { CaseUserRef, PositionTemplate, TimesheetPosition } from './case.models';
+import { toLocalInput } from './timesheet.util';
 
 export type PositionMode = 'start' | 'manual' | 'edit';
 
@@ -47,9 +48,6 @@ export interface PositionEditResult {
       </header>
 
       <div class="db">
-        @if (mode() === 'start' && parallelWarning()) {
-          <p class="pe-warn">{{ 'akten.zeiten.parallelWarning' | transloco }}</p>
-        }
         @if (templates().length) {
           <label class="fld">
             <span class="lbl">{{ 'akten.zeiten.pos.template' | transloco }}</span>
@@ -102,6 +100,9 @@ export interface PositionEditResult {
               <input type="datetime-local" [ngModel]="stopLocal()" (ngModelChange)="stopLocal.set($event)" />
             </label>
           </div>
+          @if (rangeInvalid() && rangeEdited()) {
+            <p class="pe-warn" role="alert">{{ 'akten.zeiten.pos.endBeforeStart' | transloco }}</p>
+          }
         }
 
         <div class="row">
@@ -114,6 +115,9 @@ export interface PositionEditResult {
             <input type="number" step="0.1" [ngModel]="taxRate()" (ngModelChange)="taxRate.set(toNum($event))" />
           </label>
         </div>
+        @if (error()) {
+          <p class="pe-warn" role="alert">{{ error() }}</p>
+        }
       </div>
 
       <footer class="df">
@@ -157,8 +161,10 @@ export class PositionEditorComponent implements OnInit {
   readonly timesheetId = input.required<string>();
   /** The position to edit (edit mode only). */
   readonly position = input<TimesheetPosition | null>(null);
-  /** In 'start' mode: warn that another timer is already running (server setting parallellogswarning). */
-  readonly parallelWarning = input(false);
+  /** True while the parent writes the entry. */
+  readonly busy = input(false);
+  /** Why the last attempt to save failed (shown in the dialog). */
+  readonly error = input('');
 
   readonly save = output<PositionEditResult>();
   readonly close = output<void>();
@@ -182,8 +188,18 @@ export class PositionEditorComponent implements OnInit {
   /** Login name of the user the time is logged for (defaults to the current user). */
   protected readonly principal = signal('');
 
+  /**
+   * True if the end lies before the start, or equals it for a new entry ("yyyy-MM-ddTHH:mm" sorts
+   * chronologically). An existing entry may have no duration.
+   */
+  protected readonly rangeInvalid = computed(() => !!this.startLocal() && !!this.stopLocal()
+    && (this.stopLocal() < this.startLocal() || (this.mode() === 'manual' && this.stopLocal() === this.startLocal())));
+  /** False while a new entry still has its preset times, so that it does not open with an error. */
+  protected readonly rangeEdited = computed(() => this.startLocal() !== this.preset || this.stopLocal() !== this.preset);
+  private preset = '';
+
   protected readonly canSave = computed(() =>
-    !!this.name().trim() && !!this.principal() && (this.mode() === 'start' || (!!this.startLocal() && !!this.stopLocal())));
+    !this.busy() && !this.rangeInvalid() && !!this.name().trim() && !!this.principal() && (this.mode() === 'start' || (!!this.startLocal() && !!this.stopLocal())));
 
   /** True once the selected principal is present in the loaded user list (else we keep a stand-in option). */
   protected readonly userInList = computed(() => this.users().some((u) => u.principalId === this.principal()));
@@ -202,6 +218,7 @@ export class PositionEditorComponent implements OnInit {
       this.principal.set(this.auth.user()?.username || '');
       if (this.mode() === 'manual') {
         const now = toLocalInput(new Date().toISOString());
+        this.preset = now;
         this.startLocal.set(now);
         this.stopLocal.set(now);
       }
@@ -216,7 +233,9 @@ export class PositionEditorComponent implements OnInit {
       return;
     }
     this.name.set(t.name);
-    if (t.description) {
+    // text entered by the user must survive a change of the template
+    const current = this.description();
+    if (!current.trim() || this.templates().some((x) => x.description === current)) {
       this.description.set(t.description);
     }
     this.unitPrice.set(t.unitPrice);
@@ -287,17 +306,4 @@ export class PositionEditorComponent implements OnInit {
       principal: this.principal(),
     });
   }
-}
-
-/** ISO timestamp -> "yyyy-MM-ddTHH:mm" for a datetime-local input (local time); '' when empty. */
-function toLocalInput(iso: string): string {
-  if (!iso) {
-    return '';
-  }
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) {
-    return '';
-  }
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }

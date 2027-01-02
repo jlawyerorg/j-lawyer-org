@@ -158,7 +158,7 @@ public class ProfileEndpointV8 implements ProfileEndpointLocalV8 {
     @io.swagger.annotations.ApiOperation(value = "Updates the per-user settings of the current user", response = RestfulProfileSettingsV8.class)
     public Response updateSettings(RestfulProfileSettingsV8 settings) {
         try {
-            if (settings == null) {
+            if (settings == null || (settings.getDefaultTimesheetInterval() != null && settings.getDefaultTimesheetInterval() < 0)) {
                 return Response.status(Response.Status.BAD_REQUEST).build();
             }
             String principalId = securityContext.getUserPrincipal().getName();
@@ -479,7 +479,19 @@ public class ProfileEndpointV8 implements ProfileEndpointLocalV8 {
         s.setDefaultOwnerGroup(props.getProperty(UserSettingsKeys.CONF_CASE_DEFAULT_OWNERGROUP, ""));
         s.setDefaultAllowedGroups(splitArray(props.getProperty(UserSettingsKeys.CONF_CASE_DEFAULT_ALLOWEDGROUPS, "")));
         s.setDefaultNotice(props.getProperty(UserSettingsKeys.CONF_CASE_DEFAULT_NOTICE, ""));
+        s.setDefaultTimesheetTemplateId(props.getProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_TEMPLATE, ""));
+        s.setDefaultTimesheetInterval(readMinutes(props.getProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_INTERVAL, "")));
+        s.setDefaultTimesheetActivity(props.getProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_ACTIVITY, ""));
         return s;
+    }
+
+    /** Parses a stored number of minutes; 0 if it is missing or not a positive number. */
+    private static int readMinutes(String value) {
+        try {
+            return Math.max(0, Integer.parseInt(value.trim()));
+        } catch (NumberFormatException nfe) {
+            return 0;
+        }
     }
 
     /** Writes the DTO onto the settings blob, matching the desktop's storage format. */
@@ -501,6 +513,16 @@ public class ProfileEndpointV8 implements ProfileEndpointLocalV8 {
         // older clients do not send the default notice; keep the stored value then
         if (s.getDefaultNotice() != null) {
             props.setProperty(UserSettingsKeys.CONF_CASE_DEFAULT_NOTICE, s.getDefaultNotice());
+        }
+        // the same applies to the timesheet defaults
+        if (s.getDefaultTimesheetTemplateId() != null) {
+            props.setProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_TEMPLATE, s.getDefaultTimesheetTemplateId());
+        }
+        if (s.getDefaultTimesheetInterval() != null) {
+            props.setProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_INTERVAL, s.getDefaultTimesheetInterval() > 0 ? s.getDefaultTimesheetInterval().toString() : "");
+        }
+        if (s.getDefaultTimesheetActivity() != null) {
+            props.setProperty(UserSettingsKeys.CONF_TIMESHEET_DEFAULT_ACTIVITY, s.getDefaultTimesheetActivity().trim());
         }
     }
 

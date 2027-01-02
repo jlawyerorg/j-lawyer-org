@@ -394,7 +394,7 @@
     },
     "tsSettings": {
       "parallelTitle": "Parallele Zeiterfassungen",
-      "parallelWarning": "Bei paralleler Zeiterfassung in derselben Akte nachfragen",
+      "parallelWarning": "Bei parallelen Zeiterfassungen in verschiedenen Akten nachfragen",
       "parallelHint": "Parallele Zeiterfassungen sind grundsätzlich erlaubt; diese Option steuert nur die Rückfrage.",
       "inputTitle": "Eingabeformat",
       "inputHint": "Wie eine reine Zahl (ohne Einheit h oder m) bei der manuellen Buchung interpretiert wird.",
@@ -688,7 +688,8 @@
       "profile": "Profil",
       "notifications": "Benachrichtigungen",
       "security": "Sicherheit",
-      "newCases": "Neue Akten"
+      "newCases": "Neue Akten",
+      "timesheet": "Zeiterfassung"
     },
     "sec": {
       "identity": "Profil",
@@ -697,7 +698,8 @@
       "security": "Sicherheit",
       "ownerGroup": "Standard-Eigentümergruppe",
       "allowedGroups": "Berechtigte Gruppen",
-      "defaultNotice": "Standardinhalt der Notiz"
+      "defaultNotice": "Standardinhalt der Notiz",
+      "timesheet": "Standardwerte für die Zeiterfassung"
     },
     "abbreviation": "Kürzel",
     "primaryGroup": "Primäre Gruppe",
@@ -725,6 +727,14 @@
       "invoiceDue": "eine Rechnung in einer meiner Akten fällig ist",
       "dailyAgenda": "tägliche Agenda",
       "weeklyDigest": "Wochenzusammenfassung"
+    },
+    "timesheet": {
+      "hint": "Gelten beim Starten der Zeiterfassung im Aktenkopf, solange Sie in der Akte noch keine Zeit gebucht haben. Die Taktung wird für automatisch angelegte Projekte verwendet.",
+      "template": "Standard-Stundensatz",
+      "interval": "Standardtaktung",
+      "intervalMinutes": "Standardtaktung (Minuten)",
+      "intervalInvalid": "Bitte ganze Minuten ab 1 angeben oder das Feld leer lassen.",
+      "activity": "Standard-Tätigkeit"
     }
   },
   "header": {
@@ -1330,7 +1340,10 @@
         "user": "Benutzer",
         "duration": "Dauer",
         "durationHint": "z. B. 2h15m · 90m · 1,5h · 1:30",
-        "durationError": "Ungültige Dauer — bitte Einheit angeben (h oder m)."
+        "durationError": "Ungültige Dauer — bitte Einheit angeben (h oder m).",
+        "endBeforeStart": "Das Ende muss nach dem Beginn liegen.",
+        "rateName": "Stundensatz",
+        "activity": "Tätigkeit"
       },
       "showAll": "Alle Zeiten anzeigen ({{n}})",
       "since": "seit",
@@ -1344,7 +1357,23 @@
         "selectAll": "Alle",
         "selectNone": "Keine"
       },
-      "parallelWarning": "Es läuft bereits eine Zeiterfassung. Möchten Sie parallel eine weitere starten?"
+      "parallelSameCase": "In dieser Akte läuft bereits eine Zeiterfassung:\n{{list}}\n\nSoll sie gestoppt werden? „Abbrechen“ lässt sie weiterlaufen.",
+      "parallelOtherCase": "Es läuft bereits eine Zeiterfassung für eine andere Akte:\n{{list}}\n\nSoll sie gestoppt werden? „Abbrechen“ lässt sie parallel weiterlaufen.",
+      "saveError": "Die Zeit konnte nicht gespeichert werden.",
+      "quick": {
+        "start": "Zeiterfassung starten",
+        "stop": "Zeiterfassung stoppen: {{name}}",
+        "startError": "Die Zeiterfassung konnte nicht gestartet werden.",
+        "stopError": "Die Zeiterfassung konnte nicht gestoppt werden.",
+        "noProject": "Für diese Akte gibt es noch kein offenes Zeiterfassungsprojekt. Um es automatisch anzulegen, fehlt in Ihrem Profil: {{missing}}.\n\nSie finden die Werte im Profil (Klick auf Ihr Kürzel oben rechts) im Reiter „Zeiterfassung“.",
+        "noDefaultRate": "In Ihrem Profil ist kein Standard-Stundensatz festgelegt.\n\nSie finden ihn im Profil (Klick auf Ihr Kürzel oben rechts) im Reiter „Zeiterfassung“.",
+        "defaultRateNotAllowed": "Ihr Standard-Stundensatz „{{rate}}“ ist im Projekt „{{project}}“ nicht zulässig. Bitte die zulässigen Positionen des Projekts anpassen.",
+        "lastRateNotAllowed": "Der Stundensatz „{{rate}}“ Ihrer letzten Buchung ist im Projekt „{{project}}“ nicht (mehr) zulässig. Bitte die Zeit im Reiter „Zeiten“ starten oder die zulässigen Positionen des Projekts anpassen.",
+        "stoppedTitle": "Zeiterfassung gestoppt",
+        "discard": "Verwerfen",
+        "discardConfirm": "Soll diese Zeiterfassung verworfen und gelöscht werden?",
+        "discardError": "Die Zeiterfassung konnte nicht verworfen werden."
+      }
     },
     "edit": "Bearbeiten",
     "editCase": "Akte bearbeiten",

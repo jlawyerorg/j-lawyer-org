@@ -64,6 +64,23 @@ public class RestfulProfileSettingsV8 {
      */
     private String defaultNotice = null;
 
+    // Zeiterfassung (defaults for the quick time tracking in the case header)
+    /**
+     * Id of the default timesheet position template, i.e. the hourly rate ('' = none). When omitted
+     * (null) on update, the stored value is kept.
+     */
+    private String defaultTimesheetTemplateId = null;
+    /**
+     * Default rounding interval in minutes for automatically created timesheets (0 = none). When
+     * omitted (null) on update, the stored value is kept.
+     */
+    private Integer defaultTimesheetInterval = null;
+    /**
+     * Default activity (description) of new timesheet positions ('' = none). When omitted (null) on
+     * update, the stored value is kept.
+     */
+    private String defaultTimesheetActivity = null;
+
     public RestfulProfileSettingsV8() {
     }
 
@@ -194,6 +211,30 @@ public class RestfulProfileSettingsV8 {
 
     public void setDefaultNotice(String defaultNotice) {
         this.defaultNotice = defaultNotice;
+    }
+
+    public String getDefaultTimesheetTemplateId() {
+        return defaultTimesheetTemplateId;
+    }
+
+    public void setDefaultTimesheetTemplateId(String defaultTimesheetTemplateId) {
+        this.defaultTimesheetTemplateId = defaultTimesheetTemplateId;
+    }
+
+    public Integer getDefaultTimesheetInterval() {
+        return defaultTimesheetInterval;
+    }
+
+    public void setDefaultTimesheetInterval(Integer defaultTimesheetInterval) {
+        this.defaultTimesheetInterval = defaultTimesheetInterval;
+    }
+
+    public String getDefaultTimesheetActivity() {
+        return defaultTimesheetActivity;
+    }
+
+    public void setDefaultTimesheetActivity(String defaultTimesheetActivity) {
+        this.defaultTimesheetActivity = defaultTimesheetActivity;
     }
 
 }

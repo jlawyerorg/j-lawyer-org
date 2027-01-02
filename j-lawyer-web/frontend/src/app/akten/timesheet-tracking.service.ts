@@ -1,7 +1,10 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { interval } from 'rxjs';
+import { TranslocoService } from '@jsverse/transloco';
+import { firstValueFrom, interval } from 'rxjs';
+import { RunningPosition } from './case.models';
 import { CasesService } from './cases.service';
+import { positionData } from './timesheet.util';
 import { TimesheetConfigService } from '../settings/timesheet-config.service';
 
 /**
@@ -14,15 +17,17 @@ import { TimesheetConfigService } from '../settings/timesheet-config.service';
 export class TimesheetTrackingService {
   private readonly cases = inject(CasesService);
   private readonly config = inject(TimesheetConfigService);
+  private readonly transloco = inject(TranslocoService);
 
   /** Number of the current user's running timers (drives the blinking header indicator). */
   readonly runningCount = signal(0);
+  /** Changes whenever timers were started, stopped or edited, here or (noticed by the poll) elsewhere. */
+  readonly revision = signal(0);
+  private runningKey = '';
   /** Whether the cross-case log dialog is open. */
   readonly dialogOpen = signal(false);
   /** Server setting: warn before starting a parallel recording (jlawyer.server.timesheets.parallellogswarning). */
   private readonly parallelWarnEnabled = signal(false);
-  /** Whether a "parallel recording" warning should be shown when starting another timer now. */
-  readonly warnBeforeParallelStart = computed(() => this.parallelWarnEnabled() && this.runningCount() > 0);
   /** Server setting: how a bare number (no unit) is interpreted in manual duration entry. */
   readonly numericInput = signal<'minutes' | 'hours' | 'reject'>('minutes');
 
@@ -33,12 +38,46 @@ export class TimesheetTrackingService {
       error: () => { /* keep defaults */ },
     });
     // Fallback poll so the indicator recovers even if a refresh() call is missed (e.g. another device).
-    interval(30_000).pipe(takeUntilDestroyed()).subscribe(() => this.refresh());
+    interval(30_000).pipe(takeUntilDestroyed()).subscribe(() => this.poll());
   }
 
-  /** Re-reads the running-timer count from the server. */
+  /** Re-reads the running timers from the server, after a change made here. */
   refresh(): void {
-    this.cases.runningCount().subscribe((n) => this.runningCount.set(n));
+    this.poll(true);
+  }
+
+  private poll(changed = false): void {
+    this.cases.runningIds().subscribe((ids) => {
+      const key = [...ids].sort().join();
+      if (changed || key !== this.runningKey) {
+        this.runningKey = key;
+        this.revision.update((n) => n + 1);
+      }
+      this.runningCount.set(ids.length);
+    });
+  }
+
+  /**
+   * Before starting another timer: offers to stop the ones already running, like the desktop client.
+   * Timers of the same case are always asked for, those of other cases only if the server setting is on.
+   */
+  async offerToStopRunning(caseId: string): Promise<void> {
+    const running = await firstValueFrom(this.cases.runningPositions());
+    const same = running.filter((r) => r.timesheet.caseId === caseId);
+    const others = running.filter((r) => r.timesheet.caseId !== caseId);
+    await this.stopIfConfirmed(same, 'akten.zeiten.parallelSameCase');
+    if (this.parallelWarnEnabled()) {
+      await this.stopIfConfirmed(others, 'akten.zeiten.parallelOtherCase');
+    }
+  }
+
+  private async stopIfConfirmed(running: RunningPosition[], question: string): Promise<void> {
+    const list = running.map((r) => `${r.timesheet.caseFileNumber ?? ''} ${r.timesheet.name}: ${r.position.name}`.trim()).join('\n');
+    if (running.length && confirm(this.transloco.translate(question, { list }))) {
+      for (const r of running) {
+        await firstValueFrom(this.cases.stopPosition(r.timesheet.id, r.position.id, positionData(r.position)));
+      }
+    }
   }
 
   open(): void {

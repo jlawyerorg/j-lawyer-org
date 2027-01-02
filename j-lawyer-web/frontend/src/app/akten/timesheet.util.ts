@@ -1,4 +1,5 @@
-import { TimesheetPosition } from './case.models';
+import { HttpErrorResponse } from '@angular/common/http';
+import { PositionWrite, TimesheetPosition } from './case.models';
 
 /** Elapsed milliseconds of a completed position (0 while running or unstarted). */
 export function positionMillis(p: TimesheetPosition): number {
@@ -49,6 +50,30 @@ export function toServerDateTime(local: string): string {
   const abs = Math.abs(off);
   const offset = `${sign}${p(Math.floor(abs / 60))}${p(abs % 60)}`;
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}${offset}`;
+}
+
+/** ISO timestamp -> "yyyy-MM-ddTHH:mm" for a datetime-local input (local time); '' when empty. */
+export function toLocalInput(iso: string): string {
+  if (!iso) {
+    return '';
+  }
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) {
+    return '';
+  }
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** The unchanged metadata of an entry, as needed to stop or update it. */
+export function positionData(p: TimesheetPosition): PositionWrite {
+  return { name: p.name, description: p.description, unitPrice: p.unitPrice, taxRate: p.taxRate, principal: p.principal };
+}
+
+/** The server's explanation of a failed request (exception class name stripped), '' if it sent none. */
+export function serverMessage(e: unknown): string {
+  const message = (e as HttpErrorResponse | null)?.error?.message;
+  return typeof message === 'string' ? message.split(' | caused by ')[0].replace(/^[\w.$]+:\s*/, '').trim() : '';
 }
 
 /** Net sum of a position list. */

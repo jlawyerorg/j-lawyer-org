@@ -30,6 +30,10 @@ export interface ProfileSettings {
   defaultAllowedGroups: string[];
   /** Default content of the notice ("Notiz") of new cases. */
   defaultNotice: string;
+  /** Defaults for the time tracking in the case header: rate (template id, '' = none), minutes (0 = none), activity. */
+  defaultTimesheetTemplateId?: string;
+  defaultTimesheetInterval?: number;
+  defaultTimesheetActivity?: string;
 }
 
 /** The self-service profile of the current user (RestfulProfileV8). */

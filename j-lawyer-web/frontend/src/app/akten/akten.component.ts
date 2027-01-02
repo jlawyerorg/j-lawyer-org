@@ -9,7 +9,7 @@ import { IconComponent } from '../shared/icon.component';
 import { DocumentPreviewComponent } from '../shared/document-preview.component';
 import { DocumentContentService } from '../shared/document-content.service';
 import { fileKind, kindGlyph, PreviewDoc, previewKindOf } from '../shared/document-preview.models';
-import { catchError, debounceTime, distinctUntilChanged, filter, firstValueFrom, forkJoin, interval, map, of, Subject, switchMap, take } from 'rxjs';
+import { catchError, debounceTime, defer, distinctUntilChanged, filter, finalize, firstValueFrom, forkJoin, interval, map, Observable, of, Subject, switchMap, take } from 'rxjs';
 import { CaseFilter, CasesService } from './cases.service';
 import { PinsService } from '../shell/pins.service';
 import { CaseEditorComponent } from './case-editor.component';
@@ -20,6 +20,8 @@ import { CustomField, CustomFieldsService } from '../settings/custom-fields.serv
 import { TimesheetEditorComponent, TimesheetSaveResult } from './timesheet-editor.component';
 import { TimesheetDetailComponent } from './timesheet-detail.component';
 import { PositionEditorComponent, PositionEditResult, PositionMode } from './position-editor.component';
+import { TimesheetQuickStartComponent } from './timesheet-quick-start.component';
+import { TimesheetQuickStopComponent } from './timesheet-quick-stop.component';
 import { TimesheetTrackingService } from './timesheet-tracking.service';
 import { AccountEntryEditorComponent, ContactOption, InvoiceOption } from './account-entry-editor.component';
 import { InvoiceEditorComponent } from './invoice-editor.component';
@@ -43,7 +45,7 @@ import { DocumentMessagesDialogComponent } from './document-messages-dialog.comp
 import { DocumentFromTemplateComponent, DocumentFromTemplateResult } from './document-from-template.component';
 import { CaseTimelineComponent } from './case-timeline.component';
 import {
-  formatDurationMs, positionMillis, runningElapsed as elapsedOf, sumDuration, sumInvoiceable, sumNet, toServerDateTime,
+  formatDurationMs, positionMillis, runningElapsed as elapsedOf, sumDuration, sumInvoiceable, sumNet, toServerDateTime, serverMessage,
 } from './timesheet.util';
 import { EventEditorComponent } from '../calendar/event-editor.component';
 import { CalendarService } from '../calendar/calendar.service';
@@ -118,6 +120,7 @@ const MAX_CASE_HITS = 5000;
   imports: [TranslocoModule, FormsModule, IconComponent, DatePipe, DecimalPipe, DocumentPreviewComponent,
     CaseEditorComponent, PartyAddComponent, HistoryAddDialogComponent, PartyEditorComponent, EventEditorComponent,
     TimesheetEditorComponent, TimesheetDetailComponent, PositionEditorComponent, AccountEntryEditorComponent,
+    TimesheetQuickStartComponent, TimesheetQuickStopComponent,
     InvoiceEditorComponent, InvoicePositionsComponent, PaymentEditorComponent, DocumentActionsComponent, OfficeEditorComponent,
     DocumentBulkBarComponent, CaseTimelineComponent, DocumentMetadataDialogComponent, DocumentMessagesDialogComponent,
     DocumentFromTemplateComponent, PdfToolsDialogComponent, CaseExportDialogComponent, CaseExportMenuComponent, NoteDialogComponent, VoiceMemoDialogComponent, DocumentTransferDialogComponent, EmailComposeComponent, BeaComposeComponent],
@@ -201,6 +204,8 @@ const MAX_CASE_HITS = 5000;
                 <button type="button" class="hbtn" (click)="openEditCase()" [title]="'akten.editCase' | transloco">
                   <jl-icon name="edit" [size]="15" /> {{ 'akten.edit' | transloco }}
                 </button>
+                <jl-timesheet-quick-start [caseId]="c.id" [fileNumber]="c.fileNumber" [caseName]="c.name" [archived]="c.archived"
+                                          (changed)="onQuickTracking()" (stopped)="quickStopped.set($event)" />
                 <jl-case-export-menu [caseId]="c.id" [hasDocuments]="c.documents.length > 0" (pdf)="exportAsPdf(c.documents)" />
               </span>
             </div>
@@ -1234,8 +1239,11 @@ const MAX_CASE_HITS = 5000;
     }
     @if (positionEditor(); as pe) {
       <jl-position-editor [mode]="pe.mode" [timesheetId]="pe.timesheetId" [position]="pe.position"
-                          [parallelWarning]="tracking.warnBeforeParallelStart()"
+                          [busy]="positionSaving()" [error]="positionError()"
                           (save)="onSavePosition($event)" (close)="positionEditor.set(null)" />
+    }
+    @if (quickStopped(); as qp) {
+      <jl-timesheet-quick-stop [position]="qp" (closed)="quickStopped.set(null); $event && onQuickTracking(true)" />
     }
     @if (editingAccountEntry(); as ae) {
       <jl-account-entry-editor [entry]="ae.entry" [contacts]="accountContacts()" [invoices]="accountInvoiceOptions()"
@@ -1571,6 +1579,10 @@ export class AktenComponent {
   protected readonly editingTimesheet = signal<{ sheet: CaseTimesheet | null } | null>(null);
   /** Position (time entry) editor: mode + target timesheet + entry, or null when closed. */
   protected readonly positionEditor = signal<{ mode: PositionMode; timesheetId: string; position: TimesheetPosition | null } | null>(null);
+  protected readonly positionSaving = signal(false);
+  protected readonly positionError = signal('');
+  /** The entry just stopped in the case header, while its follow-up dialog is open. */
+  protected readonly quickStopped = signal<TimesheetPosition | null>(null);
   /** Full-list detail dialog: the timesheet id whose entries are shown, or null when closed. */
   protected readonly detailTimesheetId = signal<string | null>(null);
   /** Ticks every second while a timer runs, driving the live-elapsed display. */
@@ -3271,16 +3283,19 @@ export class AktenComponent {
 
   /** Opens the entry editor to start a stopwatch on a timesheet. */
   protected openStartPosition(ts: TimesheetView): void {
+    this.positionError.set('');
     this.positionEditor.set({ mode: 'start', timesheetId: ts.id, position: null });
   }
 
   /** Opens the entry editor to add a manual entry (explicit start/stop) to a timesheet. */
   protected openManualPosition(ts: TimesheetView): void {
+    this.positionError.set('');
     this.positionEditor.set({ mode: 'manual', timesheetId: ts.id, position: null });
   }
 
   /** Opens the entry editor to edit an existing entry. */
   protected openEditPosition(ts: TimesheetView, p: TimesheetPosition): void {
+    this.positionError.set('');
     this.positionEditor.set({ mode: 'edit', timesheetId: ts.id, position: p });
   }
 
@@ -3297,9 +3312,10 @@ export class AktenComponent {
       taxRate: r.taxRate,
       principal: r.principal,
     };
-    let call;
+    let call: Observable<unknown>;
     if (r.mode === 'start') {
-      call = this.cases.startPosition(ctx.timesheetId, base);
+      call = defer(() => this.ownTimer(r.principal) ? this.tracking.offerToStopRunning(this.selectedId() ?? '') : of(undefined)).pipe(
+        switchMap(() => this.cases.startPosition(ctx.timesheetId, base)));
     } else {
       const withTimes: PositionWrite = {
         ...base,
@@ -3310,10 +3326,30 @@ export class AktenComponent {
         ? this.cases.updatePosition(ctx.timesheetId, r.positionId, withTimes)
         : this.cases.addPosition(ctx.timesheetId, withTimes);
     }
-    call.subscribe({
+    this.positionSaving.set(true);
+    this.positionError.set('');
+    call.pipe(finalize(() => this.positionSaving.set(false))).subscribe({
       next: () => { this.positionEditor.set(null); this.reloadTimesheets(); },
-      error: () => undefined,
+      error: (e: unknown) => {
+        this.positionError.set(`${this.transloco.translate('akten.zeiten.saveError')} ${serverMessage(e)}`.trim());
+        this.reloadTimesheets(); // other timers may have been stopped already
+      },
     });
+  }
+
+  /** Whether a timer is started for the current user; only their own timers can run in parallel to it. */
+  private ownTimer(principal: string): boolean {
+    return principal === this.auth.user()?.username;
+  }
+
+  /** After a timer was started or stopped in the case header: updates the time tab if it is loaded. */
+  protected onQuickTracking(refreshTracking = false): void {
+    if (this.timesheets() !== null) {
+      this.loadTimesheets();
+    }
+    if (refreshTracking) {
+      this.tracking.refresh();
+    }
   }
 
   /** Stops a running timer (server timestamps the stop), then reloads. */

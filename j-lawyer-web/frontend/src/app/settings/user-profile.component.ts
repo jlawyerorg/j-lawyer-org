@@ -1,11 +1,14 @@
+import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy, Component, computed, inject, OnInit, output, signal,
 } from '@angular/core';
 import { TranslocoModule } from '@jsverse/transloco';
+import { CasesService } from '../akten/cases.service';
 import { IconComponent } from '../shared/icon.component';
 import { Profile, ProfileService, ProfileSettings } from './profile.service';
+import { TimesheetConfigService, TimesheetPositionTemplate } from './timesheet-config.service';
 
-type ProfileTab = 'profile' | 'notifications' | 'security' | 'newCases';
+type ProfileTab = 'profile' | 'notifications' | 'security' | 'newCases' | 'timesheet';
 
 /** A notification toggle: its settings key plus whether the feature is live yet (disabled if not). */
 interface NotifyToggle { key: keyof ProfileSettings; labelKey: string; enabled: boolean; }
@@ -28,7 +31,7 @@ const NOTIFY_TOGGLES: NotifyToggle[] = [
  * Self-service profile dialog for the logged-in user — the web equivalent of the desktop
  * {@code UserProfileDialog}, opened from the header avatar. Shows the read-only identity block
  * (Kürzel / primäre Gruppe / E-Mail) with a password change, and edits the per-user settings
- * (Benachrichtigungen / Sicherheit / Neue Akten) via the caller-scoped `/v8/profile` endpoint (needs
+ * (Benachrichtigungen / Sicherheit / Neue Akten / Zeiterfassung) via the caller-scoped `/v8/profile` endpoint (needs
  * only `loginRole`). The avatar and the "Formatierungen" tab of the desktop dialog are intentionally
  * omitted, as is the desktop-only "KI-Werkzeuge" tab (no web AI assistant).
  */
@@ -36,7 +39,7 @@ const NOTIFY_TOGGLES: NotifyToggle[] = [
   selector: 'jl-user-profile',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule, IconComponent],
+  imports: [DecimalPipe, TranslocoModule, IconComponent],
   template: `
     <div class="up-backdrop" (click)="close.emit()"></div>
     <div class="up-dialog" role="dialog" aria-modal="true">
@@ -180,6 +183,33 @@ const NOTIFY_TOGGLES: NotifyToggle[] = [
                 </label>
               </fieldset>
             }
+
+            @case ('timesheet') {
+              <fieldset class="up-sec">
+                <legend>{{ 'profile.sec.timesheet' | transloco }}</legend>
+                <p class="up-note">{{ 'profile.timesheet.hint' | transloco }}</p>
+                <label class="up-field">{{ 'profile.timesheet.template' | transloco }}
+                  <select (change)="patchTimesheet({ defaultTimesheetTemplateId: $any($event.target).value })">
+                    <option value="">—</option>
+                    @for (t of templates(); track t.id) {
+                      <option [value]="t.id" [selected]="t.id === d.defaultTimesheetTemplateId">{{ t.name }} ({{ t.unitPrice | number: '1.2-2' }} €)</option>
+                    }
+                  </select>
+                </label>
+                <label class="up-field" style="max-width: 200px;">{{ 'profile.timesheet.intervalMinutes' | transloco }}
+                  <input #minutes type="number" min="1" step="1" list="up-intervals" [value]="d.defaultTimesheetInterval || ''"
+                         (input)="intervalValid.set(minutes.validity.valid); patchTimesheet({ defaultTimesheetInterval: +minutes.value })" />
+                  <datalist id="up-intervals">
+                    @for (i of intervals(); track i) { <option [value]="i"></option> }
+                  </datalist>
+                </label>
+                @if (!intervalValid()) { <p class="up-error" role="alert">{{ 'profile.timesheet.intervalInvalid' | transloco }}</p> }
+                <label class="up-field">{{ 'profile.timesheet.activity' | transloco }}
+                  <textarea rows="3" [value]="d.defaultTimesheetActivity ?? ''"
+                            (input)="patchTimesheet({ defaultTimesheetActivity: $any($event.target).value })"></textarea>
+                </label>
+              </fieldset>
+            }
           }
           }
         }
@@ -191,7 +221,7 @@ const NOTIFY_TOGGLES: NotifyToggle[] = [
         </button>
         @if (savedOk()) { <span class="up-ok">{{ 'settings.savedOk' | transloco }}</span> }
         @if (saveError()) { <span class="up-error">{{ 'settings.saveError' | transloco }}</span> }
-        <button type="button" class="btn-primary" [disabled]="saving() || loading() || !!loadError()" (click)="save()">
+        <button type="button" class="btn-primary" [disabled]="saving() || loading() || !!loadError() || !intervalValid()" (click)="save()">
           {{ (saving() ? 'settings.saving' : 'settings.save') | transloco }}
         </button>
       </footer>
@@ -201,7 +231,7 @@ const NOTIFY_TOGGLES: NotifyToggle[] = [
     :host { display: contents; }
     .up-backdrop { position: fixed; inset: 0; background: rgba(4, 12, 20, .45); z-index: 42; }
     .up-dialog { position: fixed; z-index: 43; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column;
+      width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column;
       background: var(--jl-surface); color: var(--jl-ink); border: 1px solid var(--jl-line-strong);
       border-radius: 14px; box-shadow: 0 24px 60px rgba(4, 12, 20, .4); }
     .up-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--jl-line); }
@@ -250,6 +280,8 @@ const NOTIFY_TOGGLES: NotifyToggle[] = [
 })
 export class UserProfileComponent implements OnInit {
   private readonly api = inject(ProfileService);
+  private readonly timesheetConfig = inject(TimesheetConfigService);
+  private readonly cases = inject(CasesService);
 
   readonly close = output<void>();
 
@@ -259,6 +291,7 @@ export class UserProfileComponent implements OnInit {
     { key: 'notifications', labelKey: 'profile.tab.notifications' },
     { key: 'security', labelKey: 'profile.tab.security' },
     { key: 'newCases', labelKey: 'profile.tab.newCases' },
+    { key: 'timesheet', labelKey: 'profile.tab.timesheet' },
   ];
   protected readonly activeTab = signal<ProfileTab>('profile');
 
@@ -284,7 +317,17 @@ export class UserProfileComponent implements OnInit {
   protected readonly canChangePw = computed(() =>
     this.pw1().length > 0 && this.pw2().length > 0);
 
+  // time tracking defaults
+  protected readonly templates = signal<TimesheetPositionTemplate[]>([]);
+  protected readonly intervals = signal<number[]>([]);
+  protected readonly intervalValid = signal(true);
+
   ngOnInit(): void {
+    this.timesheetConfig.listTemplates().subscribe({
+      next: (t) => this.templates.set(t.sort((a, b) => a.name.localeCompare(b.name))),
+      error: () => undefined,
+    });
+    this.cases.timesheetIntervals().subscribe((i) => this.intervals.set(i));
     this.loading.set(true);
     this.api.getProfile().subscribe({
       next: (p) => { this.profile.set(p); this.draft.set({ ...p.settings }); this.loading.set(false); },
@@ -308,6 +351,11 @@ export class UserProfileComponent implements OnInit {
 
   protected patchNotice(value: string): void {
     this.draft.update((d) => (d ? { ...d, defaultNotice: value } : d));
+    this.savedOk.set(false);
+  }
+
+  protected patchTimesheet(patch: Partial<ProfileSettings>): void {
+    this.draft.update((d) => (d ? { ...d, ...patch } : d));
     this.savedOk.set(false);
   }
 

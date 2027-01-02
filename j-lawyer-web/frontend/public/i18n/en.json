@@ -394,7 +394,7 @@
     },
     "tsSettings": {
       "parallelTitle": "Parallel time recordings",
-      "parallelWarning": "Prompt when starting a parallel recording in the same case",
+      "parallelWarning": "Prompt when recording time in parallel in different cases",
       "parallelHint": "Parallel recordings are always allowed; this option only controls the prompt.",
       "inputTitle": "Input format",
       "inputHint": "How a bare number (without 'h'/'m') is interpreted during manual booking.",
@@ -688,7 +688,8 @@
       "profile": "Profile",
       "notifications": "Notifications",
       "security": "Security",
-      "newCases": "New cases"
+      "newCases": "New cases",
+      "timesheet": "Time tracking"
     },
     "sec": {
       "identity": "Profile",
@@ -697,7 +698,8 @@
       "security": "Security",
       "ownerGroup": "Default owner group",
       "allowedGroups": "Allowed groups",
-      "defaultNotice": "Default case note"
+      "defaultNotice": "Default case note",
+      "timesheet": "Time tracking defaults"
     },
     "abbreviation": "Abbreviation",
     "primaryGroup": "Primary group",
@@ -725,6 +727,14 @@
       "invoiceDue": "an invoice in one of my cases is due",
       "dailyAgenda": "daily agenda",
       "weeklyDigest": "weekly digest"
+    },
+    "timesheet": {
+      "hint": "Used when you start the timer in the case header and have not recorded any time in the case yet. The rounding interval applies to automatically created projects.",
+      "template": "Default hourly rate",
+      "interval": "Default rounding interval",
+      "intervalMinutes": "Default rounding interval (minutes)",
+      "intervalInvalid": "Please enter whole minutes from 1, or leave the field empty.",
+      "activity": "Default activity"
     }
   },
   "header": {
@@ -1330,7 +1340,10 @@
         "user": "User",
         "duration": "Duration",
         "durationHint": "e.g. 2h15m · 90m · 1.5h · 1:30",
-        "durationError": "Invalid duration — please specify a unit (h or m)."
+        "durationError": "Invalid duration — please specify a unit (h or m).",
+        "endBeforeStart": "The end must be after the start.",
+        "rateName": "Hourly rate",
+        "activity": "Activity"
       },
       "showAll": "Show all entries ({{n}})",
       "since": "since",
@@ -1344,7 +1357,23 @@
         "selectAll": "All",
         "selectNone": "None"
       },
-      "parallelWarning": "A time recording is already running. Start another one in parallel?"
+      "parallelSameCase": "A time recording is already running in this case:\n{{list}}\n\nStop it? “Cancel” keeps it running.",
+      "parallelOtherCase": "A time recording is already running for another case:\n{{list}}\n\nStop it? “Cancel” keeps it running in parallel.",
+      "saveError": "The time could not be saved.",
+      "quick": {
+        "start": "Start time recording",
+        "stop": "Stop time recording: {{name}}",
+        "startError": "The time recording could not be started.",
+        "stopError": "The time recording could not be stopped.",
+        "noProject": "This case has no open time tracking project yet. To create one automatically, your profile lacks: {{missing}}.\n\nYou find these values in your profile (click your initials at the top right) on the “Time tracking” tab.",
+        "noDefaultRate": "Your profile has no default hourly rate.\n\nYou find it in your profile (click your initials at the top right) on the “Time tracking” tab.",
+        "defaultRateNotAllowed": "Your default hourly rate “{{rate}}” is not allowed in the project “{{project}}”. Please adjust the allowed positions of the project.",
+        "lastRateNotAllowed": "The hourly rate “{{rate}}” of your last entry is not (or no longer) allowed in the project “{{project}}”. Please start the timer on the time tab or adjust the allowed positions of the project.",
+        "stoppedTitle": "Time recording stopped",
+        "discard": "Discard",
+        "discardConfirm": "Discard and delete this time recording?",
+        "discardError": "The time recording could not be discarded."
+      }
     },
     "edit": "Edit",
     "editCase": "Edit case",

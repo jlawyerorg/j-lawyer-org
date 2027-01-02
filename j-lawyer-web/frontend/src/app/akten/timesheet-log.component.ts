@@ -1,13 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { interval } from 'rxjs';
-import { TranslocoModule } from '@jsverse/transloco';
+import { defer, finalize, interval, Observable, of, switchMap } from 'rxjs';
+import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
+import { AuthService } from '../core/auth/auth.service';
 import { CasesService } from './cases.service';
 import { TimesheetTrackingService } from './timesheet-tracking.service';
 import { CaseOverview, CaseTimesheet, PositionWrite, RunningPosition } from './case.models';
 import { PositionEditorComponent, PositionEditResult, PositionMode } from './position-editor.component';
-import { runningElapsed, toServerDateTime } from './timesheet.util';
+import { runningElapsed, serverMessage, toServerDateTime } from './timesheet.util';
 
 /**
  * Cross-case time-tracking dialog opened from the header stopwatch. Two parts: a live list of the
@@ -114,7 +115,7 @@ import { runningElapsed, toServerDateTime } from './timesheet.util';
 
     @if (capture(); as cap) {
       <jl-position-editor [mode]="cap.mode" [timesheetId]="cap.timesheetId" [position]="null"
-                          [parallelWarning]="tracking.warnBeforeParallelStart()"
+                          [busy]="saving()" [error]="error()"
                           (save)="onCapture($event)" (close)="capture.set(null)" />
     }
   `,
@@ -171,7 +172,10 @@ export class TimesheetLogComponent implements OnInit {
   readonly close = output<void>();
 
   private readonly cases = inject(CasesService);
-  protected readonly tracking = inject(TimesheetTrackingService);
+  private readonly auth = inject(AuthService);
+  private readonly transloco = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly tracking = inject(TimesheetTrackingService);
 
   protected readonly running = signal<RunningPosition[]>([]);
   protected readonly loadingRunning = signal(false);
@@ -186,11 +190,14 @@ export class TimesheetLogComponent implements OnInit {
   protected readonly selectedProjectId = signal('');
   protected readonly capture = signal<{ mode: PositionMode; timesheetId: string } | null>(null);
 
+  protected readonly saving = signal(false);
+  protected readonly error = signal('');
+
   private searchDebounce: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
     this.loadRunning();
-    interval(1000).pipe(takeUntilDestroyed()).subscribe(() => {
+    interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (this.running().some((r) => r.position.running)) {
         this.now.set(Date.now());
       }
@@ -263,6 +270,7 @@ export class TimesheetLogComponent implements OnInit {
   protected openCapture(mode: PositionMode): void {
     const id = this.selectedProjectId();
     if (id) {
+      this.error.set('');
       this.capture.set({ mode, timesheetId: id });
     }
   }
@@ -275,14 +283,22 @@ export class TimesheetLogComponent implements OnInit {
     const base: PositionWrite = {
       name: r.name, description: r.description, unitPrice: r.unitPrice, taxRate: r.taxRate, principal: r.principal,
     };
-    const call = r.mode === 'start'
-      ? this.cases.startPosition(ctx.timesheetId, base)
+    const caseId = this.selectedCase()?.id ?? '';
+    const own = r.principal === this.auth.user()?.username;
+    const call: Observable<unknown> = r.mode === 'start'
+      ? defer(() => own ? this.tracking.offerToStopRunning(caseId) : of(undefined)).pipe(
+          switchMap(() => this.cases.startPosition(ctx.timesheetId, base)))
       : this.cases.addPosition(ctx.timesheetId, {
           ...base, started: toServerDateTime(r.startLocal), stopped: toServerDateTime(r.stopLocal),
         });
-    call.subscribe({
+    this.saving.set(true);
+    this.error.set('');
+    call.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => { this.capture.set(null); this.loadRunning(); },
-      error: () => undefined,
+      error: (e: unknown) => {
+        this.error.set(`${this.transloco.translate('akten.zeiten.saveError')} ${serverMessage(e)}`.trim());
+        this.loadRunning(); // other timers may have been stopped already
+      },
     });
   }
 }
