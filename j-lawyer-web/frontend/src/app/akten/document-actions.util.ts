@@ -50,6 +50,9 @@ export const OFFICE_EDITABLE_EXT = new Set([
 /** What the transfer dialog does with the selected documents. */
 export type TransferMode = 'duplicate' | 'copy' | 'move' | 'template';
 
+/** The tools of the PDF dialog. */
+export type PdfTool = 'merge' | 'split' | 'reorder' | 'stamp' | 'redact' | 'shrink' | 'encrypt';
+
 /** File types the server can fill with placeholders, i.e. usable as document templates. */
 export function isTemplateFile(ext: string): boolean {
   return ext === 'ODT' || ext === 'ODS' || ext === 'DOCX';

@@ -7,7 +7,7 @@ import { ConfiguredTags } from '../shared/tag-definition.models';
 import { TagDefinitionService } from '../shared/tag-definition.service';
 import { CaseDocument, DocMetaWrite, DocTag } from './case.models';
 import { CasesService } from './cases.service';
-import { baseMeta, CONVERTIBLE_EXT, HIGHLIGHT_NONE, HIGHLIGHTS, isTemplateFile, toLocalDate, toServerDate, TransferMode } from './document-actions.util';
+import { baseMeta, CONVERTIBLE_EXT, HIGHLIGHT_NONE, HIGHLIGHTS, isTemplateFile, PdfTool, toLocalDate, toServerDate, TransferMode } from './document-actions.util';
 
 /** A folder option for the "move" dropdown (flattened, indented by depth). */
 export interface FolderOption {
@@ -129,6 +129,19 @@ type DialogKind = 'rename' | 'date' | 'move' | 'tags' | 'replace';
               <jl-icon name="search" [size]="15" /> {{ 'akten.docs.ocr' | transloco }}
             </button>
           }
+        }
+
+        @if (canConvert() || canOcr()) {
+          <div class="sep"></div>
+          <div class="grp">{{ 'akten.docs.pdf.group' | transloco }}</div>
+          @if (canOcr()) {
+            <button type="button" role="menuitem" (click)="startPdf('split')"><jl-icon name="file-text" [size]="15" /> {{ 'akten.docs.pdf.menu.split' | transloco }}</button>
+            <button type="button" role="menuitem" (click)="startPdf('reorder')"><jl-icon name="file-text" [size]="15" /> {{ 'akten.docs.pdf.menu.reorder' | transloco }}</button>
+            <button type="button" role="menuitem" (click)="startPdf('stamp')"><jl-icon name="edit" [size]="15" /> {{ 'akten.docs.pdf.menu.stamp' | transloco }}</button>
+            <button type="button" role="menuitem" (click)="startPdf('redact')"><jl-icon name="edit" [size]="15" /> {{ 'akten.docs.pdf.menu.redact' | transloco }}</button>
+            <button type="button" role="menuitem" (click)="startPdf('shrink')"><jl-icon name="archive" [size]="15" /> {{ 'akten.docs.pdf.menu.shrink' | transloco }}</button>
+          }
+          <button type="button" role="menuitem" (click)="startPdf('encrypt')"><jl-icon name="shield" [size]="15" /> {{ 'akten.docs.pdf.menu.encrypt' | transloco }}</button>
         }
 
         <div class="sep"></div>
@@ -329,6 +342,9 @@ export class DocumentActionsComponent {
   /** Duplicate, copy/move to another case or save as template. */
   readonly transfer = output<TransferMode>();
 
+  /** Opens one of the PDF tools. */
+  readonly pdfTool = output<PdfTool>();
+
   private readonly cases = inject(CasesService);
   private readonly tagDefinitions = inject(TagDefinitionService);
   private readonly transloco = inject(TranslocoService);
@@ -401,6 +417,11 @@ export class DocumentActionsComponent {
   protected startTransfer(mode: TransferMode): void {
     this.open.set(false);
     this.transfer.emit(mode);
+  }
+
+  protected startPdf(tool: PdfTool): void {
+    this.open.set(false);
+    this.pdfTool.emit(tool);
   }
 
   /** Emits a delegated action (preview/download/delete) and closes the menu. */

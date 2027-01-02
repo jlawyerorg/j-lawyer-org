@@ -461,6 +461,12 @@
             <version>0.0.0</version>
             <scope>provided</scope>
         </dependency>
+        <!-- needed by PdfTools of the EJB module -->
+        <dependency>
+            <groupId>com.itextpdf</groupId>
+            <artifactId>cleanup</artifactId>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 
     <build>

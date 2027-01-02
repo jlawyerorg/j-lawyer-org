@@ -339,6 +339,10 @@
             <artifactId>zip4j_1.3.2</artifactId>
             <version>0.0.0</version>
         </dependency>
+        <dependency>
+            <groupId>com.itextpdf</groupId>
+            <artifactId>cleanup</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

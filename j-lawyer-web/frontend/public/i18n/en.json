@@ -1080,6 +1080,149 @@
           "missing": "Document, case or folder not found. Please reload.",
           "failed": "The action failed."
         }
+      },
+      "pdf": {
+        "group": "PDF",
+        "menu": {
+          "merge": "Merge as PDF",
+          "split": "Split PDF",
+          "reorder": "Reorder PDF pages",
+          "stamp": "Stamp PDF",
+          "redact": "Redact PDF",
+          "shrink": "Reduce PDF size",
+          "encrypt": "Download encrypted PDF"
+        },
+        "title": {
+          "merge": "Merge as PDF",
+          "split": "Split PDF",
+          "reorder": "Reorder PDF pages",
+          "stamp": "Stamp PDF",
+          "redact": "Redact PDF",
+          "shrink": "Reduce PDF size",
+          "encrypt": "Download encrypted PDF"
+        },
+        "submit": {
+          "merge": "Merge",
+          "split": "Split",
+          "reorder": "Save",
+          "stamp": "Stamp",
+          "redact": "Redact",
+          "shrink": "Reduce",
+          "encrypt": "Download"
+        },
+        "suffix": {
+          "merge": "merged",
+          "reorder": "sorted",
+          "stamp": "stamp",
+          "redact": "redacted",
+          "shrink": "small"
+        },
+        "up": "Move up",
+        "down": "Move down",
+        "overwrite": "Replace document",
+        "asNew": "Save as new document",
+        "busy": "Processing …",
+        "stored": "Saved: {{name}}",
+        "merge": {
+          "toc": "Add cover page and table of contents",
+          "numbers": "Print page numbers",
+          "unusable": "Can't be used as PDF and left out: {{names}}",
+          "total": "{{pages}} pages · {{size}}",
+          "reverse": "Reverse",
+          "overview": "Overview",
+          "list": "List",
+          "pages": "{{n}} p.",
+          "noPages": "no view",
+          "hint": "Drag documents with the mouse or move them with the arrows.",
+          "download": "Download only",
+          "skipped": "Not readable and therefore left out: {{names}}"
+        },
+        "split": {
+          "after": "Split after page (separate several with commas)",
+          "base": "Name of the parts (_Teil1, _Teil2 … is added)",
+          "count": "The document has {{n}} pages.",
+          "many": "Each selected PDF is split at these pages.",
+          "parts": "Parts with pages: {{parts}}"
+        },
+        "reorder": {
+          "page": "Page {{page}}",
+          "forward": "Move page {{page}} forward",
+          "back": "Move page {{page}} back",
+          "hint": "Drag pages with the mouse or move them with the arrows."
+        },
+        "stamp": {
+          "configured": "Stamp",
+          "text": "Text",
+          "position": "Position",
+          "color": "Color",
+          "size": "Font size (6–80)",
+          "rotation": "Rotation in degrees (−90 to 90)",
+          "pos": {
+            "TOPLEFT": "top left",
+            "TOPCENTER": "top center",
+            "TOPRIGHT": "top right",
+            "MIDDLE": "middle",
+            "BOTTOMLEFT": "bottom left",
+            "BOTTOMCENTER": "bottom center",
+            "BOTTOMRIGHT": "bottom right"
+          }
+        },
+        "redact": {
+          "terms": "Terms to redact (one per line)",
+          "hint": "The text is removed from the PDF, regardless of upper and lower case. Comments, bookmarks, attachments and metadata are dropped. Text in images and scans is not recognized.",
+          "done": "{{n}} place(s) redacted: {{name}}",
+          "noHits": "None of the terms was found. Nothing was saved.",
+          "incomplete": "Could not be redacted completely, nothing was saved. Still readable: {{terms}}",
+          "scans": "Without recognizable text (e.g. scans) and therefore not redacted: page {{pages}}.",
+          "notFound": "Not found: {{terms}}",
+          "check": "Please check the result before passing it on.",
+          "again": "Back"
+        },
+        "shrink": {
+          "quality": "Image quality",
+          "q5": "Very low",
+          "q10": "Low",
+          "q30": "Moderate",
+          "q50": "Medium",
+          "q80": "High",
+          "q100": "Very high",
+          "scale": "Image resolution",
+          "colors": "Colors",
+          "COLOR": "Color",
+          "GRAY": "Grayscale",
+          "BLACKWHITE": "Black and white",
+          "hint": "Only images are reduced. Text stays unchanged.",
+          "done": "{{name}}: {{old}} → {{size}}",
+          "unchanged": "{{name}}: did not get smaller, unchanged ({{old}})"
+        },
+        "encrypt": {
+          "password": "Password (at least 5 characters)",
+          "generate": "Suggest new password",
+          "hint": "The encrypted copy is only downloaded, not saved in the case. The password is not stored anywhere, please write it down now.",
+          "done": "Downloaded: {{name}}",
+          "recipient": "Recipient",
+          "noRecipient": "– none –",
+          "known": "The password stored for this contact is used.",
+          "unknown": "No password is stored for this contact."
+        },
+        "error": {
+          "names": "File name already in use in the case or its recycle bin: {{names}}",
+          "locked": "The document is locked by another user.",
+          "forbidden": "No permission for this action or case.",
+          "missing": "The document was not found. Please reload.",
+          "failed": "The action failed."
+        },
+        "preview": {
+          "button": "Preview",
+          "title": "Preview of the result",
+          "note": "Preview, not saved yet.",
+          "outdated": "Settings changed, the preview still shows the previous state.",
+          "hits": "Preview, not saved yet: {{n}} place(s) redacted.",
+          "incomplete": "Still readable: {{terms}}. The result will not be saved like this.",
+          "noHits": "None of the terms was found.",
+          "smaller": "Preview, not saved yet: {{old}} → {{size}}",
+          "notSmaller": "The document does not get smaller with these settings ({{old}})."
+        }
       }
     },
     "docLoading": "Loading document …",

@@ -7,7 +7,7 @@ import { TagDefinitionService } from '../shared/tag-definition.service';
 import { CaseDocument } from './case.models';
 import { CasesService } from './cases.service';
 import { FolderOption } from './document-actions.component';
-import { baseMeta, HIGHLIGHT_NONE, HIGHLIGHTS, isConvertible, isPdf, isTemplateFile, toServerDate, TransferMode } from './document-actions.util';
+import { baseMeta, HIGHLIGHT_NONE, HIGHLIGHTS, isConvertible, isPdf, isTemplateFile, PdfTool, toServerDate, TransferMode } from './document-actions.util';
 
 type BulkDialog = 'date' | 'move' | 'label';
 
@@ -70,6 +70,16 @@ type BulkDialog = 'date' | 'move' | 'label';
             }
             @if (anyPdf()) {
               <button type="button" role="menuitem" (click)="ocr()"><jl-icon name="search" [size]="15" /> {{ 'akten.docs.ocr' | transloco }}</button>
+            }
+            @if (canMerge()) {
+              <button type="button" role="menuitem" (click)="startPdf('merge')"><jl-icon name="doc" [size]="15" /> {{ 'akten.docs.pdf.menu.merge' | transloco }}</button>
+            }
+            @if (anyPdf()) {
+              <button type="button" role="menuitem" (click)="startPdf('split')"><jl-icon name="file-text" [size]="15" /> {{ 'akten.docs.pdf.menu.split' | transloco }}</button>
+              <button type="button" role="menuitem" (click)="startPdf('shrink')"><jl-icon name="archive" [size]="15" /> {{ 'akten.docs.pdf.menu.shrink' | transloco }}</button>
+            }
+            @if (anyPdf() || anyConvertible()) {
+              <button type="button" role="menuitem" (click)="startPdf('encrypt')"><jl-icon name="shield" [size]="15" /> {{ 'akten.docs.pdf.menu.encrypt' | transloco }}</button>
             }
           </div>
         }
@@ -194,6 +204,9 @@ export class DocumentBulkBarComponent {
   /** Copy/move the selected documents to another case or save them as templates. */
   readonly transfer = output<TransferMode>();
 
+  /** Opens one of the PDF tools for the selected documents. */
+  readonly pdfTool = output<PdfTool>();
+
   private readonly cases = inject(CasesService);
   private readonly tagDefinitions = inject(TagDefinitionService);
   private readonly transloco = inject(TranslocoService);
@@ -212,6 +225,7 @@ export class DocumentBulkBarComponent {
   protected readonly anyConvertible = computed(() => this.docs().some((d) => isConvertible(d.ext)));
   protected readonly anyTemplate = computed(() => this.docs().some((d) => isTemplateFile(d.ext)));
   protected readonly anyPdf = computed(() => this.docs().some((d) => isPdf(d.ext)));
+  protected readonly canMerge = computed(() => this.docs().filter((d) => isPdf(d.ext) || isConvertible(d.ext)).length > 1);
 
   protected rootLabel(): string {
     return this.transloco.translate('akten.docs.rootFolder');
@@ -220,6 +234,11 @@ export class DocumentBulkBarComponent {
   protected startTransfer(mode: TransferMode): void {
     this.menu.set(false);
     this.transfer.emit(mode);
+  }
+
+  protected startPdf(tool: PdfTool): void {
+    this.menu.set(false);
+    this.pdfTool.emit(tool);
   }
 
   protected openDialog(kind: BulkDialog): void {

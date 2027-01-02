@@ -464,6 +464,12 @@
             <artifactId>hamcrest-core</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- redaction of PDF documents -->
+        <dependency>
+            <groupId>com.itextpdf</groupId>
+            <artifactId>cleanup</artifactId>
+            <scope>provided</scope>
+        </dependency>
     </dependencies>
 
     <build>

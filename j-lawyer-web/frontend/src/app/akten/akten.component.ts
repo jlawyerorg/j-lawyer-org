@@ -32,7 +32,8 @@ import { OfficeConfigService } from '../settings/office-config.service';
 import { DocumentBulkBarComponent } from './document-bulk-bar.component';
 import { DocumentMetadataDialogComponent } from './document-metadata-dialog.component';
 import { DocumentTransferDialogComponent } from './document-transfer-dialog.component';
-import { isTemplateFile, TransferMode } from './document-actions.util';
+import { PdfToolsDialogComponent } from './pdf-tools-dialog.component';
+import { isConvertible, isPdf, isTemplateFile, PdfTool, TransferMode } from './document-actions.util';
 import { DocumentMessagesDialogComponent } from './document-messages-dialog.component';
 import { DocumentFromTemplateComponent, DocumentFromTemplateResult } from './document-from-template.component';
 import { CaseTimelineComponent } from './case-timeline.component';
@@ -109,7 +110,7 @@ interface TimesheetView extends CaseTimesheet {
     TimesheetEditorComponent, TimesheetDetailComponent, PositionEditorComponent, AccountEntryEditorComponent,
     InvoiceEditorComponent, InvoicePositionsComponent, PaymentEditorComponent, DocumentActionsComponent, OfficeEditorComponent,
     DocumentBulkBarComponent, CaseTimelineComponent, DocumentMetadataDialogComponent, DocumentMessagesDialogComponent,
-    DocumentFromTemplateComponent, DocumentTransferDialogComponent, EmailComposeComponent, BeaComposeComponent],
+    DocumentFromTemplateComponent, PdfToolsDialogComponent, DocumentTransferDialogComponent, EmailComposeComponent, BeaComposeComponent],
   template: `
     <div class="master-detail" [class.show-detail]="selectedId()">
       <!-- Aktenliste -->
@@ -558,7 +559,7 @@ interface TimesheetView extends CaseTimesheet {
                                             (changed)="onBulkChanged()" (clear)="clearDocSel()" (download)="downloadSelected()"
                                             (properties)="openDocProperties(selectedDocs())"
                                             (sendEmail)="startSend('email')" (sendBea)="startSend('bea')"
-                                            (transfer)="openTransfer(selectedDocs(), $event)" />
+                                            (transfer)="openTransfer(selectedDocs(), $event)" (pdfTool)="openPdfTool(selectedDocs(), $event)" />
                     }
                     @for (row of docRows(); track row.doc.id) {
                       @let doc = row.doc;
@@ -637,7 +638,7 @@ interface TimesheetView extends CaseTimesheet {
                                                [folders]="docFolderOptions()" (changed)="reloadDetail()"
                                                (preview)="preview(doc)" (download)="download(doc)" (remove)="confirmDeleteDoc(doc)"
                                                (properties)="openDocProperties([doc])" (messages)="openDocMessages(doc)"
-                                               (transfer)="openTransfer([doc], $event)" />
+                                               (transfer)="openTransfer([doc], $event)" (pdfTool)="openPdfTool([doc], $event)" />
                         </span>
                       </div>
                     } @empty {
@@ -648,6 +649,10 @@ interface TimesheetView extends CaseTimesheet {
                 @if (transferDialog(); as td) {
                   <jl-document-transfer-dialog [docs]="td.docs" [mode]="td.mode" [caseId]="c.id"
                                                (changed)="onDocsTransferred()" (closed)="transferDialog.set(null)" />
+                }
+                @if (pdfDialog(); as pd) {
+                  <jl-pdf-tools-dialog [docs]="pd.docs" [tool]="pd.tool" [caseId]="c.id" [parties]="c.parties"
+                                       (changed)="onPdfToolDone()" (closed)="pdfDialog.set(null)" />
                 }
                 @if (metaDialogDocs(); as md) {
                   <jl-document-metadata-dialog [docs]="md" [allDocs]="c.documents" [caseId]="c.id" [parties]="c.parties"
@@ -1433,6 +1438,7 @@ export class AktenComponent {
   /** Documents edited in the "Eigenschaften" dialog (one = single, several = bulk); null = closed. */
   /** Documents to duplicate, copy, move or save as templates. */
   protected readonly transferDialog = signal<{ docs: CaseDocument[]; mode: TransferMode } | null>(null);
+  protected readonly pdfDialog = signal<{ docs: CaseDocument[]; tool: PdfTool } | null>(null);
   protected readonly metaDialogDocs = signal<CaseDocument[] | null>(null);
   /** Document whose linked instant messages are shown; null = closed. */
   protected readonly msgDialogDoc = signal<CaseDocument | null>(null);
@@ -1871,6 +1877,18 @@ export class AktenComponent {
   protected onDocsTransferred(): void {
     const transfer = this.transferDialog();
     if (transfer?.mode === 'move' && transfer.docs.some((d) => d.id === this.previewDoc()?.id)) { this.previewDoc.set(null); }
+    this.onBulkChanged();
+  }
+
+  /** Opens a PDF tool; documents it can not process are left out (merging lists them itself). */
+  protected openPdfTool(docs: CaseDocument[], tool: PdfTool): void {
+    const usable = tool === 'merge' ? docs : docs.filter((d) => isPdf(d.ext) || (tool === 'encrypt' && isConvertible(d.ext)));
+    if (usable.length) { this.pdfDialog.set({ docs: usable, tool }); }
+  }
+
+  protected onPdfToolDone(): void {
+    // an overwritten document has to be loaded again
+    if (this.pdfDialog()?.docs.some((d) => d.id === this.previewDoc()?.id)) { this.previewDoc.set(null); }
     this.onBulkChanged();
   }
 

@@ -1080,6 +1080,149 @@
           "missing": "Dokument, Akte oder Ordner wurde nicht gefunden. Bitte neu laden.",
           "failed": "Die Aktion ist fehlgeschlagen."
         }
+      },
+      "pdf": {
+        "group": "PDF",
+        "menu": {
+          "merge": "Als PDF zusammenführen",
+          "split": "PDF aufteilen",
+          "reorder": "PDF-Seiten umsortieren",
+          "stamp": "PDF stempeln",
+          "redact": "PDF schwärzen",
+          "shrink": "PDF verkleinern",
+          "encrypt": "Verschlüsseltes PDF herunterladen"
+        },
+        "title": {
+          "merge": "Als PDF zusammenführen",
+          "split": "PDF aufteilen",
+          "reorder": "PDF-Seiten umsortieren",
+          "stamp": "PDF stempeln",
+          "redact": "PDF schwärzen",
+          "shrink": "PDF verkleinern",
+          "encrypt": "Verschlüsseltes PDF herunterladen"
+        },
+        "submit": {
+          "merge": "Zusammenführen",
+          "split": "Aufteilen",
+          "reorder": "Speichern",
+          "stamp": "Stempeln",
+          "redact": "Schwärzen",
+          "shrink": "Verkleinern",
+          "encrypt": "Herunterladen"
+        },
+        "suffix": {
+          "merge": "gesamt",
+          "reorder": "sortiert",
+          "stamp": "Stempel",
+          "redact": "geschwärzt",
+          "shrink": "klein"
+        },
+        "up": "Nach oben",
+        "down": "Nach unten",
+        "overwrite": "Dokument ersetzen",
+        "asNew": "Als neues Dokument speichern",
+        "busy": "Wird verarbeitet …",
+        "stored": "Gespeichert: {{name}}",
+        "merge": {
+          "toc": "Deckblatt und Inhaltsverzeichnis voranstellen",
+          "numbers": "Seitenzahlen aufdrucken",
+          "unusable": "Nicht als PDF verwendbar und daher ausgelassen: {{names}}",
+          "total": "{{pages}} Seiten · {{size}}",
+          "reverse": "Umkehren",
+          "overview": "Übersicht",
+          "list": "Liste",
+          "pages": "{{n}} S.",
+          "noPages": "keine Ansicht",
+          "hint": "Dokumente mit der Maus ziehen oder mit den Pfeilen verschieben.",
+          "download": "Nur herunterladen",
+          "skipped": "Nicht lesbar und daher ausgelassen: {{names}}"
+        },
+        "split": {
+          "after": "Teilen nach Seite (mehrere mit Komma getrennt)",
+          "base": "Name der Teile (ergänzt um _Teil1, _Teil2 …)",
+          "count": "Das Dokument hat {{n}} Seiten.",
+          "many": "Jedes ausgewählte PDF wird an diesen Stellen geteilt.",
+          "parts": "Teile mit den Seiten: {{parts}}"
+        },
+        "reorder": {
+          "page": "Seite {{page}}",
+          "forward": "Seite {{page}} nach vorn",
+          "back": "Seite {{page}} nach hinten",
+          "hint": "Seiten mit der Maus ziehen oder mit den Pfeilen verschieben."
+        },
+        "stamp": {
+          "configured": "Stempel",
+          "text": "Text",
+          "position": "Position",
+          "color": "Farbe",
+          "size": "Schriftgröße (6–80)",
+          "rotation": "Drehung in Grad (−90 bis 90)",
+          "pos": {
+            "TOPLEFT": "oben links",
+            "TOPCENTER": "oben Mitte",
+            "TOPRIGHT": "oben rechts",
+            "MIDDLE": "Mitte",
+            "BOTTOMLEFT": "unten links",
+            "BOTTOMCENTER": "unten Mitte",
+            "BOTTOMRIGHT": "unten rechts"
+          }
+        },
+        "redact": {
+          "terms": "Zu schwärzende Begriffe (einer pro Zeile)",
+          "hint": "Der Text wird aus dem PDF entfernt, Groß- und Kleinschreibung spielt keine Rolle. Kommentare, Lesezeichen, Anhänge und Metadaten entfallen. Text in Bildern und Scans wird nicht erkannt.",
+          "done": "{{n}} Stelle(n) geschwärzt: {{name}}",
+          "noHits": "Keiner der Begriffe wurde gefunden. Es wurde nichts gespeichert.",
+          "incomplete": "Nicht vollständig schwärzbar, es wurde nichts gespeichert. Weiterhin lesbar: {{terms}}",
+          "scans": "Ohne erkennbaren Text (z. B. Scans) und daher nicht geschwärzt: Seite {{pages}}.",
+          "notFound": "Nicht gefunden: {{terms}}",
+          "check": "Bitte das Ergebnis vor der Weitergabe prüfen.",
+          "again": "Zurück"
+        },
+        "shrink": {
+          "quality": "Bildqualität",
+          "q5": "Sehr niedrig",
+          "q10": "Niedrig",
+          "q30": "Mäßig",
+          "q50": "Mittel",
+          "q80": "Hoch",
+          "q100": "Sehr hoch",
+          "scale": "Auflösung der Bilder",
+          "colors": "Farben",
+          "COLOR": "Farbe",
+          "GRAY": "Graustufen",
+          "BLACKWHITE": "Schwarz-Weiß",
+          "hint": "Verkleinert werden nur Bilder. Text bleibt unverändert.",
+          "done": "{{name}}: {{old}} → {{size}}",
+          "unchanged": "{{name}}: nicht kleiner geworden, unverändert ({{old}})"
+        },
+        "encrypt": {
+          "password": "Passwort (mindestens 5 Zeichen)",
+          "generate": "Neues Passwort vorschlagen",
+          "hint": "Die verschlüsselte Kopie wird nur heruntergeladen, nicht in der Akte gespeichert. Das Passwort wird nirgends abgelegt, bitte jetzt notieren.",
+          "done": "Heruntergeladen: {{name}}",
+          "recipient": "Empfänger",
+          "noRecipient": "– ohne –",
+          "known": "Das beim Kontakt hinterlegte Passwort wird verwendet.",
+          "unknown": "Bei diesem Kontakt ist kein Passwort hinterlegt."
+        },
+        "error": {
+          "names": "Dateiname in der Akte oder deren Papierkorb bereits vergeben: {{names}}",
+          "locked": "Das Dokument ist durch einen anderen Nutzer gesperrt.",
+          "forbidden": "Keine Berechtigung für diese Aktion oder Akte.",
+          "missing": "Das Dokument wurde nicht gefunden. Bitte neu laden.",
+          "failed": "Die Aktion ist fehlgeschlagen."
+        },
+        "preview": {
+          "button": "Vorschau",
+          "title": "Vorschau des Ergebnisses",
+          "note": "Vorschau, noch nicht gespeichert.",
+          "outdated": "Einstellungen geändert, die Vorschau zeigt noch den vorherigen Stand.",
+          "hits": "Vorschau, noch nicht gespeichert: {{n}} Stelle(n) geschwärzt.",
+          "incomplete": "Weiterhin lesbar: {{terms}}. So wird das Ergebnis nicht gespeichert.",
+          "noHits": "Keiner der Begriffe wurde gefunden.",
+          "smaller": "Vorschau, noch nicht gespeichert: {{old}} → {{size}}",
+          "notSmaller": "Mit diesen Einstellungen wird das Dokument nicht kleiner ({{old}})."
+        }
       }
     },
     "docLoading": "Dokument wird geladen …",
