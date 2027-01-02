@@ -2058,7 +2058,9 @@
       "due": "Due",
       "invoices": "Open invoices",
       "tagged": "By label",
-      "messages": "Messages to me"
+      "messages": "Messages to me",
+      "outstanding": "Outstanding invoice amounts",
+      "sentMessages": "Messages to others"
     },
     "stats": {
       "cases": "Cases total",
@@ -2090,7 +2092,8 @@
         "event": "Appointment",
         "respite": "Deadline",
         "followup": "Follow-up"
-      }
+      },
+      "details": "Show reason and tags of the cases"
     },
     "invoices": {
       "title": "Open invoices",
@@ -2111,6 +2114,17 @@
     "messages": {
       "title": "Messages to me",
       "done": "Mark as done",
+      "empty": "No open messages."
+    },
+    "outstanding": {
+      "title": "Outstanding invoice amounts",
+      "notDue": "Not due yet",
+      "due": "Due / overdue",
+      "count": "{{n}} invoice(s), less payments"
+    },
+    "sentMessages": {
+      "title": "Messages to others",
+      "openFor": "Open for {{names}}",
       "empty": "No open messages."
     }
   },

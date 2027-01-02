@@ -21,6 +21,7 @@ import org.jlawyer.io.rest.tools.RestErrorResponses;
 
 import com.jdimension.jlawyer.persistence.ArchiveFileBean;
 import com.jdimension.jlawyer.persistence.ArchiveFileReviewsBean;
+import com.jdimension.jlawyer.persistence.ArchiveFileTagsBean;
 import com.jdimension.jlawyer.server.constants.ArchiveFileConstants;
 import com.jdimension.jlawyer.services.ArchiveFileServiceLocal;
 import com.jdimension.jlawyer.services.CalendarDocumentLinkDTO;
@@ -28,6 +29,10 @@ import com.jdimension.jlawyer.services.CalendarServiceLocal;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -89,7 +94,8 @@ public class CalendarEndpointV8 implements CalendarEndpointLocalV8 {
             @QueryParam("to") String to,
             @QueryParam("type") @DefaultValue("all") String type,
             @QueryParam("status") @DefaultValue("all") String status,
-            @QueryParam("limit") @DefaultValue("2000") int limit) {
+            @QueryParam("limit") @DefaultValue("2000") int limit,
+            @io.swagger.annotations.ApiParam("also return reason and tags of the cases") @QueryParam("caseDetails") @DefaultValue("false") boolean caseDetails) {
         try {
             int typeCode = ArchiveFileConstants.REVIEWTYPE_ANY;
             if ("followup".equalsIgnoreCase(type)) {
@@ -122,9 +128,27 @@ public class CalendarEndpointV8 implements CalendarEndpointLocalV8 {
             // one lookup for all entries, not one per entry
             Map<String, List<CalendarDocumentLinkDTO>> links = cal.getDocumentLinks(ids);
 
+            Map<String, ArrayList<ArchiveFileTagsBean>> tags = new HashMap<>();
+            if (caseDetails) {
+                Set<String> caseIds = new LinkedHashSet<>();
+                for (ArchiveFileReviewsBean rev : reviews) {
+                    if (rev.getArchiveFileKey() != null) {
+                        caseIds.add(rev.getArchiveFileKey().getId());
+                    }
+                }
+                if (!caseIds.isEmpty()) {
+                    ArchiveFileServiceLocal cases = (ArchiveFileServiceLocal) ic.lookup(LOOKUP_CASES);
+                    tags = cases.getTags(new ArrayList<>(caseIds));
+                }
+            }
+
             ArrayList<RestfulCalendarEventV8> items = new ArrayList<>();
             for (ArchiveFileReviewsBean rev : reviews) {
                 RestfulCalendarEventV8 item = RestfulCalendarEventV8.fromReview(rev);
+                if (caseDetails && rev.getArchiveFileKey() != null) {
+                    item.setCaseReason(rev.getArchiveFileKey().getReason());
+                    item.setCaseTags(tagNames(tags.get(rev.getArchiveFileKey().getId())));
+                }
                 List<CalendarDocumentLinkDTO> l = links.get(rev.getId());
                 if (l != null) {
                     for (CalendarDocumentLinkDTO dl : l) {
@@ -251,6 +275,18 @@ public class CalendarEndpointV8 implements CalendarEndpointLocalV8 {
             log.error("Can not set documents of calendar entry " + id, ex);
             return RestErrorResponses.serverError(ex);
         }
+    }
+
+    /** The tags as shown to the user, sorted; a tag with a value is shown as "name: value". */
+    private static List<String> tagNames(List<ArchiveFileTagsBean> tags) {
+        List<String> names = new ArrayList<>();
+        if (tags != null) {
+            for (ArchiveFileTagsBean t : tags) {
+                names.add(t.getTagValue() == null ? t.getTagName() : t.getTagName() + ": " + t.getTagValue());
+            }
+        }
+        Collections.sort(names);
+        return names;
     }
 
     /** Parses a {@code yyyy-MM-dd} date in the server's default time zone; null/blank -&gt; null. */

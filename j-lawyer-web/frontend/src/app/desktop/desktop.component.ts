@@ -7,11 +7,11 @@ import { TranslocoModule } from '@jsverse/transloco';
 import { IconComponent } from '../shared/icon.component';
 import { AuthService } from '../core/auth/auth.service';
 import { EmailService } from '../communication/email.service';
-import { NotificationService } from '../notifications/notification.service';
+import { NotificationService, OpenMention } from '../notifications/notification.service';
 import { DashboardService } from './dashboard.service';
 import {
   ALL_WIDGETS, DashboardConfig, DashStats, DashWidgetId, DEFAULT_DASHBOARD_CONFIG, DUE_FUTURE_OPTIONS, DUE_PAST_OPTIONS,
-  DUE_TYPE_KEYS, DueItem, DueRange, DueType, DueTypeKey, InvoiceSummary, MessageItem, RecentCase, TaggedItem, UserOption,
+  DUE_TYPE_KEYS, DueItem, DueRange, DueType, DueTypeKey, InvoiceSummary, OutstandingInvoices, RecentCase, SentMessage, TaggedItem, UserOption,
 } from './desktop.models';
 import { LinkedDocument } from '../calendar/calendar.models';
 import { LINKED_DOCS_TOOLTIP_MAX, linkedDocsTooltip } from '../calendar/linked-documents.util';
@@ -161,6 +161,8 @@ interface TagTab { key: string; label: string; kind: 'case' | 'doc'; }
                   </div>
                 }
               </span>
+              <button type="button" class="chip-btn" [class.active]="!cfg().dueCompact" [attr.aria-pressed]="!cfg().dueCompact" (click)="toggleDueCompact()"
+                      [title]="'desktop.due.details' | transloco" [attr.aria-label]="'desktop.due.details' | transloco"><jl-icon name="tag" [size]="14" /></button>
               <ng-container *ngTemplateOutlet="userFilter; context: { w: 'due' }"></ng-container>
             </div>
             <div class="tabs">
@@ -180,6 +182,12 @@ interface TagTab { key: string; label: string; kind: 'case' | 'doc'; }
                     <div class="dg-head" [class.od]="g.overdue">
                       <span class="dg-date">{{ g.day | date: 'EEE dd.MM.yyyy' }}</span>
                       @if (g.caseFileNumber) { <a class="dg-case" [routerLink]="['/cases', g.caseId]">{{ g.caseFileNumber }} · {{ g.caseName }}</a> }
+                      @if (!cfg().dueCompact && (g.items[0].caseReason || g.items[0].caseTags.length)) {
+                        <div class="dg-details">
+                          @if (g.items[0].caseReason) { <span class="rsub">{{ g.items[0].caseReason }}</span> }
+                          @if (g.items[0].caseTags.length) { <span class="tag-chips">@for (t of g.items[0].caseTags; track t) { <span class="tag-chip">{{ t }}</span> }</span> }
+                        </div>
+                      }
                     </div>
                     @for (d of g.items; track d.id) {
                       <div class="row due-row" [class.overdue]="d.overdue">
@@ -235,6 +243,26 @@ interface TagTab { key: string; label: string; kind: 'case' | 'doc'; }
                   } @empty { <p class="muted pad">{{ 'desktop.invoices.empty' | transloco }}</p> }
                 }
               }
+            </div>
+          </article>
+        }
+
+        <!-- Ausstehende Rechnungsbeträge -->
+        @if (visible('outstanding')) {
+          <article class="widget">
+            <div class="w-head"><jl-icon name="euro" [size]="16" /><h2>{{ 'desktop.outstanding.title' | transloco }}</h2></div>
+            <div class="w-body">
+              @if (outError()) { <p class="pad">{{ 'desktop.error' | transloco }} <button type="button" class="btn-retry" (click)="loadOutstanding()">{{ 'desktop.retry' | transloco }}</button></p> }
+              @else if (outstanding(); as o) {
+                <div class="row">
+                  <span class="rmain"><span class="rname">{{ 'desktop.outstanding.notDue' | transloco }}</span><span class="rsub">{{ 'desktop.outstanding.count' | transloco: { n: o.notDueCount } }}</span></span>
+                  <span class="amount">{{ o.notDueTotal | number: '1.2-2' }} €</span>
+                </div>
+                <div class="row">
+                  <span class="rmain"><span class="rname">{{ 'desktop.outstanding.due' | transloco }}</span><span class="rsub">{{ 'desktop.outstanding.count' | transloco: { n: o.dueCount } }}</span></span>
+                  <span class="amount" [class.od]="o.dueCount > 0">{{ o.dueTotal | number: '1.2-2' }} €</span>
+                </div>
+              } @else { <p class="muted pad">{{ 'desktop.loading' | transloco }}</p> }
             </div>
           </article>
         }
@@ -298,10 +326,10 @@ interface TagTab { key: string; label: string; kind: 'case' | 'doc'; }
           <article class="widget">
             <div class="w-head"><jl-icon name="bell" [size]="16" /><h2>{{ 'desktop.messages.title' | transloco }}</h2></div>
             <div class="w-body">
-              @if (msgLoading()) { <p class="muted pad">{{ 'desktop.loading' | transloco }}</p> }
-              @else if (msgError()) { <p class="pad">{{ 'desktop.error' | transloco }} <button type="button" class="btn-retry" (click)="loadMessages()">{{ 'desktop.retry' | transloco }}</button></p> }
+              @if (msgState() === 'loading') { <p class="muted pad">{{ 'desktop.loading' | transloco }}</p> }
+              @else if (msgState() === 'error') { <p class="pad">{{ 'desktop.error' | transloco }} <button type="button" class="btn-retry" (click)="reloadMentions()">{{ 'desktop.retry' | transloco }}</button></p> }
               @else {
-                @for (m of openMessages(); track m.mentionId) {
+                @for (m of openMessages(); track m.id) {
                   <div class="row msg-row">
                     <span class="rmain">
                       <span class="rname">{{ m.sender }} <span class="msg-date">{{ m.sent | date: 'dd.MM. HH:mm' }}</span></span>
@@ -312,6 +340,27 @@ interface TagTab { key: string; label: string; kind: 'case' | 'doc'; }
                   </div>
                 } @empty { <p class="muted pad">{{ 'desktop.messages.empty' | transloco }}</p> }
               }
+            </div>
+          </article>
+        }
+
+        <!-- Nachrichten an andere -->
+        @if (visible('sentMessages')) {
+          <article class="widget">
+            <div class="w-head"><jl-icon name="send" [size]="16" /><h2>{{ 'desktop.sentMessages.title' | transloco }}</h2></div>
+            <div class="w-body">
+              @if (sentError()) { <p class="pad">{{ 'desktop.error' | transloco }} <button type="button" class="btn-retry" (click)="loadSentMessages()">{{ 'desktop.retry' | transloco }}</button></p> }
+              @else if (sentMessages(); as list) {
+                @for (m of list; track m.messageId) {
+                  <div class="row msg-row">
+                    <span class="rmain">
+                      <span class="rname">{{ 'desktop.sentMessages.openFor' | transloco: { names: names(m.openFor) } }} <span class="msg-date">{{ m.sent | date: 'dd.MM. HH:mm' }}</span></span>
+                      <span class="msg-text">{{ m.content }}</span>
+                      @if (m.caseFileNumber) { <a class="msg-case" [routerLink]="['/cases', m.caseId]">{{ m.caseFileNumber }} · {{ m.caseName }}</a> }
+                    </span>
+                  </div>
+                } @empty { <p class="muted pad">{{ 'desktop.sentMessages.empty' | transloco }}</p> }
+              } @else { <p class="muted pad">{{ 'desktop.loading' | transloco }}</p> }
             </div>
           </article>
         }
@@ -361,9 +410,11 @@ export class DesktopComponent {
   protected readonly taggedData = signal<Record<string, TaggedItem[]>>({});
   protected readonly taggedLoading = signal(false);
 
-  protected readonly messages = signal<MessageItem[]>([]);
-  protected readonly msgLoading = signal(true);
-  protected readonly msgError = signal(false);
+  protected readonly outstanding = signal<OutstandingInvoices | null>(null);
+  protected readonly outError = signal(false);
+
+  protected readonly sentMessages = signal<SentMessage[] | null>(null);
+  protected readonly sentError = signal(false);
 
   protected readonly stats = signal<DashStats | null>(null);
   protected readonly statsLoading = signal(true);
@@ -371,8 +422,9 @@ export class DesktopComponent {
 
   protected readonly mailUnread = this.notifications.mailUnread;
   protected readonly beaUnread = this.notifications.beaUnread;
-  /** Without mentions completed in the header menu meanwhile. */
-  protected readonly openMessages = computed(() => this.messages().filter((m) => !this.notifications.completedMentions().has(m.mentionId)));
+  /** The same mentions as in the header menu. */
+  protected readonly openMessages = computed(() => this.notifications.mentions().slice(0, this.cfg().limits.messages));
+  protected readonly msgState = this.notifications.mentionsState;
 
   /**
    * Compact label for the range chip: the shared window if all types agree, otherwise the widest
@@ -490,13 +542,15 @@ export class DesktopComponent {
   }
 
   private afterConfig(): void {
-    if (this.visible('recent') || this.visible('due') || this.visible('tagged')) {
+    if (this.visible('recent') || this.visible('due') || this.visible('tagged') || this.visible('sentMessages')) {
       this.dashboard.listUsers().subscribe((u) => this.users.set(u));
     }
     if (this.visible('recent')) { this.loadRecent(); }
     if (this.visible('due')) { this.loadDue(); }
     if (this.visible('invoices')) { this.loadInvoices(); }
-    if (this.visible('messages')) { this.loadMessages(); }
+    if (this.visible('outstanding')) { this.loadOutstanding(); }
+    if (this.visible('messages')) { this.reloadMentions(); }
+    if (this.visible('sentMessages')) { this.loadSentMessages(); }
     if (this.visible('stats')) { this.loadStats(); }
     if (this.visible('tagged')) { this.loadTagLists(); this.loadTaggedData(); }
     if (this.visible('status')) { this.email.ensureStructure(); }
@@ -511,14 +565,16 @@ export class DesktopComponent {
     this.cfg.update((c) => ({ ...c, widgets: on ? c.widgets.filter((w) => w !== id) : [...c.widgets, id] }));
     this.persist();
     if (!on) {
-      if ((id === 'recent' || id === 'due' || id === 'tagged') && !this.users().length) {
+      if ((id === 'recent' || id === 'due' || id === 'tagged' || id === 'sentMessages') && !this.users().length) {
         this.dashboard.listUsers().subscribe((u) => this.users.set(u));
       }
       switch (id) {
         case 'recent': this.loadRecent(); break;
         case 'due': this.loadDue(); break;
         case 'invoices': this.loadInvoices(); break;
-        case 'messages': this.loadMessages(); break;
+        case 'outstanding': this.loadOutstanding(); break;
+        case 'messages': this.reloadMentions(); break;
+        case 'sentMessages': this.loadSentMessages(); break;
         case 'stats': this.loadStats(); break;
         case 'tagged': this.loadTagLists(); this.loadTaggedData(); break;
         case 'status': this.email.ensureStructure(); break;
@@ -548,6 +604,13 @@ export class DesktopComponent {
   protected setDueType(t: DueType): void {
     this.cfg.update((c) => ({ ...c, dueType: t }));
     this.persist();
+  }
+
+  /** Shows or hides reason and tags of the cases; they are only requested when shown. */
+  protected toggleDueCompact(): void {
+    this.cfg.update((c) => ({ ...c, dueCompact: !c.dueCompact }));
+    this.persist();
+    if (!this.cfg().dueCompact) { this.loadDue(); }
   }
 
   protected toggleTag(kind: 'case' | 'doc', tag: string): void {
@@ -580,7 +643,7 @@ export class DesktopComponent {
 
   protected loadDue(): void {
     this.dueLoading.set(true); this.dueError.set(false);
-    this.dashboard.dueWindow(this.cfg().dueRanges).subscribe({
+    this.dashboard.dueWindow(this.cfg().dueRanges, !this.cfg().dueCompact).subscribe({
       next: (rows) => { this.dueAll.set(rows); this.dueLoading.set(false); },
       error: () => { this.dueError.set(true); this.dueLoading.set(false); },
     });
@@ -649,12 +712,21 @@ export class DesktopComponent {
     });
   }
 
-  protected loadMessages(): void {
-    this.msgLoading.set(true); this.msgError.set(false);
-    this.dashboard.messagesToMe(this.auth.user()?.username ?? '', this.cfg().limits.messages).subscribe({
-      next: (rows) => { this.messages.set(rows); this.msgLoading.set(false); },
-      error: () => { this.msgError.set(true); this.msgLoading.set(false); },
-    });
+  protected loadOutstanding(): void {
+    this.outError.set(false);
+    this.dashboard.outstandingInvoices().subscribe({ next: (o) => this.outstanding.set(o), error: () => this.outError.set(true) });
+  }
+
+  protected reloadMentions(): void { this.notifications.refresh(); }
+
+  protected loadSentMessages(): void {
+    this.sentError.set(false);
+    this.dashboard.messagesToOthers().subscribe({ next: (rows) => this.sentMessages.set(rows), error: () => this.sentError.set(true) });
+  }
+
+  /** Display names of users, separated by commas. */
+  protected names(ids: string[]): string {
+    return ids.map((id) => this.users().find((u) => u.id === id)?.name ?? id).join(', ');
   }
 
   protected loadStats(): void {
@@ -665,9 +737,8 @@ export class DesktopComponent {
     });
   }
 
-  protected markDone(m: MessageItem): void {
-    this.notifications.markMentionDone(m.mentionId).subscribe({
-      next: () => this.messages.update((list) => list.filter((x) => x.mentionId !== m.mentionId)),
+  protected markDone(m: OpenMention): void {
+    this.notifications.markMentionDone(m.id).subscribe({
       error: () => { /* leave the row; the user can retry */ },
     });
   }

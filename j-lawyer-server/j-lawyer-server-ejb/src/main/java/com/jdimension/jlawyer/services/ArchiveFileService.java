@@ -3759,14 +3759,14 @@ public class ArchiveFileService implements ArchiveFileServiceRemote, ArchiveFile
 
     @Override
     @RolesAllowed({"readArchiveFileRole"})
-    public List<ArchiveFileBean> getManagedCasesPage(String search, Boolean archived, int offset, int limit) {
-        return this.archiveFileFacade.findOverviewPage(groupIdsForCaller(), search, archived, offset, limit);
+    public List<ArchiveFileBean> getManagedCasesPage(String search, Boolean archived, Collection<String> responsible, int offset, int limit) {
+        return this.archiveFileFacade.findOverviewPage(groupIdsForCaller(), search, archived, responsible, offset, limit);
     }
 
     @Override
     @RolesAllowed({"readArchiveFileRole"})
-    public long countManagedCases(String search, Boolean archived) {
-        return this.archiveFileFacade.countOverview(groupIdsForCaller(), search, archived);
+    public long countManagedCases(String search, Boolean archived, Collection<String> responsible) {
+        return this.archiveFileFacade.countOverview(groupIdsForCaller(), search, archived, responsible);
     }
 
     /** Group ids of the current caller, for the case visibility rule (see SecurityUtils.caseVisibilityJpql). */

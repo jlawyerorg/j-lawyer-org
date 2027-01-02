@@ -40,7 +40,9 @@ public interface CasesEndpointLocalV8 {
 
     Response listActiveCases();
 
-    Response listPage(int offset, int limit, String filter, String q);
+    Response listPage(int offset, int limit, String filter, String q, java.util.List<String> users);
+
+    Response getOutstandingInvoices();
 
     Response getHistory(String id);
 

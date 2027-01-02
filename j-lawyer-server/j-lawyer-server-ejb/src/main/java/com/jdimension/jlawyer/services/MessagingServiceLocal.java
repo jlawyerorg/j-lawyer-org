@@ -54,6 +54,17 @@ public interface MessagingServiceLocal {
      * @throws Exception if the mentions can not be loaded
      */
     List<InstantMessageMention> getOpenMentions() throws Exception;
+
+    /**
+     * Returns the messages the caller sent that others have not completed yet, newest first. Messages
+     * with an open mention of the caller are left out, they belong to {@link #getOpenMentions()}, and
+     * so are messages of cases the caller may not access.
+     *
+     * @param since only messages sent after this date
+     * @return the messages, never null
+     * @throws Exception if the messages can not be loaded
+     */
+    List<InstantMessage> getSentMessagesWithOpenMentions(Date since) throws Exception;
     
 
     // used by the server-side AI tools

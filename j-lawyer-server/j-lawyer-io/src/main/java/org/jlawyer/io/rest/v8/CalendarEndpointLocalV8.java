@@ -30,7 +30,7 @@ import javax.ws.rs.core.Response;
 @Local
 public interface CalendarEndpointLocalV8 {
 
-    Response listEvents(String from, String to, String type, String status, int limit);
+    Response listEvents(String from, String to, String type, String status, int limit, boolean caseDetails);
 
     Response deleteEvent(String id);
 

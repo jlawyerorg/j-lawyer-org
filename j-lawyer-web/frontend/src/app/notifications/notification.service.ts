@@ -54,6 +54,7 @@ export class NotificationService {
 
   private readonly polledInbox = signal<Record<string, number> | null>(null);
   private readonly _mentions = signal<OpenMention[]>([]);
+  private readonly _mentionsState = signal<'loading' | 'ready' | 'error'>('loading');
   private readonly _completed = signal<ReadonlySet<string>>(new Set());
   private readonly _systemStatus = signal<SystemStatus>('normal');
   private readonly _scansNew = signal<number | null>(null);
@@ -62,8 +63,8 @@ export class NotificationService {
   private scansAvailable = true;
 
   readonly mentions = this._mentions.asReadonly();
-  /** Mentions marked as done here since login — for other lists showing them. */
-  readonly completedMentions = this._completed.asReadonly();
+  /** Whether {@link mentions} could be loaded; 'error' only if they never could. */
+  readonly mentionsState = this._mentionsState.asReadonly();
   readonly systemStatus = this._systemStatus.asReadonly();
   /** Mailings received and not processed yet; null when Dropscan is not available. */
   readonly scansNew = this._scansNew.asReadonly();
@@ -122,11 +123,20 @@ export class NotificationService {
         if (this.username() !== user) { return; }
         if (n.inboxUnread) { this.applyInboxUnread(n.inboxUnread); }
         // a mention completed while this request was under way must not come back
-        if (n.openMentions) { this._mentions.set(n.openMentions.filter((m) => !this._completed().has(m.id))); }
+        if (n.openMentions) {
+          this._mentions.set(n.openMentions.filter((m) => !this._completed().has(m.id)));
+          this._mentionsState.set('ready');
+        } else {
+          this.mentionsFailed();
+        }
         if (n.systemStatus) { this._systemStatus.set(n.systemStatus); }
       },
-      error: () => { /* keep the values shown so far */ },
+      error: () => { if (this.username() === user) { this.mentionsFailed(); } /* keep the values shown so far */ },
     });
+  }
+
+  private mentionsFailed(): void {
+    if (this._mentionsState() !== 'ready') { this._mentionsState.set('error'); }
   }
 
   /** Marks a mention as done and removes it from the list. */
@@ -201,6 +211,7 @@ export class NotificationService {
   private reset(): void {
     this.polledInbox.set(null);
     this._mentions.set([]);
+    this._mentionsState.set('loading');
     this._completed.set(new Set());
     this._systemStatus.set('normal');
     this._scansNew.set(null);

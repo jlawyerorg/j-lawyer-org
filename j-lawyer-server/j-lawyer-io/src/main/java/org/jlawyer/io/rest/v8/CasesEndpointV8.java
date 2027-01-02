@@ -52,6 +52,8 @@ import org.jlawyer.io.rest.v8.pojo.RestfulDocumentV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulEventDocumentV8;
 import org.jlawyer.io.rest.v7.pojo.RestfulInstantMessageV7;
 import com.jdimension.jlawyer.persistence.InstantMessage;
+import com.jdimension.jlawyer.persistence.Invoice;
+import com.jdimension.jlawyer.services.InvoiceServiceLocal;
 import com.jdimension.jlawyer.services.MessagingServiceLocal;
 import org.jlawyer.io.rest.v8.pojo.RestfulTaggedDocumentV8;
 import javax.annotation.security.RolesAllowed;
@@ -75,6 +77,7 @@ import org.jlawyer.io.rest.v8.pojo.RestfulCaseLinkRequestV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulCaseLinkV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulCaseOverviewV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulCasePageV8;
+import org.jlawyer.io.rest.v8.pojo.RestfulOutstandingInvoicesV8;
 import org.jlawyer.io.rest.v8.pojo.RestfulPartyRelationV8;
 import com.jdimension.jlawyer.persistence.ArchiveFileAddressesBean;
 import com.jdimension.jlawyer.services.AddressServiceLocal;
@@ -96,6 +99,7 @@ import com.jdimension.jlawyer.services.PartyRelationDTO;
 public class CasesEndpointV8 implements CasesEndpointLocalV8 {
 
     private static final Logger log = Logger.getLogger(CasesEndpointV8.class.getName());
+    private static final String LOOKUP_INVOICES = "java:global/j-lawyer-server/j-lawyer-server-ejb/InvoiceService!com.jdimension.jlawyer.services.InvoiceServiceLocal";
     private static final String LOOKUP_CASES = "java:global/j-lawyer-server/j-lawyer-server-ejb/ArchiveFileService!com.jdimension.jlawyer.services.ArchiveFileServiceLocal";
     private static final String LOOKUP_CALENDAR = "java:global/j-lawyer-server/j-lawyer-server-ejb/CalendarService!com.jdimension.jlawyer.services.CalendarServiceLocal";
     private static final String LOOKUP_ADDRESSES = "java:global/j-lawyer-server/j-lawyer-server-ejb/AddressService!com.jdimension.jlawyer.services.AddressServiceLocal";
@@ -133,12 +137,39 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
     }
 
     /**
+     * Returns number and sum of the amounts still outstanding on open invoices, i.e. the gross total
+     * minus the payments, separately for invoices that are due and not due yet. Drafts and invoices
+     * paid in full are not included.
+     *
+     * @response 401 User not authorized
+     * @response 403 User not authenticated
+     */
+    @Override
+    @GET
+    @Produces(MediaType.APPLICATION_JSON + ";charset=utf-8")
+    @Path("/invoices/outstanding")
+    @RolesAllowed({"readArchiveFileRole"})
+    @io.swagger.annotations.ApiOperation(value = "Returns the amounts still outstanding on open invoices", response = RestfulOutstandingInvoicesV8.class)
+    public Response getOutstandingInvoices() {
+        try {
+            InvoiceServiceLocal invoices = (InvoiceServiceLocal) new InitialContext().lookup(LOOKUP_INVOICES);
+            return Response.ok(RestfulOutstandingInvoicesV8.fromSummaries(invoices.getInvoicesOpenAmountSummaryByStatus(
+                    Invoice.STATUS_OPEN, Invoice.STATUS_OPEN_REMINDER1, Invoice.STATUS_OPEN_REMINDER2,
+                    Invoice.STATUS_OPEN_REMINDER3, Invoice.STATUS_OPEN_NONENFORCEABLE))).build();
+        } catch (Exception ex) {
+            log.error("Can not determine outstanding invoice amounts", ex);
+            return RestErrorResponses.serverError(ex);
+        }
+    }
+
+    /**
      * Returns one server-paginated, filtered page of cases for the caller.
      *
      * @param offset 0-based row offset (default 0)
      * @param limit  page size (default 50, clamped server-side)
      * @param filter one of {@code all} | {@code open} (non-archived) | {@code closed} (archived)
      * @param q      optional case-insensitive search over name/file number/reason/subject/lawyer
+     * @param users  only cases with one of these users as lawyer or assistant; none for all
      * @response 401 User not authorized
      * @response 403 User not authenticated
      */
@@ -152,7 +183,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
             @QueryParam("offset") @DefaultValue("0") int offset,
             @QueryParam("limit") @DefaultValue("50") int limit,
             @QueryParam("filter") @DefaultValue("all") String filter,
-            @QueryParam("q") String q) {
+            @QueryParam("q") String q,
+            @io.swagger.annotations.ApiParam("only cases with one of these users as lawyer or assistant") @QueryParam("user") List<String> users) {
         try {
             Boolean archived = null;
             if ("open".equalsIgnoreCase(filter)) {
@@ -164,8 +196,8 @@ public class CasesEndpointV8 implements CasesEndpointLocalV8 {
 
             InitialContext ic = new InitialContext();
             ArchiveFileServiceLocal cases = (ArchiveFileServiceLocal) ic.lookup(LOOKUP_CASES);
-            long total = cases.countManagedCases(search, archived);
-            List<ArchiveFileBean> page = cases.getManagedCasesPage(search, archived, offset, limit);
+            long total = cases.countManagedCases(search, archived, users);
+            List<ArchiveFileBean> page = cases.getManagedCasesPage(search, archived, users, offset, limit);
 
             ArrayList<RestfulCaseOverviewV8> items = new ArrayList<>();
             for (ArchiveFileBean afb : page) {

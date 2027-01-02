@@ -29,4 +29,6 @@ public interface NotificationsEndpointLocalV8 {
 
     Response getNotifications();
 
+    Response getSentMentions(int days);
+
 }

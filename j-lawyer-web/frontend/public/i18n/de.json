@@ -2058,7 +2058,9 @@
       "due": "Fällig",
       "invoices": "Offene Rechnungen",
       "tagged": "Nach Etikett",
-      "messages": "Nachrichten an mich"
+      "messages": "Nachrichten an mich",
+      "outstanding": "Ausstehende Rechnungsbeträge",
+      "sentMessages": "Nachrichten an andere"
     },
     "stats": {
       "cases": "Akten gesamt",
@@ -2090,7 +2092,8 @@
         "event": "Termin",
         "respite": "Frist",
         "followup": "Wiedervorlage"
-      }
+      },
+      "details": "Aktenbezeichnung und Etiketten anzeigen"
     },
     "invoices": {
       "title": "Offene Rechnungen",
@@ -2111,6 +2114,17 @@
     "messages": {
       "title": "Nachrichten an mich",
       "done": "Als erledigt markieren",
+      "empty": "Keine offenen Nachrichten."
+    },
+    "outstanding": {
+      "title": "Ausstehende Rechnungsbeträge",
+      "notDue": "Noch nicht fällig",
+      "due": "Fällig / überfällig",
+      "count": "{{n}} Rechnung(en), Zahlungen abgezogen"
+    },
+    "sentMessages": {
+      "title": "Nachrichten an andere",
+      "openFor": "Offen bei {{names}}",
       "empty": "Keine offenen Nachrichten."
     }
   },

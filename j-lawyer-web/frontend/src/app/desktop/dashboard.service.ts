@@ -4,8 +4,8 @@ import { forkJoin, map, Observable, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { API_ROOT } from '../core/api';
 import {
-  DashboardConfig, DashStats, DUE_TYPE_KEYS, DueItem, DueRange, DueTypeKey, InvoiceSummary, MessageItem,
-  normalizeConfig, OpenInvoice, RecentCase, TaggedItem, UserOption,
+  DashboardConfig, DashStats, DUE_TYPE_KEYS, DueItem, DueRange, DueTypeKey, InvoiceSummary,
+  normalizeConfig, OpenInvoice, OutstandingInvoices, RecentCase, SentMessage, TaggedItem, UserOption,
 } from './desktop.models';
 import { LinkedDocumentDto, toLinkedDocuments } from '../calendar/linked-documents.util';
 import { TagEntityType } from '../shared/tag-definition.models';
@@ -16,7 +16,7 @@ const CASES_V8 = `${API_ROOT}/v8/cases`;
 const CONTACTS_V8 = `${API_ROOT}/v8/contacts`;
 const CALENDAR_V8 = `${API_ROOT}/v8/calendar`;
 const DUEDATE_V6 = `${API_ROOT}/v6/cases/duedate`;
-const MESSAGES_V7 = `${API_ROOT}/v7/messages`;
+const NOTIFICATIONS_V8 = `${API_ROOT}/v8/notifications`;
 const PROFILE_V8 = `${API_ROOT}/v8/profile`;
 const SECURITY_V6 = `${API_ROOT}/v6/security`;
 
@@ -26,7 +26,7 @@ interface CasePageDto { total: number; items: CaseOverviewDto[]; }
 interface ContactPageDto { total: number; }
 interface EventDto {
   id: string; type: string; summary: string; begin: number; end: number | null; done: boolean; assignee: string;
-  caseId: string; caseFileNumber: string; caseName: string;
+  caseId: string; caseFileNumber: string; caseName: string; caseReason?: string; caseTags?: string[];
   description?: string; location?: string; reminderMinutes?: number; calendar?: string;
   calendarColor?: number; calendarName?: string;
   documents?: LinkedDocumentDto[];
@@ -34,8 +34,6 @@ interface EventDto {
 interface InvoiceDto { id: string; invoiceNumber: string; status: string; totalGross: number; currency: string; caseId: string; dueDate: string; }
 interface CaseByTagDto { id: string; fileNumber: string; name: string; lawyer: string; assistant: string; tags: string[]; }
 interface DocByTagDto { id: string; caseId: string; name: string; tags: string[]; }
-interface MentionDto { id: string; principal: string; done: boolean; }
-interface MessageDto { id: string; sent: number | string; sender: string; content: string; caseContext: string; caseFileNumber: string; caseName: string; mentions: MentionDto[]; }
 interface UserDto { principalId: string; displayName: string; }
 interface DashboardConfigDto { config: string; }
 
@@ -75,22 +73,17 @@ export class DashboardService {
   // --- widgets ---
 
   /**
-   * The most recently changed cases. When {@link users} is non-empty, a larger page is fetched and
-   * filtered to cases where a selected user is the responsible lawyer or assistant.
+   * The most recently changed cases. When {@link users} is non-empty, only cases where one of them
+   * is the responsible lawyer or assistant.
    */
   recentCases(limit: number, users: string[]): Observable<RecentCase[]> {
-    const set = new Set(users);
-    const fetch = set.size ? Math.max(60, limit * 8) : limit;
-    const params = new HttpParams().set('offset', '0').set('limit', String(fetch)).set('filter', 'all');
+    let params = new HttpParams().set('offset', '0').set('limit', String(limit)).set('filter', 'all');
+    for (const u of users) { params = params.append('user', u); }
     return this.http.get<CasePageDto>(`${CASES_V8}/page`, { params }).pipe(
-      map((page) => {
-        let items = (page.items ?? []);
-        if (set.size) { items = items.filter((c) => set.has(c.lawyer) || set.has(c.assistant)); }
-        return items.slice(0, limit).map((c) => ({
-          id: c.id, fileNumber: c.fileNumber, name: c.name, subjectField: c.subjectField ?? '',
-          lawyer: c.lawyer ?? '', assistant: c.assistant ?? '', lastChanged: isoDate(c.dateChanged),
-        } satisfies RecentCase));
-      }),
+      map((page) => (page.items ?? []).map((c) => ({
+        id: c.id, fileNumber: c.fileNumber, name: c.name, subjectField: c.subjectField ?? '',
+        lawyer: c.lawyer ?? '', assistant: c.assistant ?? '', lastChanged: isoDate(c.dateChanged),
+      } satisfies RecentCase))),
     );
   }
 
@@ -98,8 +91,9 @@ export class DashboardService {
    * All open deadlines/follow-ups/appointments, each entry type queried with its own window
    * ({@link ranges}). The three requests run in parallel; results are merged and sorted
    * soonest-first, overdue flagged. The user filter is still applied client-side by the widget.
+   * With {@link caseDetails} also reason and tags of the cases are returned.
    */
-  dueWindow(ranges: Record<DueTypeKey, DueRange>): Observable<DueItem[]> {
+  dueWindow(ranges: Record<DueTypeKey, DueRange>, caseDetails: boolean): Observable<DueItem[]> {
     const now = new Date();
     const requests = DUE_TYPE_KEYS.map((type) => {
       const range = ranges[type];
@@ -107,7 +101,7 @@ export class DashboardService {
       const to = new Date(now.getTime() + range.in * 86_400_000);
       const params = new HttpParams()
         .set('status', 'open').set('type', type)
-        .set('from', ymd(from)).set('to', ymd(to)).set('limit', '300');
+        .set('from', ymd(from)).set('to', ymd(to)).set('limit', '300').set('caseDetails', String(caseDetails));
       return this.http.get<EventDto[]>(`${CALENDAR_V8}/events`, { params }).pipe(
         map((rows) => (rows ?? []).filter((e) => !e.done).map((e) => toDueItem(e, now))),
       );
@@ -138,6 +132,11 @@ export class DashboardService {
         return { count: invoices.length, totalGross, currency: invoices[0]?.currency ?? '€', top: invoices.slice(0, topN) } satisfies InvoiceSummary;
       }),
     );
+  }
+
+  /** Number and sum of the amounts still outstanding, i.e. without payments already received. */
+  outstandingInvoices(): Observable<OutstandingInvoices> {
+    return this.http.get<OutstandingInvoices>(`${CASES_V8}/invoices/outstanding`);
   }
 
   /** The defined simple case tags by name. */
@@ -173,24 +172,10 @@ export class DashboardService {
     );
   }
 
-  /** Open messenger mentions addressed to the current user within the last 30 days, newest first. */
-  messagesToMe(username: string, limit: number): Observable<MessageItem[]> {
-    const seconds = MESSAGE_WINDOW_DAYS * 86_400;
-    return this.http.get<MessageDto[]>(`${MESSAGES_V7}/since/${seconds}`).pipe(
-      map((rows) => (rows ?? [])
-        .map((m) => {
-          const mine = (m.mentions ?? []).find((x) => x.principal === username && !x.done);
-          return mine ? { message: m, mentionId: mine.id } : null;
-        })
-        .filter((x): x is { message: MessageDto; mentionId: string } => x !== null)
-        .map(({ message, mentionId }) => ({
-          id: message.id, mentionId, sender: message.sender ?? '', content: message.content ?? '',
-          sent: new Date(typeof message.sent === 'number' ? message.sent : Date.parse(isoDate(message.sent))),
-          caseId: message.caseContext ?? '', caseFileNumber: message.caseFileNumber ?? '', caseName: message.caseName ?? '',
-        } satisfies MessageItem))
-        .sort((a, b) => b.sent.getTime() - a.sent.getTime())
-        .slice(0, limit)),
-    );
+  /** Messages of the current user from the last 30 days that others have not completed, newest first. */
+  messagesToOthers(): Observable<SentMessage[]> {
+    const params = new HttpParams().set('days', String(MESSAGE_WINDOW_DAYS));
+    return this.http.get<SentMessage[]>(`${NOTIFICATIONS_V8}/sent-mentions`, { params }).pipe(map((rows) => rows ?? []));
   }
 
   /** Case (total/open/archived) + contact counts via the page endpoints' totals. */
@@ -217,6 +202,7 @@ function toDueItem(e: EventDto, now: Date): DueItem {
     end: e.end != null ? new Date(e.end) : null,
     overdue: due.getTime() < now.getTime(), done: !!e.done, assignee: e.assignee ?? '',
     caseId: e.caseId ?? '', caseFileNumber: e.caseFileNumber ?? '', caseName: e.caseName ?? '',
+    caseReason: e.caseReason ?? '', caseTags: e.caseTags ?? [],
     description: e.description ?? '', location: e.location ?? '',
     reminderMinutes: e.reminderMinutes ?? -1, calendarId: e.calendar ?? '',
     calendarColor: hasCalendar ? rgbIntToCss(e.calendarColor ?? 0) : '',

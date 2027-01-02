@@ -50,6 +50,10 @@ public class RestfulCalendarEventV8 {
     private String caseId;
     private String caseFileNumber;
     private String caseName;
+    /** Reason of the case; only set if case details were requested. */
+    private String caseReason;
+    /** Tags of the case, a tag with a value as "name: value"; only set if case details were requested. */
+    private List<String> caseTags;
     /** Id of the calendar this entry belongs to; empty when none is assigned. */
     private String calendar;
     /** Colour of that calendar as a packed RGB int (the argument to java.awt.Color(int)). */
@@ -106,6 +110,22 @@ public class RestfulCalendarEventV8 {
             e.setCalendarName(cs.getDisplayName());
         }
         return e;
+    }
+
+    public String getCaseReason() {
+        return caseReason;
+    }
+
+    public void setCaseReason(String caseReason) {
+        this.caseReason = caseReason;
+    }
+
+    public List<String> getCaseTags() {
+        return caseTags;
+    }
+
+    public void setCaseTags(List<String> caseTags) {
+        this.caseTags = caseTags;
     }
 
     public String getId() {

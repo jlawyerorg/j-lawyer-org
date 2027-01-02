@@ -169,6 +169,9 @@
 .dg-head.od .dg-date { color: var(--jl-red); }
 .dg-case { font-size: .77rem; color: var(--jl-blue); text-decoration: none; }
 .dg-case:hover { text-decoration: underline; }
+.dg-details { flex: 1 0 100%; min-width: 0; display: flex; flex-direction: column; }
+.amount { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.amount.od { color: var(--jl-red); }
 .dg-head + .due-row { border-top: 0; }
 .due-group .due-row { padding-left: 16px; }
 

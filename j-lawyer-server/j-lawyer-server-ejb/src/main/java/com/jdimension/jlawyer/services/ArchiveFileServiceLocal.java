@@ -86,13 +86,14 @@ public interface ArchiveFileServiceLocal {
      *
      * @param search   case-insensitive term over name/file number/reason/subject/lawyer, or null
      * @param archived {@code true}/{@code false} to filter by archived state, or {@code null} for both
+     * @param responsible only cases with one of these users as lawyer or assistant, or null/empty for all
      * @param offset   0-based row offset
      * @param limit    page size (clamped server-side)
      */
-    public List<ArchiveFileBean> getManagedCasesPage(String search, Boolean archived, int offset, int limit);
+    public List<ArchiveFileBean> getManagedCasesPage(String search, Boolean archived, Collection<String> responsible, int offset, int limit);
 
     /** Total cases matching {@link #getManagedCasesPage} for the current caller (ignores offset/limit). */
-    public long countManagedCases(String search, Boolean archived);
+    public long countManagedCases(String search, Boolean archived, Collection<String> responsible);
     public Date getLastChangedForArchiveFile(String archiveFileKey);
     public ArrayList<String> getAllArchiveFileNumbers(boolean activeCasesOnly) throws Exception;
     public ArrayList<String> getAllArchiveFileNumbersUnrestricted(boolean activeCasesOnly) throws Exception;

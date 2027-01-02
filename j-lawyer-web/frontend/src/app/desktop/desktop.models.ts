@@ -35,6 +35,9 @@ export interface DueItem {
   caseId: string;
   caseFileNumber: string;
   caseName: string;
+  /** Reason and tags of the case; only loaded for the detailed view. */
+  caseReason: string;
+  caseTags: string[];
   // extra fields carried so a done/reschedule update can round-trip the whole entry
   description: string;
   location: string;
@@ -67,6 +70,14 @@ export interface InvoiceSummary {
   top: OpenInvoice[];
 }
 
+/** Amounts still outstanding on open invoices (from GET /v8/cases/invoices/outstanding). */
+export interface OutstandingInvoices {
+  notDueCount: number;
+  notDueTotal: number;
+  dueCount: number;
+  dueTotal: number;
+}
+
 /**
  * A tagged item shown in the "Nach Etikett" widget — either a case (the tag is on the case) or a
  * document (the tag is on a document). Navigation differs: a case opens /cases/:caseId, a document
@@ -87,16 +98,16 @@ export interface TaggedItem {
   assistant?: string;
 }
 
-/** An open messenger mention addressed to the current user (from GET /v7/messages/since/{sec}). */
-export interface MessageItem {
-  id: string;
-  mentionId: string;
-  sender: string;
+/** A message of the current user that others have not completed (from GET /v8/notifications/sent-mentions). */
+export interface SentMessage {
+  messageId: string;
   content: string;
-  sent: Date;
-  caseId: string;
-  caseFileNumber: string;
-  caseName: string;
+  sent: number | null;
+  caseId: string | null;
+  caseFileNumber: string | null;
+  caseName: string | null;
+  /** principalIds of the users who have not completed it. */
+  openFor: string[];
 }
 
 /** Case/contact counts for the KPI strip. */
@@ -121,7 +132,7 @@ export interface UserOption {
 }
 
 /** The dashboard widget ids (also the persisted visibility keys). */
-export type DashWidgetId = 'stats' | 'status' | 'recent' | 'due' | 'invoices' | 'tagged' | 'messages';
+export type DashWidgetId = 'stats' | 'status' | 'recent' | 'due' | 'invoices' | 'outstanding' | 'tagged' | 'messages' | 'sentMessages';
 
 /** Due event types (also the tab keys, plus 'all'). */
 export type DueType = 'all' | 'event' | 'respite' | 'followup';
@@ -134,7 +145,7 @@ export const DUE_TYPE_KEYS: DueTypeKey[] = ['event', 'respite', 'followup'];
 export interface DueRange { since: number; in: number }
 
 /** All widgets in display order (strips first, then grid cards). */
-export const ALL_WIDGETS: DashWidgetId[] = ['stats', 'status', 'recent', 'due', 'invoices', 'tagged', 'messages'];
+export const ALL_WIDGETS: DashWidgetId[] = ['stats', 'status', 'recent', 'due', 'invoices', 'outstanding', 'tagged', 'messages', 'sentMessages'];
 
 /** Day presets for the "Fällig" past/future dropdowns (match the Swing DesktopPanel). */
 export const DUE_PAST_OPTIONS = [1, 3, 7, 14, 31, 180, 365];
@@ -157,6 +168,8 @@ export interface DashboardConfig {
   dueRanges: Record<DueTypeKey, DueRange>;
   /** "Fällig" active type tab. */
   dueType: DueType;
+  /** "Fällig" without reason and tags of the cases (desktop: compact view). */
+  dueCompact: boolean;
   /** "Fällig" user filter (assignee; principalIds; empty = all). */
   dueUsers: string[];
   /** Subscribed case tags shown in "Nach Etikett". */
@@ -177,6 +190,7 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
   recentUsers: [],
   dueRanges: { event: { since: 7, in: 14 }, respite: { since: 7, in: 14 }, followup: { since: 7, in: 14 } },
   dueType: 'all',
+  dueCompact: true,
   dueUsers: [],
   caseTags: [],
   docTags: [],
@@ -225,6 +239,7 @@ export function normalizeConfig(raw: Partial<DashboardConfig> | null | undefined
     recentUsers: strArr(r.recentUsers),
     dueRanges: normalizeDueRanges(r, d),
     dueType,
+    dueCompact: r.dueCompact !== false,
     dueUsers: strArr(r.dueUsers),
     caseTags: strArr(r.caseTags),
     docTags: strArr(r.docTags),

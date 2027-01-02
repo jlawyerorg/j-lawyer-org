@@ -626,6 +626,21 @@ public class MessagingService implements MessagingServiceRemote, MessagingServic
 
     @Override
     @RolesAllowed({"loginRole"})
+    public List<InstantMessage> getSentMessagesWithOpenMentions(Date since) throws Exception {
+        String principalId = this.context.getCallerPrincipal().getName();
+        CaseAccessFilter filter = new CaseAccessFilter();
+        List<InstantMessage> result = new ArrayList<>();
+        for (InstantMessage m : this.messageFacade.findSentWithOpenMentions(principalId, since)) {
+            InstantMessageMention own = m.getMentionFor(principalId);
+            if ((own == null || own.isDone()) && filter.hasAccess(m)) {
+                result.add(m);
+            }
+        }
+        return result;
+    }
+
+    @Override
+    @RolesAllowed({"loginRole"})
     public int getNumberOfOpenMentions() throws Exception {
         List<InstantMessageMention> open = this.mentionFacade.findOpen();
         int openCount = 0;
